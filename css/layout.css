@@ -18,29 +18,36 @@
   width: var(--sidebar-collapsed);
 }
 
+/* Sidebar Header */
 .sidebar-header {
-  height: 72px;
+  min-height: 72px;
   display: flex;
   align-items: center;
-  padding: 0 1.5rem;
+  padding: 0 20px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
+  gap: 12px;
+  overflow: hidden;
 }
 
 .logo-icon {
   font-size: 1.5rem;
-  margin-right: 12px;
+  flex-shrink: 0;
+  width: 32px;
+  text-align: center;
 }
 
 .logo-text {
   font-size: 1.25rem;
   margin: 0;
   flex: 1;
-  transition: opacity var(--transition);
+  overflow: hidden;
+  transition: opacity var(--transition), width var(--transition);
 }
 
 .sidebar.collapsed .logo-text {
   opacity: 0;
+  width: 0;
   pointer-events: none;
 }
 
@@ -49,8 +56,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
   padding: 4px;
   border-radius: var(--radius-sm);
+  cursor: pointer;
+  background: none;
+  border: none;
   transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
@@ -59,10 +72,12 @@
   color: var(--text-primary);
 }
 
+/* Sidebar Navigation */
 .sidebar-nav {
   flex: 1;
-  padding: 1.5rem 0.75rem;
+  padding: 1rem 0.75rem;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -74,20 +89,47 @@
   padding: 12px;
   border-radius: var(--radius-md);
   color: var(--text-secondary);
-  transition: background-color var(--transition-fast), color var(--transition-fast);
+  text-decoration: none;
+  cursor: pointer;
+  background: none;
+  border: none;
+  font-size: inherit;
+  font-family: inherit;
+  text-align: left;
   white-space: nowrap;
+  overflow: hidden;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
-.nav-item i {
-  min-width: 24px;
-  display: flex;
-  justify-content: center;
+.nav-item i,
+.nav-item svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
   margin-right: 12px;
+}
+
+.nav-item span {
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity var(--transition);
 }
 
 .sidebar.collapsed .nav-item span {
   opacity: 0;
+  width: 0;
   pointer-events: none;
+}
+
+/* Center icons when collapsed */
+.sidebar.collapsed .nav-item {
+  justify-content: center;
+  padding: 12px;
+}
+
+.sidebar.collapsed .nav-item i,
+.sidebar.collapsed .nav-item svg {
+  margin-right: 0;
 }
 
 .nav-item:hover {
@@ -105,8 +147,9 @@
   background-color: rgba(123, 159, 255, 0.15);
 }
 
+/* Sidebar Footer */
 .sidebar-footer {
-  padding: 1.5rem 0.75rem;
+  padding: 1rem 0.75rem;
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -126,6 +169,7 @@
   margin-left: var(--sidebar-collapsed);
 }
 
+/* Sections */
 .section {
   display: none;
   animation: fadeIn var(--transition-fast);
@@ -140,38 +184,68 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Responsive */
+/* Responsive — Tablet */
 @media (max-width: 1024px) {
   .sidebar {
     width: var(--sidebar-collapsed);
   }
-  .sidebar .logo-text, .sidebar .nav-item span {
-    display: none;
+
+  .sidebar .logo-text,
+  .sidebar .nav-item span {
+    opacity: 0;
+    width: 0;
+    pointer-events: none;
   }
+
+  .sidebar .nav-item {
+    justify-content: center;
+  }
+
+  .sidebar .nav-item i,
+  .sidebar .nav-item svg {
+    margin-right: 0;
+  }
+
   .main-content {
     margin-left: var(--sidebar-collapsed);
     padding: 2rem;
   }
 }
 
+/* Responsive — Mobile */
 @media (max-width: 768px) {
   .sidebar {
     transform: translateX(-100%);
     width: var(--sidebar-width);
-    transition: transform var(--transition);
+    transition: transform var(--transition), width var(--transition);
   }
+
   .sidebar.mobile-open {
     transform: translateX(0);
   }
-  .sidebar .logo-text, .sidebar .nav-item span {
-    display: block;
+
+  .sidebar .logo-text,
+  .sidebar .nav-item span {
+    display: inline;
     opacity: 1;
+    width: auto;
+    pointer-events: auto;
   }
+
+  .sidebar .nav-item {
+    justify-content: flex-start;
+  }
+
+  .sidebar .nav-item i,
+  .sidebar .nav-item svg {
+    margin-right: 12px;
+  }
+
   .main-content {
     margin-left: 0;
     padding: 1rem;
   }
-  
+
   .sidebar.collapsed ~ .main-content {
     margin-left: 0;
   }
