@@ -91,8 +91,11 @@ window.Dashboard = (function() {
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
         <div>
-          <h3>Upcoming Tasks</h3>
-          <div class="card" style="padding: 1rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3>Upcoming Tasks</h3>
+            <button class="btn btn-sm btn-primary" data-navigate="tasks">Add Task</button>
+          </div>
+          <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
             ${upcomingTasks.length === 0 ? '<p class="empty-state">No upcoming tasks.</p>' : upcomingTasks.map(t => `
               <div style="display:flex; justify-content:space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--border);">
                 <span>${t.title}</span>
@@ -103,8 +106,11 @@ window.Dashboard = (function() {
         </div>
 
         <div>
-          <h3>Active Goals</h3>
-          <div class="card" style="padding: 1rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3>Active Goals</h3>
+            <button class="btn btn-sm btn-primary" data-navigate="goals">Add Goal</button>
+          </div>
+          <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
             ${activeGoals.length === 0 ? '<p class="empty-state">No active goals.</p>' : activeGoals.map(g => {
               const total = g.milestones ? g.milestones.length : 0;
               const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
