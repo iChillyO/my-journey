@@ -5,24 +5,49 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Journey</title>
     
-    <!-- Google Fonts link for Inter (400,500,600) and Playfair Display (700) -->
+    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
     
-    <!-- CSS links in order -->
+    <!-- CSS -->
     <link rel="stylesheet" href="css/variables.css">
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/layout.css">
     <link rel="stylesheet" href="css/components.css">
     <link rel="stylesheet" href="css/sections.css">
 
-    <!-- Lucide icons CDN script -->
+    <!-- Supabase CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 </head>
 <body data-theme="light">
-    <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar">
+
+    <!-- ========== AUTH SCREEN ========== -->
+    <div class="auth-screen" id="auth-screen" style="display: flex;">
+      <div class="auth-card">
+        <div class="auth-logo">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-primary);">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+          </svg>
+          <h1>My Journey</h1>
+          <p>Your personal space to organize life</p>
+        </div>
+        <h2 id="auth-title">Welcome Back</h2>
+        <div class="auth-form">
+          <input type="email" id="auth-email" class="input" placeholder="Email address" autocomplete="email">
+          <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password">
+          <p class="auth-error" id="auth-error"></p>
+          <button class="btn btn-primary auth-btn" id="auth-submit" data-mode="login">Log In</button>
+        </div>
+        <p class="auth-toggle" id="auth-toggle">Don't have an account? <a href="#" id="show-signup">Sign up</a></p>
+      </div>
+    </div>
+
+    <!-- ========== SIDEBAR ========== -->
+    <aside class="sidebar" id="sidebar" style="display: none;">
       <div class="sidebar-header">
         <span class="logo-icon"><i data-lucide="compass"></i></span>
         <h1 class="logo-text">My Journey</h1>
@@ -56,6 +81,12 @@
       </nav>
 
       <div class="sidebar-footer">
+        <!-- User Info -->
+        <div class="user-info">
+          <i data-lucide="user" style="width:16px;height:16px;flex-shrink:0;"></i>
+          <span class="user-email" id="user-email"></span>
+        </div>
+
         <button class="nav-item" id="search-btn">
           <i data-lucide="search"></i><span>Search</span>
         </button>
@@ -69,10 +100,14 @@
           <i data-lucide="upload"></i><span>Import</span>
         </button>
         <input type="file" id="import-file" accept=".json" style="display:none">
+        <button class="nav-item" id="logout-btn" style="color: var(--accent-secondary);">
+          <i data-lucide="log-out"></i><span>Log Out</span>
+        </button>
       </div>
     </aside>
 
-    <main class="main-content" id="main-content">
+    <!-- ========== MAIN CONTENT ========== -->
+    <main class="main-content" id="main-content" style="display: none;">
       <section id="section-dashboard" class="section active"></section>
       <section id="section-braindump" class="section"></section>
       <section id="section-goals" class="section"></section>
@@ -113,8 +148,10 @@
     </div>
 
     <!-- Script loading order -->
+    <script src="js/supabase-client.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/theme.js"></script>
+    <script src="js/auth.js"></script>
     <script src="js/search.js"></script>
     <script src="js/dashboard.js"></script>
     <script src="js/braindump.js"></script>
@@ -124,6 +161,13 @@
     <script src="js/progress.js"></script>
     <script src="js/journal.js"></script>
     <script src="js/app.js"></script>
-    <script>document.addEventListener('DOMContentLoaded', () => App.init());</script>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        // Theme needs to init early for auth screen colors
+        window.Theme.init();
+        // Auth handles everything: session check → show app → App.init()
+        window.Auth.init();
+      });
+    </script>
 </body>
 </html>

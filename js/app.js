@@ -2,8 +2,7 @@ window.App = (function() {
   let confirmCallback = null;
 
   function init() {
-    window.Theme.init();
-
+    // Theme.init() is called by Auth before App.init(), so skip it here
     // Initialize all section modules if they exist
     if (window.Dashboard) window.Dashboard.init();
     if (window.BrainDump) window.BrainDump.init();

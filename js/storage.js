@@ -1,3 +1,7 @@
+/* ============================================
+ * Storage Module — My Journey
+ * localStorage CRUD + Supabase cloud sync
+ * ============================================ */
 window.Storage = (function() {
   const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits'];
 
@@ -18,6 +22,10 @@ window.Storage = (function() {
   function setData(key, data) {
     try {
       localStorage.setItem(key, JSON.stringify(data));
+      // Sync to cloud
+      if (window.Auth && window.Auth.getUser()) {
+        window.Auth.syncSetData(key, data);
+      }
     } catch (e) {
       console.error(`Error writing ${key} to localStorage:`, e);
     }
@@ -37,7 +45,11 @@ window.Storage = (function() {
       updatedAt: new Date().toISOString()
     };
     data.push(newItem);
-    setData(key, data);
+    localStorage.setItem(key, JSON.stringify(data));
+    // Sync to cloud
+    if (window.Auth && window.Auth.getUser()) {
+      window.Auth.syncAdd(key, newItem);
+    }
     return newItem;
   }
 
@@ -52,14 +64,22 @@ window.Storage = (function() {
       updatedAt: new Date().toISOString()
     };
     data[index] = updatedItem;
-    setData(key, data);
+    localStorage.setItem(key, JSON.stringify(data));
+    // Sync to cloud
+    if (window.Auth && window.Auth.getUser()) {
+      window.Auth.syncUpdate(key, id, updatedItem);
+    }
     return updatedItem;
   }
 
   function deleteItem(key, id) {
     const data = getData(key);
     const filteredData = data.filter(item => item.id !== id);
-    setData(key, filteredData);
+    localStorage.setItem(key, JSON.stringify(filteredData));
+    // Sync to cloud
+    if (window.Auth && window.Auth.getUser()) {
+      window.Auth.syncDelete(key, id);
+    }
   }
 
   function getAllItems() {
@@ -78,7 +98,6 @@ window.Storage = (function() {
     KEYS.forEach(key => {
       exportData[key] = getData(key);
     });
-    // Also include theme
     exportData['mj_theme'] = localStorage.getItem('mj_theme') || 'light';
     return JSON.stringify(exportData, null, 2);
   }
@@ -89,7 +108,11 @@ window.Storage = (function() {
       let isValid = false;
       KEYS.forEach(key => {
         if (data[key] !== undefined && Array.isArray(data[key])) {
-          setData(key, data[key]);
+          localStorage.setItem(key, JSON.stringify(data[key]));
+          // Sync each imported section to cloud
+          if (window.Auth && window.Auth.getUser()) {
+            window.Auth.syncSetData(key, data[key]);
+          }
           isValid = true;
         }
       });
