@@ -82,7 +82,7 @@ window.Calendar = (function() {
 
     // Days
     for (let d = 1; d <= daysInMonth; d++) {
-      const dateStr = \`\${year}-\${String(month + 1).padStart(2, '0')}-\${String(d).padStart(2, '0')}\`;
+      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       const isToday = dateStr === todayStr;
       const isSelected = dateStr === selectedDateStr;
       

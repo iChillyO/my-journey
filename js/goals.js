@@ -91,7 +91,7 @@ window.Goals = (function() {
     const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
     if (days < 0) return 'Overdue';
     if (days === 0) return 'Due today';
-    return \`\${days} days left\`;
+    return `${days} days left`;
   }
 
   function renderForm() {
