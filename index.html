@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Journey</title>
+    
+    <!-- Google Fonts link for Inter (400,500,600) and Playfair Display (700) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    
+    <!-- CSS links in order -->
+    <link rel="stylesheet" href="css/variables.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/sections.css">
+
+    <!-- Lucide icons CDN script -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body data-theme="light">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <span class="logo-icon">📔</span>
+        <h1 class="logo-text">My Journey</h1>
+        <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle sidebar">
+          <i data-lucide="menu"></i>
+        </button>
+      </div>
+      
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <a class="nav-item active" data-section="dashboard" href="#">
+          <i data-lucide="layout-dashboard"></i><span>Dashboard</span>
+        </a>
+        <a class="nav-item" data-section="braindump" href="#">
+          <i data-lucide="brain"></i><span>Brain Dump</span>
+        </a>
+        <a class="nav-item" data-section="goals" href="#">
+          <i data-lucide="target"></i><span>Goals</span>
+        </a>
+        <a class="nav-item" data-section="tasks" href="#">
+          <i data-lucide="check-square"></i><span>Tasks</span>
+        </a>
+        <a class="nav-item" data-section="calendar" href="#">
+          <i data-lucide="calendar"></i><span>Calendar</span>
+        </a>
+        <a class="nav-item" data-section="progress" href="#">
+          <i data-lucide="bar-chart-3"></i><span>Progress</span>
+        </a>
+        <a class="nav-item" data-section="journal" href="#">
+          <i data-lucide="book-open"></i><span>Journal</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="nav-item" id="search-btn">
+          <i data-lucide="search"></i><span>Search</span>
+        </button>
+        <button class="nav-item" id="theme-toggle">
+          <i data-lucide="moon"></i><span>Theme</span>
+        </button>
+        <button class="nav-item" id="export-btn">
+          <i data-lucide="download"></i><span>Export</span>
+        </button>
+        <button class="nav-item" id="import-btn">
+          <i data-lucide="upload"></i><span>Import</span>
+        </button>
+        <input type="file" id="import-file" accept=".json" style="display:none">
+      </div>
+    </aside>
+
+    <main class="main-content" id="main-content">
+      <section id="section-dashboard" class="section active"></section>
+      <section id="section-braindump" class="section"></section>
+      <section id="section-goals" class="section"></section>
+      <section id="section-tasks" class="section"></section>
+      <section id="section-calendar" class="section"></section>
+      <section id="section-progress" class="section"></section>
+      <section id="section-journal" class="section"></section>
+    </main>
+
+    <!-- Search Overlay -->
+    <div class="search-overlay" id="search-overlay">
+      <div class="search-container">
+        <div class="search-header">
+          <i data-lucide="search"></i>
+          <input type="text" id="search-input" class="search-input" placeholder="Search everything..." autofocus>
+          <button class="search-close" id="search-close"><i data-lucide="x"></i></button>
+        </div>
+        <div id="search-results" class="search-results"></div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal-overlay" id="modal-confirm">
+      <div class="modal-content modal-sm">
+        <div class="modal-header">
+          <h3>Are you sure?</h3>
+          <button class="modal-close" data-close-modal="modal-confirm"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body"><p>This action cannot be undone.</p></div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-close-modal="modal-confirm">Cancel</button>
+          <button class="btn btn-danger" id="confirm-delete-btn">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Script loading order -->
+    <script src="js/storage.js"></script>
+    <script src="js/theme.js"></script>
+    <script src="js/search.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/braindump.js"></script>
+    <script src="js/goals.js"></script>
+    <script src="js/tasks.js"></script>
+    <script src="js/calendar.js"></script>
+    <script src="js/progress.js"></script>
+    <script src="js/journal.js"></script>
+    <script src="js/app.js"></script>
+    <script>document.addEventListener('DOMContentLoaded', () => App.init());</script>
+</body>
+</html>

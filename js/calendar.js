@@ -1,0 +1,183 @@
+window.Calendar = (function() {
+  const container = document.getElementById('section-calendar');
+  let currentDate = new Date();
+  let selectedDate = new Date();
+
+  function init() {
+    container.addEventListener('click', function(e) {
+      if (e.target.closest('.prev-month')) {
+        currentDate.setMonth(currentDate.getMonth() - 1);
+        render();
+      }
+      if (e.target.closest('.next-month')) {
+        currentDate.setMonth(currentDate.getMonth() + 1);
+        render();
+      }
+      if (e.target.closest('.calendar-day')) {
+        const d = e.target.closest('.calendar-day').dataset.date;
+        if (d) {
+          selectedDate = new Date(d);
+          render();
+        }
+      }
+      if (e.target.closest('#add-event-btn')) {
+        document.getElementById('event-form-panel').style.display = 'block';
+      }
+      if (e.target.closest('#cancel-event')) {
+        document.getElementById('event-form-panel').style.display = 'none';
+      }
+      if (e.target.closest('#save-event')) {
+        const title = container.querySelector('#ev-title').value.trim();
+        const date = container.querySelector('#ev-date').value;
+        const type = container.querySelector('#ev-type').value;
+        const color = container.querySelector('#ev-color').value;
+        const notes = container.querySelector('#ev-notes').value.trim();
+
+        if (!title) return window.App.showToast('Title required', 'error');
+
+        window.Storage.addItem('mj_events', { title, date, type, color, notes });
+        window.App.showToast('Event saved', 'success');
+        render();
+      }
+      if (e.target.closest('.delete-event-btn')) {
+        const id = e.target.closest('.event-item').dataset.id;
+        window.App.confirmDelete(() => {
+          window.Storage.deleteItem('mj_events', id);
+          render();
+        });
+      }
+    });
+  }
+
+  function getDaysInMonth(year, month) {
+    return new Date(year, month + 1, 0).getDate();
+  }
+
+  function render() {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = getDaysInMonth(year, month);
+    
+    const todayStr = new Date().toISOString().split('T')[0];
+    const selectedDateStr = new Date(selectedDate.getTime() - (selectedDate.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+    
+    const events = window.Storage.getData('mj_events');
+    const tasks = window.Storage.getData('mj_tasks').filter(t => t.dueDate);
+    const goals = window.Storage.getData('mj_goals').filter(g => g.deadline);
+
+    const dateItems = {}; // map of date string to array of items
+
+    events.forEach(e => { if(!dateItems[e.date]) dateItems[e.date] = []; dateItems[e.date].push({...e, _itemType: 'event'}); });
+    tasks.forEach(t => { if(!dateItems[t.dueDate]) dateItems[t.dueDate] = []; dateItems[t.dueDate].push({...t, _itemType: 'task'}); });
+    goals.forEach(g => { if(!dateItems[g.deadline]) dateItems[g.deadline] = []; dateItems[g.deadline].push({...g, _itemType: 'goal'}); });
+
+    let calendarDaysHtml = '';
+    
+    // Previous month filler
+    for (let i = 0; i < firstDay; i++) {
+      calendarDaysHtml += `<div class="calendar-day" style="opacity: 0.3; padding: 0.5rem; border: 1px solid var(--border);"></div>`;
+    }
+
+    // Days
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = \`\${year}-\${String(month + 1).padStart(2, '0')}-\${String(d).padStart(2, '0')}\`;
+      const isToday = dateStr === todayStr;
+      const isSelected = dateStr === selectedDateStr;
+      
+      const dayItems = dateItems[dateStr] || [];
+      const dotsHtml = dayItems.slice(0, 3).map(item => {
+        let color = 'var(--accent-primary)';
+        if(item._itemType === 'event') color = item.color || 'var(--accent-secondary)';
+        if(item._itemType === 'task') color = 'var(--accent-warning)';
+        if(item._itemType === 'goal') color = 'var(--accent-success)';
+        return `<div style="width:6px;height:6px;border-radius:50%;background-color:${color};"></div>`;
+      }).join('');
+      const moreIndicator = dayItems.length > 3 ? `<div style="font-size: 10px;">+${dayItems.length - 3}</div>` : '';
+
+      calendarDaysHtml += `
+        <div class="calendar-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}" data-date="${dateStr}" style="padding: 0.5rem; min-height: 80px; border: 1px solid var(--border); cursor: pointer; ${isToday ? 'background-color: var(--bg-tertiary); font-weight: bold;' : ''} ${isSelected ? 'outline: 2px solid var(--accent-primary);' : ''}">
+          <div>${d}</div>
+          <div style="display:flex; gap:2px; margin-top: 4px; flex-wrap: wrap;">${dotsHtml}${moreIndicator}</div>
+        </div>
+      `;
+    }
+
+    const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    const selectedItems = dateItems[selectedDateStr] || [];
+
+    let html = `
+      <div class="section-header">
+        <h2 class="section-title">Calendar</h2>
+      </div>
+
+      <div class="card" style="padding: 1rem; margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <button class="btn-icon prev-month" style="background:none;border:none;cursor:pointer;"><i data-lucide="chevron-left"></i></button>
+          <h3 style="margin: 0;">${monthNames[month]} ${year}</h3>
+          <button class="btn-icon next-month" style="background:none;border:none;cursor:pointer;"><i data-lucide="chevron-right"></i></button>
+        </div>
+        
+        <div class="calendar-grid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: var(--border);">
+          ${dayNames.map(day => `<div style="text-align: center; font-weight: bold; padding: 0.5rem; background: var(--bg-secondary);">${day}</div>`).join('')}
+          ${calendarDaysHtml}
+        </div>
+      </div>
+
+      <div class="detail-panel card" style="padding: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h3 style="margin: 0;">Events for ${selectedDate.toLocaleDateString()}</h3>
+          <button id="add-event-btn" class="btn btn-primary btn-sm">Add Event</button>
+        </div>
+
+        <div id="event-form-panel" style="display: none; margin-bottom: 1rem; padding: 1rem; background: var(--bg-tertiary); border-radius: var(--radius-md);">
+          <div style="display: grid; gap: 1rem; grid-template-columns: 1fr 1fr;">
+            <input type="text" id="ev-title" class="input" placeholder="Event Title" style="grid-column: 1 / -1;">
+            <input type="date" id="ev-date" class="input" value="${selectedDateStr}">
+            <select id="ev-type" class="select">
+              <option value="event">Event</option>
+              <option value="deadline">Deadline</option>
+              <option value="reminder">Reminder</option>
+            </select>
+            <input type="color" id="ev-color" value="#5B7FFF" style="width: 100%; height: 40px;">
+            <input type="text" id="ev-notes" class="input" placeholder="Notes" style="grid-column: 1 / -1;">
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem;">
+            <button id="cancel-event" class="btn btn-secondary">Cancel</button>
+            <button id="save-event" class="btn btn-primary">Save Event</button>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+          ${selectedItems.length === 0 ? '<p class="empty-state">No events for this day.</p>' : selectedItems.map(item => {
+            let icon = 'calendar';
+            let subtitle = '';
+            if (item._itemType === 'task') { icon = 'check-square'; subtitle = 'Task'; }
+            if (item._itemType === 'goal') { icon = 'target'; subtitle = 'Goal Deadline'; }
+            
+            return `
+            <div class="event-item" data-id="${item.id || ''}" style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+              <div style="display: flex; align-items: center; gap: 1rem;">
+                <div style="width: 12px; height: 12px; border-radius: 50%; background-color: ${item.color || (item._itemType === 'task' ? 'var(--accent-warning)' : 'var(--accent-success)')}"></div>
+                <div>
+                  <div style="font-weight: 500;">${item.title}</div>
+                  <div style="font-size: 0.8rem; color: var(--text-secondary);">${subtitle || item.type}</div>
+                </div>
+              </div>
+              ${item._itemType === 'event' ? `<button class="btn-icon delete-event-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>` : `<button class="btn btn-sm btn-secondary" onclick="window.App.navigate('${item._itemType}s')">View</button>`}
+            </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = html;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  return { init, render };
+})();

@@ -1,0 +1,190 @@
+window.Tasks = (function() {
+  const container = document.getElementById('section-tasks');
+  let currentFilter = 'all'; // all, todo, in-progress, done
+  let currentSort = 'dueDate'; // dueDate, priority, createdAt
+  let editingId = null;
+
+  function init() {
+    container.addEventListener('click', function(e) {
+      if (e.target.closest('#add-task-btn')) {
+        editingId = null;
+        renderForm();
+      }
+      if (e.target.closest('#cancel-task')) {
+        render();
+      }
+      if (e.target.closest('.filter-btn')) {
+        currentFilter = e.target.closest('.filter-btn').dataset.filter;
+        render();
+      }
+      if (e.target.closest('#save-task')) {
+        const title = container.querySelector('#task-title').value.trim();
+        const description = container.querySelector('#task-desc').value.trim();
+        const category = container.querySelector('#task-cat').value.trim();
+        const dueDate = container.querySelector('#task-due').value;
+        const priority = container.querySelector('#task-priority').value;
+        
+        if (!title) return window.App.showToast('Title required', 'error');
+
+        if (editingId) {
+            window.Storage.updateItem('mj_tasks', editingId, { title, description, category, dueDate, priority });
+            window.App.showToast('Task updated', 'success');
+        } else {
+            window.Storage.addItem('mj_tasks', { title, description, category, dueDate, priority, status: 'todo', tags: [] });
+            window.App.showToast('Task created', 'success');
+        }
+        editingId = null;
+        render();
+      }
+      if (e.target.closest('.edit-btn')) {
+        e.stopPropagation();
+        editingId = e.target.closest('.task-item').dataset.id;
+        renderForm();
+      }
+      if (e.target.closest('.delete-btn')) {
+        e.stopPropagation();
+        const id = e.target.closest('.task-item').dataset.id;
+        window.App.confirmDelete(() => {
+          window.Storage.deleteItem('mj_tasks', id);
+          render();
+        });
+      }
+      if (e.target.closest('.task-main-row')) {
+        const details = e.target.closest('.task-item').querySelector('.task-details');
+        if (details) {
+          details.style.display = details.style.display === 'none' ? 'block' : 'none';
+        }
+      }
+      if (e.target.closest('.status-badge')) {
+        e.stopPropagation();
+        const id = e.target.closest('.task-item').dataset.id;
+        const task = window.Storage.getItem('mj_tasks', id);
+        const cycle = { 'todo': 'in-progress', 'in-progress': 'done', 'done': 'todo' };
+        window.Storage.updateItem('mj_tasks', id, { status: cycle[task.status] });
+        render();
+      }
+    });
+
+    container.addEventListener('change', function(e) {
+      if (e.target.id === 'sort-select') {
+        currentSort = e.target.value;
+        render();
+      }
+      if (e.target.classList.contains('task-checkbox')) {
+        const id = e.target.closest('.task-item').dataset.id;
+        const task = window.Storage.getItem('mj_tasks', id);
+        window.Storage.updateItem('mj_tasks', id, { status: e.target.checked ? 'done' : 'todo' });
+        render();
+      }
+    });
+  }
+
+  function renderForm() {
+    let task = editingId ? window.Storage.getItem('mj_tasks', editingId) : { title: '', description: '', category: '', dueDate: '', priority: 'medium' };
+    
+    let html = `
+      <div class="section-header">
+        <h2 class="section-title">${editingId ? 'Edit Task' : 'New Task'}</h2>
+      </div>
+      <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
+        <div style="display: grid; gap: 1rem;">
+          <input type="text" id="task-title" class="input" placeholder="Task Title" value="${task.title}">
+          <textarea id="task-desc" class="textarea" placeholder="Description">${task.description}</textarea>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
+            <input type="text" id="task-cat" class="input" placeholder="Category" value="${task.category}">
+            <input type="date" id="task-due" class="input" value="${task.dueDate}">
+            <select id="task-priority" class="select">
+              <option value="low" ${task.priority === 'low' ? 'selected' : ''}>Low Priority</option>
+              <option value="medium" ${task.priority === 'medium' ? 'selected' : ''}>Medium Priority</option>
+              <option value="high" ${task.priority === 'high' ? 'selected' : ''}>High Priority</option>
+            </select>
+          </div>
+          <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1rem;">
+            <button id="cancel-task" class="btn btn-secondary">Cancel</button>
+            <button id="save-task" class="btn btn-primary">Save Task</button>
+          </div>
+        </div>
+      </div>
+    `;
+    container.innerHTML = html;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function render() {
+    const tasks = window.Storage.getData('mj_tasks');
+    let filtered = tasks;
+    if (currentFilter !== 'all') {
+      filtered = tasks.filter(t => t.status === currentFilter);
+    }
+
+    filtered.sort((a, b) => {
+      if (currentSort === 'dueDate') {
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return new Date(a.dueDate) - new Date(b.dueDate);
+      } else if (currentSort === 'priority') {
+        const val = { 'high': 3, 'medium': 2, 'low': 1 };
+        return val[b.priority] - val[a.priority];
+      } else {
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      }
+    });
+
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    let html = `
+      <div class="section-header">
+        <h2 class="section-title">Tasks</h2>
+        <button id="add-task-btn" class="btn btn-primary">Add Task</button>
+      </div>
+
+      <div class="filter-bar" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div style="display: flex; gap: 1rem;">
+          <button class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all">All</button>
+          <button class="btn filter-btn ${currentFilter === 'todo' ? 'btn-primary' : 'btn-secondary'}" data-filter="todo">To Do</button>
+          <button class="btn filter-btn ${currentFilter === 'in-progress' ? 'btn-primary' : 'btn-secondary'}" data-filter="in-progress">In Progress</button>
+          <button class="btn filter-btn ${currentFilter === 'done' ? 'btn-primary' : 'btn-secondary'}" data-filter="done">Done</button>
+        </div>
+        <div>
+          <select id="sort-select" class="select" style="width: auto;">
+            <option value="dueDate" ${currentSort === 'dueDate' ? 'selected' : ''}>Sort by Due Date</option>
+            <option value="priority" ${currentSort === 'priority' ? 'selected' : ''}>Sort by Priority</option>
+            <option value="createdAt" ${currentSort === 'createdAt' ? 'selected' : ''}>Sort by Created</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="task-list" style="display: flex; flex-direction: column; gap: 0.5rem;">
+        ${filtered.length === 0 ? '<p class="empty-state" style="text-align: center; padding: 2rem;">No tasks found.</p>' : filtered.map(t => {
+          const isOverdue = t.dueDate && t.dueDate < todayStr && t.status !== 'done';
+          const priorityColor = t.priority === 'high' ? 'var(--priority-high)' : t.priority === 'medium' ? 'var(--priority-medium)' : 'var(--priority-low)';
+          return `
+          <div class="task-item card" data-id="${t.id}" style="padding: 1rem; border-left: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''}">
+            <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
+              <input type="checkbox" class="task-checkbox" ${t.status === 'done' ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer;">
+              <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                <span style="font-weight: 500; font-size: 1.1rem; ${t.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}">${t.title}</span>
+                ${t.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">${t.category}</span>` : ''}
+                ${t.dueDate ? `<span class="tag ${isOverdue ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; ${isOverdue ? 'color: var(--priority-high); font-weight: bold;' : ''}"><i data-lucide="calendar" style="width:12px;height:12px;"></i> ${t.dueDate}</span>` : ''}
+                <span class="status-badge ${t.status}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize; cursor: pointer; user-select: none;">${t.status}</span>
+              </div>
+              <div style="display: flex; gap: 0.5rem;">
+                <button class="btn-icon edit-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
+                <button class="btn-icon delete-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+              </div>
+            </div>
+            ${t.description ? `
+            <div class="task-details" style="display: none; margin-top: 1rem; padding-left: 2.5rem; color: var(--text-secondary);">
+              ${t.description}
+            </div>` : ''}
+          </div>
+        `}).join('')}
+      </div>
+    `;
+
+    container.innerHTML = html;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  return { init, render };
+})();

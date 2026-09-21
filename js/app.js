@@ -1,0 +1,216 @@
+window.App = (function() {
+  let confirmCallback = null;
+
+  function init() {
+    window.Theme.init();
+
+    // Initialize all section modules if they exist
+    if (window.Dashboard) window.Dashboard.init();
+    if (window.BrainDump) window.BrainDump.init();
+    if (window.Goals) window.Goals.init();
+    if (window.Tasks) window.Tasks.init();
+    if (window.Calendar) window.Calendar.init();
+    if (window.Progress) window.Progress.init();
+    if (window.Journal) window.Journal.init();
+
+    window.Search.init();
+
+    setupSidebarNav();
+    setupExportImport();
+    setupModals();
+
+    navigate('dashboard');
+
+    if (window.lucide && window.lucide.createIcons) {
+      window.lucide.createIcons();
+    }
+  }
+
+  function setupSidebarNav() {
+    const sidebarNav = document.getElementById('sidebar-nav');
+    if (sidebarNav) {
+      sidebarNav.addEventListener('click', (e) => {
+        const navItem = e.target.closest('.nav-item');
+        if (navItem && navItem.dataset.section) {
+          e.preventDefault();
+          navigate(navItem.dataset.section);
+        }
+      });
+    }
+
+    const sidebarToggle = document.getElementById('sidebar-toggle');
+    if (sidebarToggle) {
+      sidebarToggle.addEventListener('click', () => {
+        const sidebar = document.getElementById('sidebar');
+        if (sidebar) sidebar.classList.toggle('collapsed');
+      });
+    }
+  }
+
+  function setupExportImport() {
+    const exportBtn = document.getElementById('export-btn');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', () => {
+        const data = window.Storage.exportAll();
+        const blob = new Blob([data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const date = new Date().toISOString().split('T')[0];
+        a.href = url;
+        a.download = `my-journey-backup-${date}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Data exported successfully', 'success');
+      });
+    }
+
+    const importBtn = document.getElementById('import-btn');
+    const importFile = document.getElementById('import-file');
+    if (importBtn && importFile) {
+      importBtn.addEventListener('click', () => {
+        importFile.click();
+      });
+
+      importFile.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const success = window.Storage.importAll(event.target.result);
+          if (success) {
+            showToast('Data imported successfully', 'success');
+            // Refresh current section
+            const activeNav = document.querySelector('.nav-item.active');
+            if (activeNav && activeNav.dataset.section) {
+              navigate(activeNav.dataset.section);
+            } else {
+              window.location.reload();
+            }
+          } else {
+            showToast('Failed to import data', 'error');
+          }
+        };
+        reader.readAsText(file);
+        // Reset file input
+        importFile.value = '';
+      });
+    }
+  }
+
+  function setupModals() {
+    // Close modal when clicking overlay background or close buttons
+    document.addEventListener('click', (e) => {
+      if (e.target.classList.contains('modal-overlay')) {
+        e.target.classList.remove('active');
+      }
+      
+      const closeBtn = e.target.closest('[data-close-modal]');
+      if (closeBtn) {
+        closeModal(closeBtn.dataset.closeModal);
+      }
+    });
+
+    const confirmBtn = document.getElementById('confirm-delete-btn');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', () => {
+        if (confirmCallback) {
+          confirmCallback();
+          confirmCallback = null;
+        }
+        closeModal('modal-confirm');
+      });
+    }
+  }
+
+  function navigate(section) {
+    // Hide all sections
+    const sections = document.querySelectorAll('.section');
+    sections.forEach(s => s.classList.remove('active'));
+
+    // Update nav active state
+    const navItems = document.querySelectorAll('.sidebar-nav .nav-item');
+    navItems.forEach(n => n.classList.remove('active'));
+
+    const targetSection = document.getElementById(`section-${section}`);
+    if (targetSection) targetSection.classList.add('active');
+
+    const targetNav = document.querySelector(`.sidebar-nav .nav-item[data-section="${section}"]`);
+    if (targetNav) targetNav.classList.add('active');
+
+    // Call render on the corresponding module
+    const sectionModules = {
+      'dashboard': window.Dashboard,
+      'braindump': window.BrainDump,
+      'goals': window.Goals,
+      'tasks': window.Tasks,
+      'calendar': window.Calendar,
+      'progress': window.Progress,
+      'journal': window.Journal
+    };
+
+    const module = sectionModules[section];
+    if (module && module.render) {
+      module.render();
+    }
+
+    if (window.lucide && window.lucide.createIcons) {
+      window.lucide.createIcons();
+    }
+  }
+
+  function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.textContent = message;
+
+    container.appendChild(toast);
+
+    // Trigger reflow to enable transition
+    void toast.offsetWidth;
+    toast.classList.add('show');
+
+    setTimeout(() => {
+      toast.classList.remove('show');
+      toast.addEventListener('transitionend', () => {
+        if (toast.parentNode === container) {
+          container.removeChild(toast);
+        }
+      });
+    }, 3000);
+  }
+
+  function openModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) modal.classList.add('active');
+  }
+
+  function closeModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) {
+      modal.classList.remove('active');
+      if (modalId === 'modal-confirm') {
+        confirmCallback = null; // Reset on close/cancel
+      }
+    }
+  }
+
+  function confirmDelete(callback) {
+    confirmCallback = callback;
+    openModal('modal-confirm');
+  }
+
+  return {
+    init,
+    navigate,
+    showToast,
+    openModal,
+    closeModal,
+    confirmDelete
+  };
+})();

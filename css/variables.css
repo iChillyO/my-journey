@@ -1,0 +1,59 @@
+:root {
+  --bg-primary: #FAF8F5;
+  --bg-secondary: #FFFFFF;
+  --bg-tertiary: #F0EDE8;
+  --text-primary: #2D2B28;
+  --text-secondary: #6B6966;
+  --text-tertiary: #9B9894;
+  --accent-primary: #5B7FFF;
+  --accent-hover: #4A6BE0;
+  --accent-secondary: #FF6B6B;
+  --accent-success: #4CAF50;
+  --accent-warning: #FF9800;
+  --border: #E8E5E0;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,0.12);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+  --sidebar-width: 260px;
+  --sidebar-collapsed: 72px;
+  --transition-fast: 0.15s ease;
+  --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  
+  --priority-high: #FF5252;
+  --priority-medium: #FF9800;
+  --priority-low: #4CAF50;
+  --mood-great: #4CAF50;
+  --mood-good: #8BC34A;
+  --mood-okay: #FF9800;
+  --mood-bad: #FF5722;
+  --mood-awful: #F44336;
+  --card-yellow: #FFF9C4;
+  --card-blue: #B3E5FC;
+  --card-green: #C8E6C9;
+  --card-pink: #F8BBD0;
+  --card-purple: #E1BEE7;
+  --card-orange: #FFE0B2;
+}
+
+[data-theme="dark"] {
+  --bg-primary: #1A1A2E;
+  --bg-secondary: #16213E;
+  --bg-tertiary: #0F3460;
+  --text-primary: #E8E6E3;
+  --text-secondary: #A8A5A0;
+  --text-tertiary: #706D68;
+  --accent-primary: #7B9FFF;
+  --accent-hover: #6B8FEF;
+  --accent-secondary: #FF8A8A;
+  --accent-success: #66BB6A;
+  --accent-warning: #FFB74D;
+  --border: #2A2A4A;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,0.5);
+}
