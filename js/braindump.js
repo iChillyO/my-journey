@@ -7,10 +7,18 @@ window.BrainDump = (function() {
   const colors = ['#FFF9C4', '#B3E5FC', '#C8E6C9', '#F8BBD0', '#E1BEE7', '#FFE0B2'];
 
   function init() {
+    function update(actionFn) {
+      if (actionFn) actionFn();
+      if (document.startViewTransition) {
+        document.startViewTransition(() => render());
+      } else {
+        render();
+      }
+    }
+
     container.addEventListener('click', function(e) {
       if (e.target.closest('#toggle-form-btn')) {
-        isFormVisible = !isFormVisible;
-        render();
+        update(() => { isFormVisible = !isFormVisible; });
         return;
       }
       if (e.target.closest('.color-circle')) {
@@ -20,52 +28,63 @@ window.BrainDump = (function() {
         const textInput = container.querySelector('#thought-input');
         const currentTitle = titleInput ? titleInput.value : '';
         const currentText = textInput ? textInput.value : '';
-        render();
-        if (isFormVisible) {
-          container.querySelector('#thought-title').value = currentTitle;
-          container.querySelector('#thought-input').value = currentText;
-        }
+        
+        const doRender = () => {
+          render();
+          if (isFormVisible) {
+            container.querySelector('#thought-title').value = currentTitle;
+            container.querySelector('#thought-input').value = currentText;
+          }
+        };
+
+        if (document.startViewTransition) document.startViewTransition(doRender);
+        else doRender();
         return;
       }
       if (e.target.closest('#save-thought')) {
         const title = container.querySelector('#thought-title').value.trim();
         const text = container.querySelector('#thought-input').value.trim();
         if (text) {
-          window.Storage.addItem('mj_braindump', {
-            title: title || '', text, color: selectedColor, pinned: false, archived: false, tags: []
+          update(() => {
+            window.Storage.addItem('mj_braindump', {
+              title: title || '', text, color: selectedColor, pinned: false, archived: false, tags: []
+            });
+            isFormVisible = false;
+            selectedColor = '#FFF9C4';
           });
           window.App.showToast('Thought saved!', 'success');
-          isFormVisible = false;
-          selectedColor = '#FFF9C4';
-          render();
         }
       }
       if (e.target.closest('.filter-btn')) {
-        currentFilter = e.target.closest('.filter-btn').dataset.filter;
-        render();
+        update(() => {
+          currentFilter = e.target.closest('.filter-btn').dataset.filter;
+        });
       }
       if (e.target.closest('.pin-btn')) {
         e.stopPropagation();
-        const id = e.target.closest('.braindump-card').dataset.id;
-        const item = window.Storage.getItem('mj_braindump', id);
-        window.Storage.updateItem('mj_braindump', id, { pinned: !item.pinned });
-        render();
+        update(() => {
+          const id = e.target.closest('.braindump-card').dataset.id;
+          const item = window.Storage.getItem('mj_braindump', id);
+          window.Storage.updateItem('mj_braindump', id, { pinned: !item.pinned });
+        });
         return;
       }
       if (e.target.closest('.archive-btn')) {
         e.stopPropagation();
-        const id = e.target.closest('.braindump-card').dataset.id;
-        const item = window.Storage.getItem('mj_braindump', id);
-        window.Storage.updateItem('mj_braindump', id, { archived: !item.archived });
-        render();
+        update(() => {
+          const id = e.target.closest('.braindump-card').dataset.id;
+          const item = window.Storage.getItem('mj_braindump', id);
+          window.Storage.updateItem('mj_braindump', id, { archived: !item.archived });
+        });
         return;
       }
       if (e.target.closest('.delete-btn')) {
         e.stopPropagation();
         const id = e.target.closest('.braindump-card').dataset.id;
         window.App.confirmDelete(() => {
-          window.Storage.deleteItem('mj_braindump', id);
-          render();
+          update(() => {
+            window.Storage.deleteItem('mj_braindump', id);
+          });
         });
         return;
       }
@@ -137,7 +156,7 @@ window.BrainDump = (function() {
       <div class="braindump-grid">
         ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">No thoughts found.</p>' : filtered.map(t => {
           return `
-          <div class="braindump-card card" data-id="${t.id}" style="background-color: ${t.color}; cursor: pointer; position: relative;">
+          <div class="braindump-card card" data-id="${t.id}" style="background-color: ${t.color}; cursor: pointer; position: relative; view-transition-name: braindump-${t.id};">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
               <div>
                 ${t.pinned ? `<div style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.08); padding: 4px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem;"><i data-lucide="pin" style="width: 12px; height: 12px; fill: currentColor;"></i> Pinned</div>` : ''}
