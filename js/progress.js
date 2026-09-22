@@ -121,7 +121,7 @@ window.Progress = (function() {
 
           let gridCells = '';
           const currentDayOfWeek = todayObj.getDay(); // 0 = Sunday
-          const weeksToShow = 14; // Show 14 past weeks + current week
+          const weeksToShow = 20; // Show 20 past weeks + current week to stretch wider
           const totalDays = (weeksToShow * 7) + (currentDayOfWeek + 1);
           
           const startDate = new Date(todayObj);
@@ -136,7 +136,7 @@ window.Progress = (function() {
             
             const tooltipDate = cellDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
             
-            gridCells += `<div class="habit-cell ${isCompleted ? 'completed' : ''}" data-date="${dateStr}" style="width: 14px; height: 14px; border-radius: 3px; background-color: ${isCompleted ? h.color : 'var(--border)'}; cursor: ${isFuture ? 'not-allowed' : 'pointer'}; opacity: ${isFuture ? 0 : (isCompleted ? 1 : 0.3)}; transition: transform 0.1s, opacity 0.2s, box-shadow 0.2s;" title="${isFuture ? '' : tooltipDate + (isCompleted ? ' (Completed)' : '')}" onmouseover="if(!${isFuture}) { this.style.transform='scale(1.2)'; this.style.opacity='1'; this.style.boxShadow='0 0 4px rgba(0,0,0,0.2)'; }" onmouseout="if(!${isFuture}) { this.style.transform='scale(1)'; this.style.opacity='${isCompleted ? 1 : 0.3}'; this.style.boxShadow='none'; }"></div>`;
+            gridCells += `<div class="habit-cell ${isCompleted ? 'completed' : ''}" data-date="${dateStr}" style="aspect-ratio: 1; border-radius: 4px; background-color: ${isCompleted ? h.color : 'var(--border)'}; cursor: ${isFuture ? 'not-allowed' : 'pointer'}; opacity: ${isFuture ? 0 : (isCompleted ? 1 : 0.3)}; transition: transform 0.1s, opacity 0.2s, box-shadow 0.2s;" title="${isFuture ? '' : tooltipDate + (isCompleted ? ' (Completed)' : '')}" onmouseover="if(!${isFuture}) { this.style.transform='scale(1.15)'; this.style.opacity='1'; this.style.boxShadow='0 0 6px rgba(0,0,0,0.2)'; this.style.zIndex='2'; this.style.position='relative'; }" onmouseout="if(!${isFuture}) { this.style.transform='scale(1)'; this.style.opacity='${isCompleted ? 1 : 0.3}'; this.style.boxShadow='none'; this.style.zIndex='1'; }"></div>`;
           }
 
           return `
@@ -152,9 +152,9 @@ window.Progress = (function() {
               </div>
             </div>
             
-            <div class="habit-grid-container" data-id="${h.id}" style="display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; align-items: flex-end;">
+            <div class="habit-grid-container" data-id="${h.id}" style="display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; align-items: stretch; width: 100%;">
               <!-- Weekday Labels -->
-              <div style="display: grid; grid-template-rows: repeat(7, 14px); gap: 4px; font-size: 0.65rem; color: var(--text-tertiary); font-weight: 500; text-align: right; user-select: none; line-height: 14px;">
+              <div style="display: grid; grid-template-rows: repeat(7, 1fr); gap: 6px; font-size: 0.75rem; color: var(--text-tertiary); font-weight: 500; text-align: right; user-select: none; align-items: center;">
                 <div style="visibility: hidden;">S</div>
                 <div>M</div>
                 <div style="visibility: hidden;">T</div>
@@ -165,7 +165,7 @@ window.Progress = (function() {
               </div>
               
               <!-- Grid -->
-              <div style="display: grid; grid-template-rows: repeat(7, 14px); grid-auto-columns: 14px; grid-auto-flow: column; gap: 4px;">
+              <div style="display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-columns: 1fr; grid-auto-flow: column; gap: 6px; flex: 1; min-width: 600px;">
                 ${gridCells}
               </div>
             </div>
