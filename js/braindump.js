@@ -12,11 +12,23 @@ window.BrainDump = (function() {
         selectedColor = circle.dataset.color;
         render(); // re-render to update selected circle
       }
+      if (e.target.closest('.toggle-more-btn')) {
+        const btn = e.target.closest('.toggle-more-btn');
+        const content = btn.previousElementSibling;
+        if (content.classList.contains('expanded')) {
+          content.classList.remove('expanded');
+          btn.textContent = 'Show more';
+        } else {
+          content.classList.add('expanded');
+          btn.textContent = 'Show less';
+        }
+      }
       if (e.target.closest('#save-thought')) {
+        const title = container.querySelector('#thought-title').value.trim();
         const text = container.querySelector('#thought-input').value.trim();
         if (text) {
           window.Storage.addItem('mj_braindump', {
-            text, color: selectedColor, pinned: false, archived: false, tags: []
+            title: title || '', text, color: selectedColor, pinned: false, archived: false, tags: []
           });
           window.App.showToast('Thought saved!', 'success');
           render();
@@ -66,8 +78,9 @@ window.BrainDump = (function() {
         <h2 class="section-title">Brain Dump</h2>
       </div>
 
-      <div class="card" style="padding: 1rem; margin-bottom: 2rem;">
-        <textarea id="thought-input" class="textarea" placeholder="What's on your mind?" style="width: 100%; height: 80px; margin-bottom: 1rem;"></textarea>
+      <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
+        <input type="text" id="thought-title" class="input" placeholder="Title (optional)" style="margin-bottom: 1rem;">
+        <textarea id="thought-input" class="textarea" placeholder="What's on your mind?" style="width: 100%; height: 100px; margin-bottom: 1rem;"></textarea>
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <div style="display: flex; gap: 0.5rem;">
             ${colors.map(c => `
@@ -78,24 +91,29 @@ window.BrainDump = (function() {
         </div>
       </div>
 
-      <div class="filter-bar" style="margin-bottom: 1rem; display: flex; gap: 1rem;">
+      <div class="filter-bar" style="margin-bottom: 1.5rem; display: flex; gap: 1rem;">
         <button class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all">All</button>
         <button class="btn filter-btn ${currentFilter === 'pinned' ? 'btn-primary' : 'btn-secondary'}" data-filter="pinned">Pinned</button>
         <button class="btn filter-btn ${currentFilter === 'archived' ? 'btn-primary' : 'btn-secondary'}" data-filter="archived">Archived</button>
       </div>
 
-      <div class="braindump-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem;">
-        ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">No thoughts found.</p>' : filtered.map(t => `
-          <div class="braindump-card card" data-id="${t.id}" style="background-color: ${t.color}; padding: 1rem; border-radius: var(--radius-md); position: relative; color: #2D2B28;">
+      <div class="braindump-grid">
+        ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">No thoughts found.</p>' : filtered.map(t => {
+          // Truncate logic
+          const isLong = t.text.length > 300 || (t.text.match(/\n/g) || []).length > 5;
+          return `
+          <div class="braindump-card card" data-id="${t.id}" style="background-color: ${t.color};">
             <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.5rem;">
-              <button class="btn-icon pin-btn" style="background: none; border: none; cursor: pointer;"><i data-lucide="pin" style="color: ${t.pinned ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-              <button class="btn-icon archive-btn" style="background: none; border: none; cursor: pointer;"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-              <button class="btn-icon delete-btn" style="background: none; border: none; cursor: pointer;"><i data-lucide="trash-2"></i></button>
+              <button class="btn-icon pin-btn"><i data-lucide="pin" style="color: ${t.pinned ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+              <button class="btn-icon archive-btn"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+              <button class="btn-icon delete-btn"><i data-lucide="trash-2"></i></button>
             </div>
-            <p style="white-space: pre-wrap; margin: 0 0 1rem 0;">${t.text}</p>
-            <small style="opacity: 0.6;">${new Date(t.createdAt).toLocaleDateString()}</small>
+            ${t.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${t.title}</h3>` : ''}
+            <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${t.text}</div>
+            ${isLong ? `<button class="btn btn-sm btn-secondary toggle-more-btn" style="background: rgba(0,0,0,0.05); border: none; color: inherit; margin-bottom: 1rem; width: 100%;">Show more</button>` : ''}
+            <div style="opacity: 0.6; font-size: 0.8rem;">${new Date(t.createdAt).toLocaleDateString()}</div>
           </div>
-        `).join('')}
+        `}).join('')}
       </div>
     `;
 
