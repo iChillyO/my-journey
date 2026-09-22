@@ -147,7 +147,7 @@ window.Progress = (function() {
                 <h4 style="margin: 0; font-size: 1.1rem;">${h.name}</h4>
               </div>
               <div style="display: flex; align-items: center; gap: 1rem;">
-                <span class="tag" style="background-color: ${h.color}15; color: ${h.color}; font-weight: 600; font-size: 0.8rem; border: 1px solid ${h.color}30;">🔥 ${streak} Day Streak</span>
+                <span class="tag" style="background-color: ${h.color}15; color: ${h.color}; font-weight: 600; font-size: 0.8rem; border: 1px solid ${h.color}30; display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="flame" style="width: 14px; height: 14px;"></i> ${streak} Day Streak</span>
                 <button class="btn-icon delete-habit-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>

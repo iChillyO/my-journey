@@ -2,12 +2,12 @@ window.Journal = (function() {
   const container = document.getElementById('section-journal');
   let editingId = null;
 
-  const moodEmojis = {
-    'great': '😄',
-    'good': '🙂',
-    'okay': '😐',
-    'bad': '😟',
-    'awful': '😢'
+  const moodIcons = {
+    'great': 'smile-plus',
+    'good': 'smile',
+    'okay': 'meh',
+    'bad': 'frown',
+    'awful': 'cloud-rain'
   };
 
   const moodColors = {
@@ -101,8 +101,10 @@ window.Journal = (function() {
           <div>
             <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary);">How are you feeling?</label>
             <div style="display: flex; gap: 1rem;">
-              ${Object.keys(moodEmojis).map(m => `
-                <button type="button" class="mood-select-btn ${entry.mood === m ? 'selected' : ''}" data-mood="${m}" style="font-size: 2rem; background: none; border: none; cursor: pointer; transition: transform 0.2s; ${entry.mood === m ? 'transform: scale(1.2);' : ''}">${moodEmojis[m]}</button>
+              ${Object.keys(moodIcons).map(m => `
+                <button type="button" class="mood-select-btn ${entry.mood === m ? 'selected' : ''}" data-mood="${m}" style="background: none; border: none; cursor: pointer; transition: transform 0.2s; color: ${moodColors[m]}; ${entry.mood === m ? 'transform: scale(1.2);' : ''}">
+                  <i data-lucide="${moodIcons[m]}" style="width: 32px; height: 32px;"></i>
+                </button>
               `).join('')}
             </div>
           </div>
@@ -144,7 +146,7 @@ window.Journal = (function() {
               <div>
                 <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">${dateStr}</div>
                 <h3 style="margin: 0 0 0.5rem 0; display: flex; align-items: center; gap: 0.5rem;">
-                  <span style="font-size: 1.5rem;" title="${e.mood}">${moodEmojis[e.mood] || '😐'}</span>
+                  <i data-lucide="${moodIcons[e.mood] || 'meh'}" style="color: ${moodColors[e.mood] || 'inherit'}; width: 24px; height: 24px;"></i>
                   ${e.title}
                 </h3>
                 <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">

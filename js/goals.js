@@ -33,12 +33,14 @@ window.Goals = (function() {
       if (e.target.closest('#save-goal')) {
         const title = container.querySelector('#goal-title').value.trim();
         const description = container.querySelector('#goal-desc').value.trim();
+        const pitfalls = container.querySelector('#goal-pitfalls').value.trim();
         const category = container.querySelector('#goal-cat').value.trim();
         const deadline = container.querySelector('#goal-deadline').value;
         const status = container.querySelector('#goal-status').value;
         const msInputs = Array.from(container.querySelectorAll('.milestone-input'));
         
         if (!title) return window.App.showToast('Title required', 'error');
+        if (!pitfalls) return window.App.showToast('Project Pitfalls (Guardrails) are required', 'error');
 
         let milestones = [];
         if (editingId) {
@@ -47,11 +49,11 @@ window.Goals = (function() {
                 const ex = existing.milestones.find(m => m.id === input.dataset.id);
                 return { id: input.dataset.id || window.Storage.generateId(), text: input.value.trim(), completed: ex ? ex.completed : false };
             }).filter(m => m.text);
-            window.Storage.updateItem('mj_goals', editingId, { title, description, category, deadline, status, milestones });
+            window.Storage.updateItem('mj_goals', editingId, { title, description, pitfalls, category, deadline, status, milestones });
             window.App.showToast('Goal updated', 'success');
         } else {
             milestones = msInputs.map(input => ({ id: window.Storage.generateId(), text: input.value.trim(), completed: false })).filter(m => m.text);
-            window.Storage.addItem('mj_goals', { title, description, category, deadline, status, milestones, tags: [] });
+            window.Storage.addItem('mj_goals', { title, description, pitfalls, category, deadline, status, milestones, tags: [] });
             window.App.showToast('Goal created', 'success');
         }
         editingId = null;
@@ -95,7 +97,7 @@ window.Goals = (function() {
   }
 
   function renderForm() {
-    let goal = editingId ? window.Storage.getItem('mj_goals', editingId) : { title: '', description: '', category: '', deadline: '', status: 'active', milestones: [] };
+    let goal = editingId ? window.Storage.getItem('mj_goals', editingId) : { title: '', description: '', pitfalls: '', category: '', deadline: '', status: 'active', milestones: [] };
     
     let html = `
       <div class="section-header">
@@ -105,6 +107,12 @@ window.Goals = (function() {
         <div style="display: grid; gap: 1rem;">
           <input type="text" id="goal-title" class="input" placeholder="Goal Title" value="${goal.title}">
           <textarea id="goal-desc" class="textarea" placeholder="Description">${goal.description}</textarea>
+          
+          <div>
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">Project Pitfalls (What NOT to do)</label>
+            <textarea id="goal-pitfalls" class="textarea" placeholder="List the traps, distractions, and anti-goals you need to avoid to make this successful." style="border-left: 3px solid var(--accent-secondary);">${goal.pitfalls || ''}</textarea>
+          </div>
+
           <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
             <input type="text" id="goal-cat" class="input" placeholder="Category" value="${goal.category}">
             <input type="date" id="goal-deadline" class="input" value="${goal.deadline}">
@@ -178,7 +186,13 @@ window.Goals = (function() {
                 <button class="btn-icon delete-btn" title="Delete goal" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
-            ${g.description ? `<p style="margin: 0; color: var(--text-secondary);">${g.description}</p>` : ''}
+            ${g.description ? `<p style="margin: 0; color: var(--text-secondary); line-height: 1.5;">${g.description}</p>` : ''}
+            ${g.pitfalls ? `
+              <div style="background: rgba(255, 82, 82, 0.05); border-left: 3px solid var(--accent-secondary); padding: 0.75rem 1rem; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
+                <div style="font-weight: 600; font-size: 0.75rem; color: var(--accent-secondary); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">Project Guardrails</div>
+                <p style="margin: 0; font-size: 0.9rem; color: var(--text-primary); line-height: 1.4;">${g.pitfalls}</p>
+              </div>
+            ` : ''}
             <div>
               <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 0.25rem;"><span>Progress</span><span>${percent}%</span></div>
               <div class="progress-bar" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
