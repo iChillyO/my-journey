@@ -148,6 +148,20 @@
       </div>
     </div>
 
+    <!-- View Braindump Modal -->
+    <div class="modal-overlay" id="modal-view-braindump">
+      <div class="modal-content" style="max-width: 600px; width: 90%;">
+        <div class="modal-header">
+          <h3 id="view-braindump-title"></h3>
+          <button class="modal-close" data-close-modal="modal-view-braindump"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body" style="max-height: 60vh; overflow-y: auto;">
+          <p id="view-braindump-text" style="white-space: pre-wrap; margin: 0; line-height: 1.6;"></p>
+          <div id="view-braindump-date" style="margin-top: 1.5rem; opacity: 0.6; font-size: 0.8rem;"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- Script loading order -->
     <script src="js/supabase-client.js"></script>
     <script src="js/storage.js"></script>

@@ -14,14 +14,19 @@ window.BrainDump = (function() {
       }
       if (e.target.closest('.toggle-more-btn')) {
         const btn = e.target.closest('.toggle-more-btn');
-        const content = btn.previousElementSibling;
-        if (content.classList.contains('expanded')) {
-          content.classList.remove('expanded');
-          btn.textContent = 'Show more';
-        } else {
-          content.classList.add('expanded');
-          btn.textContent = 'Show less';
-        }
+        const id = btn.closest('.braindump-card').dataset.id;
+        const item = window.Storage.getItem('mj_braindump', id);
+        
+        document.getElementById('view-braindump-title').textContent = item.title || 'Thought';
+        document.getElementById('view-braindump-text').textContent = item.text;
+        document.getElementById('view-braindump-date').textContent = new Date(item.createdAt).toLocaleDateString();
+        
+        // Match the modal color to the card color
+        const modalContent = document.getElementById('modal-view-braindump').querySelector('.modal-content');
+        modalContent.style.backgroundColor = item.color;
+        modalContent.style.color = '#1a1a1a'; // Force dark text
+        
+        window.App.openModal('modal-view-braindump');
       }
       if (e.target.closest('#save-thought')) {
         const title = container.querySelector('#thought-title').value.trim();
