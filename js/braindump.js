@@ -109,9 +109,9 @@ window.BrainDump = (function() {
           return `
           <div class="braindump-card card" data-id="${t.id}" style="background-color: ${t.color};">
             <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.5rem;">
-              <button class="btn-icon pin-btn"><i data-lucide="pin" style="color: ${t.pinned ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-              <button class="btn-icon archive-btn"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-              <button class="btn-icon delete-btn"><i data-lucide="trash-2"></i></button>
+              <button class="btn-icon pin-btn" title="Pin note"><i data-lucide="pin" style="color: ${t.pinned ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+              <button class="btn-icon archive-btn" title="Archive note"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+              <button class="btn-icon delete-btn" title="Delete note"><i data-lucide="trash-2"></i></button>
             </div>
             ${t.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${t.title}</h3>` : ''}
             <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${t.text}</div>

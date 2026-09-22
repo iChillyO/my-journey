@@ -169,8 +169,8 @@ window.Tasks = (function() {
                 <span class="status-badge ${t.status}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize; cursor: pointer; user-select: none;">${t.status}</span>
               </div>
               <div style="display: flex; gap: 0.5rem;">
-                <button class="btn-icon edit-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
-                <button class="btn-icon delete-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                <button class="btn-icon edit-btn" title="Edit task" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
+                <button class="btn-icon delete-btn" title="Delete task" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
             ${t.description ? `

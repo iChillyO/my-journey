@@ -52,31 +52,31 @@
       <div class="sidebar-header">
         <span class="logo-icon"><i data-lucide="compass"></i></span>
         <h1 class="logo-text">My Journey</h1>
-        <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle sidebar">
+        <button class="sidebar-toggle" id="sidebar-toggle" title="Collapse/Expand Menu" aria-label="Toggle sidebar">
           <i data-lucide="menu"></i>
         </button>
       </div>
       
       <nav class="sidebar-nav" id="sidebar-nav">
-        <a class="nav-item active" data-section="dashboard" href="#">
+        <a class="nav-item active" data-section="dashboard" href="#" title="Dashboard">
           <i data-lucide="layout-dashboard"></i><span>Dashboard</span>
         </a>
-        <a class="nav-item" data-section="braindump" href="#">
+        <a class="nav-item" data-section="braindump" href="#" title="Brain Dump">
           <i data-lucide="brain"></i><span>Brain Dump</span>
         </a>
-        <a class="nav-item" data-section="goals" href="#">
+        <a class="nav-item" data-section="goals" href="#" title="Goals">
           <i data-lucide="target"></i><span>Goals</span>
         </a>
-        <a class="nav-item" data-section="tasks" href="#">
+        <a class="nav-item" data-section="tasks" href="#" title="Tasks">
           <i data-lucide="check-square"></i><span>Tasks</span>
         </a>
-        <a class="nav-item" data-section="calendar" href="#">
+        <a class="nav-item" data-section="calendar" href="#" title="Calendar">
           <i data-lucide="calendar"></i><span>Calendar</span>
         </a>
-        <a class="nav-item" data-section="progress" href="#">
+        <a class="nav-item" data-section="progress" href="#" title="Progress">
           <i data-lucide="bar-chart-3"></i><span>Progress</span>
         </a>
-        <a class="nav-item" data-section="journal" href="#">
+        <a class="nav-item" data-section="journal" href="#" title="Journal">
           <i data-lucide="book-open"></i><span>Journal</span>
         </a>
       </nav>
@@ -88,20 +88,20 @@
           <span class="user-email" id="user-email"></span>
         </div>
 
-        <button class="nav-item" id="search-btn">
+        <button class="nav-item" id="search-btn" title="Search Everything">
           <i data-lucide="search"></i><span>Search</span>
         </button>
-        <button class="nav-item" id="theme-toggle">
+        <button class="nav-item" id="theme-toggle" title="Toggle Light/Dark Mode">
           <i data-lucide="moon"></i><span>Theme</span>
         </button>
-        <button class="nav-item" id="export-btn">
+        <button class="nav-item" id="export-btn" title="Export all data to JSON">
           <i data-lucide="download"></i><span>Export</span>
         </button>
-        <button class="nav-item" id="import-btn">
+        <button class="nav-item" id="import-btn" title="Import data from JSON">
           <i data-lucide="upload"></i><span>Import</span>
         </button>
         <input type="file" id="import-file" accept=".json" style="display:none">
-        <button class="nav-item" id="logout-btn" style="color: var(--accent-secondary);">
+        <button class="nav-item" id="logout-btn" title="Log Out" style="color: var(--accent-secondary);">
           <i data-lucide="log-out"></i><span>Log Out</span>
         </button>
       </div>
