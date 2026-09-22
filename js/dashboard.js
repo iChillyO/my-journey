@@ -3,6 +3,20 @@ window.Dashboard = (function() {
 
   function init() {
     container.addEventListener('click', function(e) {
+      if (e.target.closest('.toggle-more-btn')) {
+        e.stopPropagation();
+        const btn = e.target.closest('.toggle-more-btn');
+        const content = btn.previousElementSibling;
+        if (content.classList.contains('expanded')) {
+          content.classList.remove('expanded');
+          btn.textContent = 'Show more';
+        } else {
+          content.classList.add('expanded');
+          btn.textContent = 'Show less';
+        }
+        return;
+      }
+      
       const navTarget = e.target.closest('[data-navigate]');
       if (navTarget) {
         window.App.navigate(navTarget.dataset.navigate);
@@ -130,13 +144,18 @@ window.Dashboard = (function() {
         </div>
       </div>
 
-      <h3 style="margin-top: 2rem;">Recent Thoughts</h3>
-      <div class="braindump-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem;">
-        ${recentThoughts.length === 0 ? '<p class="empty-state">No recent thoughts.</p>' : recentThoughts.map(b => `
-          <div class="braindump-card card" style="background-color: ${b.color}; padding: 1rem; border-radius: var(--radius-md);">
-            <p>${b.text}</p>
+      <h3 style="margin-top: 2rem; margin-bottom: 1rem;">Recent Thoughts</h3>
+      <div class="braindump-grid">
+        ${recentThoughts.length === 0 ? '<p class="empty-state">No recent thoughts.</p>' : recentThoughts.map(b => {
+          const isLong = b.text.length > 300 || (b.text.match(/\n/g) || []).length > 5;
+          return `
+          <div class="braindump-card card" data-navigate="braindump" style="background-color: ${b.color}; cursor: pointer;">
+            ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${b.title}</h3>` : ''}
+            <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${b.text}</div>
+            ${isLong ? `<button class="btn btn-sm btn-secondary toggle-more-btn" style="background: rgba(0,0,0,0.05); border: none; color: inherit; margin-bottom: 1rem; width: 100%;">Show more</button>` : ''}
+            <div style="opacity: 0.6; font-size: 0.8rem;">${new Date(b.createdAt).toLocaleDateString()}</div>
           </div>
-        `).join('')}
+        `}).join('')}
       </div>
     `;
     container.innerHTML = html;
