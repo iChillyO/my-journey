@@ -2,6 +2,7 @@ window.BrainDump = (function() {
   const container = document.getElementById('section-braindump');
   let currentFilter = 'all'; // all, pinned, archived
   let selectedColor = '#FFF9C4';
+  let editingId = null;
 
   const colors = ['#FFF9C4', '#B3E5FC', '#C8E6C9', '#F8BBD0', '#E1BEE7', '#FFE0B2'];
 
@@ -10,7 +11,12 @@ window.BrainDump = (function() {
       if (e.target.closest('.color-circle')) {
         const circle = e.target.closest('.color-circle');
         selectedColor = circle.dataset.color;
-        render(); // re-render to update selected circle
+        // Keep input values when re-rendering for color change
+        const currentTitle = container.querySelector('#thought-title').value;
+        const currentText = container.querySelector('#thought-input').value;
+        render();
+        container.querySelector('#thought-title').value = currentTitle;
+        container.querySelector('#thought-input').value = currentText;
       }
       if (e.target.closest('.toggle-more-btn')) {
         const btn = e.target.closest('.toggle-more-btn');
@@ -21,27 +27,48 @@ window.BrainDump = (function() {
         document.getElementById('view-braindump-text').textContent = item.text;
         document.getElementById('view-braindump-date').textContent = new Date(item.createdAt).toLocaleDateString();
         
-        // Match the modal color to the card color
         const modalContent = document.getElementById('modal-view-braindump').querySelector('.modal-content');
         modalContent.style.backgroundColor = item.color;
         modalContent.style.color = '#1a1a1a'; // Force dark text
         
         window.App.openModal('modal-view-braindump');
       }
+      if (e.target.closest('#cancel-edit')) {
+        editingId = null;
+        selectedColor = '#FFF9C4';
+        render();
+      }
       if (e.target.closest('#save-thought')) {
         const title = container.querySelector('#thought-title').value.trim();
         const text = container.querySelector('#thought-input').value.trim();
         if (text) {
-          window.Storage.addItem('mj_braindump', {
-            title: title || '', text, color: selectedColor, pinned: false, archived: false, tags: []
-          });
-          window.App.showToast('Thought saved!', 'success');
+          if (editingId) {
+            window.Storage.updateItem('mj_braindump', editingId, {
+              title: title || '', text, color: selectedColor
+            });
+            window.App.showToast('Thought updated!', 'success');
+            editingId = null;
+            selectedColor = '#FFF9C4';
+          } else {
+            window.Storage.addItem('mj_braindump', {
+              title: title || '', text, color: selectedColor, pinned: false, archived: false, tags: []
+            });
+            window.App.showToast('Thought saved!', 'success');
+          }
           render();
         }
       }
       if (e.target.closest('.filter-btn')) {
         currentFilter = e.target.closest('.filter-btn').dataset.filter;
         render();
+      }
+      if (e.target.closest('.edit-btn')) {
+        const id = e.target.closest('.braindump-card').dataset.id;
+        const item = window.Storage.getItem('mj_braindump', id);
+        editingId = id;
+        selectedColor = item.color;
+        render();
+        container.querySelector('#thought-input').scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
       if (e.target.closest('.pin-btn')) {
         const id = e.target.closest('.braindump-card').dataset.id;
@@ -59,6 +86,7 @@ window.BrainDump = (function() {
         const id = e.target.closest('.braindump-card').dataset.id;
         window.App.confirmDelete(() => {
           window.Storage.deleteItem('mj_braindump', id);
+          if (editingId === id) { editingId = null; selectedColor = '#FFF9C4'; }
           render();
         });
       }
@@ -78,21 +106,26 @@ window.BrainDump = (function() {
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
 
+    const editingItem = editingId ? window.Storage.getItem('mj_braindump', editingId) : null;
+
     let html = `
       <div class="section-header">
         <h2 class="section-title">Brain Dump</h2>
       </div>
 
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
-        <input type="text" id="thought-title" class="input" placeholder="Title (optional)" style="margin-bottom: 1rem;">
-        <textarea id="thought-input" class="textarea" placeholder="What's on your mind?" style="width: 100%; height: 100px; margin-bottom: 1rem;"></textarea>
+        <input type="text" id="thought-title" class="input" placeholder="Title (optional)" style="margin-bottom: 1rem;" value="${editingItem ? editingItem.title : ''}">
+        <textarea id="thought-input" class="textarea" placeholder="What's on your mind?" style="width: 100%; height: 100px; margin-bottom: 1rem;">${editingItem ? editingItem.text : ''}</textarea>
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <div style="display: flex; gap: 0.5rem;">
             ${colors.map(c => `
               <div class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" style="width: 24px; height: 24px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></div>
             `).join('')}
           </div>
-          <button id="save-thought" class="btn btn-primary">Save Thought</button>
+          <div style="display: flex; gap: 0.5rem;">
+            ${editingId ? '<button id="cancel-edit" class="btn btn-secondary">Cancel</button>' : ''}
+            <button id="save-thought" class="btn btn-primary">${editingId ? 'Update Thought' : 'Save Thought'}</button>
+          </div>
         </div>
       </div>
 
@@ -104,11 +137,11 @@ window.BrainDump = (function() {
 
       <div class="braindump-grid">
         ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">No thoughts found.</p>' : filtered.map(t => {
-          // Truncate logic
           const isLong = t.text.length > 300 || (t.text.match(/\n/g) || []).length > 5;
           return `
           <div class="braindump-card card" data-id="${t.id}" style="background-color: ${t.color};">
             <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.5rem;">
+              <button class="btn-icon edit-btn" title="Edit note"><i data-lucide="edit-2"></i></button>
               <button class="btn-icon pin-btn" title="Pin note"><i data-lucide="pin" style="color: ${t.pinned ? 'var(--accent-primary)' : 'inherit'}"></i></button>
               <button class="btn-icon archive-btn" title="Archive note"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
               <button class="btn-icon delete-btn" title="Delete note"><i data-lucide="trash-2"></i></button>
@@ -123,7 +156,6 @@ window.BrainDump = (function() {
     `;
 
     container.innerHTML = html;
-    // Retain textarea text if rerendering due to color change
     if (window.lucide) window.lucide.createIcons();
   }
 
