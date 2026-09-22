@@ -165,7 +165,6 @@
   min-height: 100vh;
   transition: margin-left var(--transition);
   padding: 2rem 3rem;
-  max-width: 1200px;
 }
 
 .sidebar.collapsed ~ .main-content {
