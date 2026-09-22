@@ -48,10 +48,17 @@
   transition: opacity var(--transition), width var(--transition);
 }
 
+.sidebar.collapsed .logo-icon,
 .sidebar.collapsed .logo-text {
   opacity: 0;
   width: 0;
+  padding: 0;
+  margin: 0;
   pointer-events: none;
+  flex-shrink: 1;
+}
+.sidebar.collapsed .sidebar-header {
+  gap: 0;
 }
 
 .sidebar-toggle {
