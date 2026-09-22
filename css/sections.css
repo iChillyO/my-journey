@@ -21,8 +21,19 @@
   padding: 1.5rem;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  color: var(--text-primary);
+  color: #1a1a1a !important;
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.braindump-card p,
+.braindump-card span,
+.braindump-card i,
+.braindump-card svg {
+  color: inherit !important;
+}
+
+.braindump-card .text-secondary {
+  color: rgba(0, 0, 0, 0.6) !important;
 }
 .braindump-card:hover {
   transform: translateY(-4px) rotate(1deg);
