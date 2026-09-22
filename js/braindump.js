@@ -2,21 +2,30 @@ window.BrainDump = (function() {
   const container = document.getElementById('section-braindump');
   let currentFilter = 'all'; // all, pinned, archived
   let selectedColor = '#FFF9C4';
-  let editingId = null;
+  let isFormVisible = false;
 
   const colors = ['#FFF9C4', '#B3E5FC', '#C8E6C9', '#F8BBD0', '#E1BEE7', '#FFE0B2'];
 
   function init() {
     container.addEventListener('click', function(e) {
+      if (e.target.closest('#toggle-form-btn')) {
+        isFormVisible = !isFormVisible;
+        render();
+        return;
+      }
       if (e.target.closest('.color-circle')) {
         const circle = e.target.closest('.color-circle');
         selectedColor = circle.dataset.color;
-        // Keep input values when re-rendering for color change
-        const currentTitle = container.querySelector('#thought-title').value;
-        const currentText = container.querySelector('#thought-input').value;
+        const titleInput = container.querySelector('#thought-title');
+        const textInput = container.querySelector('#thought-input');
+        const currentTitle = titleInput ? titleInput.value : '';
+        const currentText = textInput ? textInput.value : '';
         render();
-        container.querySelector('#thought-title').value = currentTitle;
-        container.querySelector('#thought-input').value = currentText;
+        if (isFormVisible) {
+          container.querySelector('#thought-title').value = currentTitle;
+          container.querySelector('#thought-input').value = currentText;
+        }
+        return;
       }
       if (e.target.closest('#save-thought')) {
         const title = container.querySelector('#thought-title').value.trim();
@@ -26,6 +35,8 @@ window.BrainDump = (function() {
             title: title || '', text, color: selectedColor, pinned: false, archived: false, tags: []
           });
           window.App.showToast('Thought saved!', 'success');
+          isFormVisible = false;
+          selectedColor = '#FFF9C4';
           render();
         }
       }
@@ -92,11 +103,18 @@ window.BrainDump = (function() {
     });
 
     let html = `
-      <div class="section-header">
-        <h2 class="section-title">Brain Dump</h2>
+      <div class="section-header" style="align-items: flex-start;">
+        <div>
+          <h2 class="section-title">Brain Dump</h2>
+          <p style="color: var(--text-secondary); margin-top: 0.5rem; max-width: 600px; font-size: 0.95rem;">Unload your spontaneous ideas, chaotic thoughts, and loose reminders here.</p>
+        </div>
+        <button id="toggle-form-btn" class="btn btn-primary" style="flex-shrink: 0;">
+          ${isFormVisible ? '<i data-lucide="x"></i> Close' : '<i data-lucide="plus"></i> Add Thought'}
+        </button>
       </div>
 
-      <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
+      ${isFormVisible ? `
+      <div class="card" style="padding: 1.5rem; margin-bottom: 2rem; animation: fadeIn var(--transition-fast);">
         <input type="text" id="thought-title" class="input" placeholder="Title (optional)" style="margin-bottom: 1rem;">
         <textarea id="thought-input" class="textarea" placeholder="What's on your mind?" style="width: 100%; height: 100px; margin-bottom: 1rem;"></textarea>
         <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -108,6 +126,7 @@ window.BrainDump = (function() {
           <button id="save-thought" class="btn btn-primary">Save Thought</button>
         </div>
       </div>
+      ` : ''}
 
       <div class="filter-bar" style="margin-bottom: 1.5rem; display: flex; gap: 1rem;">
         <button class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all">All</button>
