@@ -107,70 +107,60 @@
 
 /* Calendar */
 .calendar-container {
-  background-color: var(--bg-secondary);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-.calendar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.5rem;
-  border-bottom: 1px solid var(--border);
-}
-.calendar-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  text-align: center;
-  padding: 1rem 0;
-  background-color: var(--bg-tertiary);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
+  background-color: transparent;
 }
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  auto-rows: minmax(100px, auto);
+  gap: 0.75rem;
 }
 .calendar-day {
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem;
   min-height: 100px;
-  transition: background-color var(--transition-fast);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
   cursor: pointer;
 }
-.calendar-day:nth-child(7n) { border-right: none; }
-.calendar-day:hover { background-color: var(--bg-tertiary); }
-.calendar-day.today {
-  box-shadow: inset 0 0 0 2px var(--accent-primary);
+.calendar-day:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+  border-color: var(--accent-primary);
 }
-.calendar-day .day-number {
-  font-weight: 500;
-  margin-bottom: 0.5rem;
-  display: inline-block;
+.calendar-day.empty {
+  background: transparent;
+  border: none;
+  pointer-events: none;
+  box-shadow: none;
 }
-.calendar-day.has-events .day-number::after {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  background-color: var(--accent-primary);
+.calendar-day.selected {
+  box-shadow: 0 0 0 2px var(--accent-primary);
+  border-color: transparent;
+}
+.calendar-day-num {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  margin-left: 4px;
+}
+.calendar-day.today .calendar-day-num {
+  background-color: var(--accent-primary);
+  color: white;
 }
 .event-dot {
-  font-size: 0.75rem;
-  padding: 2px 6px;
-  border-radius: 4px;
-  margin-bottom: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  background-color: rgba(91, 127, 255, 0.1);
-  color: var(--accent-primary);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--bg-secondary);
 }
 
 /* Progress / Habits */

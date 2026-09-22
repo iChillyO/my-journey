@@ -77,7 +77,7 @@ window.Calendar = (function() {
     
     // Previous month filler
     for (let i = 0; i < firstDay; i++) {
-      calendarDaysHtml += `<div class="calendar-day" style="opacity: 0.3; padding: 0.5rem; border: 1px solid var(--border);"></div>`;
+      calendarDaysHtml += `<div class="calendar-day empty"></div>`;
     }
 
     // Days
@@ -92,14 +92,16 @@ window.Calendar = (function() {
         if(item._itemType === 'event') color = item.color || 'var(--accent-secondary)';
         if(item._itemType === 'task') color = 'var(--accent-warning)';
         if(item._itemType === 'goal') color = 'var(--accent-success)';
-        return `<div style="width:6px;height:6px;border-radius:50%;background-color:${color};"></div>`;
+        return `<div class="event-dot" style="background-color:${color};"></div>`;
       }).join('');
-      const moreIndicator = dayItems.length > 3 ? `<div style="font-size: 10px;">+${dayItems.length - 3}</div>` : '';
+      const moreIndicator = dayItems.length > 3 ? `<div style="font-size: 0.7rem; font-weight: bold; color: var(--text-tertiary); margin-left: 2px;">+${dayItems.length - 3}</div>` : '';
 
       calendarDaysHtml += `
-        <div class="calendar-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}" data-date="${dateStr}" style="padding: 0.5rem; min-height: 80px; border: 1px solid var(--border); cursor: pointer; ${isToday ? 'background-color: var(--bg-tertiary); font-weight: bold;' : ''} ${isSelected ? 'outline: 2px solid var(--accent-primary);' : ''}">
-          <div>${d}</div>
-          <div style="display:flex; gap:2px; margin-top: 4px; flex-wrap: wrap;">${dotsHtml}${moreIndicator}</div>
+        <div class="calendar-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}" data-date="${dateStr}">
+          <div style="display:flex; justify-content:flex-end;">
+            <div class="calendar-day-num">${d}</div>
+          </div>
+          <div style="display:flex; gap:4px; margin-top: auto; flex-wrap: wrap; align-items: center;">${dotsHtml}${moreIndicator}</div>
         </div>
       `;
     }
@@ -114,15 +116,15 @@ window.Calendar = (function() {
         <h2 class="section-title">Calendar</h2>
       </div>
 
-      <div class="card" style="padding: 1rem; margin-bottom: 2rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-          <button class="btn-icon prev-month" style="background:none;border:none;cursor:pointer;"><i data-lucide="chevron-left"></i></button>
-          <h3 style="margin: 0;">${monthNames[month]} ${year}</h3>
-          <button class="btn-icon next-month" style="background:none;border:none;cursor:pointer;"><i data-lucide="chevron-right"></i></button>
+      <div class="calendar-container card" style="padding: 1.5rem; margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+          <button class="btn-icon prev-month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-left"></i></button>
+          <h3 style="margin: 0; font-size: 1.5rem; font-family: 'Playfair Display', serif; font-weight: 700;">${monthNames[month]} ${year}</h3>
+          <button class="btn-icon next-month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-right"></i></button>
         </div>
         
-        <div class="calendar-grid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: var(--border);">
-          ${dayNames.map(day => `<div style="text-align: center; font-weight: bold; padding: 0.5rem; background: var(--bg-secondary);">${day}</div>`).join('')}
+        <div class="calendar-grid">
+          ${dayNames.map(day => `<div style="text-align: right; padding-right: 0.75rem; font-weight: 600; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary);">${day}</div>`).join('')}
           ${calendarDaysHtml}
         </div>
       </div>
