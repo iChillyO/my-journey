@@ -19,13 +19,21 @@ window.Journal = (function() {
   };
 
   function init() {
+    function withTransition(renderFn) {
+      if (document.startViewTransition) {
+        document.startViewTransition(renderFn);
+      } else {
+        renderFn();
+      }
+    }
+
     container.addEventListener('click', function(e) {
       if (e.target.closest('#new-entry-btn')) {
         editingId = null;
-        renderForm();
+        withTransition(renderForm);
       }
       if (e.target.closest('#cancel-entry')) {
-        render();
+        withTransition(render);
       }
       if (e.target.closest('.mood-select-btn')) {
         container.querySelectorAll('.mood-select-btn').forEach(b => b.style.transform = 'scale(1)');
@@ -54,7 +62,7 @@ window.Journal = (function() {
             window.App.showToast('Entry saved', 'success');
         }
         editingId = null;
-        render();
+        withTransition(render);
       }
       if (e.target.closest('.journal-entry-header')) {
         const entryCard = e.target.closest('.journal-entry');
@@ -71,14 +79,14 @@ window.Journal = (function() {
       if (e.target.closest('.edit-btn')) {
         e.stopPropagation();
         editingId = e.target.closest('.journal-entry').dataset.id;
-        renderForm();
+        withTransition(renderForm);
       }
       if (e.target.closest('.delete-btn')) {
         e.stopPropagation();
         const id = e.target.closest('.journal-entry').dataset.id;
         window.App.confirmDelete(() => {
           window.Storage.deleteItem('mj_journal', id);
-          render();
+          withTransition(render);
         });
       }
     });
@@ -141,7 +149,7 @@ window.Journal = (function() {
           const dateStr = isNaN(dateObj) ? e.date : dateObj.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
           
           return `
-          <div class="journal-entry card" data-id="${e.id}" style="padding: 1.5rem; overflow: hidden;">
+          <div class="journal-entry card" data-id="${e.id}" style="padding: 1.5rem; overflow: hidden; view-transition-name: journal-${e.id};">
             <div class="journal-entry-header" style="display: flex; justify-content: space-between; align-items: flex-start; cursor: pointer;">
               <div>
                 <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">${dateStr}</div>

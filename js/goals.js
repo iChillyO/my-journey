@@ -4,17 +4,25 @@ window.Goals = (function() {
   let editingId = null;
 
   function init() {
+    function withTransition(renderFn) {
+      if (document.startViewTransition) {
+        document.startViewTransition(renderFn);
+      } else {
+        renderFn();
+      }
+    }
+
     container.addEventListener('click', function(e) {
       if (e.target.closest('#add-goal-btn')) {
         editingId = null;
-        renderForm();
+        withTransition(renderForm);
       }
       if (e.target.closest('#cancel-goal')) {
-        render();
+        withTransition(render);
       }
       if (e.target.closest('.filter-btn')) {
         currentFilter = e.target.closest('.filter-btn').dataset.filter;
-        render();
+        withTransition(render);
       }
       if (e.target.closest('#add-milestone-btn')) {
         const msContainer = container.querySelector('#milestones-container');
@@ -57,17 +65,17 @@ window.Goals = (function() {
             window.App.showToast('Goal created', 'success');
         }
         editingId = null;
-        render();
+        withTransition(render);
       }
       if (e.target.closest('.edit-btn')) {
         editingId = e.target.closest('.goal-card').dataset.id;
-        renderForm();
+        withTransition(renderForm);
       }
       if (e.target.closest('.delete-btn')) {
         const id = e.target.closest('.goal-card').dataset.id;
         window.App.confirmDelete(() => {
           window.Storage.deleteItem('mj_goals', id);
-          render();
+          withTransition(render);
         });
       }
     });
@@ -81,7 +89,7 @@ window.Goals = (function() {
         if (ms) {
           ms.completed = e.target.checked;
           window.Storage.updateItem('mj_goals', goalId, { milestones: goal.milestones });
-          render();
+          withTransition(render);
         }
       }
     });
@@ -171,7 +179,7 @@ window.Goals = (function() {
           const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
           const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
           return `
-          <div class="goal-card card" data-id="${g.id}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+          <div class="goal-card card" data-id="${g.id}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; view-transition-name: goal-${g.id};">
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
               <div>
                 <h3 style="margin: 0 0 0.5rem 0;">${g.title}</h3>

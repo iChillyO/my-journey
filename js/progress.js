@@ -2,12 +2,24 @@ window.Progress = (function() {
   const container = document.getElementById('section-progress');
 
   function init() {
+    function withTransition(renderFn) {
+      if (document.startViewTransition) {
+        document.startViewTransition(renderFn);
+      } else {
+        renderFn();
+      }
+    }
+
     container.addEventListener('click', function(e) {
       if (e.target.closest('#add-habit-btn')) {
-        document.getElementById('habit-form-panel').style.display = 'block';
+        withTransition(() => {
+          document.getElementById('habit-form-panel').style.display = 'block';
+        });
       }
       if (e.target.closest('#cancel-habit')) {
-        document.getElementById('habit-form-panel').style.display = 'none';
+        withTransition(() => {
+          document.getElementById('habit-form-panel').style.display = 'none';
+        });
       }
       if (e.target.closest('#save-habit')) {
         const name = container.querySelector('#habit-name').value.trim();
@@ -16,7 +28,7 @@ window.Progress = (function() {
 
         window.Storage.addItem('mj_habits', { name, color, entries: {} });
         window.App.showToast('Habit added', 'success');
-        render();
+        withTransition(render);
       }
       if (e.target.classList.contains('habit-cell')) {
         const date = e.target.dataset.date;
@@ -31,13 +43,13 @@ window.Progress = (function() {
           habit.entries[date] = true;
         }
         window.Storage.updateItem('mj_habits', habitId, { entries: habit.entries });
-        render();
+        withTransition(render);
       }
       if (e.target.closest('.delete-habit-btn')) {
         const id = e.target.closest('.habit-item').dataset.id;
         window.App.confirmDelete(() => {
           window.Storage.deleteItem('mj_habits', id);
-          render();
+          withTransition(render);
         });
       }
     });
@@ -140,7 +152,7 @@ window.Progress = (function() {
           }
 
           return `
-          <div class="habit-item card" data-id="${h.id}" style="padding: 1.5rem;">
+          <div class="habit-item card" data-id="${h.id}" style="padding: 1.5rem; view-transition-name: habit-${h.id};">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
               <div style="display: flex; align-items: center; gap: 1rem;">
                 <div style="width: 16px; height: 16px; border-radius: 50%; background-color: ${h.color};"></div>

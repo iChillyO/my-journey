@@ -5,17 +5,32 @@ window.Tasks = (function() {
   let editingId = null;
 
   function init() {
+    function update(actionFn) {
+      if (actionFn) actionFn();
+      // Only run transitions if we are calling render() - not for renderForm
+      // But wait, we can just transition renderForm too!
+    }
+
+    // Since render and renderForm both update DOM, let's create a generic transition wrapper
+    function withTransition(renderFn) {
+      if (document.startViewTransition) {
+        document.startViewTransition(renderFn);
+      } else {
+        renderFn();
+      }
+    }
+
     container.addEventListener('click', function(e) {
       if (e.target.closest('#add-task-btn')) {
         editingId = null;
-        renderForm();
+        withTransition(renderForm);
       }
       if (e.target.closest('#cancel-task')) {
-        render();
+        withTransition(render);
       }
       if (e.target.closest('.filter-btn')) {
         currentFilter = e.target.closest('.filter-btn').dataset.filter;
-        render();
+        withTransition(render);
       }
       if (e.target.closest('#save-task')) {
         const title = container.querySelector('#task-title').value.trim();
@@ -34,19 +49,19 @@ window.Tasks = (function() {
             window.App.showToast('Task created', 'success');
         }
         editingId = null;
-        render();
+        withTransition(render);
       }
       if (e.target.closest('.edit-btn')) {
         e.stopPropagation();
         editingId = e.target.closest('.task-item').dataset.id;
-        renderForm();
+        withTransition(renderForm);
       }
       if (e.target.closest('.delete-btn')) {
         e.stopPropagation();
         const id = e.target.closest('.task-item').dataset.id;
         window.App.confirmDelete(() => {
           window.Storage.deleteItem('mj_tasks', id);
-          render();
+          withTransition(render);
         });
       }
       if (e.target.closest('.task-main-row')) {
@@ -61,20 +76,20 @@ window.Tasks = (function() {
         const task = window.Storage.getItem('mj_tasks', id);
         const cycle = { 'todo': 'in-progress', 'in-progress': 'done', 'done': 'todo' };
         window.Storage.updateItem('mj_tasks', id, { status: cycle[task.status] });
-        render();
+        withTransition(render);
       }
     });
 
     container.addEventListener('change', function(e) {
       if (e.target.id === 'sort-select') {
         currentSort = e.target.value;
-        render();
+        withTransition(render);
       }
       if (e.target.classList.contains('task-checkbox')) {
         const id = e.target.closest('.task-item').dataset.id;
         const task = window.Storage.getItem('mj_tasks', id);
         window.Storage.updateItem('mj_tasks', id, { status: e.target.checked ? 'done' : 'todo' });
-        render();
+        withTransition(render);
       }
     });
   }
@@ -159,7 +174,7 @@ window.Tasks = (function() {
           const isOverdue = t.dueDate && t.dueDate < todayStr && t.status !== 'done';
           const priorityColor = t.priority === 'high' ? 'var(--priority-high)' : t.priority === 'medium' ? 'var(--priority-medium)' : 'var(--priority-low)';
           return `
-          <div class="task-item card" data-id="${t.id}" style="padding: 1rem; border-left: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''}">
+          <div class="task-item card" data-id="${t.id}" style="padding: 1rem; border-left: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${t.id};">
             <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
               <input type="checkbox" class="task-checkbox" ${t.status === 'done' ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer;">
               <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">

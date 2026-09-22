@@ -4,27 +4,39 @@ window.Calendar = (function() {
   let selectedDate = new Date();
 
   function init() {
+    function withTransition(renderFn) {
+      if (document.startViewTransition) {
+        document.startViewTransition(renderFn);
+      } else {
+        renderFn();
+      }
+    }
+
     container.addEventListener('click', function(e) {
       if (e.target.closest('.prev-month')) {
         currentDate.setMonth(currentDate.getMonth() - 1);
-        render();
+        withTransition(render);
       }
       if (e.target.closest('.next-month')) {
         currentDate.setMonth(currentDate.getMonth() + 1);
-        render();
+        withTransition(render);
       }
       if (e.target.closest('.calendar-day')) {
         const d = e.target.closest('.calendar-day').dataset.date;
         if (d) {
           selectedDate = new Date(d);
-          render();
+          withTransition(render);
         }
       }
       if (e.target.closest('#add-event-btn')) {
-        document.getElementById('event-form-panel').style.display = 'block';
+        withTransition(() => {
+          document.getElementById('event-form-panel').style.display = 'block';
+        });
       }
       if (e.target.closest('#cancel-event')) {
-        document.getElementById('event-form-panel').style.display = 'none';
+        withTransition(() => {
+          document.getElementById('event-form-panel').style.display = 'none';
+        });
       }
       if (e.target.closest('#save-event')) {
         const title = container.querySelector('#ev-title').value.trim();
@@ -37,13 +49,13 @@ window.Calendar = (function() {
 
         window.Storage.addItem('mj_events', { title, date, type, color, notes });
         window.App.showToast('Event saved', 'success');
-        render();
+        withTransition(render);
       }
       if (e.target.closest('.delete-event-btn')) {
         const id = e.target.closest('.event-item').dataset.id;
         window.App.confirmDelete(() => {
           window.Storage.deleteItem('mj_events', id);
-          render();
+          withTransition(render);
         });
       }
     });
@@ -161,7 +173,7 @@ window.Calendar = (function() {
             if (item._itemType === 'goal') { icon = 'target'; subtitle = 'Goal Deadline'; }
             
             return `
-            <div class="event-item" data-id="${item.id || ''}" style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+            <div class="event-item" data-id="${item.id || ''}" style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); view-transition-name: cal-item-${item.id || 'no-id'};">
               <div style="display: flex; align-items: center; gap: 1rem;">
                 <div style="width: 12px; height: 12px; border-radius: 50%; background-color: ${item.color || (item._itemType === 'task' ? 'var(--accent-warning)' : 'var(--accent-success)')}"></div>
                 <div>
