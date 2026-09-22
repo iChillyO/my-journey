@@ -110,6 +110,24 @@ window.App = (function() {
       if (closeBtn) {
         closeModal(closeBtn.dataset.closeModal);
       }
+
+      if (e.target.closest('#modal-save-braindump')) {
+        const modal = document.getElementById('modal-view-braindump');
+        const id = modal.dataset.id;
+        const title = modal.querySelector('#view-braindump-title').value.trim();
+        const text = modal.querySelector('#view-braindump-text').value.trim();
+        
+        if (id && text) {
+          window.Storage.updateItem('mj_braindump', id, { title, text });
+          showToast('Note updated!', 'success');
+          closeModal('modal-view-braindump');
+          
+          if (window.BrainDump) window.BrainDump.render();
+          if (window.Dashboard) window.Dashboard.render();
+        } else if (!text) {
+          showToast('Note cannot be empty', 'error');
+        }
+      }
     });
 
     const confirmBtn = document.getElementById('confirm-delete-btn');

@@ -3,17 +3,19 @@ window.Dashboard = (function() {
 
   function init() {
     container.addEventListener('click', function(e) {
-      if (e.target.closest('.toggle-more-btn')) {
+      if (e.target.closest('.braindump-card')) {
         e.stopPropagation();
-        const btn = e.target.closest('.toggle-more-btn');
-        const id = btn.closest('.braindump-card').dataset.id;
+        const card = e.target.closest('.braindump-card');
+        const id = card.dataset.id;
         const item = window.Storage.getItem('mj_braindump', id);
         
-        document.getElementById('view-braindump-title').textContent = item.title || 'Thought';
-        document.getElementById('view-braindump-text').textContent = item.text;
+        const modal = document.getElementById('modal-view-braindump');
+        modal.dataset.id = id;
+        modal.querySelector('#view-braindump-title').value = item.title || '';
+        modal.querySelector('#view-braindump-text').value = item.text;
         document.getElementById('view-braindump-date').textContent = new Date(item.createdAt).toLocaleDateString();
         
-        const modalContent = document.getElementById('modal-view-braindump').querySelector('.modal-content');
+        const modalContent = modal.querySelector('.modal-content');
         modalContent.style.backgroundColor = item.color;
         modalContent.style.color = '#1a1a1a';
         
@@ -151,12 +153,10 @@ window.Dashboard = (function() {
       <h3 style="margin-top: 2rem; margin-bottom: 1rem;">Recent Thoughts</h3>
       <div class="braindump-grid">
         ${recentThoughts.length === 0 ? '<p class="empty-state">No recent thoughts.</p>' : recentThoughts.map(b => {
-          const isLong = b.text.length > 300 || (b.text.match(/\n/g) || []).length > 5;
           return `
-          <div class="braindump-card card" data-navigate="braindump" style="background-color: ${b.color}; cursor: pointer;">
+          <div class="braindump-card card" data-id="${b.id}" style="background-color: ${b.color}; cursor: pointer;">
             ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${b.title}</h3>` : ''}
             <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${b.text}</div>
-            ${isLong ? `<button class="btn btn-sm btn-secondary toggle-more-btn" style="background: rgba(0,0,0,0.05); border: none; color: inherit; margin-bottom: 1rem; width: 100%;">Show more</button>` : ''}
             <div style="opacity: 0.6; font-size: 0.8rem;">${new Date(b.createdAt).toLocaleDateString()}</div>
           </div>
         `}).join('')}
