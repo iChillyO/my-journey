@@ -137,11 +137,16 @@ window.BrainDump = (function() {
       <div class="braindump-grid">
         ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">No thoughts found.</p>' : filtered.map(t => {
           return `
-          <div class="braindump-card card" data-id="${t.id}" style="background-color: ${t.color}; cursor: pointer;">
-            <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.5rem;">
-              <button class="btn-icon pin-btn" title="Pin note"><i data-lucide="pin" style="color: ${t.pinned ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-              <button class="btn-icon archive-btn" title="Archive note"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-              <button class="btn-icon delete-btn" title="Delete note"><i data-lucide="trash-2"></i></button>
+          <div class="braindump-card card" data-id="${t.id}" style="background-color: ${t.color}; cursor: pointer; position: relative;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+              <div>
+                ${t.pinned ? `<div style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.08); padding: 4px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem;"><i data-lucide="pin" style="width: 12px; height: 12px; fill: currentColor;"></i> Pinned</div>` : ''}
+              </div>
+              <div style="display: flex; gap: 0.5rem;">
+                <button class="btn-icon pin-btn" title="${t.pinned ? 'Unpin' : 'Pin'}" style="${t.pinned ? 'background: var(--text-primary); color: var(--bg-primary);' : ''}"><i data-lucide="pin" style="${t.pinned ? 'fill: currentColor;' : ''}"></i></button>
+                <button class="btn-icon archive-btn" title="Archive note"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+                <button class="btn-icon delete-btn" title="Delete note"><i data-lucide="trash-2"></i></button>
+              </div>
             </div>
             ${t.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${t.title}</h3>` : ''}
             <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${t.text}</div>
