@@ -120,11 +120,13 @@ window.Progress = (function() {
           }
 
           let gridCells = '';
+          const currentDayOfWeek = todayObj.getDay(); // 0 = Sunday
+          const weeksToShow = 14; // Show 14 past weeks + current week
+          const totalDays = (weeksToShow * 7) + (currentDayOfWeek + 1);
+          
           const startDate = new Date(todayObj);
           startDate.setDate(startDate.getDate() - (totalDays - 1));
 
-          // Normalize start date to Monday for alignment (simplified)
-          
           for (let i = 0; i < totalDays; i++) {
             const cellDate = new Date(startDate);
             cellDate.setDate(cellDate.getDate() + i);
@@ -132,23 +134,38 @@ window.Progress = (function() {
             const isCompleted = h.entries[dateStr];
             const isFuture = cellDate > todayObj;
             
-            gridCells += `<div class="habit-cell ${isCompleted ? 'completed' : ''}" data-date="${dateStr}" style="width: 14px; height: 14px; border-radius: 2px; background-color: ${isCompleted ? h.color : 'var(--border)'}; cursor: ${isFuture ? 'not-allowed' : 'pointer'}; opacity: ${isFuture ? 0.3 : 1};" title="${dateStr}"></div>`;
+            const tooltipDate = cellDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+            
+            gridCells += `<div class="habit-cell ${isCompleted ? 'completed' : ''}" data-date="${dateStr}" style="width: 14px; height: 14px; border-radius: 3px; background-color: ${isCompleted ? h.color : 'var(--border)'}; cursor: ${isFuture ? 'not-allowed' : 'pointer'}; opacity: ${isFuture ? 0 : (isCompleted ? 1 : 0.3)}; transition: transform 0.1s, opacity 0.2s, box-shadow 0.2s;" title="${isFuture ? '' : tooltipDate + (isCompleted ? ' (Completed)' : '')}" onmouseover="if(!${isFuture}) { this.style.transform='scale(1.2)'; this.style.opacity='1'; this.style.boxShadow='0 0 4px rgba(0,0,0,0.2)'; }" onmouseout="if(!${isFuture}) { this.style.transform='scale(1)'; this.style.opacity='${isCompleted ? 1 : 0.3}'; this.style.boxShadow='none'; }"></div>`;
           }
 
           return `
           <div class="habit-item card" data-id="${h.id}" style="padding: 1.5rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
               <div style="display: flex; align-items: center; gap: 1rem;">
                 <div style="width: 16px; height: 16px; border-radius: 50%; background-color: ${h.color};"></div>
                 <h4 style="margin: 0; font-size: 1.1rem;">${h.name}</h4>
               </div>
               <div style="display: flex; align-items: center; gap: 1rem;">
-                <span class="tag">Streak: ${streak} days</span>
+                <span class="tag" style="background-color: ${h.color}15; color: ${h.color}; font-weight: 600; font-size: 0.8rem; border: 1px solid ${h.color}30;">🔥 ${streak} Day Streak</span>
                 <button class="btn-icon delete-habit-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
-            <div class="habit-grid-container" data-id="${h.id}" style="display: flex; flex-direction: column; overflow-x: auto;">
-              <div style="display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; gap: 4px; min-width: max-content;">
+            
+            <div class="habit-grid-container" data-id="${h.id}" style="display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; align-items: flex-end;">
+              <!-- Weekday Labels -->
+              <div style="display: grid; grid-template-rows: repeat(7, 14px); gap: 4px; font-size: 0.65rem; color: var(--text-tertiary); font-weight: 500; text-align: right; user-select: none; line-height: 14px;">
+                <div style="visibility: hidden;">S</div>
+                <div>M</div>
+                <div style="visibility: hidden;">T</div>
+                <div>W</div>
+                <div style="visibility: hidden;">T</div>
+                <div>F</div>
+                <div style="visibility: hidden;">S</div>
+              </div>
+              
+              <!-- Grid -->
+              <div style="display: grid; grid-template-rows: repeat(7, 14px); grid-auto-columns: 14px; grid-auto-flow: column; gap: 4px;">
                 ${gridCells}
               </div>
             </div>
