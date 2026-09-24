@@ -134,8 +134,8 @@ window.BrainDump = (function() {
 
       ${isFormVisible ? `
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem; animation: fadeIn var(--transition-fast);">
-        <input type="text" id="thought-title" class="input" placeholder="Title (optional)" style="margin-bottom: 1rem;">
-        <textarea id="thought-input" class="textarea" placeholder="What's on your mind?" style="width: 100%; height: 100px; margin-bottom: 1rem;"></textarea>
+        <input type="text" id="thought-title" class="input" dir="auto" placeholder="Title (optional)" style="margin-bottom: 1rem;">
+        <textarea id="thought-input" class="textarea" dir="auto" placeholder="What's on your mind?" style="width: 100%; height: 100px; margin-bottom: 1rem;"></textarea>
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <div style="display: flex; gap: 0.5rem;">
             ${colors.map(c => `
@@ -167,8 +167,8 @@ window.BrainDump = (function() {
                 <button class="btn-icon delete-btn" title="Delete note"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
-            ${t.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${t.title}</h3>` : ''}
-            <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${t.text}</div>
+            ${t.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${t.title}</h3>` : ''}
+            <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;" dir="auto">${t.text}</div>
             <div style="opacity: 0.6; font-size: 0.8rem;">${new Date(t.createdAt).toLocaleDateString()}</div>
           </div>
         `}).join('')}

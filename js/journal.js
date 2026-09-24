@@ -102,7 +102,7 @@ window.Journal = (function() {
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: grid; gap: 1rem;">
           <div style="display: flex; gap: 1rem;">
-            <input type="text" id="journal-title" class="input" placeholder="Title" value="${entry.title}" style="flex: 2;">
+            <input type="text" id="journal-title" class="input" dir="auto" placeholder="Title" value="${entry.title}" style="flex: 2;">
             <input type="date" id="journal-date" class="input" value="${entry.date}" style="flex: 1;">
           </div>
           
@@ -117,8 +117,8 @@ window.Journal = (function() {
             </div>
           </div>
 
-          <textarea id="journal-content" class="textarea" placeholder="Write your thoughts..." style="min-height: 200px;">${entry.content}</textarea>
-          <input type="text" id="journal-tags" class="input" placeholder="Tags (comma separated)" value="${entry.tags.join(', ')}">
+          <textarea id="journal-content" class="textarea" dir="auto" placeholder="Write your thoughts..." style="min-height: 200px;">${entry.content}</textarea>
+          <input type="text" id="journal-tags" class="input" dir="auto" placeholder="Tags (comma separated)" value="${entry.tags.join(', ')}">
 
           <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1rem;">
             <button id="cancel-entry" class="btn btn-secondary">Cancel</button>
@@ -151,24 +151,24 @@ window.Journal = (function() {
           return `
           <div class="journal-entry card" data-id="${e.id}" style="padding: 1.5rem; overflow: hidden; view-transition-name: journal-${e.id};">
             <div class="journal-entry-header" style="display: flex; justify-content: space-between; align-items: flex-start; cursor: pointer;">
-              <div>
+              <div style="flex: 1;">
                 <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">${dateStr}</div>
-                <h3 style="margin: 0 0 0.5rem 0; display: flex; align-items: center; gap: 0.5rem;">
-                  <i data-lucide="${moodIcons[e.mood] || 'meh'}" style="color: ${moodColors[e.mood] || 'inherit'}; width: 24px; height: 24px;"></i>
+                <h3 style="margin: 0 0 0.5rem 0; display: flex; align-items: center; gap: 0.5rem;" dir="auto">
+                  <i data-lucide="${moodIcons[e.mood] || 'meh'}" style="color: ${moodColors[e.mood] || 'inherit'}; width: 24px; height: 24px; flex-shrink: 0;"></i>
                   ${e.title}
                 </h3>
-                <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
-                  ${e.tags.map(t => `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">#${t}</span>`).join('')}
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                  ${e.tags.map(t => `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">#${t}</span>`).join('')}
                 </div>
               </div>
-              <div style="display: flex; gap: 0.5rem;">
+              <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">
                 <button class="btn-icon edit-btn" title="Edit entry" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
                 <button class="btn-icon delete-btn" title="Delete entry" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
             
-            <div class="content-preview" style="color: var(--text-secondary); white-space: pre-wrap;">${previewText}</div>
-            <div class="content-full" style="display: none; white-space: pre-wrap; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">${e.content}</div>
+            <div class="content-preview" dir="auto" style="color: var(--text-secondary); white-space: pre-wrap;">${previewText}</div>
+            <div class="content-full" dir="auto" style="display: none; white-space: pre-wrap; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">${e.content}</div>
           </div>
           `;
         }).join('')}

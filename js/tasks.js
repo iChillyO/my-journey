@@ -103,10 +103,10 @@ window.Tasks = (function() {
       </div>
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: grid; gap: 1rem;">
-          <input type="text" id="task-title" class="input" placeholder="Task Title" value="${task.title}">
-          <textarea id="task-desc" class="textarea" placeholder="Description">${task.description}</textarea>
+          <input type="text" id="task-title" class="input" dir="auto" placeholder="Task Title" value="${task.title}">
+          <textarea id="task-desc" class="textarea" dir="auto" placeholder="Description">${task.description}</textarea>
           <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
-            <input type="text" id="task-cat" class="input" placeholder="Category" value="${task.category}">
+            <input type="text" id="task-cat" class="input" dir="auto" placeholder="Category" value="${task.category}">
             <input type="date" id="task-due" class="input" value="${task.dueDate}">
             <select id="task-priority" class="select">
               <option value="low" ${task.priority === 'low' ? 'selected' : ''}>Low Priority</option>
@@ -176,20 +176,20 @@ window.Tasks = (function() {
           return `
           <div class="task-item card" data-id="${t.id}" style="padding: 1rem; border-left: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${t.id};">
             <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
-              <input type="checkbox" class="task-checkbox" ${t.status === 'done' ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer;">
+              <input type="checkbox" class="task-checkbox" ${t.status === 'done' ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer; flex-shrink: 0;">
               <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                <span style="font-weight: 500; font-size: 1.1rem; ${t.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}">${t.title}</span>
-                ${t.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">${t.category}</span>` : ''}
+                <span style="font-weight: 500; font-size: 1.1rem; ${t.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${t.title}</span>
+                ${t.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${t.category}</span>` : ''}
                 ${t.dueDate ? `<span class="tag ${isOverdue ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; ${isOverdue ? 'color: var(--priority-high); font-weight: bold;' : ''}"><i data-lucide="calendar" style="width:12px;height:12px;"></i> ${t.dueDate}</span>` : ''}
                 <span class="status-badge ${t.status}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize; cursor: pointer; user-select: none;">${t.status}</span>
               </div>
-              <div style="display: flex; gap: 0.5rem;">
+              <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">
                 <button class="btn-icon edit-btn" title="Edit task" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
                 <button class="btn-icon delete-btn" title="Delete task" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
             ${t.description ? `
-            <div class="task-details" style="display: none; margin-top: 1rem; padding-left: 2.5rem; color: var(--text-secondary);">
+            <div class="task-details" style="display: none; margin-top: 1rem; padding-left: 2.5rem; color: var(--text-secondary);" dir="auto">
               ${t.description}
             </div>` : ''}
           </div>

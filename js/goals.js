@@ -31,7 +31,7 @@ window.Goals = (function() {
         div.style.display = 'flex';
         div.style.gap = '0.5rem';
         div.style.marginBottom = '0.5rem';
-        div.innerHTML = `<input type="text" class="input milestone-input" data-id="${id}" placeholder="Milestone" style="flex:1;"><button class="btn btn-icon remove-ms-btn" type="button"><i data-lucide="x"></i></button>`;
+        div.innerHTML = `<input type="text" class="input milestone-input" dir="auto" data-id="${id}" placeholder="Milestone" style="flex:1;"><button class="btn btn-icon remove-ms-btn" type="button"><i data-lucide="x"></i></button>`;
         msContainer.appendChild(div);
         if (window.lucide) window.lucide.createIcons();
       }
@@ -113,16 +113,16 @@ window.Goals = (function() {
       </div>
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: grid; gap: 1rem;">
-          <input type="text" id="goal-title" class="input" placeholder="Goal Title" value="${goal.title}">
-          <textarea id="goal-desc" class="textarea" placeholder="Description">${goal.description}</textarea>
+          <input type="text" id="goal-title" class="input" dir="auto" placeholder="Goal Title" value="${goal.title}">
+          <textarea id="goal-desc" class="textarea" dir="auto" placeholder="Description">${goal.description}</textarea>
           
           <div>
             <label style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">Project Pitfalls (What NOT to do)</label>
-            <textarea id="goal-pitfalls" class="textarea" placeholder="List the traps, distractions, and anti-goals you need to avoid to make this successful." style="border-left: 3px solid var(--accent-secondary);">${goal.pitfalls || ''}</textarea>
+            <textarea id="goal-pitfalls" class="textarea" dir="auto" placeholder="List the traps, distractions, and anti-goals you need to avoid to make this successful." style="border-left: 3px solid var(--accent-secondary);">${goal.pitfalls || ''}</textarea>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
-            <input type="text" id="goal-cat" class="input" placeholder="Category" value="${goal.category}">
+            <input type="text" id="goal-cat" class="input" dir="auto" placeholder="Category" value="${goal.category}">
             <input type="date" id="goal-deadline" class="input" value="${goal.deadline}">
             <select id="goal-status" class="select">
               <option value="active" ${goal.status === 'active' ? 'selected' : ''}>Active</option>
@@ -135,7 +135,7 @@ window.Goals = (function() {
             <div id="milestones-container">
               ${goal.milestones.map(m => `
                 <div style="display:flex; gap: 0.5rem; margin-bottom: 0.5rem;">
-                  <input type="text" class="input milestone-input" data-id="${m.id}" value="${m.text}" style="flex:1;">
+                  <input type="text" class="input milestone-input" dir="auto" data-id="${m.id}" value="${m.text}" style="flex:1;">
                   <button class="btn btn-icon remove-ms-btn" type="button"><i data-lucide="x"></i></button>
                 </div>
               `).join('')}
@@ -182,9 +182,9 @@ window.Goals = (function() {
           <div class="goal-card card" data-id="${g.id}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; view-transition-name: goal-${g.id};">
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
               <div>
-                <h3 style="margin: 0 0 0.5rem 0;">${g.title}</h3>
+                <h3 style="margin: 0 0 0.5rem 0;" dir="auto">${g.title}</h3>
                 <div style="display: flex; gap: 0.5rem;">
-                  ${g.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">${g.category}</span>` : ''}
+                  ${g.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${g.category}</span>` : ''}
                   ${g.deadline ? `<span class="tag ${getDaysLeft(g.deadline) === 'Overdue' ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">${getDaysLeft(g.deadline)}</span>` : ''}
                   <span class="status-badge ${g.status}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize;">${g.status}</span>
                 </div>
@@ -194,11 +194,11 @@ window.Goals = (function() {
                 <button class="btn-icon delete-btn" title="Delete goal" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
-            ${g.description ? `<p style="margin: 0; color: var(--text-secondary); line-height: 1.5;">${g.description}</p>` : ''}
+            ${g.description ? `<p style="margin: 0; color: var(--text-secondary); line-height: 1.5;" dir="auto">${g.description}</p>` : ''}
             ${g.pitfalls ? `
               <div style="background: rgba(255, 82, 82, 0.05); border-left: 3px solid var(--accent-secondary); padding: 0.75rem 1rem; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
                 <div style="font-weight: 600; font-size: 0.75rem; color: var(--accent-secondary); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">Project Guardrails</div>
-                <p style="margin: 0; font-size: 0.9rem; color: var(--text-primary); line-height: 1.4;">${g.pitfalls}</p>
+                <p style="margin: 0; font-size: 0.9rem; color: var(--text-primary); line-height: 1.4;" dir="auto">${g.pitfalls}</p>
               </div>
             ` : ''}
             <div>
@@ -212,7 +212,7 @@ window.Goals = (function() {
                 ${g.milestones.map(m => `
                   <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
                     <input type="checkbox" class="ms-checkbox" data-id="${m.id}" ${m.completed ? 'checked' : ''}>
-                    <span style="${m.completed ? 'text-decoration: line-through; opacity: 0.6;' : ''}">${m.text}</span>
+                    <span style="${m.completed ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${m.text}</span>
                   </label>
                 `).join('')}
               </div>
