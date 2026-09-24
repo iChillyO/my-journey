@@ -27,12 +27,21 @@ window.App = (function() {
 
   function setupSidebarNav() {
     const sidebarNav = document.getElementById('sidebar-nav');
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    
+    const closeMobileMenu = () => {
+      if (sidebar) sidebar.classList.remove('mobile-open');
+      if (backdrop) backdrop.classList.remove('active');
+    };
+
     if (sidebarNav) {
       sidebarNav.addEventListener('click', (e) => {
         const navItem = e.target.closest('.nav-item');
         if (navItem && navItem.dataset.section) {
           e.preventDefault();
           navigate(navItem.dataset.section);
+          closeMobileMenu(); // Close menu after navigating on mobile
         }
       });
     }
@@ -40,8 +49,27 @@ window.App = (function() {
     const sidebarToggle = document.getElementById('sidebar-toggle');
     if (sidebarToggle) {
       sidebarToggle.addEventListener('click', () => {
-        const sidebar = document.getElementById('sidebar');
         if (sidebar) sidebar.classList.toggle('collapsed');
+      });
+    }
+
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    if (mobileMenuBtn) {
+      mobileMenuBtn.addEventListener('click', () => {
+        if (sidebar) sidebar.classList.add('mobile-open');
+        if (backdrop) backdrop.classList.add('active');
+      });
+    }
+
+    if (backdrop) {
+      backdrop.addEventListener('click', closeMobileMenu);
+    }
+    
+    // Wire up mobile search button too
+    const mobileSearchBtn = document.getElementById('mobile-search-btn');
+    if (mobileSearchBtn) {
+      mobileSearchBtn.addEventListener('click', () => {
+        if (window.Search && window.Search.open) window.Search.open();
       });
     }
   }
