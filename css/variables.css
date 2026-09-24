@@ -41,19 +41,27 @@
 }
 
 [data-theme="dark"] {
-  --bg-primary: #1A1A2E;
-  --bg-secondary: #16213E;
-  --bg-tertiary: #0F3460;
-  --text-primary: #E8E6E3;
-  --text-secondary: #A8A5A0;
-  --text-tertiary: #706D68;
-  --accent-primary: #7B9FFF;
-  --accent-hover: #6B8FEF;
-  --accent-secondary: #FF8A8A;
-  --accent-success: #66BB6A;
-  --accent-warning: #FFB74D;
-  --border: #2A2A4A;
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
-  --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
-  --shadow-lg: 0 8px 30px rgba(0,0,0,0.5);
+  --bg-primary: #0a0a0a;
+  --bg-secondary: #141414;
+  --bg-tertiary: #1f1f1f;
+  --text-primary: #F3F4F6;
+  --text-secondary: #9CA3AF;
+  --text-tertiary: #6B7280;
+  --accent-primary: #7C3AED;
+  --accent-hover: #8B5CF6;
+  --accent-secondary: #EF4444;
+  --accent-success: #10B981;
+  --accent-warning: #F59E0B;
+  --border: #27272A;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.5);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.6);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,0.8);
+}
+
+.braindump-card, .braindump-card * {
+  color: #1a1a1a !important;
+}
+.braindump-card .tag {
+  background: rgba(0,0,0,0.08) !important;
+  color: #1a1a1a !important;
 }

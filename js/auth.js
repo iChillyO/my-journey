@@ -54,31 +54,79 @@ window.Auth = (function() {
     }
   }
 
+  let onboardData = { name: '', focus: '' };
+
   function setupAuthListeners() {
-    // Auth form toggle (Login ↔ Sign Up)
     const authScreen = document.getElementById('auth-screen');
     if (!authScreen) return;
 
     authScreen.addEventListener('click', function(e) {
       if (e.target.closest('#show-signup')) {
         e.preventDefault();
-        toggleAuthMode('signup');
+        showStep('auth-step-1');
       }
-      if (e.target.closest('#show-login')) {
+      if (e.target.closest('.back-to-login') || e.target.closest('#show-login')) {
         e.preventDefault();
-        toggleAuthMode('login');
+        showStep('auth-step-login');
       }
       if (e.target.closest('#auth-submit')) {
         e.preventDefault();
-        handleAuthSubmit();
+        handleAuthSubmit('login');
+      }
+      
+      // Onboarding Step 1 -> 2
+      if (e.target.closest('#onboard-next-1')) {
+        const name = document.getElementById('onboard-name').value.trim();
+        if (name) {
+          onboardData.name = name;
+          document.getElementById('display-name').textContent = name;
+          showStep('auth-step-2');
+        } else {
+          document.getElementById('onboard-name').focus();
+        }
+      }
+
+      // Onboarding Step 2 Select Focus
+      if (e.target.closest('.focus-btn')) {
+        const btn = e.target.closest('.focus-btn');
+        document.querySelectorAll('.focus-btn').forEach(b => {
+          b.style.borderColor = 'var(--border)';
+          b.style.background = 'var(--bg-tertiary)';
+        });
+        btn.style.borderColor = 'var(--accent-primary)';
+        btn.style.background = 'var(--accent-primary)';
+        btn.style.color = '#fff';
+        onboardData.focus = btn.dataset.focus;
+        
+        const nextBtn = document.getElementById('onboard-next-2');
+        nextBtn.disabled = false;
+        nextBtn.style.opacity = '1';
+      }
+
+      // Onboarding Step 2 -> 3
+      if (e.target.closest('#onboard-next-2')) {
+        showStep('auth-step-3');
+      }
+
+      // Onboarding Step 3 Submit
+      if (e.target.closest('#onboard-submit')) {
+        handleAuthSubmit('signup');
       }
     });
 
     // Enter key submits
     authScreen.addEventListener('keydown', function(e) {
       if (e.key === 'Enter') {
-        e.preventDefault();
-        handleAuthSubmit();
+        if (document.getElementById('auth-step-login').style.display !== 'none') {
+          e.preventDefault();
+          handleAuthSubmit('login');
+        } else if (document.getElementById('auth-step-1').style.display !== 'none') {
+          e.preventDefault();
+          document.getElementById('onboard-next-1').click();
+        } else if (document.getElementById('auth-step-3').style.display !== 'none') {
+          e.preventDefault();
+          handleAuthSubmit('signup');
+        }
       }
     });
 
@@ -91,33 +139,50 @@ window.Auth = (function() {
     }
   }
 
-  function toggleAuthMode(mode) {
-    const title = document.getElementById('auth-title');
-    const submitBtn = document.getElementById('auth-submit');
-    const toggleText = document.getElementById('auth-toggle');
-    const errorEl = document.getElementById('auth-error');
+  function showStep(stepId) {
+    const steps = ['auth-step-login', 'auth-step-1', 'auth-step-2', 'auth-step-3'];
+    const card = document.getElementById('auth-card');
+    
+    // Quick fade out active step
+    steps.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (id !== stepId && el.style.display !== 'none') {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(-10px)';
+        setTimeout(() => {
+          el.style.display = 'none';
+        }, 200);
+      }
+    });
 
-    if (errorEl) errorEl.textContent = '';
-
-    if (mode === 'signup') {
-      title.textContent = 'Create Account';
-      submitBtn.textContent = 'Sign Up';
-      submitBtn.dataset.mode = 'signup';
-      toggleText.innerHTML = 'Already have an account? <a href="#" id="show-login">Log in</a>';
-    } else {
-      title.textContent = 'Welcome Back';
-      submitBtn.textContent = 'Log In';
-      submitBtn.dataset.mode = 'login';
-      toggleText.innerHTML = 'Don\'t have an account? <a href="#" id="show-signup">Sign up</a>';
-    }
+    // Fade in new step
+    setTimeout(() => {
+      const activeEl = document.getElementById(stepId);
+      if (activeEl) {
+        activeEl.style.display = 'block';
+        // Force reflow
+        void activeEl.offsetWidth;
+        activeEl.style.opacity = '1';
+        activeEl.style.transform = 'translateX(0)';
+      }
+    }, 200);
   }
 
-  async function handleAuthSubmit() {
-    const email = document.getElementById('auth-email').value.trim();
-    const password = document.getElementById('auth-password').value;
-    const submitBtn = document.getElementById('auth-submit');
-    const errorEl = document.getElementById('auth-error');
-    const mode = submitBtn.dataset.mode || 'login';
+  async function handleAuthSubmit(mode) {
+    let email, password, submitBtn, errorEl;
+    
+    if (mode === 'signup') {
+      email = document.getElementById('onboard-email').value.trim();
+      password = document.getElementById('onboard-password').value;
+      submitBtn = document.getElementById('onboard-submit');
+      errorEl = document.getElementById('onboard-error');
+    } else {
+      email = document.getElementById('auth-email').value.trim();
+      password = document.getElementById('auth-password').value;
+      submitBtn = document.getElementById('auth-submit');
+      errorEl = document.getElementById('auth-error');
+    }
 
     if (!email || !password) {
       errorEl.textContent = 'Please enter email and password.';
@@ -135,7 +200,13 @@ window.Auth = (function() {
     try {
       let result;
       if (mode === 'signup') {
-        result = await window.SupabaseClient.client.auth.signUp({ email, password });
+        result = await window.SupabaseClient.client.auth.signUp({ 
+          email, 
+          password,
+          options: {
+            data: { name: onboardData.name, focus: onboardData.focus }
+          }
+        });
       } else {
         result = await window.SupabaseClient.client.auth.signInWithPassword({ email, password });
       }
@@ -143,7 +214,7 @@ window.Auth = (function() {
       if (result.error) {
         errorEl.textContent = result.error.message;
         submitBtn.disabled = false;
-        submitBtn.textContent = mode === 'signup' ? 'Sign Up' : 'Log In';
+        submitBtn.textContent = mode === 'signup' ? 'Create Account' : 'Log In';
         return;
       }
 
@@ -152,8 +223,12 @@ window.Auth = (function() {
         errorEl.style.color = 'var(--accent-success)';
         errorEl.textContent = 'Check your email to confirm your account, then log in!';
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Sign Up';
-        toggleAuthMode('login');
+        submitBtn.textContent = 'Create Account';
+        
+        // Show login after 3 seconds
+        setTimeout(() => {
+          showStep('auth-step-login');
+        }, 3000);
         return;
       }
 

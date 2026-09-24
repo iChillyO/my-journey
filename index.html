@@ -27,23 +27,68 @@
 
     <!-- ========== AUTH SCREEN ========== -->
     <div class="auth-screen" id="auth-screen" style="display: flex;">
-      <div class="auth-card">
-        <div class="auth-logo">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-primary);">
-            <circle cx="12" cy="12" r="10"></circle>
-            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
-          </svg>
-          <h1>My Journey</h1>
-          <p>Your personal space to organize life</p>
+      <div class="auth-card" id="auth-card" style="transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); min-height: 400px; display: flex; flex-direction: column; justify-content: center;">
+        
+        <div id="auth-step-login" style="transition: opacity 0.3s ease, transform 0.3s ease; width: 100%;">
+          <div class="auth-logo">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-primary);">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+            </svg>
+            <h1>My Journey</h1>
+            <p>Your personal space to organize life</p>
+          </div>
+          <h2 id="auth-title">Welcome Back</h2>
+          <div class="auth-form">
+            <input type="email" id="auth-email" class="input" placeholder="Email address" autocomplete="email">
+            <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password">
+            <p class="auth-error" id="auth-error"></p>
+            <button class="btn btn-primary auth-btn" id="auth-submit" data-mode="login">Log In</button>
+          </div>
+          <p class="auth-toggle" id="auth-toggle">Don't have an account? <a href="#" id="show-signup">Sign up</a></p>
         </div>
-        <h2 id="auth-title">Welcome Back</h2>
-        <div class="auth-form">
-          <input type="email" id="auth-email" class="input" placeholder="Email address" autocomplete="email">
-          <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password">
-          <p class="auth-error" id="auth-error"></p>
-          <button class="btn btn-primary auth-btn" id="auth-submit" data-mode="login">Log In</button>
+
+        <!-- Onboarding Step 1 -->
+        <div id="auth-step-1" style="display: none; opacity: 0; transform: translateX(20px); transition: opacity 0.4s ease, transform 0.4s ease; width: 100%; text-align: center;">
+          <h2 style="font-size: 1.8rem; margin-bottom: 0.5rem; font-family: 'Playfair Display', serif;">Let's get started</h2>
+          <p style="color: var(--text-secondary); margin-bottom: 2rem;">What should we call you?</p>
+          <input type="text" id="onboard-name" class="input" placeholder="Your name" style="font-size: 1.2rem; padding: 1rem; text-align: center; margin-bottom: 1rem;">
+          <button class="btn btn-primary auth-btn" id="onboard-next-1">Continue</button>
+          <p style="margin-top: 1.5rem; font-size: 0.85rem;"><a href="#" class="back-to-login" style="color: var(--text-tertiary);">Back to Login</a></p>
         </div>
-        <p class="auth-toggle" id="auth-toggle">Don't have an account? <a href="#" id="show-signup">Sign up</a></p>
+
+        <!-- Onboarding Step 2 -->
+        <div id="auth-step-2" style="display: none; opacity: 0; transform: translateX(20px); transition: opacity 0.4s ease, transform 0.4s ease; width: 100%; text-align: center;">
+          <h2 style="font-size: 1.8rem; margin-bottom: 0.5rem; font-family: 'Playfair Display', serif;">Nice to meet you, <span id="display-name"></span></h2>
+          <p style="color: var(--text-secondary); margin-bottom: 2rem;">What is your primary focus right now?</p>
+          <div style="display: flex; flex-direction: column; gap: 0.8rem; margin-bottom: 1.5rem;">
+            <button class="btn focus-btn" data-focus="career" style="background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); padding: 1rem; border-radius: var(--radius-md); text-align: left; font-size: 1rem; display: flex; align-items: center; gap: 1rem; cursor: pointer; transition: all 0.2s;">
+              <i data-lucide="briefcase" style="color: var(--accent-primary);"></i> Advancing my career
+            </button>
+            <button class="btn focus-btn" data-focus="studies" style="background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); padding: 1rem; border-radius: var(--radius-md); text-align: left; font-size: 1rem; display: flex; align-items: center; gap: 1rem; cursor: pointer; transition: all 0.2s;">
+              <i data-lucide="graduation-cap" style="color: var(--accent-primary);"></i> Managing my studies
+            </button>
+            <button class="btn focus-btn" data-focus="growth" style="background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); padding: 1rem; border-radius: var(--radius-md); text-align: left; font-size: 1rem; display: flex; align-items: center; gap: 1rem; cursor: pointer; transition: all 0.2s;">
+              <i data-lucide="sprout" style="color: var(--accent-primary);"></i> Personal growth
+            </button>
+          </div>
+          <button class="btn btn-primary auth-btn" id="onboard-next-2" disabled style="opacity: 0.5;">Continue</button>
+          <p style="margin-top: 1.5rem; font-size: 0.85rem;"><a href="#" class="back-to-login" style="color: var(--text-tertiary);">Back to Login</a></p>
+        </div>
+
+        <!-- Onboarding Step 3 -->
+        <div id="auth-step-3" style="display: none; opacity: 0; transform: translateX(20px); transition: opacity 0.4s ease, transform 0.4s ease; width: 100%; text-align: center;">
+          <h2 style="font-size: 1.8rem; margin-bottom: 0.5rem; font-family: 'Playfair Display', serif;">Save your progress</h2>
+          <p style="color: var(--text-secondary); margin-bottom: 2rem;">Create an account to sync your journey.</p>
+          <div class="auth-form" style="text-align: left;">
+            <input type="email" id="onboard-email" class="input" placeholder="Email address" autocomplete="email">
+            <input type="password" id="onboard-password" class="input" placeholder="Create a password" autocomplete="new-password">
+            <p class="auth-error" id="onboard-error"></p>
+            <button class="btn btn-primary auth-btn" id="onboard-submit">Create Account</button>
+          </div>
+          <p style="margin-top: 1.5rem; font-size: 0.85rem;"><a href="#" class="back-to-login" style="color: var(--text-tertiary);">Back to Login</a></p>
+        </div>
+
       </div>
     </div>
 
