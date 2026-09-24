@@ -1,0 +1,103 @@
+/* ============================================
+ * Local AI Search Module - My Journey
+ * Uses Transformers.js for on-device semantic search
+ * ============================================ */
+window.AISearch = (function() {
+  let extractor = null;
+  let isReady = false;
+  let isDownloading = false;
+  let embeddingsCache = []; 
+
+  async function initModel(progressCallback, statusCallback) {
+    if (isReady || isDownloading) return;
+    isDownloading = true;
+
+    try {
+      if (statusCallback) statusCallback('Downloading Local AI model (~25MB)... This only happens once.');
+      
+      // Dynamically import transformers to not block initial page load
+      const transformers = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.6.0');
+      
+      transformers.env.allowLocalModels = false;
+      transformers.env.useBrowserCache = true;
+
+      extractor = await transformers.pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {
+        progress_callback: progressCallback
+      });
+
+      if (statusCallback) statusCallback('Indexing your personal vault...');
+      await updateEmbeddings();
+      
+      isReady = true;
+      isDownloading = false;
+      if (statusCallback) statusCallback('AI Search Ready (Local & Private)');
+      
+    } catch (err) {
+      console.error('Failed to init local AI:', err);
+      isDownloading = false;
+      if (statusCallback) statusCallback('Failed to load AI model.');
+    }
+  }
+
+  async function updateEmbeddings() {
+    if (!extractor) return;
+    const allData = window.Storage.getAllItems();
+    
+    const newCache = [];
+    
+    allData.braindump.forEach(item => {
+      const text = `${item.title || ''} ${item.text || ''}`.trim();
+      if(text) newCache.push({ id: item.id, type: 'braindump', text, rawItem: item });
+    });
+    allData.goals.forEach(item => {
+      const text = `${item.title || ''} ${item.description || ''} ${item.pitfalls || ''}`.trim();
+      if(text) newCache.push({ id: item.id, type: 'goal', text, rawItem: item });
+    });
+    allData.tasks.forEach(item => {
+      const text = `${item.title || ''} ${item.description || ''}`.trim();
+      if(text) newCache.push({ id: item.id, type: 'task', text, rawItem: item });
+    });
+    allData.journal.forEach(item => {
+      const text = `${item.title || ''} ${item.content || ''}`.trim();
+      if(text) newCache.push({ id: item.id, type: 'journal', text, rawItem: item });
+    });
+
+    for (let i=0; i<newCache.length; i++) {
+      const output = await extractor(newCache[i].text, { pooling: 'mean', normalize: true });
+      newCache[i].vector = output.data;
+    }
+    
+    embeddingsCache = newCache;
+  }
+
+  async function search(query) {
+    if (!isReady || !query.trim()) return [];
+    
+    // Embed query
+    const output = await extractor(query, { pooling: 'mean', normalize: true });
+    const queryVector = output.data;
+    
+    // Compute cosine similarity
+    const results = embeddingsCache.map(item => {
+      let score = 0;
+      for (let i = 0; i < queryVector.length; i++) {
+        score += queryVector[i] * item.vector[i];
+      }
+      return { ...item, score };
+    });
+    
+    // Sort highest score first
+    results.sort((a, b) => b.score - a.score);
+    
+    // Return anything moderately relevant (score > 0.2)
+    return results.filter(r => r.score > 0.2).slice(0, 8);
+  }
+
+  return { 
+    initModel, 
+    updateEmbeddings,
+    search, 
+    get isReady() { return isReady; }, 
+    get isDownloading() { return isDownloading; } 
+  };
+})();

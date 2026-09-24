@@ -32,6 +32,32 @@ window.Search = (function() {
         }, 300);
       });
     }
+
+    const aiToggle = document.getElementById('ai-search-toggle');
+    const aiStatus = document.getElementById('ai-search-status');
+    if (aiToggle) {
+      aiToggle.addEventListener('change', (e) => {
+        if (e.target.checked && window.AISearch && !window.AISearch.isReady) {
+          aiStatus.style.display = 'inline';
+          window.AISearch.initModel(
+            (progress) => {
+              if (progress.status === 'progress') {
+                aiStatus.textContent = `Downloading AI model: ${Math.round(progress.progress)}%...`;
+              }
+            },
+            (statusMsg) => {
+              aiStatus.textContent = statusMsg;
+              if (statusMsg.includes('Ready') || statusMsg.includes('Failed')) {
+                setTimeout(() => { aiStatus.style.display = 'none'; }, 3000);
+              }
+            }
+          );
+        }
+        if (searchInput.value.trim()) {
+           performSearch(searchInput.value);
+        }
+      });
+    }
   }
 
   function open() {
@@ -149,8 +175,9 @@ window.Search = (function() {
      }).join('');
   }
 
-  function performSearch(query) {
+  async function performSearch(query) {
     const searchResults = document.getElementById('search-results');
+    const aiToggle = document.getElementById('ai-search-toggle');
     if (!searchResults) return;
 
     if (!query.trim()) {
@@ -158,7 +185,19 @@ window.Search = (function() {
       return;
     }
 
-    const results = search(query);
+    let results = [];
+    let isAiSearch = aiToggle && aiToggle.checked && window.AISearch && window.AISearch.isReady;
+
+    if (isAiSearch) {
+      searchResults.innerHTML = '<div style="text-align:center; color: var(--text-tertiary); padding: 2rem;"><i data-lucide="loader" class="spin"></i> Neural Search in progress...</div>';
+      if (window.lucide) window.lucide.createIcons();
+      const aiItems = await window.AISearch.search(query);
+      if (aiItems.length > 0) {
+        results = [{ type: 'AI Semantic Results', items: aiItems.map(a => a.rawItem), isAi: true }];
+      }
+    } else {
+      results = search(query);
+    }
     
     if (results.length === 0) {
       searchResults.innerHTML = '<div class="empty-state" style="text-align: center; padding: 2rem;">No results found.</div>';
@@ -168,31 +207,36 @@ window.Search = (function() {
     let html = '';
     results.forEach(group => {
       html += `<div class="search-result-group" style="margin-bottom: 2rem;">
-                 <h4 style="margin: 0 0 0.5rem 0; color: var(--text-tertiary); font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; padding-left: 0.5rem;">${group.type}</h4>
+                 <h4 style="margin: 0 0 0.5rem 0; color: ${group.isAi ? 'var(--accent-primary)' : 'var(--text-tertiary)'}; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; padding-left: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                   ${group.isAi ? '<i data-lucide="sparkles" style="width: 14px; height: 14px;"></i>' : ''} ${group.type}
+                 </h4>
                  <div style="display: flex; flex-direction: column; gap: 0.25rem;">`;
                  
       group.items.forEach(item => {
         let titleRaw = '';
         let bodyRaw = '';
         
-        if (group.type === 'braindump') {
+        const type = item.content !== undefined ? 'journal' : (item.text !== undefined ? 'braindump' : (item.notes !== undefined ? 'event' : (item.title !== undefined ? 'goal' : 'task')));
+        const actualType = group.isAi ? type : group.type;
+
+        if (actualType === 'braindump') {
            titleRaw = item.title || 'Thought';
            bodyRaw = item.text;
-        } else if (group.type === 'goal' || group.type === 'task') {
+        } else if (actualType === 'goal' || actualType === 'task') {
            titleRaw = item.title;
-           bodyRaw = item.description;
-        } else if (group.type === 'event') {
+           bodyRaw = item.description || item.pitfalls || '';
+        } else if (actualType === 'event') {
            titleRaw = item.title;
            bodyRaw = item.notes;
-        } else if (group.type === 'journal') {
+        } else if (actualType === 'journal') {
            titleRaw = item.title;
            bodyRaw = item.content;
         }
 
-        const highlightedTitle = highlightTitle(titleRaw, query);
-        const highlightedBody = bodyRaw ? highlightSnippet(bodyRaw, query) : '';
+        const highlightedTitle = group.isAi ? escapeHTML(titleRaw) : highlightTitle(titleRaw, query);
+        const highlightedBody = bodyRaw ? (group.isAi ? escapeHTML(bodyRaw.substring(0, 150)) + (bodyRaw.length>150?'...':'') : highlightSnippet(bodyRaw, query)) : '';
 
-        html += `<div class="search-result-item" data-type="${group.type}" data-id="${item.id}" style="padding: 0.75rem 1rem; cursor: pointer; border-radius: var(--radius-md); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='var(--bg-tertiary)'" onmouseout="this.style.backgroundColor='transparent'">
+        html += `<div class="search-result-item" data-type="${actualType}" data-id="${item.id}" style="padding: 0.75rem 1rem; cursor: pointer; border-radius: var(--radius-md); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='var(--bg-tertiary)'" onmouseout="this.style.backgroundColor='transparent'">
                    <div style="font-weight: 500; font-size: 1.05rem; color: var(--text-primary); margin-bottom: ${highlightedBody ? '0.25rem' : '0'};">${highlightedTitle}</div>
                    ${highlightedBody ? `<div style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; word-wrap: break-word;">${highlightedBody}</div>` : ''}
                  </div>`;
@@ -202,6 +246,7 @@ window.Search = (function() {
     });
 
     searchResults.innerHTML = html;
+    if (window.lucide) window.lucide.createIcons();
 
     // Add click listeners to results
     const items = searchResults.querySelectorAll('.search-result-item');
