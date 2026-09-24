@@ -1,0 +1,412 @@
+{
+  "mj_braindump": [
+    {
+      "id": "17001",
+      "title": "App Idea: RPG Habit Tracker",
+      "text": "Instead of just ticking boxes, you get EXP and level up a character. Wait... this already exists (Habitica). Maybe I can make a developer-focused one that syncs with GitHub commits? Could be cool but too complex for now.",
+      "color": "#B3E5FC",
+      "pinned": false,
+      "archived": false,
+      "tags": [],
+      "createdAt": "2026-09-10T12:00:00.000Z",
+      "updatedAt": "2026-09-10T12:00:00.000Z"
+    },
+    {
+      "id": "17002",
+      "title": "",
+      "text": "Note to self: Ask Professor Davis about the undergraduate research assistant position. She mentioned needing someone for the web scraping project.",
+      "color": "#FFF9C4",
+      "pinned": true,
+      "archived": false,
+      "tags": [],
+      "createdAt": "2026-09-21T10:30:00.000Z",
+      "updatedAt": "2026-09-21T10:30:00.000Z"
+    },
+    {
+      "id": "17003",
+      "title": "CSS Grid vs Flexbox",
+      "text": "I always forget. Use Flexbox for 1-dimensional layouts (rows OR columns). Use Grid for 2-dimensional (rows AND columns). `1fr` means one fraction of the available space. Just write it down here so I stop googling it.",
+      "color": "#E1BEE7",
+      "pinned": false,
+      "archived": false,
+      "tags": [],
+      "createdAt": "2026-09-14T09:15:00.000Z",
+      "updatedAt": "2026-09-14T09:15:00.000Z"
+    },
+    {
+      "id": "17004",
+      "title": "Interview Fear",
+      "text": "I am terrified of dynamic programming questions. I need to focus on Trees and Arrays first, they are way more common for junior roles. Stop panicking.",
+      "color": "#F8BBD0",
+      "pinned": false,
+      "archived": false,
+      "tags": [],
+      "createdAt": "2026-09-23T22:00:00.000Z",
+      "updatedAt": "2026-09-23T22:00:00.000Z"
+    },
+    {
+      "id": "17005",
+      "title": "Grocery list",
+      "text": "Milk, eggs, coffee beans, instant ramen, bananas.",
+      "color": "#C8E6C9",
+      "pinned": false,
+      "archived": true,
+      "tags": [],
+      "createdAt": "2026-09-04T18:00:00.000Z",
+      "updatedAt": "2026-09-06T08:00:00.000Z"
+    }
+  ],
+  "mj_goals": [
+    {
+      "id": "27001",
+      "title": "Land Junior Frontend Developer Role",
+      "description": "Secure a full-time position before graduation. Target companies: Mid-size tech, ed-tech, and sustainable startups.",
+      "pitfalls": "Applying blindly to hundreds of jobs without tailoring my resume. Giving up after a few rejections. Ignoring LeetCode.",
+      "category": "Career",
+      "deadline": "2026-12-23",
+      "status": "active",
+      "tags": [],
+      "milestones": [
+        {
+          "id": "ms1",
+          "text": "Polish resume and get reviewed",
+          "completed": true
+        },
+        {
+          "id": "ms2",
+          "text": "Build v2 of personal portfolio",
+          "completed": true
+        },
+        {
+          "id": "ms3",
+          "text": "Cold email 20 recruiters",
+          "completed": false
+        },
+        {
+          "id": "ms4",
+          "text": "Complete 50 LeetCode Easy/Mediums",
+          "completed": false
+        },
+        {
+          "id": "ms5",
+          "text": "Pass first technical screen",
+          "completed": false
+        }
+      ],
+      "createdAt": "2026-08-25T12:00:00.000Z",
+      "updatedAt": "2026-09-24T12:00:00.000Z"
+    },
+    {
+      "id": "27002",
+      "title": "Graduate with GPA > 3.6",
+      "description": "Keep grades up in final semester. Hardest classes are Compilers and Database Systems.",
+      "pitfalls": "Procrastinating on the Compiler group project. Skipping morning lectures.",
+      "category": "Education",
+      "deadline": "2027-01-22",
+      "status": "active",
+      "tags": [],
+      "milestones": [
+        {
+          "id": "ms6",
+          "text": "Acing Midterm 1 in DB Systems",
+          "completed": true
+        },
+        {
+          "id": "ms7",
+          "text": "Finish Compiler Lexer phase",
+          "completed": true
+        },
+        {
+          "id": "ms8",
+          "text": "Finish Compiler Parser phase",
+          "completed": false
+        },
+        {
+          "id": "ms9",
+          "text": "Final Exam Prep",
+          "completed": false
+        }
+      ],
+      "createdAt": "2026-08-10T12:00:00.000Z",
+      "updatedAt": "2026-09-19T12:00:00.000Z"
+    },
+    {
+      "id": "27003",
+      "title": "Learn React Native",
+      "description": "Build a mobile app to expand skillset beyond React DOM.",
+      "pitfalls": "Getting stuck in tutorial hell instead of building an actual app.",
+      "category": "Skills",
+      "deadline": "2027-03-23",
+      "status": "paused",
+      "tags": [],
+      "milestones": [
+        {
+          "id": "ms10",
+          "text": "Complete Expo setup",
+          "completed": true
+        },
+        {
+          "id": "ms11",
+          "text": "Build simple ToDo app",
+          "completed": true
+        },
+        {
+          "id": "ms12",
+          "text": "Integrate Navigation",
+          "completed": false
+        }
+      ],
+      "createdAt": "2026-07-26T12:00:00.000Z",
+      "updatedAt": "2026-09-04T12:00:00.000Z"
+    },
+    {
+      "id": "27004",
+      "title": "Freelance Web Project for Local Cafe",
+      "description": "Build a modern static site for the local coffee shop using Next.js.",
+      "pitfalls": "Scope creep! Do not add e-commerce unless they pay extra.",
+      "category": "Side Hustle",
+      "deadline": "2026-09-22",
+      "status": "completed",
+      "tags": [],
+      "milestones": [
+        {
+          "id": "ms13",
+          "text": "Initial Design Sign-off",
+          "completed": true
+        },
+        {
+          "id": "ms14",
+          "text": "Frontend implementation",
+          "completed": true
+        },
+        {
+          "id": "ms15",
+          "text": "Deploy to Vercel & Handover",
+          "completed": true
+        }
+      ],
+      "createdAt": "2026-08-15T12:00:00.000Z",
+      "updatedAt": "2026-09-22T12:00:00.000Z"
+    }
+  ],
+  "mj_tasks": [
+    {
+      "id": "37001",
+      "title": "Finish Database Systems Assignment 4",
+      "description": "Write complex JOINs and Subqueries for the fictional hospital database schema.",
+      "category": "College",
+      "dueDate": "2026-09-25",
+      "priority": "high",
+      "status": "in-progress",
+      "tags": [],
+      "createdAt": "2026-09-22T12:00:00.000Z",
+      "updatedAt": "2026-09-24T12:00:00.000Z"
+    },
+    {
+      "id": "37002",
+      "title": "Follow up email to TechCorp recruiter",
+      "description": "Met Sarah at the career fair. Send a customized follow-up on LinkedIn.",
+      "category": "Career",
+      "dueDate": "2026-09-24",
+      "priority": "high",
+      "status": "todo",
+      "tags": [],
+      "createdAt": "2026-09-23T12:00:00.000Z",
+      "updatedAt": "2026-09-23T12:00:00.000Z"
+    },
+    {
+      "id": "37003",
+      "title": "Fix mobile layout bug in portfolio",
+      "description": "The hero section overflows on screens smaller than 375px. Need to adjust flex-wrap.",
+      "category": "Projects",
+      "dueDate": "2026-09-23",
+      "priority": "medium",
+      "status": "done",
+      "tags": [],
+      "createdAt": "2026-09-21T12:00:00.000Z",
+      "updatedAt": "2026-09-23T12:00:00.000Z"
+    },
+    {
+      "id": "37004",
+      "title": "Read chapter 4 of Clean Architecture",
+      "description": "",
+      "category": "Learning",
+      "dueDate": "2026-09-28",
+      "priority": "low",
+      "status": "todo",
+      "tags": [],
+      "createdAt": "2026-09-19T12:00:00.000Z",
+      "updatedAt": "2026-09-19T12:00:00.000Z"
+    },
+    {
+      "id": "37005",
+      "title": "Pay university housing fee",
+      "description": "Avoid the $50 late fee!",
+      "category": "Life",
+      "dueDate": "2026-09-22",
+      "priority": "high",
+      "status": "todo",
+      "tags": [],
+      "createdAt": "2026-09-14T12:00:00.000Z",
+      "updatedAt": "2026-09-14T12:00:00.000Z"
+    },
+    {
+      "id": "37006",
+      "title": "Practice React hooks for interview",
+      "description": "Build a small custom hook (useDebounce) from memory.",
+      "category": "Career",
+      "dueDate": "2026-09-26",
+      "priority": "medium",
+      "status": "todo",
+      "tags": [],
+      "createdAt": "2026-09-24T12:00:00.000Z",
+      "updatedAt": "2026-09-24T12:00:00.000Z"
+    }
+  ],
+  "mj_journal": [
+    {
+      "id": "47001",
+      "title": "A surprisingly great day",
+      "content": "Felt really productive today. Managed to finish the database schema for my senior project and got a callback from that startup in Austin! A bit nervous about the technical interview, but I am going to spend the whole weekend preparing.",
+      "date": "2026-09-24",
+      "mood": "great",
+      "tags": [
+        "productivity",
+        "career"
+      ],
+      "createdAt": "2026-09-24T12:00:00.000Z",
+      "updatedAt": "2026-09-24T12:00:00.000Z"
+    },
+    {
+      "id": "47002",
+      "title": "The burnout is real",
+      "content": "Stared at a React bug for 3 hours only to realize I was importing the wrong module. I missed my workout because of it and ended up eating junk food. College + job hunting is exhausting. Tomorrow is a new day, I need to reset.",
+      "date": "2026-09-21",
+      "mood": "bad",
+      "tags": [
+        "burnout",
+        "coding"
+      ],
+      "createdAt": "2026-09-21T12:00:00.000Z",
+      "updatedAt": "2026-09-21T12:00:00.000Z"
+    },
+    {
+      "id": "47003",
+      "title": "Portfolio Live!",
+      "content": "Finally deployed my portfolio site to Vercel! It is so satisfying to see my work live on the internet. It feels clean and minimal. Next step: start cold-emailing recruiters and sending my link around.",
+      "date": "2026-09-17",
+      "mood": "good",
+      "tags": [
+        "milestone",
+        "portfolio"
+      ],
+      "createdAt": "2026-09-17T12:00:00.000Z",
+      "updatedAt": "2026-09-17T12:00:00.000Z"
+    }
+  ],
+  "mj_events": [],
+  "mj_habits": [
+    {
+      "id": "57001",
+      "name": "LeetCode Daily",
+      "color": "#FFF9C4",
+      "history": [
+        "2026-09-24",
+        "2026-09-23",
+        "2026-09-22",
+        "2026-09-21",
+        "2026-09-20",
+        "2026-09-19",
+        "2026-09-18",
+        "2026-09-17",
+        "2026-09-16",
+        "2026-09-15"
+      ],
+      "createdAt": "2026-09-01T12:00:00.000Z"
+    },
+    {
+      "id": "57002",
+      "name": "Gym / Workout",
+      "color": "#B3E5FC",
+      "history": [
+        "2026-09-24",
+        "2026-09-23",
+        "2026-09-20",
+        "2026-09-19",
+        "2026-09-17"
+      ],
+      "createdAt": "2026-09-01T12:00:00.000Z"
+    },
+    {
+      "id": "57003",
+      "name": "Read 10 pages",
+      "color": "#F8BBD0",
+      "history": [
+        "2026-09-20",
+        "2026-09-19",
+        "2026-09-18"
+      ],
+      "createdAt": "2026-09-01T12:00:00.000Z"
+    },
+    {
+      "id": "57004",
+      "name": "Cold Outreach",
+      "color": "#C8E6C9",
+      "history": [
+        "2026-09-24",
+        "2026-09-23",
+        "2026-09-22",
+        "2026-09-21"
+      ],
+      "createdAt": "2026-09-01T12:00:00.000Z"
+    },
+    {
+      "id": "57005",
+      "name": "Drink 2L Water",
+      "color": "#E1BEE7",
+      "history": [
+        "2026-09-24",
+        "2026-09-23",
+        "2026-09-22",
+        "2026-09-21",
+        "2026-09-20"
+      ],
+      "createdAt": "2026-09-01T12:00:00.000Z"
+    },
+    {
+      "id": "57006",
+      "name": "Review Anki Flashcards",
+      "color": "#FFE0B2",
+      "history": [
+        "2026-09-24",
+        "2026-09-23",
+        "2026-09-21",
+        "2026-09-19"
+      ],
+      "createdAt": "2026-09-01T12:00:00.000Z"
+    },
+    {
+      "id": "57007",
+      "name": "No Screen Time Before Bed",
+      "color": "#B2EBF2",
+      "history": [
+        "2026-09-23",
+        "2026-09-22",
+        "2026-09-18"
+      ],
+      "createdAt": "2026-09-01T12:00:00.000Z"
+    },
+    {
+      "id": "57008",
+      "name": "Cook Dinner (No Takeout)",
+      "color": "#FFCCBC",
+      "history": [
+        "2026-09-24",
+        "2026-09-22",
+        "2026-09-21",
+        "2026-09-20"
+      ],
+      "createdAt": "2026-09-01T12:00:00.000Z"
+    }
+  ]
+}

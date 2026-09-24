@@ -67,6 +67,13 @@ window.Progress = (function() {
     const todayObj = new Date(todayStr);
 
     habits.forEach(h => {
+      // Ensure entries exists to prevent crashes from imported data
+      if (!h.entries) h.entries = {};
+      if (h.history && Array.isArray(h.history)) {
+        h.history.forEach(date => h.entries[date] = true);
+        delete h.history; // Convert it permanently
+      }
+
       let streak = 0;
       let d = new Date(todayObj);
       while (h.entries[d.toISOString().split('T')[0]]) {
