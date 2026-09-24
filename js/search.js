@@ -128,7 +128,7 @@ window.Search = (function() {
     
     return parts.map((part, i) => {
       if (i % 2 === 1) {
-        return `<mark style="background: var(--accent-primary); color: white; padding: 0 4px; border-radius: 4px; font-weight: 500;">${escapeHTML(part)}</mark>`;
+        return `<mark style="background: transparent; color: var(--accent-primary); font-weight: 700; padding: 0;">${escapeHTML(part)}</mark>`;
       } else {
         return escapeHTML(part);
       }
@@ -142,7 +142,7 @@ window.Search = (function() {
      const parts = titleRaw.split(regex);
      return parts.map((part, i) => {
        if (i % 2 === 1) {
-         return `<mark style="background: var(--accent-primary); color: white; padding: 0 4px; border-radius: 4px; font-weight: 500;">${escapeHTML(part)}</mark>`;
+         return `<mark style="background: transparent; color: var(--accent-primary); font-weight: 700; padding: 0;">${escapeHTML(part)}</mark>`;
        } else {
          return escapeHTML(part);
        }
@@ -168,8 +168,8 @@ window.Search = (function() {
     let html = '';
     results.forEach(group => {
       html += `<div class="search-result-group" style="margin-bottom: 2rem;">
-                 <h4 style="margin: 0 0 1rem 0; color: var(--text-secondary); border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; letter-spacing: 0.05em;">${group.type.toUpperCase()}</h4>
-                 <div style="display: flex; flex-direction: column; gap: 0.75rem;">`;
+                 <h4 style="margin: 0 0 0.5rem 0; color: var(--text-tertiary); font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; padding-left: 0.5rem;">${group.type}</h4>
+                 <div style="display: flex; flex-direction: column; gap: 0.25rem;">`;
                  
       group.items.forEach(item => {
         let titleRaw = '';
@@ -192,9 +192,9 @@ window.Search = (function() {
         const highlightedTitle = highlightTitle(titleRaw, query);
         const highlightedBody = bodyRaw ? highlightSnippet(bodyRaw, query) : '';
 
-        html += `<div class="search-result-item card" data-type="${group.type}" data-id="${item.id}" style="padding: 1.25rem; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; border-left: 4px solid var(--accent-primary);">
-                   <div style="font-weight: 600; font-size: 1.1rem; color: var(--text-primary); margin-bottom: ${highlightedBody ? '0.5rem' : '0'};">${highlightedTitle}</div>
-                   ${highlightedBody ? `<div style="font-size: 0.95rem; color: var(--text-secondary); line-height: 1.5; word-wrap: break-word;">${highlightedBody}</div>` : ''}
+        html += `<div class="search-result-item" data-type="${group.type}" data-id="${item.id}" style="padding: 0.75rem 1rem; cursor: pointer; border-radius: var(--radius-md); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='var(--bg-tertiary)'" onmouseout="this.style.backgroundColor='transparent'">
+                   <div style="font-weight: 500; font-size: 1.05rem; color: var(--text-primary); margin-bottom: ${highlightedBody ? '0.25rem' : '0'};">${highlightedTitle}</div>
+                   ${highlightedBody ? `<div style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; word-wrap: break-word;">${highlightedBody}</div>` : ''}
                  </div>`;
       });
       html += `  </div>
