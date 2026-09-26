@@ -13,6 +13,7 @@ window.App = (function() {
     if (window.Journal) window.Journal.init();
 
     window.Search.init();
+    if (window.AIProvider) window.AIProvider.initUI();
 
     setupSidebarNav();
     setupExportImport();

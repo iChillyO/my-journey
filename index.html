@@ -146,6 +146,9 @@
           <i data-lucide="upload"></i><span>Import</span>
         </button>
         <input type="file" id="import-file" accept=".json" style="display:none">
+        <button class="nav-item" id="settings-btn" title="App Settings">
+          <i data-lucide="settings"></i><span>Settings</span>
+        </button>
         <button class="nav-item" id="logout-btn" title="Log Out" style="color: var(--accent-secondary);">
           <i data-lucide="log-out"></i><span>Log Out</span>
         </button>
@@ -216,6 +219,57 @@
       </div>
     </div>
 
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="modal-settings">
+      <div class="modal-content" style="max-width: 500px;">
+        <div class="modal-header">
+          <h3>Settings</h3>
+          <button class="modal-close" data-close-modal="modal-settings"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body" style="padding: 1.5rem 0;">
+          <h4 style="margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding: 0 1.5rem 0.5rem; color: var(--text-primary);">AI Writing Assistant</h4>
+          
+          <div style="margin-bottom: 1.5rem; padding: 0 1.5rem;">
+            <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">AI Provider Mode</label>
+            <select id="ai-mode-select" class="select" style="margin-bottom: 0.5rem;">
+              <option value="cloud">Smart Cloud (Vercel Edge - Coming Soon)</option>
+              <option value="local">Local Only (Basic Grammar - Offline)</option>
+              <option value="byok">Bring Your Own Key (BYOK)</option>
+            </select>
+            <p style="font-size: 0.8rem; color: var(--text-tertiary);">Choose how AI features are processed. BYOK allows you to use your own API account for maximum privacy and unlimited usage.</p>
+          </div>
+
+          <div id="byok-settings-panel" style="display: none; background: var(--bg-tertiary); padding: 1.5rem; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-bottom: 1.5rem;">
+            <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">API Provider</label>
+            <select id="ai-provider-select" class="select" style="margin-bottom: 1.25rem;">
+              <option value="openai">OpenAI</option>
+              <option value="groq">Groq (Ultra-fast)</option>
+              <option value="anthropic">Anthropic</option>
+            </select>
+            
+            <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">API Key</label>
+            <input type="password" id="ai-api-key" class="input" placeholder="sk-..." autocomplete="off">
+            <p style="font-size: 0.75rem; color: var(--text-tertiary); margin-top: 0.5rem;">Your key is encrypted and stored locally in your browser. It never touches our database.</p>
+          </div>
+
+          <div style="padding: 0 1.5rem;">
+            <div style="background: rgba(16, 185, 129, 0.1); padding: 1rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2);">
+              <h5 style="color: var(--accent-success); margin: 0 0 0.5rem 0; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="shield-check" style="width:16px;height:16px;"></i> Privacy Guarantee</h5>
+              <ul style="margin: 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.25rem;">
+                <li>We do not store your note content remotely.</li>
+                <li>Your notes are not used for model training.</li>
+                <li>Your personal writing profile stays strictly on your device.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-close-modal="modal-settings">Cancel</button>
+          <button class="btn btn-primary" id="save-settings-btn">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
     <!-- View Braindump Modal -->
     <div class="modal-overlay" id="modal-view-braindump">
       <div class="modal-content" style="max-width: 600px; width: 90%; display: flex; flex-direction: column;">
@@ -238,6 +292,7 @@
     <script src="js/storage.js"></script>
     <script src="js/theme.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/ai-provider.js"></script>
     <script src="js/ai-search.js"></script>
     <script src="js/search.js"></script>
     <script src="js/dashboard.js"></script>
