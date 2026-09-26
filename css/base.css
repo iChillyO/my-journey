@@ -6,7 +6,8 @@
 
 html, body {
   min-height: 100vh;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-body);
+  font-size: var(--base-font-size);
   background-color: var(--bg-primary);
   color: var(--text-primary);
   line-height: 1.5;
@@ -15,7 +16,7 @@ html, body {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Playfair Display', serif;
+  font-family: var(--font-heading);
   font-weight: 700;
   line-height: 1.2;
   margin-bottom: 0.5em;

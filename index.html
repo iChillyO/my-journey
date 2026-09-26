@@ -9,7 +9,7 @@
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@700&family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     
     <!-- CSS -->
     <link rel="stylesheet" href="css/variables.css">
@@ -226,8 +226,32 @@
           <h3>Settings</h3>
           <button class="modal-close" data-close-modal="modal-settings"><i data-lucide="x"></i></button>
         </div>
-        <div class="modal-body" style="padding: 1.5rem 0;">
-          <h4 style="margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding: 0 1.5rem 0.5rem; color: var(--text-primary);">AI Writing Assistant</h4>
+        <div class="modal-body" style="padding: 1.5rem 0; max-height: 70vh; overflow-y: auto;">
+          <!-- Appearance Section -->
+          <h4 style="margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding: 0 1.5rem 0.5rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="palette" style="width: 18px; height: 18px;"></i> Appearance & Reading</h4>
+          
+          <div style="margin-bottom: 1.5rem; padding: 0 1.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div>
+              <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">Typography</label>
+              <select id="ui-font-family" class="select">
+                <option value="'Inter', sans-serif">Modern (Inter)</option>
+                <option value="'Lora', serif">Classic (Lora)</option>
+                <option value="'JetBrains Mono', monospace">Technical (Mono)</option>
+              </select>
+            </div>
+            <div>
+              <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">Text Size</label>
+              <select id="ui-font-size" class="select">
+                <option value="14px">Small</option>
+                <option value="16px">Normal</option>
+                <option value="18px">Large</option>
+                <option value="20px">Extra Large</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- AI Section -->
+          <h4 style="margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding: 0 1.5rem 0.5rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="sparkles" style="width: 18px; height: 18px;"></i> AI Writing Assistant</h4>
           
           <div style="margin-bottom: 1.5rem; padding: 0 1.5rem;">
             <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">AI Provider Mode</label>
@@ -292,6 +316,7 @@
     <script src="js/storage.js"></script>
     <script src="js/theme.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/settings.js"></script>
     <script src="js/ai-provider.js"></script>
     <script src="js/ai-search.js"></script>
     <script src="js/search.js"></script>
@@ -307,6 +332,7 @@
       document.addEventListener('DOMContentLoaded', () => {
         // Theme needs to init early for auth screen colors
         window.Theme.init();
+        if (window.Settings) window.Settings.init();
         // Auth handles everything: session check → show app → App.init()
         window.Auth.init();
       });
