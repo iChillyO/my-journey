@@ -3,6 +3,7 @@ window.BrainDump = (function() {
   let currentFilter = 'all'; // all, pinned, archived
   let selectedColor = '#FFF9C4';
   let isFormVisible = false;
+  let quillInstance = null;
 
   const colors = ['#FFF9C4', '#B3E5FC', '#C8E6C9', '#F8BBD0', '#E1BEE7', '#FFE0B2'];
 
@@ -25,15 +26,16 @@ window.BrainDump = (function() {
         const circle = e.target.closest('.color-circle');
         selectedColor = circle.dataset.color;
         const titleInput = container.querySelector('#thought-title');
-        const textInput = container.querySelector('#thought-input');
         const currentTitle = titleInput ? titleInput.value : '';
-        const currentText = textInput ? textInput.value : '';
+        const currentHtml = quillInstance ? quillInstance.root.innerHTML : '';
         
         const doRender = () => {
           render();
           if (isFormVisible) {
             container.querySelector('#thought-title').value = currentTitle;
-            container.querySelector('#thought-input').value = currentText;
+            if (quillInstance && currentHtml !== '<p><br></p>') {
+              quillInstance.root.innerHTML = currentHtml;
+            }
           }
         };
 
@@ -43,14 +45,17 @@ window.BrainDump = (function() {
       }
       if (e.target.closest('#save-thought')) {
         const title = container.querySelector('#thought-title').value.trim();
-        const text = container.querySelector('#thought-input').value.trim();
-        if (text) {
+        const textHTML = quillInstance ? quillInstance.root.innerHTML : '';
+        const plainText = quillInstance ? quillInstance.getText().trim() : '';
+        
+        if (plainText) { // don't save empty HTML
           update(() => {
             window.Storage.addItem('mj_braindump', {
-              title: title || '', text, color: selectedColor, pinned: false, archived: false, tags: []
+              title: title || '', text: textHTML, color: selectedColor, pinned: false, archived: false, tags: []
             });
             isFormVisible = false;
             selectedColor = '#FFF9C4';
+            quillInstance = null;
           });
           window.App.showToast('Thought saved!', 'success');
         }
@@ -96,7 +101,23 @@ window.BrainDump = (function() {
         const modal = document.getElementById('modal-view-braindump');
         modal.dataset.id = id;
         modal.querySelector('#view-braindump-title').value = item.title || '';
-        modal.querySelector('#view-braindump-text').value = item.text;
+        
+        // Use an element for HTML injection safely instead of textarea
+        const textView = modal.querySelector('#view-braindump-text');
+        if (textView.tagName.toLowerCase() === 'textarea') {
+           // We need to convert textarea to div if it hasn't been done
+           const div = document.createElement('div');
+           div.id = 'view-braindump-text';
+           div.className = textView.className;
+           div.style.cssText = textView.style.cssText;
+           div.style.minHeight = '150px';
+           div.style.overflowY = 'auto';
+           textView.parentNode.replaceChild(div, textView);
+           div.innerHTML = item.text;
+        } else {
+           textView.innerHTML = item.text;
+        }
+
         document.getElementById('view-braindump-date').textContent = new Date(item.createdAt).toLocaleDateString();
         
         const modalContent = modal.querySelector('.modal-content');
@@ -106,6 +127,31 @@ window.BrainDump = (function() {
         window.App.openModal('modal-view-braindump');
       }
     });
+  }
+
+  async function handleAIAssist(e) {
+    if (!quillInstance) return;
+    e.preventDefault();
+    
+    // Get selected text
+    const range = quillInstance.getSelection();
+    if (!range || range.length === 0) {
+      window.App.showToast('Highlight some text first to use AI assist.', 'warning');
+      return;
+    }
+    
+    const textToImprove = quillInstance.getText(range.index, range.length);
+    if (!textToImprove.trim()) return;
+
+    window.App.showToast('✨ AI is improving text...', 'success');
+    
+    try {
+      const improvedText = await window.AIProvider.improve(textToImprove);
+      quillInstance.deleteText(range.index, range.length);
+      quillInstance.insertText(range.index, improvedText, { 'background': '#FFF9C4' });
+    } catch (err) {
+      window.App.showToast(err.message, 'error');
+    }
   }
 
   function render() {
@@ -135,8 +181,10 @@ window.BrainDump = (function() {
       ${isFormVisible ? `
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem; animation: fadeIn var(--transition-fast);">
         <input type="text" id="thought-title" class="input" dir="auto" placeholder="Title (optional)" style="margin-bottom: 1rem;">
-        <textarea id="thought-input" class="textarea" dir="auto" placeholder="What's on your mind?" style="width: 100%; height: 100px; margin-bottom: 1rem;"></textarea>
-        <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div id="thought-input-container" style="margin-bottom: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; background: var(--bg-secondary);">
+           <div id="thought-input" style="min-height: 120px; font-family: var(--font-body); font-size: 1rem;" dir="auto"></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem;">
           <div style="display: flex; gap: 0.5rem;">
             ${colors.map(c => `
               <div class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" style="width: 24px; height: 24px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></div>
@@ -168,7 +216,7 @@ window.BrainDump = (function() {
               </div>
             </div>
             ${t.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${t.title}</h3>` : ''}
-            <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;" dir="auto">${t.text}</div>
+            <div class="braindump-content quill-content" style="margin-bottom: 1rem;" dir="auto">${t.text}</div>
             <div style="opacity: 0.6; font-size: 0.8rem;">${new Date(t.createdAt).toLocaleDateString()}</div>
           </div>
         `}).join('')}
@@ -177,6 +225,40 @@ window.BrainDump = (function() {
 
     container.innerHTML = html;
     if (window.lucide) window.lucide.createIcons();
+
+    if (isFormVisible) {
+      if (window.Quill) {
+        quillInstance = new Quill('#thought-input', {
+          theme: 'snow',
+          placeholder: "What's on your mind?",
+          modules: {
+            toolbar: [
+              ['bold', 'italic', 'underline', 'strike'],
+              [{ 'background': [] }],
+              [{ 'list': 'bullet' }],
+              ['clean'],
+              ['ai-assist'] // Custom button
+            ]
+          }
+        });
+        
+        // Remove Quill's annoying default borders on the main container
+        document.querySelector('.ql-toolbar').style.border = 'none';
+        document.querySelector('.ql-toolbar').style.borderBottom = '1px solid var(--border)';
+        document.querySelector('.ql-container').style.border = 'none';
+        
+        // Set the custom AI button icon
+        const aiBtn = document.querySelector('.ql-ai-assist');
+        if (aiBtn) {
+           aiBtn.innerHTML = '✨';
+           aiBtn.style.fontWeight = 'bold';
+           aiBtn.title = 'AI Assist: Highlight text and click to improve';
+           aiBtn.addEventListener('click', handleAIAssist);
+        }
+      }
+    } else {
+      quillInstance = null;
+    }
   }
 
   return { init, render };

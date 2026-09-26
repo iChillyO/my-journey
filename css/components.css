@@ -499,3 +499,4 @@
 .sidebar.collapsed .user-email {
   display: none;
 }
+.ql-editor { font-family: var(--font-body); font-size: var(--base-font-size); color: var(--text-primary); } .ql-toolbar .ql-stroke { stroke: var(--text-primary) !important; } .ql-toolbar .ql-fill { fill: var(--text-primary) !important; }
