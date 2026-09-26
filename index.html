@@ -304,7 +304,7 @@
           <button class="modal-close" data-close-modal="modal-view-braindump"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="display: flex; flex-direction: column; flex: 1;">
-          <textarea id="view-braindump-text" placeholder="What's on your mind?" dir="auto" style="width: 100%; min-height: 250px; background: transparent; border: none; outline: none; font-size: 1rem; line-height: 1.6; resize: none; color: inherit; font-family: inherit; margin: 0;"></textarea>
+          <div id="view-braindump-editor-container" style="margin-top: 1rem; border-radius: var(--radius-sm); border: 1px solid rgba(0,0,0,0.1); background: rgba(255,255,255,0.4);"><div id="view-braindump-editor" dir="auto" style="min-height: 250px; font-family: var(--font-body);"></div></div>
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem;">
             <div id="view-braindump-date" style="opacity: 0.6; font-size: 0.8rem;"></div>
             <button id="modal-save-braindump" class="btn btn-primary btn-sm">Save Changes</button>
