@@ -6,20 +6,9 @@ window.Dashboard = (function() {
       if (e.target.closest('.braindump-card')) {
         e.stopPropagation();
         const card = e.target.closest('.braindump-card');
-        const id = card.dataset.id;
-        const item = window.Storage.getItem('mj_braindump', id);
-        
-        const modal = document.getElementById('modal-view-braindump');
-        modal.dataset.id = id;
-        modal.querySelector('#view-braindump-title').value = item.title || '';
-        modal.querySelector('#view-braindump-text').value = item.text;
-        document.getElementById('view-braindump-date').textContent = new Date(item.createdAt).toLocaleDateString();
-        
-        const modalContent = modal.querySelector('.modal-content');
-        modalContent.style.backgroundColor = item.color;
-        modalContent.style.color = '#1a1a1a';
-        
-        window.App.openModal('modal-view-braindump');
+        if (window.BrainDump && window.BrainDump.openThoughtModal) {
+          window.BrainDump.openThoughtModal(card.dataset.id);
+        }
         return;
       }
       
@@ -168,3 +157,4 @@ window.Dashboard = (function() {
 
   return { init, render };
 })();
+

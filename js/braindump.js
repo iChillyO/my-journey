@@ -94,75 +94,8 @@ window.BrainDump = (function() {
         return;
       }
             if (e.target.closest('.braindump-card')) {
-        const card = e.target.closest('.braindump-card');
-        const id = card.dataset.id;
-        const item = window.Storage.getItem('mj_braindump', id);
-        
-        const modal = document.getElementById('modal-view-braindump');
-        modal.dataset.id = id;
-        modal.querySelector('#view-braindump-title').value = item.title || '';
-        
-        if (window.Quill && !window.modalQuillInstance) {
-          window.modalQuillInstance = new Quill('#view-braindump-editor', {
-            theme: 'snow',
-            modules: {
-              toolbar: [
-                ['bold', 'italic', 'underline', 'strike'],
-                [{ 'background': [] }],
-                [{ 'list': 'bullet' }],
-                ['clean'],
-                ['ai-assist']
-              ]
-            }
-          });
-          
-          const toolbar = modal.querySelector('.ql-toolbar');
-          if(toolbar) {
-            toolbar.style.border = 'none';
-            toolbar.style.borderBottom = '1px solid rgba(0,0,0,0.1)';
-          }
-          const container = modal.querySelector('.ql-container');
-          if(container) container.style.border = 'none';
-
-          const aiBtn = modal.querySelector('.ql-ai-assist');
-          if (aiBtn) {
-             aiBtn.innerHTML = '✨';
-             aiBtn.style.fontWeight = 'bold';
-             aiBtn.title = 'AI Assist: Highlight text and click to improve';
-             aiBtn.addEventListener('click', async (evt) => {
-               evt.preventDefault();
-               const range = window.modalQuillInstance.getSelection();
-               if (!range || range.length === 0) {
-                 window.App.showToast('Highlight some text first to use AI assist.', 'warning');
-                 return;
-               }
-               const textToImprove = window.modalQuillInstance.getText(range.index, range.length);
-               if (!textToImprove.trim()) return;
-               window.App.showToast('✨ AI is improving text...', 'success');
-               try {
-                 const improvedText = await window.AIProvider.improve(textToImprove);
-                 window.modalQuillInstance.deleteText(range.index, range.length);
-                 window.modalQuillInstance.insertText(range.index, improvedText, { 'background': '#FFF9C4' });
-               } catch (err) {
-                 window.App.showToast(err.message, 'error');
-               }
-             });
-          }
-        }
-        
-        if (window.modalQuillInstance) {
-           window.modalQuillInstance.root.innerHTML = item.text;
-        } else {
-           document.getElementById('view-braindump-editor').innerHTML = item.text;
-        }
-
-        document.getElementById('view-braindump-date').textContent = new Date(item.createdAt).toLocaleDateString();
-        
-        const modalContent = modal.querySelector('.modal-content');
-        modalContent.style.backgroundColor = item.color;
-        modalContent.style.color = '#1a1a1a';
-        
-        window.App.openModal('modal-view-braindump');
+        const id = e.target.closest('.braindump-card').dataset.id;
+        openThoughtModal(id);
       }
     });
   }
@@ -190,6 +123,77 @@ window.BrainDump = (function() {
     } catch (err) {
       window.App.showToast(err.message, 'error');
     }
+  }
+
+  function openThoughtModal(id) {
+    const item = window.Storage.getItem('mj_braindump', id);
+    if (!item) return;
+    
+    const modal = document.getElementById('modal-view-braindump');
+    modal.dataset.id = id;
+    modal.querySelector('#view-braindump-title').value = item.title || '';
+    
+    if (window.Quill && !window.modalQuillInstance) {
+      window.modalQuillInstance = new Quill('#view-braindump-editor', {
+        theme: 'snow',
+        modules: {
+          toolbar: [
+            ['bold', 'italic', 'underline', 'strike'],
+            [{ 'background': [] }],
+            [{ 'list': 'bullet' }],
+            ['clean'],
+            ['ai-assist']
+          ]
+        }
+      });
+      
+      const toolbar = modal.querySelector('.ql-toolbar');
+      if(toolbar) {
+        toolbar.style.border = 'none';
+        toolbar.style.borderBottom = '1px solid rgba(0,0,0,0.1)';
+      }
+      const container = modal.querySelector('.ql-container');
+      if(container) container.style.border = 'none';
+
+      const aiBtn = modal.querySelector('.ql-ai-assist');
+      if (aiBtn) {
+         aiBtn.innerHTML = '✨';
+         aiBtn.style.fontWeight = 'bold';
+         aiBtn.title = 'AI Assist: Highlight text and click to improve';
+         aiBtn.addEventListener('click', async (evt) => {
+           evt.preventDefault();
+           const range = window.modalQuillInstance.getSelection();
+           if (!range || range.length === 0) {
+             window.App.showToast('Highlight some text first to use AI assist.', 'warning');
+             return;
+           }
+           const textToImprove = window.modalQuillInstance.getText(range.index, range.length);
+           if (!textToImprove.trim()) return;
+           window.App.showToast('✨ AI is improving text...', 'success');
+           try {
+             const improvedText = await window.AIProvider.improve(textToImprove);
+             window.modalQuillInstance.deleteText(range.index, range.length);
+             window.modalQuillInstance.insertText(range.index, improvedText, { 'background': '#FFF9C4' });
+           } catch (err) {
+             window.App.showToast(err.message, 'error');
+           }
+         });
+      }
+    }
+    
+    if (window.modalQuillInstance) {
+       window.modalQuillInstance.root.innerHTML = item.text;
+    } else {
+       document.getElementById('view-braindump-editor').innerHTML = item.text;
+    }
+
+    document.getElementById('view-braindump-date').textContent = new Date(item.createdAt).toLocaleDateString();
+    
+    const modalContent = modal.querySelector('.modal-content');
+    modalContent.style.backgroundColor = item.color;
+    modalContent.style.color = '#1a1a1a';
+    
+    window.App.openModal('modal-view-braindump');
   }
 
   function render() {
@@ -299,6 +303,8 @@ window.BrainDump = (function() {
     }
   }
 
-  return { init, render };
+  return { init, render, openThoughtModal };
 })();
+
+
 
