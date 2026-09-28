@@ -1,6 +1,33 @@
 window.Progress = (function() {
   const container = document.getElementById('section-progress');
 
+  // Pre-defined vibrant colors for the habit picker
+  const vividColors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
+  let selectedColor = vividColors[0];
+
+  // Map legacy pastel colors (from old dummy data) to vibrant colors
+  const legacyMap = {
+    '#FFF9C4': '#F59E0B',
+    '#B3E5FC': '#3B82F6',
+    '#C8E6C9': '#10B981',
+    '#F8BBD0': '#EC4899',
+    '#E1BEE7': '#8B5CF6',
+    '#FFE0B2': '#F97316'
+  };
+
+  // Safe local date parsing
+  function getLocalDateString(dateObj) {
+    return dateObj.getFullYear() + '-' + 
+           String(dateObj.getMonth() + 1).padStart(2, '0') + '-' + 
+           String(dateObj.getDate()).padStart(2, '0');
+  }
+
+  function getLocalToday() {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+
   function init() {
     function withTransition(renderFn) {
       if (document.startViewTransition) {
@@ -21,26 +48,41 @@ window.Progress = (function() {
           document.getElementById('habit-form-panel').style.display = 'none';
         });
       }
+      if (e.target.closest('.habit-color-circle')) {
+        const circle = e.target.closest('.habit-color-circle');
+        selectedColor = circle.dataset.color;
+        // Re-render just the form panel visually without full re-render
+        container.querySelectorAll('.habit-color-circle').forEach(c => {
+          c.style.border = c.dataset.color === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)';
+          if (c.dataset.color === selectedColor) {
+            c.classList.add('selected');
+          } else {
+            c.classList.remove('selected');
+          }
+        });
+      }
       if (e.target.closest('#save-habit')) {
         const name = container.querySelector('#habit-name').value.trim();
-        const color = container.querySelector('#habit-color').value;
         if (!name) return window.App.showToast('Name required', 'error');
 
-        window.Storage.addItem('mj_habits', { name, color, entries: {} });
+        window.Storage.addItem('mj_habits', { name, color: selectedColor, entries: {} });
         window.App.showToast('Habit added', 'success');
         withTransition(render);
       }
       if (e.target.classList.contains('habit-cell')) {
-        const date = e.target.dataset.date;
+        const dateStr = e.target.dataset.date;
+        const localTodayStr = getLocalDateString(new Date());
+        
         // only allow toggling today and past days
-        if (date > new Date().toISOString().split('T')[0]) return;
+        if (dateStr > localTodayStr) return;
         
         const habitId = e.target.closest('.habit-grid-container').dataset.id;
         const habit = window.Storage.getItem('mj_habits', habitId);
-        if (habit.entries[date]) {
-          delete habit.entries[date];
+        
+        if (habit.entries[dateStr]) {
+          delete habit.entries[dateStr];
         } else {
-          habit.entries[date] = true;
+          habit.entries[dateStr] = true;
         }
         window.Storage.updateItem('mj_habits', habitId, { entries: habit.entries });
         withTransition(render);
@@ -63,28 +105,23 @@ window.Progress = (function() {
     const totalHabits = habits.length;
     let bestStreak = 0;
     
-    const todayStr = new Date().toISOString().split('T')[0];
-    const todayObj = new Date(todayStr);
+    const todayObj = getLocalToday();
+    const todayStr = getLocalDateString(todayObj);
 
     habits.forEach(h => {
       // Ensure entries exists to prevent crashes from imported data
       if (!h.entries) h.entries = {};
-      if (h.history && Array.isArray(h.history)) {
-        h.history.forEach(date => h.entries[date] = true);
-        delete h.history; // Convert it permanently
-      }
-
+      
       let streak = 0;
       let d = new Date(todayObj);
-      while (h.entries[d.toISOString().split('T')[0]]) {
+      while (h.entries[getLocalDateString(d)]) {
         streak++;
         d.setDate(d.getDate() - 1);
       }
       if (streak > bestStreak) bestStreak = streak;
     });
 
-    // 12 weeks = 84 days
-    const totalDays = 84;
+    const totalDaysToCalculate = 84; // 12 weeks for stats
     let completedThisWeek = 0;
     let possibleThisWeek = totalHabits * 7;
     
@@ -92,7 +129,7 @@ window.Progress = (function() {
       for(let i = 0; i < 7; i++) {
         const d = new Date(todayObj);
         d.setDate(d.getDate() - i);
-        if (h.entries[d.toISOString().split('T')[0]]) completedThisWeek++;
+        if (h.entries[getLocalDateString(d)]) completedThisWeek++;
       }
     });
 
@@ -105,9 +142,13 @@ window.Progress = (function() {
       </div>
 
       <div id="habit-form-panel" class="card" style="display: none; padding: 1.5rem; margin-bottom: 2rem;">
-        <div style="display: flex; gap: 1rem; align-items: center;">
-          <input type="text" id="habit-name" class="input" placeholder="Habit Name" style="flex: 1;">
-          <input type="color" id="habit-color" value="#4CAF50" style="width: 50px; height: 40px; cursor: pointer;">
+        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+          <input type="text" id="habit-name" class="input" placeholder="Habit Name" style="flex: 1; min-width: 200px;">
+          <div style="display: flex; gap: 0.5rem;">
+            ${vividColors.map(c => `
+              <div class="habit-color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" style="width: 28px; height: 28px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></div>
+            `).join('')}
+          </div>
           <button id="cancel-habit" class="btn btn-secondary">Cancel</button>
           <button id="save-habit" class="btn btn-primary">Save</button>
         </div>
@@ -133,40 +174,52 @@ window.Progress = (function() {
         ${habits.length === 0 ? '<p class="empty-state">No habits tracked.</p>' : habits.map(h => {
           let streak = 0;
           let d = new Date(todayObj);
-          while (h.entries[d.toISOString().split('T')[0]]) {
+          while (h.entries[getLocalDateString(d)]) {
             streak++;
             d.setDate(d.getDate() - 1);
           }
+          
+          // Map to vibrant color if legacy pastel
+          const displayColor = legacyMap[h.color.toUpperCase()] || h.color;
 
           let gridCells = '';
           const currentDayOfWeek = todayObj.getDay(); // 0 = Sunday
-          const weeksToShow = 24; // Show 24 past weeks + current week (~6 months) to span nicely
-          const totalDays = (weeksToShow * 7) + (currentDayOfWeek + 1);
+          const weeksToShow = 24; // Show ~6 months
+          const totalGridDays = (weeksToShow * 7) + (currentDayOfWeek + 1);
           
           const startDate = new Date(todayObj);
-          startDate.setDate(startDate.getDate() - (totalDays - 1));
+          startDate.setDate(startDate.getDate() - (totalGridDays - 1));
 
-          for (let i = 0; i < totalDays; i++) {
+          for (let i = 0; i < totalGridDays; i++) {
             const cellDate = new Date(startDate);
             cellDate.setDate(cellDate.getDate() + i);
-            const dateStr = cellDate.toISOString().split('T')[0];
+            const dateStr = getLocalDateString(cellDate);
             const isCompleted = h.entries[dateStr];
-            const isFuture = cellDate > todayObj;
+            
+            // Strictly check if cell is in the future
+            const isFuture = dateStr > todayStr;
             
             const tooltipDate = cellDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
             
-            gridCells += `<div class="habit-cell ${isCompleted ? 'completed' : ''}" data-date="${dateStr}" style="width: 24px; height: 24px; border-radius: 4px; background-color: ${isCompleted ? h.color : 'var(--border)'}; cursor: ${isFuture ? 'not-allowed' : 'pointer'}; opacity: ${isFuture ? 0 : (isCompleted ? 1 : 0.3)}; transition: transform 0.1s, opacity 0.2s, box-shadow 0.2s;" title="${isFuture ? '' : tooltipDate + (isCompleted ? ' (Completed)' : '')}" onmouseover="if(!${isFuture}) { this.style.transform='scale(1.15)'; this.style.opacity='1'; this.style.boxShadow='0 0 6px rgba(0,0,0,0.2)'; this.style.zIndex='2'; this.style.position='relative'; }" onmouseout="if(!${isFuture}) { this.style.transform='scale(1)'; this.style.opacity='${isCompleted ? 1 : 0.3}'; this.style.boxShadow='none'; this.style.zIndex='1'; }"></div>`;
+            // Styling logic for clear contrast
+            const bgColor = isCompleted ? displayColor : (isFuture ? 'transparent' : 'rgba(0,0,0,0.05)');
+            const opacity = isFuture ? 0 : 1;
+            const cursor = isFuture ? 'not-allowed' : 'pointer';
+            // Dark mode adjustment for empty cells
+            const darkBgAdjustment = isCompleted ? displayColor : (isFuture ? 'transparent' : 'var(--bg-tertiary)');
+            
+            gridCells += `<div class="habit-cell ${isCompleted ? 'completed' : ''}" data-date="${dateStr}" style="width: 24px; height: 24px; border-radius: 4px; background-color: var(--theme-adjust-bg, ${darkBgAdjustment}); cursor: ${cursor}; opacity: ${opacity}; transition: transform 0.1s, box-shadow 0.2s;" title="${isFuture ? '' : tooltipDate + (isCompleted ? ' (Completed)' : '')}" onmouseover="if(!${isFuture}) { this.style.transform='scale(1.15)'; this.style.boxShadow='0 0 6px rgba(0,0,0,0.2)'; this.style.zIndex='2'; this.style.position='relative'; }" onmouseout="if(!${isFuture}) { this.style.transform='scale(1)'; this.style.boxShadow='none'; this.style.zIndex='1'; }"></div>`;
           }
 
           return `
           <div class="habit-item card" data-id="${h.id}" style="padding: 1.5rem; view-transition-name: habit-${h.id};">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
               <div style="display: flex; align-items: center; gap: 1rem;">
-                <div style="width: 16px; height: 16px; border-radius: 50%; background-color: ${h.color};"></div>
+                <div style="width: 16px; height: 16px; border-radius: 50%; background-color: ${displayColor};"></div>
                 <h4 style="margin: 0; font-size: 1.1rem;">${h.name}</h4>
               </div>
               <div style="display: flex; align-items: center; gap: 1rem;">
-                <span class="tag" style="background-color: ${h.color}15; color: ${h.color}; font-weight: 600; font-size: 0.8rem; border: 1px solid ${h.color}30; display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="flame" style="width: 14px; height: 14px;"></i> ${streak} Day Streak</span>
+                <span class="tag" style="background-color: ${displayColor}15; color: ${displayColor}; font-weight: 600; font-size: 0.8rem; border: 1px solid ${displayColor}30; display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="flame" style="width: 14px; height: 14px;"></i> ${streak} Day Streak</span>
                 <button class="btn-icon delete-habit-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
@@ -193,22 +246,23 @@ window.Progress = (function() {
         }).join('')}
       </div>
 
+      <!-- Goals Progress Overview -->
       <h3>Goals Progress</h3>
-      <div class="card" style="padding: 1.5rem;">
-        ${goals.length === 0 ? '<p class="empty-state">No goals tracked.</p>' : goals.map(g => {
+      <div class="goals-progress-list card" style="padding: 1.5rem;">
+        ${goals.length === 0 ? '<p class="empty-state" style="margin:0;">No goals set.</p>' : goals.map(g => {
           const total = g.milestones ? g.milestones.length : 0;
           const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
-          const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+          const pct = total === 0 ? 0 : Math.round((completed / total) * 100);
           return `
-          <div style="margin-bottom: 1.5rem; last-child { margin-bottom: 0; }">
-            <div style="display:flex; justify-content:space-between; margin-bottom: 0.5rem;">
-              <span style="font-weight: 500;">${g.title}</span>
-              <span>${percent}%</span>
+            <div style="margin-bottom: 1.5rem; last-child { margin-bottom: 0; }">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                <span style="font-weight: 500;">${g.title}</span>
+                <span style="color: var(--text-secondary); font-size: 0.9rem;">${pct}%</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" style="width: ${pct}%; background-color: ${pct === 100 ? 'var(--accent-success)' : 'var(--accent-primary)'};"></div>
+              </div>
             </div>
-            <div class="progress-bar" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 12px; overflow: hidden;">
-              <div class="progress-fill" style="background: var(--accent-primary); height: 100%; width: ${percent}%;"></div>
-            </div>
-          </div>
           `;
         }).join('')}
       </div>
@@ -216,6 +270,22 @@ window.Progress = (function() {
 
     container.innerHTML = html;
     if (window.lucide) window.lucide.createIcons();
+    
+    // Apply dark mode fix to empty cells
+    const isDark = document.body.dataset.theme === 'dark';
+    if(isDark) {
+      container.querySelectorAll('.habit-cell:not(.completed)').forEach(cell => {
+         if(cell.style.opacity == 1) { // not future
+            cell.style.backgroundColor = 'var(--bg-tertiary)';
+         }
+      });
+    } else {
+      container.querySelectorAll('.habit-cell:not(.completed)').forEach(cell => {
+         if(cell.style.opacity == 1) { // not future
+            cell.style.backgroundColor = 'rgba(0,0,0,0.05)';
+         }
+      });
+    }
   }
 
   return { init, render };
