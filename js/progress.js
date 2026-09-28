@@ -69,23 +69,38 @@ window.Progress = (function() {
         window.App.showToast('Habit added', 'success');
         withTransition(render);
       }
-      if (e.target.classList.contains('habit-cell')) {
+            if (e.target.classList.contains('habit-cell')) {
         const dateStr = e.target.dataset.date;
         const localTodayStr = getLocalDateString(new Date());
         
-        // only allow toggling today and past days
         if (dateStr > localTodayStr) return;
         
         const habitId = e.target.closest('.habit-grid-container').dataset.id;
         const habit = window.Storage.getItem('mj_habits', habitId);
         
-        if (habit.entries[dateStr]) {
-          delete habit.entries[dateStr];
+        // Optimistic visual update for instant feel
+        const isNowCompleted = !habit.entries[dateStr];
+        const displayColor = legacyMap[habit.color.toUpperCase()] || habit.color;
+        const cell = e.target;
+        
+        if (isNowCompleted) {
+          cell.classList.add('completed');
+          cell.style.backgroundColor = displayColor;
         } else {
-          habit.entries[dateStr] = true;
+          cell.classList.remove('completed');
+          cell.style.backgroundColor = document.body.dataset.theme === 'dark' ? 'var(--bg-tertiary)' : 'rgba(0,0,0,0.05)';
         }
+
+        if (isNowCompleted) {
+          habit.entries[dateStr] = true;
+        } else {
+          delete habit.entries[dateStr];
+        }
+        
         window.Storage.updateItem('mj_habits', habitId, { entries: habit.entries });
-        withTransition(render);
+        
+        // Render without heavy ViewTransition to keep it snappy
+        render();
       }
       if (e.target.closest('.delete-habit-btn')) {
         const id = e.target.closest('.habit-item').dataset.id;
@@ -290,3 +305,4 @@ window.Progress = (function() {
 
   return { init, render };
 })();
+
