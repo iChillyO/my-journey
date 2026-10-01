@@ -22,8 +22,10 @@
 
     <!-- Supabase CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <!-- Lucide Icons CDN -->
+    <!-- External Libraries -->
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
 </head>
 <body data-theme="light">
 
@@ -150,6 +152,9 @@
         <input type="file" id="import-file" accept=".json" style="display:none">
         <button class="nav-item" id="settings-btn" title="App Settings">
           <i data-lucide="settings"></i><span>Settings</span>
+        </button>
+        <button class="nav-item" id="plugins-btn" title="Plugins & Integrations" data-open-modal="modal-plugins">
+          <i data-lucide="plug"></i><span>Plugins</span>
         </button>
         <button class="nav-item" id="logout-btn" title="Log Out" style="color: var(--accent-secondary);">
           <i data-lucide="log-out"></i><span>Log Out</span>
@@ -319,6 +324,7 @@
     <script src="js/theme.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/settings.js"></script>
+      <script src="js/plugins.js"></script>
     <script src="js/ai-provider.js"></script>
     <script src="js/ai-search.js"></script>
     <script src="js/search.js"></script>
@@ -336,9 +342,13 @@
         // Theme needs to init early for auth screen colors
         window.Theme.init();
         if (window.Settings) window.Settings.init();
+        if (window.Plugins) window.Plugins.init();
         // Auth handles everything: session check → show app → App.init()
         window.Auth.init();
       });
     </script>
 </body>
 </html>
+
+
+

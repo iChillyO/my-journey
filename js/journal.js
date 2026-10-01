@@ -45,7 +45,7 @@ window.Journal = (function() {
       if (e.target.closest('#save-entry')) {
         const title = container.querySelector('#journal-title').value.trim();
         const date = container.querySelector('#journal-date').value;
-        const content = container.querySelector('#journal-content').value.trim();
+        let content = container.querySelector('#journal-content').value.trim();
         const tagsInput = container.querySelector('#journal-tags').value.trim();
         const selectedMoodBtn = container.querySelector('.mood-select-btn.selected');
         
@@ -54,15 +54,28 @@ window.Journal = (function() {
         const mood = selectedMoodBtn ? selectedMoodBtn.dataset.mood : 'okay';
         const tags = tagsInput ? tagsInput.split(',').map(t => t.trim()).filter(t => t) : [];
 
-        if (editingId) {
-            window.Storage.updateItem('mj_journal', editingId, { title, date, content, mood, tags });
-            window.App.showToast('Entry updated', 'success');
-        } else {
-            window.Storage.addItem('mj_journal', { title, date, content, mood, tags });
-            window.App.showToast('Entry saved', 'success');
-        }
-        editingId = null;
-        withTransition(render);
+        // Make async call to append plugin context
+        (async () => {
+          if (!editingId && window.Plugins) {
+             const saveBtn = container.querySelector('#save-entry');
+             const originalText = saveBtn.textContent;
+             saveBtn.textContent = 'Saving...';
+             saveBtn.disabled = true;
+             content = await window.Plugins.appendContextToNote(content);
+             saveBtn.textContent = originalText;
+             saveBtn.disabled = false;
+          }
+
+          if (editingId) {
+              window.Storage.updateItem('mj_journal', editingId, { title, date, content, mood, tags });
+              window.App.showToast('Entry updated', 'success');
+          } else {
+              window.Storage.addItem('mj_journal', { title, date, content, mood, tags });
+              window.App.showToast('Entry saved', 'success');
+          }
+          editingId = null;
+          withTransition(render);
+        })();
       }
       if (e.target.closest('.journal-entry-header')) {
         const entryCard = e.target.closest('.journal-entry');
@@ -181,3 +194,4 @@ window.Journal = (function() {
 
   return { init, render };
 })();
+

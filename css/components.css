@@ -500,3 +500,21 @@
   display: none;
 }
 .ql-editor { font-family: var(--font-body); font-size: var(--base-font-size); color: var(--text-primary); } .ql-toolbar .ql-stroke { stroke: var(--text-primary) !important; } .ql-toolbar .ql-fill { fill: var(--text-primary) !important; }
+/* Switch styles */
+.switch input:checked + .slider {
+  background-color: var(--accent-success);
+}
+.switch input:checked + .slider:before {
+  transform: translateX(20px);
+}
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 14px;
+  width: 14px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: .4s;
+  border-radius: 50%;
+}
