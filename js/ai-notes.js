@@ -1,0 +1,179 @@
+/* ============================================
+ * AI Notes Intelligence Module - My Journey
+ * Orchestrates Related Notes, Duplicate Detection,
+ * Ask My Notes, Summarize, and Auto-Tag
+ * by combining AISearch embeddings with AIProvider LLM
+ * ============================================ */
+window.AINotes = (function() {
+
+  /**
+   * Find notes related to the given text.
+   * Uses AISearch semantic embeddings for similarity.
+   * @param {string} text - The note content to find relations for
+   * @param {string} excludeId - The note's own ID to exclude from results
+   * @param {number} limit - Max results to return
+   * @returns {Promise<Array>} Array of related note objects with scores
+   */
+  async function findRelated(text, excludeId, limit) {
+    limit = limit || 3;
+    if (!window.AISearch || !window.AISearch.isReady || !text.trim()) return [];
+
+    try {
+      const results = await window.AISearch.search(text);
+      return results
+        .filter(r => r.id !== excludeId && r.score > 0.3)
+        .slice(0, limit);
+    } catch (e) {
+      console.warn('findRelated failed:', e);
+      return [];
+    }
+  }
+
+  /**
+   * Check if a note is potentially a duplicate of an existing one.
+   * Returns the best match if similarity is very high.
+   * @param {string} text - The new note text to check
+   * @returns {Promise<object|null>} The duplicate candidate or null
+   */
+  async function checkDuplicate(text) {
+    if (!window.AISearch || !window.AISearch.isReady || !text.trim()) return null;
+
+    try {
+      const results = await window.AISearch.search(text);
+      if (results.length > 0 && results[0].score > 0.85) {
+        return results[0];
+      }
+      return null;
+    } catch (e) {
+      console.warn('checkDuplicate failed:', e);
+      return null;
+    }
+  }
+
+  /**
+   * Ask a question and get an answer based only on the user's own notes.
+   * Uses semantic search to find relevant notes, then sends to BYOK LLM.
+   * @param {string} question - The user's question
+   * @returns {Promise<string>} The AI-generated answer
+   */
+  async function askMyNotes(question) {
+    if (!question.trim()) throw new Error('Please type a question.');
+
+    // Step 1: Find relevant notes via semantic search
+    let relevantNotes = [];
+    if (window.AISearch && window.AISearch.isReady) {
+      relevantNotes = await window.AISearch.search(question);
+      relevantNotes = relevantNotes.slice(0, 5);
+    }
+
+    if (relevantNotes.length === 0) {
+      // Fallback: grab the most recent notes if AI search isn't ready
+      const all = window.Storage.getAllItems();
+      const recent = [
+        ...all.braindump.map(b => ({ type: 'braindump', text: `${b.title || ''}: ${b.text}` })),
+        ...all.journal.map(j => ({ type: 'journal', text: `${j.title || ''}: ${j.content}` }))
+      ].slice(0, 5);
+      relevantNotes = recent;
+    }
+
+    // Step 2: Build context from relevant notes
+    const context = relevantNotes.map((n, i) => {
+      const noteText = n.text || n.rawItem?.text || n.rawItem?.content || '';
+      // Strip HTML tags for cleaner context
+      const clean = noteText.replace(/<[^>]*>?/gm, '').trim();
+      return `[Note ${i + 1} (${n.type || 'note'})]: ${clean}`;
+    }).join('\n\n');
+
+    // Step 3: Send to BYOK LLM
+    const fullPrompt = `USER'S NOTES:\n${context}\n\nUSER'S QUESTION:\n${question}`;
+    return await window.AIProvider.dispatchRequest('asknotes', fullPrompt);
+  }
+
+  /**
+   * Summarize a long note into a concise version.
+   * @param {string} text - The note content to summarize
+   * @returns {Promise<string>} The summary
+   */
+  async function summarize(text) {
+    if (!text.trim()) throw new Error('Nothing to summarize.');
+    // Strip HTML for cleaner input
+    const clean = text.replace(/<[^>]*>?/gm, '').trim();
+    return await window.AIProvider.dispatchRequest('summarize', clean);
+  }
+
+  /**
+   * Auto-generate tags for a note using the BYOK LLM.
+   * @param {string} text - The note content
+   * @returns {Promise<Array<string>>} Array of tag strings
+   */
+  async function autoTag(text) {
+    if (!text.trim()) return [];
+    const clean = text.replace(/<[^>]*>?/gm, '').trim();
+    const response = await window.AIProvider.dispatchRequest('autotag', clean);
+    
+    try {
+      // LLM should return a JSON array, but let's be safe
+      const parsed = JSON.parse(response);
+      if (Array.isArray(parsed)) return parsed.map(t => String(t).trim()).filter(Boolean);
+    } catch (e) {
+      // If LLM didn't return valid JSON, try to extract tags from text
+      return response.split(',').map(t => t.trim().replace(/["\[\]]/g, '')).filter(Boolean);
+    }
+    return [];
+  }
+
+  function init() {
+    const fab = document.getElementById('ask-notes-fab');
+    const modal = document.getElementById('ask-notes-modal');
+    const closeBtn = document.getElementById('close-ask-notes');
+    const form = document.getElementById('ask-notes-form');
+    const input = document.getElementById('ask-notes-input');
+    const chat = document.getElementById('ask-notes-chat');
+
+    if (!fab || !modal) return;
+
+    fab.addEventListener('click', () => {
+      modal.style.display = modal.style.display === 'none' ? 'flex' : 'none';
+      if (modal.style.display === 'flex') input.focus();
+    });
+
+    closeBtn.addEventListener('click', () => {
+      modal.style.display = 'none';
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const question = input.value.trim();
+      if (!question) return;
+
+      // Add user message
+      chat.innerHTML += `<div style="background: var(--accent-primary); color: white; padding: 0.75rem; border-radius: 8px; border-bottom-right-radius: 0; align-self: flex-end; max-width: 85%;">${question}</div>`;
+      input.value = '';
+      
+      // Add loading state
+      const loadingId = 'loading-' + Date.now();
+      chat.innerHTML += `<div id="${loadingId}" style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: 8px; border-bottom-left-radius: 0; align-self: flex-start; max-width: 85%;"><i data-lucide="loader" class="spin"></i> Thinking...</div>`;
+      if (window.lucide) window.lucide.createIcons();
+      chat.scrollTop = chat.scrollHeight;
+
+      try {
+        const answer = await askMyNotes(question);
+        document.getElementById(loadingId).remove();
+        chat.innerHTML += `<div style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: 8px; border-bottom-left-radius: 0; align-self: flex-start; max-width: 85%; line-height: 1.5;">${answer.replace(/\n/g, '<br>')}</div>`;
+      } catch (err) {
+        document.getElementById(loadingId).remove();
+        chat.innerHTML += `<div style="background: #FEE2E2; color: #991B1B; padding: 0.75rem; border-radius: 8px; border-bottom-left-radius: 0; align-self: flex-start; max-width: 85%;">Error: ${err.message}</div>`;
+      }
+      chat.scrollTop = chat.scrollHeight;
+    });
+  }
+
+  return {
+    init,
+    findRelated,
+    checkDuplicate,
+    askMyNotes,
+    summarize,
+    autoTag
+  };
+})();

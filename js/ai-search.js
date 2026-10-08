@@ -93,10 +93,46 @@ window.AISearch = (function() {
     return results.filter(r => r.score > 0.2).slice(0, 8);
   }
 
+  async function findRelated(text, excludeId, limit) {
+    limit = limit || 3;
+    if (!isReady || !text.trim()) return [];
+
+    try {
+      const output = await extractor(text, { pooling: 'mean', normalize: true });
+      const queryVector = output.data;
+
+      const results = embeddingsCache
+        .filter(item => item.id !== excludeId)
+        .map(item => {
+          let score = 0;
+          for (let i = 0; i < queryVector.length; i++) {
+            score += queryVector[i] * item.vector[i];
+          }
+          return { ...item, score };
+        })
+        .filter(r => r.score > 0.3)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit);
+
+      return results;
+    } catch (e) {
+      console.warn('findRelated failed:', e);
+      return [];
+    }
+  }
+
+  async function embedText(text) {
+    if (!isReady || !extractor) return null;
+    const output = await extractor(text, { pooling: 'mean', normalize: true });
+    return output.data;
+  }
+
   return { 
     initModel, 
     updateEmbeddings,
     search, 
+    findRelated,
+    embedText,
     get isReady() { return isReady; }, 
     get isDownloading() { return isDownloading; } 
   };

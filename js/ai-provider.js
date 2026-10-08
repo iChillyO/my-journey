@@ -149,6 +149,12 @@ window.AIProvider = (function() {
                      "Output only the rewritten text.";
     } else if (intent === 'structured') {
       systemPrompt = "Convert the following brain dump into a clearly structured note with bullet points. Output only the formatted markdown.";
+    } else if (intent === 'summarize') {
+      systemPrompt = "Summarize the following note concisely. Keep the core ideas and key points. Output only the summary, nothing else.";
+    } else if (intent === 'autotag') {
+      systemPrompt = "Extract 3-5 short, relevant tags from the following note. Return ONLY a valid JSON array of lowercase strings. Example: [\"productivity\", \"backend\", \"deadline\"]. No explanation, no markdown.";
+    } else if (intent === 'asknotes') {
+      systemPrompt = "You are a personal knowledge assistant. Answer the user's question based ONLY on the provided notes. If the answer is not in the notes, say 'I couldn't find anything about that in your notes.' Be concise and direct.";
     }
 
     try {
@@ -167,10 +173,14 @@ window.AIProvider = (function() {
 
   return {
     initUI,
+    dispatchRequest,
     improve: (text, ctx) => dispatchRequest('improve', text, ctx),
     rewrite: (text, ctx) => dispatchRequest('rewrite', text, ctx),
     myStyle: (text, ctx) => dispatchRequest('mystyle', text, ctx),
     structure: (text, ctx) => dispatchRequest('structured', text, ctx),
+    summarize: (text) => dispatchRequest('summarize', text),
+    autoTag: (text) => dispatchRequest('autotag', text),
+    askNotes: (text) => dispatchRequest('asknotes', text),
     getSettings: () => settings
   };
 })();

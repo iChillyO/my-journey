@@ -202,6 +202,10 @@ window.App = (function() {
       module.render();
     }
 
+    if (section === 'braindump' && window.BrainDump && window.BrainDump.openForm) {
+      window.BrainDump.openForm();
+    }
+
     if (window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons();
     }

@@ -70,6 +70,33 @@ window.Dashboard = (function() {
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 3);
 
+    // Resurfacing Logic
+    const now = new Date();
+    const isSameDay = (d1, d2) => d1.getDate() === d2.getDate() && d1.getMonth() === d2.getMonth() && d1.getFullYear() === d2.getFullYear();
+    const resurfacedNotes = [];
+    
+    // Check all notes (Braindump + Journal)
+    const allPast = [
+      ...braindump.map(b => ({ ...b, type: 'braindump', date: new Date(b.createdAt), content: b.text.replace(/<[^>]*>?/gm, '') })),
+      ...journal.map(j => ({ ...j, type: 'journal', date: new Date(j.date), content: j.content, color: 'var(--bg-secondary)' }))
+    ];
+
+    allPast.forEach(item => {
+      if (isNaN(item.date)) return;
+      
+      const diffTime = Math.abs(now - item.date);
+      const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+      
+      // We look for exact matches: 7 days, 30 days, 365 days
+      if (diffDays === 7) resurfacedNotes.push({ ...item, label: '1 Week Ago' });
+      else if (diffDays === 30 || diffDays === 31) resurfacedNotes.push({ ...item, label: '1 Month Ago' });
+      else if (diffDays >= 364 && diffDays <= 366) resurfacedNotes.push({ ...item, label: '1 Year Ago' });
+    });
+    
+    // Limit to 3 random resurfaced notes if there are many
+    resurfacedNotes.sort(() => 0.5 - Math.random());
+    const finalResurfaced = resurfacedNotes.slice(0, 3);
+
     const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
     const todayStr = new Date().toLocaleDateString(undefined, dateOptions);
 
@@ -147,6 +174,20 @@ window.Dashboard = (function() {
             ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${b.title}</h3>` : ''}
             <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${b.text}</div>
             <div style="opacity: 0.6; font-size: 0.8rem;">${new Date(b.createdAt).toLocaleDateString()}</div>
+          </div>
+        `}).join('')}
+      </div>
+
+      <h3 style="margin-top: 2rem; margin-bottom: 1rem;">From Your Past</h3>
+      <div class="braindump-grid">
+        ${finalResurfaced.length === 0 ? '<p class="empty-state">No notes to resurface today.</p>' : finalResurfaced.map(n => {
+          return `
+          <div class="card" style="background-color: ${n.color || 'var(--bg-secondary)'}; cursor: pointer;" onclick="window.App.navigate('${n.type}')">
+            <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.7; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 4px;">
+              <i data-lucide="history" style="width: 14px; height: 14px;"></i> ${n.label}
+            </div>
+            ${n.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.1rem;">${n.title}</h3>` : ''}
+            <div style="white-space: pre-wrap; margin-bottom: 1rem; opacity: 0.9; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${n.content}</div>
           </div>
         `}).join('')}
       </div>

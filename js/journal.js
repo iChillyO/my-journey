@@ -77,6 +77,28 @@ window.Journal = (function() {
           withTransition(render);
         })();
       }
+      if (e.target.closest('.journal-summarize-btn')) {
+        const btn = e.target.closest('.journal-summarize-btn');
+        const entryCard = btn.closest('.journal-entry');
+        const id = entryCard.dataset.id;
+        const entry = window.Storage.getItem('mj_journal', id);
+        if (entry && window.AINotes) {
+          btn.disabled = true;
+          btn.innerHTML = '<i data-lucide="loader" class="spin"></i> Summarizing...';
+          window.AINotes.summarize(entry.content).then(summary => {
+            const summaryContainer = entryCard.querySelector('.journal-summary-container');
+            summaryContainer.innerHTML = `<div style="background: rgba(255,255,255,0.5); padding: 1rem; border-radius: var(--radius-md); border-left: 4px solid var(--accent-primary); margin-bottom: 1rem;"><strong>✨ AI Summary:</strong><br>${summary}</div>`;
+            summaryContainer.style.display = 'block';
+            btn.style.display = 'none';
+          }).catch(err => {
+            window.App.showToast('Summary failed: ' + err.message, 'error');
+            btn.disabled = false;
+            btn.innerHTML = '<i data-lucide="sparkles"></i> Summarize';
+            if (window.lucide) window.lucide.createIcons();
+          });
+        }
+      }
+      
       if (e.target.closest('.journal-entry-header')) {
         const entryCard = e.target.closest('.journal-entry');
         const contentPreview = entryCard.querySelector('.content-preview');
@@ -84,6 +106,32 @@ window.Journal = (function() {
         if (contentPreview.style.display !== 'none') {
           contentPreview.style.display = 'none';
           contentFull.style.display = 'block';
+          
+          // Load related notes
+          const relatedContainer = entryCard.querySelector('.journal-related-container');
+          if (relatedContainer && relatedContainer.dataset.loaded !== 'true' && window.AINotes) {
+            relatedContainer.innerHTML = '<span style="font-size: 0.85rem; opacity: 0.7;">Searching vault...</span>';
+            const id = entryCard.dataset.id;
+            const entry = window.Storage.getItem('mj_journal', id);
+            window.AINotes.findRelated(entry.content, id, 3).then(related => {
+              relatedContainer.dataset.loaded = 'true';
+              if (related.length > 0) {
+                relatedContainer.innerHTML = `
+                  <h4 style="margin: 0 0 0.5rem 0; font-size: 0.9rem; opacity: 0.8; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="link" style="width: 14px; height: 14px;"></i> Related Notes</h4>
+                  <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                    ${related.map(r => `
+                      <div style="background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; border: 1px solid rgba(0,0,0,0.05);">
+                        <strong style="display:block; margin-bottom: 2px;">${r.rawItem?.title || 'Thought'} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
+                        <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${r.rawItem?.content || r.rawItem?.text || r.text}</span>
+                      </div>
+                    `).join('')}
+                  </div>`;
+                if (window.lucide) window.lucide.createIcons();
+              } else {
+                relatedContainer.style.display = 'none';
+              }
+            });
+          }
         } else {
           contentPreview.style.display = 'block';
           contentFull.style.display = 'none';
@@ -181,7 +229,14 @@ window.Journal = (function() {
             </div>
             
             <div class="content-preview" dir="auto" style="color: var(--text-secondary); white-space: pre-wrap;">${previewText}</div>
-            <div class="content-full" dir="auto" style="display: none; white-space: pre-wrap; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">${e.content}</div>
+            <div class="content-full" dir="auto" style="display: none; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+              <div class="journal-summary-container" style="display: none;"></div>
+              <div style="white-space: pre-wrap; margin-bottom: 1.5rem;">${e.content}</div>
+              <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem;">
+                <button class="btn btn-secondary btn-sm journal-summarize-btn"><i data-lucide="sparkles"></i> Summarize</button>
+              </div>
+              <div class="journal-related-container" style="padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.05);"></div>
+            </div>
           </div>
           `;
         }).join('')}

@@ -208,6 +208,79 @@
       </div>
     </div>
 
+    </div>
+
+    <!-- Ask My Notes FAB & Chat Modal -->
+    <button id="ask-notes-fab" class="btn btn-primary" style="position: fixed; bottom: 2rem; right: 2rem; width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 50;">
+      <i data-lucide="message-square"></i>
+    </button>
+    <div id="ask-notes-modal" class="card" style="display: none; position: fixed; bottom: 5.5rem; right: 2rem; width: 350px; height: 450px; z-index: 50; flex-direction: column; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.15); border: 1px solid var(--border);">
+      <div style="padding: 1rem; background: var(--bg-secondary); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+        <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="bot" style="color: var(--accent-primary);"></i> Ask My Notes</h3>
+        <button id="close-ask-notes" class="btn-icon"><i data-lucide="x"></i></button>
+      </div>
+      <div id="ask-notes-chat" style="flex: 1; padding: 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem;">
+        <div style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: 8px; border-bottom-left-radius: 0; align-self: flex-start; max-width: 85%;">
+          Hi! Ask me anything about your past thoughts, goals, or journals.
+        </div>
+      </div>
+      <div style="padding: 1rem; border-top: 1px solid var(--border); background: var(--bg-primary);">
+        <form id="ask-notes-form" style="display: flex; gap: 0.5rem;">
+          <input type="text" id="ask-notes-input" class="input" placeholder="Type a question..." style="flex: 1;" autocomplete="off">
+          <button type="submit" class="btn btn-primary btn-sm" style="padding: 0 0.75rem;"><i data-lucide="send" style="width: 16px; height: 16px;"></i></button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Plugins Modal -->
+    <div class="modal-overlay" id="modal-plugins">
+      <div class="modal-content" style="max-width: 500px;">
+        <div class="modal-header">
+          <h3>Plugins & Integrations</h3>
+          <button class="modal-close" data-close-modal="modal-plugins"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body" style="padding: 1.5rem 0;">
+          <div style="padding: 0 1.5rem; display: flex; flex-direction: column; gap: 1.5rem;">
+            <!-- Export Plugin -->
+            <div class="plugin-card" style="border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <h4 style="margin: 0 0 0.25rem 0; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="folder-output" style="color: var(--text-primary);"></i> Local Export</h4>
+                <p style="margin: 0; font-size: 0.8rem; color: var(--text-secondary);">Export your vault to standard formats.</p>
+              </div>
+              <div style="display: flex; gap: 0.5rem;">
+                <button id="plugin-export-md" class="btn btn-primary btn-sm">ZIP (Markdown)</button>
+                <button id="plugin-export-json" class="btn btn-secondary btn-sm" onclick="document.getElementById('export-btn').click();">Raw JSON</button>
+              </div>
+            </div>
+            
+            <!-- Weather Plugin -->
+            <div class="plugin-card" style="border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <h4 style="margin: 0 0 0.25rem 0; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="cloud-sun" style="color: var(--accent-primary);"></i> Weather Context</h4>
+                <p style="margin: 0; font-size: 0.8rem; color: var(--text-secondary);">Auto-tag journal entries with weather.</p>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="plugin-toggle-weather">
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div id="plugin-weather-config" style="display: none; font-size: 0.8rem; color: var(--text-secondary); background: var(--bg-tertiary); padding: 0.5rem; border-radius: var(--radius-sm);">
+              Uses Open-Meteo API (No key required). Automatically fetches local weather when saving a new entry.
+            </div>
+
+            <!-- Future GitHub/Spotify Plugins -->
+            <div class="plugin-card" style="border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem; display: flex; justify-content: space-between; align-items: center; opacity: 0.5;">
+              <div>
+                <h4 style="margin: 0 0 0.25rem 0; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="github" style="color: var(--text-primary);"></i> GitHub Sync</h4>
+                <p style="margin: 0; font-size: 0.8rem; color: var(--text-secondary);">Sync notes to a private repo.</p>
+              </div>
+              <span style="font-size: 0.7rem; background: var(--bg-tertiary); padding: 2px 6px; border-radius: 4px;">Coming Soon</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Toast Container -->
     <div id="toast-container" class="toast-container"></div>
 
@@ -314,6 +387,10 @@
             <div id="view-braindump-date" style="opacity: 0.6; font-size: 0.8rem;"></div>
             <button id="modal-save-braindump" class="btn btn-primary btn-sm">Save Changes</button>
           </div>
+          <div id="view-braindump-related" style="margin-top: 1.5rem; display: none; padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.1);">
+            <h4 style="margin: 0 0 0.5rem 0; font-size: 0.9rem; opacity: 0.8; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="link" style="width: 14px; height: 14px;"></i> Related Notes</h4>
+            <div id="view-braindump-related-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -327,6 +404,8 @@
       <script src="js/plugins.js"></script>
     <script src="js/ai-provider.js"></script>
     <script src="js/ai-search.js"></script>
+    <script src="js/ai-notes.js"></script>
+    <script src="js/voice.js"></script>
     <script src="js/search.js"></script>
     <script src="js/dashboard.js"></script>
     <script src="js/braindump.js"></script>
@@ -343,6 +422,8 @@
         window.Theme.init();
         if (window.Settings) window.Settings.init();
         if (window.Plugins) window.Plugins.init();
+        if (window.AINotes) window.AINotes.init();
+        if (window.Voice) window.Voice.init();
         // Auth handles everything: session check → show app → App.init()
         window.Auth.init();
       });

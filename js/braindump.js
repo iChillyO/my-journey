@@ -48,16 +48,41 @@ window.BrainDump = (function() {
         const textHTML = quillInstance ? quillInstance.root.innerHTML : '';
         const plainText = quillInstance ? quillInstance.getText().trim() : '';
         
-        if (plainText) { // don't save empty HTML
-          update(() => {
-            window.Storage.addItem('mj_braindump', {
-              title: title || '', text: textHTML, color: selectedColor, pinned: false, archived: false, tags: []
+        if (plainText) {
+          (async () => {
+            if (window.AINotes) {
+              const saveBtn = e.target.closest('#save-thought');
+              const origText = saveBtn.innerHTML;
+              saveBtn.innerHTML = 'Saving...';
+              saveBtn.disabled = true;
+              
+              const dupe = await window.AINotes.checkDuplicate(plainText);
+              if (dupe) {
+                window.App.showToast('Note saved! Warning: You might already have a similar note.', 'warning');
+              } else {
+                window.App.showToast('Thought saved!', 'success');
+              }
+              
+              saveBtn.innerHTML = origText;
+              saveBtn.disabled = false;
+            } else {
+              window.App.showToast('Thought saved!', 'success');
+            }
+
+            update(() => {
+              window.Storage.addItem('mj_braindump', {
+                title: title || '', text: textHTML, color: selectedColor, pinned: false, archived: false, tags: []
+              });
+              isFormVisible = false;
+              selectedColor = '#FFF9C4';
+              quillInstance = null;
             });
-            isFormVisible = false;
-            selectedColor = '#FFF9C4';
-            quillInstance = null;
-          });
-          window.App.showToast('Thought saved!', 'success');
+            
+            // Queue an embeddings update in background
+            if (window.AISearch && window.AISearch.isReady) {
+              window.AISearch.updateEmbeddings();
+            }
+          })();
         }
       }
       if (e.target.closest('.filter-btn')) {
@@ -193,6 +218,31 @@ window.BrainDump = (function() {
     modalContent.style.backgroundColor = item.color;
     modalContent.style.color = '#1a1a1a';
     
+    // Render related notes
+    const relatedContainer = document.getElementById('view-braindump-related');
+    const relatedList = document.getElementById('view-braindump-related-list');
+    if (relatedContainer && relatedList) {
+      relatedContainer.style.display = 'none'; // hide until loaded
+      relatedList.innerHTML = '<span style="font-size: 0.85rem; opacity: 0.7;">Searching vault...</span>';
+      
+      if (window.AINotes) {
+        window.AINotes.findRelated(item.text, id, 3).then(related => {
+          if (related.length > 0) {
+            relatedContainer.style.display = 'block';
+            relatedList.innerHTML = related.map(r => `
+              <div style="background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; cursor: pointer; border: 1px solid rgba(0,0,0,0.05);"
+                   onclick="window.App.closeModal('modal-view-braindump'); setTimeout(() => window.BrainDump.openThoughtModal('${r.id}'), 300)">
+                <strong style="display:block; margin-bottom: 2px;">${r.rawItem?.title || 'Thought'} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
+                <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${r.rawItem?.text ? r.rawItem.text.replace(/<[^>]*>?/gm, '') : r.text}</span>
+              </div>
+            `).join('');
+          } else {
+            relatedContainer.style.display = 'none';
+          }
+        });
+      }
+    }
+
     window.App.openModal('modal-view-braindump');
   }
 
@@ -279,7 +329,7 @@ window.BrainDump = (function() {
               [{ 'background': [] }],
               [{ 'list': 'bullet' }],
               ['clean'],
-              ['ai-assist'] // Custom button
+              ['ai-assist', 'voice-dictate'] // Custom buttons
             ]
           }
         });
@@ -297,13 +347,53 @@ window.BrainDump = (function() {
            aiBtn.title = 'AI Assist: Highlight text and click to improve';
            aiBtn.addEventListener('click', handleAIAssist);
         }
+
+        // Set the custom Voice button icon
+        const voiceBtn = document.querySelector('.ql-voice-dictate');
+        if (voiceBtn && window.Voice && window.Voice.isSupported) {
+           voiceBtn.innerHTML = '🎤';
+           voiceBtn.title = 'Voice Dictation';
+           voiceBtn.addEventListener('click', (evt) => {
+             evt.preventDefault();
+             if (window.Voice.isRecording) {
+               window.Voice.stop();
+               voiceBtn.classList.remove('recording');
+               voiceBtn.style.color = '';
+             } else {
+               voiceBtn.classList.add('recording');
+               voiceBtn.style.color = 'red';
+               window.App.showToast('Listening...', 'info');
+               window.Voice.start((final, interim) => {
+                 // On final transcript, insert it
+                 if (final && !interim) {
+                   const range = quillInstance.getSelection(true);
+                   quillInstance.insertText(range.index, final + ' ');
+                 }
+               }, () => {
+                 // On end
+                 voiceBtn.classList.remove('recording');
+                 voiceBtn.style.color = '';
+               });
+             }
+           });
+        }
       }
     } else {
       quillInstance = null;
     }
   }
 
-  return { init, render, openThoughtModal };
+  function openForm() {
+    if (!isFormVisible) {
+      isFormVisible = true;
+      render();
+    }
+    setTimeout(() => {
+      if (quillInstance) quillInstance.focus();
+    }, 100);
+  }
+
+  return { init, render, openThoughtModal, openForm };
 })();
 
 
