@@ -147,22 +147,22 @@ window.AINotes = (function() {
       if (!question) return;
 
       // Add user message
-      chat.innerHTML += `<div style="background: var(--accent-primary); color: white; padding: 0.75rem; border-radius: 8px; border-bottom-right-radius: 0; align-self: flex-end; max-width: 85%;">${question}</div>`;
+      chat.innerHTML += `<div style="background: var(--accent-primary); color: white; padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-right-radius: 4px; align-self: flex-end; max-width: 85%; font-size: 0.95rem; line-height: 1.5; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">${question}</div>`;
       input.value = '';
       
       // Add loading state
       const loadingId = 'loading-' + Date.now();
-      chat.innerHTML += `<div id="${loadingId}" style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: 8px; border-bottom-left-radius: 0; align-self: flex-start; max-width: 85%;"><i data-lucide="loader" class="spin"></i> Thinking...</div>`;
+      chat.innerHTML += `<div id="${loadingId}" style="background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02); display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="loader" class="spin" style="width: 16px; height: 16px; color: var(--accent-primary);"></i> Thinking...</div>`;
       if (window.lucide) window.lucide.createIcons();
       chat.scrollTop = chat.scrollHeight;
 
       try {
         const answer = await askMyNotes(question);
         document.getElementById(loadingId).remove();
-        chat.innerHTML += `<div style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: 8px; border-bottom-left-radius: 0; align-self: flex-start; max-width: 85%; line-height: 1.5;">${answer.replace(/\n/g, '<br>')}</div>`;
+        chat.innerHTML += `<div style="background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02);">${answer.replace(/\n/g, '<br>')}</div>`;
       } catch (err) {
         document.getElementById(loadingId).remove();
-        chat.innerHTML += `<div style="background: #FEE2E2; color: #991B1B; padding: 0.75rem; border-radius: 8px; border-bottom-left-radius: 0; align-self: flex-start; max-width: 85%;">Error: ${err.message}</div>`;
+        chat.innerHTML += `<div style="background: #FEE2E2; color: #991B1B; padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; border: 1px solid rgba(153, 27, 27, 0.2);">Error: ${err.message}</div>`;
       }
       chat.scrollTop = chat.scrollHeight;
     });
