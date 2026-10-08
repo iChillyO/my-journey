@@ -69,10 +69,12 @@ window.BrainDump = (function() {
               window.App.showToast('Thought saved!', 'success');
             }
 
+            let savedId = null;
             update(() => {
-              window.Storage.addItem('mj_braindump', {
+              const newItem = window.Storage.addItem('mj_braindump', {
                 title: title || '', text: textHTML, color: selectedColor, pinned: false, archived: false, tags: []
               });
+              savedId = newItem.id;
               isFormVisible = false;
               selectedColor = '#FFF9C4';
               quillInstance = null;
@@ -81,6 +83,19 @@ window.BrainDump = (function() {
             // Queue an embeddings update in background
             if (window.AISearch && window.AISearch.isReady) {
               window.AISearch.updateEmbeddings();
+            }
+
+            // Auto-tag in background
+            if (window.AINotes && savedId) {
+              window.AINotes.autoTag(plainText).then(newTags => {
+                if (newTags && newTags.length > 0) {
+                  const current = window.Storage.getItem('mj_braindump', savedId);
+                  if (current) {
+                    window.Storage.updateItem('mj_braindump', savedId, { tags: newTags });
+                    // Brain dump doesn't currently display tags, but we save them for search
+                  }
+                }
+              }).catch(err => console.warn('Auto-tagging failed for braindump', err));
             }
           })();
         }

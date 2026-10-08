@@ -66,15 +66,33 @@ window.Journal = (function() {
              saveBtn.disabled = false;
           }
 
+          let savedId = editingId;
           if (editingId) {
               window.Storage.updateItem('mj_journal', editingId, { title, date, content, mood, tags });
               window.App.showToast('Entry updated', 'success');
           } else {
-              window.Storage.addItem('mj_journal', { title, date, content, mood, tags });
+              const newItem = window.Storage.addItem('mj_journal', { title, date, content, mood, tags });
+              savedId = newItem.id;
               window.App.showToast('Entry saved', 'success');
           }
           editingId = null;
           withTransition(render);
+
+          // Auto-tagging in background if no tags provided
+          if (tags.length === 0 && window.AINotes && savedId) {
+             window.AINotes.autoTag(content).then(newTags => {
+               if (newTags && newTags.length > 0) {
+                 const current = window.Storage.getItem('mj_journal', savedId);
+                 if (current) {
+                   window.Storage.updateItem('mj_journal', savedId, { tags: newTags });
+                   // Re-render silently if user is still on journal page
+                   if (document.getElementById('section-journal').classList.contains('active')) {
+                     render();
+                   }
+                 }
+               }
+             }).catch(err => console.warn('Auto-tagging failed', err));
+          }
         })();
       }
       if (e.target.closest('.journal-summarize-btn')) {
