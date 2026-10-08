@@ -167,7 +167,7 @@ window.BrainDump = (function() {
             [{ 'background': [] }],
             [{ 'list': 'bullet' }],
             ['clean'],
-            ['ai-assist']
+            ['ai-assist', 'voice-dictate']
           ]
         }
       });
@@ -182,8 +182,10 @@ window.BrainDump = (function() {
 
       const aiBtn = modal.querySelector('.ql-ai-assist');
       if (aiBtn) {
-         aiBtn.innerHTML = '✨';
-         aiBtn.style.fontWeight = 'bold';
+         aiBtn.innerHTML = '<i data-lucide="sparkles" style="width: 14px; height: 14px; pointer-events: none; color: inherit;"></i>';
+         aiBtn.style.display = 'flex';
+         aiBtn.style.alignItems = 'center';
+         aiBtn.style.justifyContent = 'center';
          aiBtn.title = 'AI Assist: Highlight text and click to improve';
          aiBtn.addEventListener('click', async (evt) => {
            evt.preventDefault();
@@ -204,6 +206,38 @@ window.BrainDump = (function() {
            }
          });
       }
+
+      const voiceBtn = modal.querySelector('.ql-voice-dictate');
+      if (voiceBtn && window.Voice && window.Voice.isSupported) {
+         voiceBtn.innerHTML = '<i data-lucide="mic" style="width: 14px; height: 14px; pointer-events: none; color: inherit;"></i>';
+         voiceBtn.style.display = 'flex';
+         voiceBtn.style.alignItems = 'center';
+         voiceBtn.style.justifyContent = 'center';
+         voiceBtn.title = 'Voice Dictation';
+         voiceBtn.addEventListener('click', (evt) => {
+           evt.preventDefault();
+           if (window.Voice.isRecording) {
+             window.Voice.stop();
+             voiceBtn.classList.remove('recording');
+             voiceBtn.style.color = '';
+           } else {
+             voiceBtn.classList.add('recording');
+             voiceBtn.style.color = 'red';
+             window.App.showToast('Listening...', 'info');
+             window.Voice.start((final, interim) => {
+               if (final && !interim) {
+                 const range = window.modalQuillInstance.getSelection(true);
+                 window.modalQuillInstance.insertText(range.index, final + ' ');
+               }
+             }, () => {
+               voiceBtn.classList.remove('recording');
+               voiceBtn.style.color = '';
+             });
+           }
+         });
+      }
+
+      if (window.lucide) window.lucide.createIcons({ root: toolbar });
     }
     
     if (window.modalQuillInstance) {
@@ -342,8 +376,10 @@ window.BrainDump = (function() {
         // Set the custom AI button icon
         const aiBtn = document.querySelector('.ql-ai-assist');
         if (aiBtn) {
-           aiBtn.innerHTML = '✨';
-           aiBtn.style.fontWeight = 'bold';
+           aiBtn.innerHTML = '<i data-lucide="sparkles" style="width: 14px; height: 14px; pointer-events: none; color: inherit;"></i>';
+           aiBtn.style.display = 'flex';
+           aiBtn.style.alignItems = 'center';
+           aiBtn.style.justifyContent = 'center';
            aiBtn.title = 'AI Assist: Highlight text and click to improve';
            aiBtn.addEventListener('click', handleAIAssist);
         }
@@ -351,7 +387,10 @@ window.BrainDump = (function() {
         // Set the custom Voice button icon
         const voiceBtn = document.querySelector('.ql-voice-dictate');
         if (voiceBtn && window.Voice && window.Voice.isSupported) {
-           voiceBtn.innerHTML = '🎤';
+           voiceBtn.innerHTML = '<i data-lucide="mic" style="width: 14px; height: 14px; pointer-events: none; color: inherit;"></i>';
+           voiceBtn.style.display = 'flex';
+           voiceBtn.style.alignItems = 'center';
+           voiceBtn.style.justifyContent = 'center';
            voiceBtn.title = 'Voice Dictation';
            voiceBtn.addEventListener('click', (evt) => {
              evt.preventDefault();
@@ -377,6 +416,8 @@ window.BrainDump = (function() {
              }
            });
         }
+        
+        if (window.lucide) window.lucide.createIcons({ root: document.querySelector('.ql-toolbar') });
       }
     } else {
       quillInstance = null;

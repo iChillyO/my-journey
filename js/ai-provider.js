@@ -128,7 +128,7 @@ window.AIProvider = (function() {
 
   async function dispatchRequest(intent, text, context) {
     if (settings.mode === 'local') {
-      throw new Error('Local-only NLP engine is not yet implemented.');
+      throw new Error('Local-only NLP is too basic for this feature. Please go to Settings > App Settings and select "Bring Your Own Key (BYOK)".');
     }
     if (settings.mode === 'cloud') {
       throw new Error('Smart Cloud Edge Function is not yet configured. Please use BYOK for now.');
