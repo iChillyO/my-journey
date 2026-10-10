@@ -153,6 +153,8 @@ window.AIProvider = (function() {
       systemPrompt = "Summarize the following note concisely. Keep the core ideas and key points. Output only the summary, nothing else.";
     } else if (intent === 'autotag') {
       systemPrompt = "Extract 3-5 short, relevant tags from the following note. Return ONLY a valid JSON array of lowercase strings. Example: [\"productivity\", \"backend\", \"deadline\"]. No explanation, no markdown.";
+    } else if (intent === 'autotitle') {
+      systemPrompt = "Read the following note and generate a short, catchy, and highly relevant title for it (maximum 5 words). Return ONLY the title text, no quotes, no explanation.";
     } else if (intent === 'asknotes') {
       systemPrompt = "You are a personal knowledge assistant. Answer the user's question based ONLY on the provided notes. If the answer is not in the notes, say 'I couldn't find anything about that in your notes.' Be concise and direct.";
     }

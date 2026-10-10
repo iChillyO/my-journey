@@ -85,17 +85,30 @@ window.BrainDump = (function() {
               window.AISearch.updateEmbeddings();
             }
 
-            // Auto-tag in background
+            // Auto-tag & Auto-title in background
             if (window.AINotes && savedId) {
               window.AINotes.autoTag(plainText).then(newTags => {
                 if (newTags && newTags.length > 0) {
                   const current = window.Storage.getItem('mj_braindump', savedId);
                   if (current) {
                     window.Storage.updateItem('mj_braindump', savedId, { tags: newTags });
-                    // Brain dump doesn't currently display tags, but we save them for search
                   }
                 }
               }).catch(err => console.warn('Auto-tagging failed for braindump', err));
+              
+              if (!title) {
+                window.AINotes.autoTitle(plainText).then(newTitle => {
+                  if (newTitle) {
+                    const current = window.Storage.getItem('mj_braindump', savedId);
+                    if (current) {
+                      window.Storage.updateItem('mj_braindump', savedId, { title: newTitle });
+                      if (document.getElementById('section-braindump').classList.contains('active')) {
+                        render();
+                      }
+                    }
+                  }
+                }).catch(err => console.warn('Auto-title failed for braindump', err));
+              }
             }
           })();
         }

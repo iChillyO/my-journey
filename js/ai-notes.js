@@ -122,6 +122,18 @@ window.AINotes = (function() {
     return [];
   }
 
+  /**
+   * Auto-generate a title for a note using the BYOK LLM.
+   * @param {string} text - The note content
+   * @returns {Promise<string>} Generated title
+   */
+  async function autoTitle(text) {
+    if (!text.trim()) return "Untitled Note";
+    const clean = text.replace(/<[^>]*>?/gm, '').trim();
+    const response = await window.AIProvider.dispatchRequest('autotitle', clean);
+    return response.trim().replace(/^["']|["']$/g, '');
+  }
+
   function init() {
     const fab = document.getElementById('ask-notes-fab');
     const modal = document.getElementById('ask-notes-modal');
@@ -174,6 +186,7 @@ window.AINotes = (function() {
     checkDuplicate,
     askMyNotes,
     summarize,
-    autoTag
+    autoTag,
+    autoTitle
   };
 })();

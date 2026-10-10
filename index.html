@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Journey</title>
+    <meta name="theme-color" content="#6366f1">
+    <link rel="manifest" href="manifest.json">
     
     <!-- Google Fonts -->
     <link rel="icon" type="image/png" href="assets/favicon.png">
@@ -426,6 +428,7 @@
         if (window.Voice) window.Voice.init();
         // Auth handles everything: session check → show app → App.init()
         window.Auth.init();
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
       });
     </script>
 </body>
