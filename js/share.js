@@ -1,49 +1,67 @@
 /* ============================================
  * Share Module - My Journey
  * Features:
- * 1. Aesthetic Note Card Generator (Canvas Export / Copy)
+ * 1. Cinematic Aesthetic Banner Card Generator
+ *    - Curated Anime/Lofi/Ghibli Scenery Banners
+ *    - Personality Archetype Matching
+ *    - Custom Header Banner Upload
+ *    - Crisp HTML5 Canvas Export & Copy
  * 2. Shareable Habit & Goal Challenges ("Do this with me")
  * ============================================ */
 
 window.Share = (function() {
+  const BANNERS = {
+    sakura: {
+      name: 'Sakura Dusk',
+      archetype: 'The Reflective Dreamer',
+      url: 'https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1200&auto=format&fit=crop&q=80',
+      gradient: ['#f472b6', '#7c3aed'],
+      accent: '#FDE047'
+    },
+    ghibli: {
+      name: 'Ghibli Sky',
+      archetype: 'The Peaceful Mind',
+      url: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=1200&auto=format&fit=crop&q=80',
+      gradient: ['#38bdf8', '#1e40af'],
+      accent: '#93C5FD'
+    },
+    sunflower: {
+      name: 'Sunflowers',
+      archetype: 'The Vibrant Optimist',
+      url: 'https://images.unsplash.com/photo-1597848212624-a19eb35e2651?w=1200&auto=format&fit=crop&q=80',
+      gradient: ['#f59e0b', '#b45309'],
+      accent: '#FDE68A'
+    },
+    lofi: {
+      name: 'Lofi Twilight',
+      archetype: 'The Creative Night Owl',
+      url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&auto=format&fit=crop&q=80',
+      gradient: ['#c084fc', '#312e81'],
+      accent: '#E9D5FF'
+    },
+    midnight: {
+      name: 'Midnight Moon',
+      archetype: 'The Deep Thinker',
+      url: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1200&auto=format&fit=crop&q=80',
+      gradient: ['#0f172a', '#1e1b4b'],
+      accent: '#CBD5E1'
+    },
+    forest: {
+      name: 'Emerald Forest',
+      archetype: 'The Mindful Soul',
+      url: 'https://images.unsplash.com/photo-1511497584788-87676104235f?w=1200&auto=format&fit=crop&q=80',
+      gradient: ['#10b981', '#064e3b'],
+      accent: '#A7F3D0'
+    }
+  };
+
   let currentCardData = {
     title: '',
     text: '',
     date: '',
-    theme: 'yellow'
-  };
-
-  const THEMES = {
-    yellow: {
-      bg: '#FFF9C4',
-      text: '#1E293B',
-      border: '#FDE047',
-      accent: '#B45309'
-    },
-    blue: {
-      bg: '#E0F2FE',
-      text: '#0F172A',
-      border: '#BAE6FD',
-      accent: '#0369A1'
-    },
-    green: {
-      bg: '#DCFCE7',
-      text: '#064E3B',
-      border: '#BBF7D0',
-      accent: '#15803D'
-    },
-    pink: {
-      bg: '#FCE7F3',
-      text: '#831843',
-      border: '#FBCFE8',
-      accent: '#BE185D'
-    },
-    dark: {
-      bg: '#1E293B',
-      text: '#F8FAFC',
-      border: '#334155',
-      accent: '#818CF8'
-    }
+    bannerKey: 'sakura',
+    customBannerUrl: null,
+    archetype: 'The Reflective Dreamer'
   };
 
   function init() {
@@ -52,21 +70,50 @@ window.Share = (function() {
   }
 
   function setupModalEvents() {
-    // Theme picker in share card modal
-    const themeButtons = document.querySelectorAll('.share-theme-dot');
-    themeButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        themeButtons.forEach(b => {
-          b.classList.remove('selected');
-          b.style.border = '1px solid var(--border)';
+    // Banner pill selection
+    const bannerPills = document.querySelectorAll('.share-banner-pill');
+    bannerPills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        bannerPills.forEach(p => {
+          p.classList.remove('selected');
+          p.style.border = '1px solid var(--border)';
+          p.style.color = 'var(--text-secondary)';
         });
-        btn.classList.add('selected');
-        btn.style.border = '2px solid var(--text-primary)';
+        pill.classList.add('selected');
+        pill.style.border = '2px solid var(--text-primary)';
+        pill.style.color = 'var(--text-primary)';
         
-        currentCardData.theme = btn.dataset.theme;
-        updatePreviewStyles();
+        currentCardData.bannerKey = pill.dataset.banner;
+        currentCardData.customBannerUrl = null;
+        updatePreview();
       });
     });
+
+    // Custom Banner Upload
+    const uploadInput = document.getElementById('share-card-upload-input');
+    if (uploadInput) {
+      uploadInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          currentCardData.customBannerUrl = event.target.result;
+          currentCardData.bannerKey = 'custom';
+
+          // Deselect standard pills
+          document.querySelectorAll('.share-banner-pill').forEach(p => {
+            p.classList.remove('selected');
+            p.style.border = '1px solid var(--border)';
+            p.style.color = 'var(--text-secondary)';
+          });
+
+          updatePreview();
+          window.App.showToast('Custom banner applied! ✨', 'success');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
 
     // Copy Image button
     const copyBtn = document.getElementById('share-card-copy-btn');
@@ -77,14 +124,13 @@ window.Share = (function() {
           copyBtn.innerHTML = '<i data-lucide="loader" class="spin"></i> Copying...';
           const canvas = await generateCardCanvas();
           canvas.toBlob(async (blob) => {
-            if (!blob) throw new Error('Could not create image');
+            if (!blob) throw new Error('Could not render image blob');
             if (navigator.clipboard && window.ClipboardItem) {
               await navigator.clipboard.write([
                 new ClipboardItem({ 'image/png': blob })
               ]);
               window.App.showToast('Card copied to clipboard! Paste it anywhere ✨', 'success');
             } else {
-              // Fallback to download
               downloadCanvas(canvas);
               window.App.showToast('Card downloaded!', 'success');
             }
@@ -93,12 +139,13 @@ window.Share = (function() {
             if (window.lucide) window.lucide.createIcons();
           }, 'image/png');
         } catch (err) {
+          console.warn('Direct clipboard copy failed, downloading instead:', err);
+          const canvas = await generateCardCanvas();
+          downloadCanvas(canvas);
           copyBtn.disabled = false;
           copyBtn.innerHTML = '<i data-lucide="copy"></i> Copy Image';
           if (window.lucide) window.lucide.createIcons();
-          window.App.showToast('Clipboard copy not supported. Downloading instead.', 'info');
-          const canvas = await generateCardCanvas();
-          downloadCanvas(canvas);
+          window.App.showToast('Card downloaded!', 'success');
         }
       });
     }
@@ -160,7 +207,6 @@ window.Share = (function() {
           window.App.navigate('goals');
         }
 
-        // Clean query string
         window.history.replaceState({}, document.title, window.location.pathname);
         window.pendingChallenge = null;
       });
@@ -183,25 +229,51 @@ window.Share = (function() {
     return d.toISOString().split('T')[0];
   }
 
-  function updatePreviewStyles() {
+  function updatePreview() {
     const preview = document.getElementById('share-card-preview');
+    const archetypeEl = document.getElementById('share-card-archetype');
     if (!preview) return;
-    const t = THEMES[currentCardData.theme] || THEMES.yellow;
-    preview.style.backgroundColor = t.bg;
-    preview.style.color = t.text;
+
+    if (currentCardData.customBannerUrl) {
+      preview.style.backgroundImage = `url(${currentCardData.customBannerUrl})`;
+      if (archetypeEl) {
+        archetypeEl.textContent = 'Custom Aesthetic';
+        archetypeEl.style.color = '#FDE047';
+      }
+    } else {
+      const b = BANNERS[currentCardData.bannerKey] || BANNERS.sakura;
+      preview.style.backgroundImage = `url(${b.url})`;
+      if (archetypeEl) {
+        archetypeEl.textContent = b.archetype;
+        archetypeEl.style.color = b.accent;
+      }
+    }
   }
 
   /**
    * Open the Share Card modal for any note
-   * @param {Object} options - { title, text, date, theme }
+   * @param {Object} options - { title, text, date, mood }
    */
   function openCardModal(options) {
     const cleanText = (options.text || '').replace(/<[^>]*>?/gm, '').trim();
+    
+    // Auto-match banner and archetype based on mood/context
+    let defaultBanner = 'sakura';
+    if (options.mood === 'great') defaultBanner = 'sunflower';
+    else if (options.mood === 'good') defaultBanner = 'ghibli';
+    else if (options.mood === 'okay') defaultBanner = 'sakura';
+    else if (options.mood === 'bad') defaultBanner = 'lofi';
+    else if (options.mood === 'awful') defaultBanner = 'midnight';
+
+    const b = BANNERS[defaultBanner] || BANNERS.sakura;
+
     currentCardData = {
       title: (options.title || '').trim(),
       text: cleanText,
       date: options.date || new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }),
-      theme: options.theme || 'yellow'
+      bannerKey: defaultBanner,
+      customBannerUrl: null,
+      archetype: b.archetype
     };
 
     const titleEl = document.getElementById('share-card-title');
@@ -215,34 +287,46 @@ window.Share = (function() {
     if (textEl) textEl.textContent = currentCardData.text;
     if (dateEl) dateEl.textContent = currentCardData.date;
 
-    // Reset theme selection
-    const themeButtons = document.querySelectorAll('.share-theme-dot');
-    themeButtons.forEach(b => {
-      const isSel = b.dataset.theme === currentCardData.theme;
-      b.classList.toggle('selected', isSel);
-      b.style.border = isSel ? '2px solid var(--text-primary)' : '1px solid var(--border)';
+    // Highlight the selected banner pill
+    document.querySelectorAll('.share-banner-pill').forEach(pill => {
+      const isSel = pill.dataset.banner === defaultBanner;
+      pill.classList.toggle('selected', isSel);
+      pill.style.border = isSel ? '2px solid var(--text-primary)' : '1px solid var(--border)';
+      pill.style.color = isSel ? 'var(--text-primary)' : 'var(--text-secondary)';
     });
 
-    updatePreviewStyles();
+    updatePreview();
     window.App.openModal('modal-share-card');
   }
 
   /**
-   * Render high-resolution 2D Canvas matching the card preview
+   * Load an image safely with CORS handling
+   */
+  function loadImage(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null); // Return null on network or CORS failure
+      img.src = src;
+    });
+  }
+
+  /**
+   * Render high-resolution 2D Canvas with scenery banner and cinema text overlay
    */
   async function generateCardCanvas() {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     const scale = 2; // Retina sharpness
 
-    const width = 640;
-    // Calculate required height based on wrapped text
-    const padding = 48;
+    const width = 720;
+    const padding = 54;
     const contentWidth = width - (padding * 2);
 
     // Font definitions
-    const fontHeading = 'bold 28px "Playfair Display", Georgia, serif';
-    const fontBody = '18px "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
+    const fontHeading = 'bold 30px "Playfair Display", Georgia, serif';
+    const fontBody = '20px "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
     const fontMeta = '600 13px "Inter", -apple-system, sans-serif';
 
     // Measure text
@@ -252,96 +336,153 @@ window.Share = (function() {
     ctx.font = fontHeading;
     const titleLines = currentCardData.title ? wrapTextLines(ctx, currentCardData.title, contentWidth) : [];
 
-    const lineHeightBody = 28;
-    const lineHeightTitle = 36;
+    const lineHeightBody = 32;
+    const lineHeightTitle = 40;
     
-    let contentHeight = padding; // top padding
+    let contentHeight = padding;
     contentHeight += 24; // date meta
     if (titleLines.length > 0) contentHeight += (titleLines.length * lineHeightTitle) + 12;
-    contentHeight += (bodyLines.length * lineHeightBody) + 40; // text + spacing
-    contentHeight += 60; // footer divider + watermark
-    contentHeight += padding; // bottom padding
+    contentHeight += (bodyLines.length * lineHeightBody) + 40; // body text
+    contentHeight += 64; // footer divider + watermark
+    contentHeight += padding;
 
-    const height = Math.max(380, contentHeight);
+    const height = Math.max(420, contentHeight);
 
     canvas.width = width * scale;
     canvas.height = height * scale;
     ctx.scale(scale, scale);
 
-    const theme = THEMES[currentCardData.theme] || THEMES.yellow;
+    const bannerInfo = BANNERS[currentCardData.bannerKey] || BANNERS.sakura;
+    const imageUrl = currentCardData.customBannerUrl || bannerInfo.url;
 
-    // Draw background with rounded corners
-    ctx.fillStyle = theme.bg;
+    // 1. Draw Background Image (or smooth gradient fallback)
+    const img = await loadImage(imageUrl);
+    if (img) {
+      drawImageCover(ctx, img, 0, 0, width, height, 24);
+    } else {
+      // Atmospheric gradient fallback
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, bannerInfo.gradient[0]);
+      grad.addColorStop(1, bannerInfo.gradient[1]);
+      ctx.fillStyle = grad;
+      drawRoundedRect(ctx, 0, 0, width, height, 24);
+      ctx.fill();
+    }
+
+    // 2. Draw Dark Cinematic Overlay Scrim (Frosted Look)
+    const scrim = ctx.createLinearGradient(0, 0, 0, height);
+    scrim.addColorStop(0, 'rgba(15, 23, 42, 0.45)');
+    scrim.addColorStop(0.5, 'rgba(15, 23, 42, 0.65)');
+    scrim.addColorStop(1, 'rgba(15, 23, 42, 0.85)');
+    ctx.fillStyle = scrim;
     drawRoundedRect(ctx, 0, 0, width, height, 24);
     ctx.fill();
 
-    // Subtle outer border
-    ctx.strokeStyle = theme.border;
+    // Subtle border
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     let curY = padding + 10;
 
-    // Draw Date
+    // 3. Draw Date (Subtitle style)
     ctx.font = fontMeta;
-    ctx.fillStyle = theme.text;
-    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 2;
     ctx.fillText(currentCardData.date.toUpperCase(), padding, curY);
-    ctx.globalAlpha = 1.0;
-    curY += 28;
+    curY += 32;
 
-    // Draw Title
+    // 4. Draw Title
     if (titleLines.length > 0) {
       ctx.font = fontHeading;
-      ctx.fillStyle = theme.text;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+      ctx.shadowBlur = 10;
       titleLines.forEach(line => {
         ctx.fillText(line, padding, curY);
         curY += lineHeightTitle;
       });
-      curY += 10;
+      curY += 12;
     }
 
-    // Draw Body Text
+    // 5. Draw Body Text
     ctx.font = fontBody;
-    ctx.fillStyle = theme.text;
-    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = '#F8FAFC';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 1;
     bodyLines.forEach(line => {
       ctx.fillText(line, padding, curY);
       curY += lineHeightBody;
     });
-    ctx.globalAlpha = 1.0;
 
-    // Draw Footer Divider
+    // Reset shadow for footer
+    ctx.shadowColor = 'transparent';
+
+    // 6. Draw Footer Divider
     const footerY = height - padding - 20;
-    ctx.strokeStyle = 'rgba(0,0,0,0.08)';
-    if (currentCardData.theme === 'dark') ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(padding, footerY);
     ctx.lineTo(width - padding, footerY);
     ctx.stroke();
 
-    // Draw Footer Watermark
+    // 7. Draw Footer Watermark & Archetype
+    const archetypeText = currentCardData.customBannerUrl ? 'Custom Aesthetic' : bannerInfo.archetype;
     ctx.font = fontMeta;
-    ctx.fillStyle = theme.text;
-    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillText('✦ My Journey', padding, footerY + 24);
 
+    const baseWidth = ctx.measureText('✦ My Journey · ').width;
+    ctx.fillStyle = bannerInfo.accent || '#FDE047';
+    ctx.fillText(`· ${archetypeText}`, padding + baseWidth - 6, footerY + 24);
+
     ctx.font = '12px "Inter", sans-serif';
-    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
     const urlText = 'my-journey-mu-puce.vercel.app';
     const urlWidth = ctx.measureText(urlText).width;
     ctx.fillText(urlText, width - padding - urlWidth, footerY + 24);
-    ctx.globalAlpha = 1.0;
 
     return canvas;
   }
 
   function downloadCanvas(canvas) {
     const link = document.createElement('a');
-    link.download = `my-journey-card-${Date.now()}.png`;
+    link.download = `my-journey-${currentCardData.bannerKey}-card.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
+  }
+
+  /**
+   * Draw image scaled to cover the rounded rectangle area cleanly
+   */
+  function drawImageCover(ctx, img, x, y, w, h, r) {
+    ctx.save();
+    drawRoundedRect(ctx, x, y, w, h, r);
+    ctx.clip();
+
+    const imgRatio = img.width / img.height;
+    const targetRatio = w / h;
+    let sWidth, sHeight, sx, sy;
+
+    if (imgRatio > targetRatio) {
+      sHeight = img.height;
+      sWidth = img.height * targetRatio;
+      sx = (img.width - sWidth) / 2;
+      sy = 0;
+    } else {
+      sWidth = img.width;
+      sHeight = img.width / targetRatio;
+      sx = 0;
+      sy = (img.height - sHeight) / 2;
+    }
+
+    ctx.drawImage(img, sx, sy, sWidth, sHeight, x, y, w, h);
+    ctx.restore();
   }
 
   function drawRoundedRect(ctx, x, y, width, height, radius) {

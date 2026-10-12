@@ -166,7 +166,7 @@ window.Journal = (function() {
             title: entry.title,
             text: entry.content,
             date: dateStr,
-            theme: 'pink'
+            mood: entry.mood
           });
         }
         return;
