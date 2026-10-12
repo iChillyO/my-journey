@@ -154,6 +154,26 @@ window.App = (function() {
         closeModal(closeBtn.dataset.closeModal);
       }
 
+      if (e.target.closest('#modal-share-braindump')) {
+        const modal = document.getElementById('modal-view-braindump');
+        const id = modal.dataset.id;
+        const item = window.Storage.getItem('mj_braindump', id);
+        const title = modal.querySelector('#view-braindump-title') ? modal.querySelector('#view-braindump-title').value.trim() : '';
+        const editor = modal.querySelector('#view-braindump-editor');
+        const text = window.modalQuillInstance ? window.modalQuillInstance.root.innerHTML : (editor ? editor.innerHTML : (item ? item.text : ''));
+        const dateEl = modal.querySelector('#view-braindump-date');
+        const date = dateEl ? dateEl.textContent : '';
+        if (window.Share) {
+          window.Share.openCardModal({
+            title: title || (item ? item.title : ''),
+            text: text,
+            date: date,
+            theme: 'yellow'
+          });
+        }
+        return;
+      }
+
       if (e.target.closest('#modal-save-braindump')) {
         const modal = document.getElementById('modal-view-braindump');
         const id = modal.dataset.id;

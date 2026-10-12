@@ -102,6 +102,19 @@ window.Progress = (function() {
         // Render without heavy ViewTransition to keep it snappy
         render();
       }
+      if (e.target.closest('.share-challenge-btn')) {
+        const id = e.target.closest('.habit-item').dataset.id;
+        const habit = window.Storage.getItem('mj_habits', id);
+        if (habit && window.Share) {
+          window.Share.shareChallenge({
+            type: 'habit',
+            title: habit.name,
+            color: habit.color,
+            days: 30
+          });
+        }
+        return;
+      }
       if (e.target.closest('.delete-habit-btn')) {
         const id = e.target.closest('.habit-item').dataset.id;
         window.App.confirmDelete(() => {
@@ -229,12 +242,16 @@ window.Progress = (function() {
           return `
           <div class="habit-item card" data-id="${h.id}" style="padding: 1.5rem; view-transition-name: habit-${h.id};">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-              <div style="display: flex; align-items: center; gap: 1rem;">
+              <div style="display: flex; align-items: center; gap: 0.75rem;">
                 <div style="width: 16px; height: 16px; border-radius: 50%; background-color: ${displayColor};"></div>
-                <h4 style="margin: 0; font-size: 1.1rem;">${h.name}</h4>
+                <h4 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
+                  ${h.name}
+                  ${h.isChallenge ? '<span class="tag" style="background: rgba(139, 92, 246, 0.1); color: #8B5CF6; font-size: 0.7rem; border: 1px solid rgba(139, 92, 246, 0.2);"><i data-lucide="users" style="width: 12px; height: 12px;"></i> Challenge</span>' : ''}
+                </h4>
               </div>
-              <div style="display: flex; align-items: center; gap: 1rem;">
+              <div style="display: flex; align-items: center; gap: 0.75rem;">
                 <span class="tag" style="background-color: ${displayColor}15; color: ${displayColor}; font-weight: 600; font-size: 0.8rem; border: 1px solid ${displayColor}30; display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="flame" style="width: 14px; height: 14px;"></i> ${streak} Day Streak</span>
+                <button class="btn-icon share-challenge-btn" title="Invite a friend to this challenge" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
                 <button class="btn-icon delete-habit-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>

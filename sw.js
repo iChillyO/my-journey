@@ -24,6 +24,7 @@ const ASSETS = [
   './js/calendar.js',
   './js/progress.js',
   './js/journal.js',
+  './js/share.js',
   './js/app.js',
   './assets/favicon.svg'
 ];

@@ -155,6 +155,22 @@ window.Journal = (function() {
           contentFull.style.display = 'none';
         }
       }
+      if (e.target.closest('.share-journal-btn')) {
+        e.stopPropagation();
+        const id = e.target.closest('.journal-entry').dataset.id;
+        const entry = window.Storage.getItem('mj_journal', id);
+        if (entry && window.Share) {
+          const dateObj = new Date(entry.date);
+          const dateStr = isNaN(dateObj) ? entry.date : dateObj.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+          window.Share.openCardModal({
+            title: entry.title,
+            text: entry.content,
+            date: dateStr,
+            theme: 'pink'
+          });
+        }
+        return;
+      }
       if (e.target.closest('.edit-btn')) {
         e.stopPropagation();
         editingId = e.target.closest('.journal-entry').dataset.id;
@@ -241,6 +257,7 @@ window.Journal = (function() {
                 </div>
               </div>
               <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">
+                <button class="btn-icon share-journal-btn" title="Share as card" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
                 <button class="btn-icon edit-btn" title="Edit entry" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
                 <button class="btn-icon delete-btn" title="Delete entry" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
@@ -252,6 +269,7 @@ window.Journal = (function() {
               <div style="white-space: pre-wrap; margin-bottom: 1.5rem;">${e.content}</div>
               <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem;">
                 <button class="btn btn-secondary btn-sm journal-summarize-btn"><i data-lucide="sparkles"></i> Summarize</button>
+                <button class="btn btn-secondary btn-sm share-journal-btn"><i data-lucide="share-2"></i> Share Card</button>
               </div>
               <div class="journal-related-container" style="padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.05);"></div>
             </div>

@@ -67,6 +67,18 @@ window.Goals = (function() {
         editingId = null;
         withTransition(render);
       }
+      if (e.target.closest('.share-goal-btn')) {
+        const id = e.target.closest('.goal-card').dataset.id;
+        const goal = window.Storage.getItem('mj_goals', id);
+        if (goal && window.Share) {
+          window.Share.shareChallenge({
+            type: 'goal',
+            title: goal.title,
+            days: 30
+          });
+        }
+        return;
+      }
       if (e.target.closest('.edit-btn')) {
         editingId = e.target.closest('.goal-card').dataset.id;
         withTransition(renderForm);
@@ -190,6 +202,7 @@ window.Goals = (function() {
                 </div>
               </div>
               <div style="display: flex; gap: 0.5rem;">
+                <button class="btn-icon share-goal-btn" title="Invite a friend to this goal" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
                 <button class="btn-icon edit-btn" title="Edit goal" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
                 <button class="btn-icon delete-btn" title="Delete goal" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>

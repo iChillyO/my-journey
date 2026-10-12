@@ -118,6 +118,20 @@ window.BrainDump = (function() {
           currentFilter = e.target.closest('.filter-btn').dataset.filter;
         });
       }
+      if (e.target.closest('.share-card-btn')) {
+        e.stopPropagation();
+        const id = e.target.closest('.braindump-card').dataset.id;
+        const item = window.Storage.getItem('mj_braindump', id);
+        if (item && window.Share) {
+          window.Share.openCardModal({
+            title: item.title || '',
+            text: item.text,
+            date: new Date(item.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }),
+            theme: 'yellow'
+          });
+        }
+        return;
+      }
       if (e.target.closest('.pin-btn')) {
         e.stopPropagation();
         update(() => {
@@ -364,6 +378,7 @@ window.BrainDump = (function() {
                 ${t.pinned ? `<div style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.08); padding: 4px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem;"><i data-lucide="pin" style="width: 12px; height: 12px; fill: currentColor;"></i> Pinned</div>` : ''}
               </div>
               <div style="display: flex; gap: 0.5rem;">
+                <button class="btn-icon share-card-btn" title="Share as card" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
                 <button class="btn-icon pin-btn" title="${t.pinned ? 'Unpin' : 'Pin'}" style="${t.pinned ? 'background: var(--text-primary); color: var(--bg-primary);' : ''}"><i data-lucide="pin" style="${t.pinned ? 'fill: currentColor;' : ''}"></i></button>
                 <button class="btn-icon archive-btn" title="Archive note"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
                 <button class="btn-icon delete-btn" title="Delete note"><i data-lucide="trash-2"></i></button>
