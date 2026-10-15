@@ -177,19 +177,48 @@ window.App = (function() {
       if (e.target.closest('#modal-save-braindump')) {
         const modal = document.getElementById('modal-view-braindump');
         const id = modal.dataset.id;
-        const title = modal.querySelector('#view-braindump-title').value.trim();
-        const text = modal.querySelector('#view-braindump-text').value.trim();
+        const title = modal.querySelector('#view-braindump-title') ? modal.querySelector('#view-braindump-title').value.trim() : '';
+        const editor = modal.querySelector('#view-braindump-editor');
+        const text = window.modalQuillInstance ? window.modalQuillInstance.root.innerHTML : (editor ? editor.innerHTML : '');
+        const plainText = window.modalQuillInstance ? window.modalQuillInstance.getText().trim() : (editor ? editor.innerText.trim() : '');
+        const folderEl = modal.querySelector('#view-braindump-folder');
+        const folder = folderEl ? folderEl.value : '';
         
-        if (id && text) {
-          window.Storage.updateItem('mj_braindump', id, { title, text });
+        if (id && plainText) {
+          window.Storage.updateItem('mj_braindump', id, { title, text, folder });
           showToast('Note updated!', 'success');
           closeModal('modal-view-braindump');
           
           if (window.BrainDump) window.BrainDump.render();
           if (window.Dashboard) window.Dashboard.render();
-        } else if (!text) {
+        } else if (!plainText) {
           showToast('Note cannot be empty', 'error');
         }
+        return;
+      }
+
+      if (e.target.closest('#save-folder-btn')) {
+        const input = document.getElementById('folder-name-input');
+        const oldName = document.getElementById('folder-old-name').value;
+        const name = input ? input.value.trim() : '';
+        if (!name) {
+          showToast('Please enter a folder name', 'error');
+          return;
+        }
+        try {
+          if (oldName) {
+            window.Folders.renameFolder(oldName, name);
+            showToast(`Folder renamed to "${name}"`, 'success');
+          } else {
+            window.Folders.addFolder(name);
+            showToast(`Folder "${name}" created!`, 'success');
+          }
+          closeModal('modal-folder-form');
+          if (window.BrainDump) window.BrainDump.render();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+        return;
       }
     });
 

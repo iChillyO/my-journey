@@ -3,7 +3,7 @@
  * localStorage CRUD + Supabase cloud sync
  * ============================================ */
 window.Storage = (function() {
-  const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits'];
+  const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits', 'mj_folders'];
 
   function generateId() {
     return Date.now().toString() + Math.random().toString(36).substr(2, 9);

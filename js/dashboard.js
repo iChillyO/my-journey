@@ -250,7 +250,10 @@ window.Dashboard = (function() {
           <div class="braindump-card card" data-id="${b.id}" style="background-color: ${b.color}; cursor: pointer;">
             ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${b.title}</h3>` : ''}
             <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${b.text}</div>
-            <div style="opacity: 0.6; font-size: 0.8rem;">${new Date(b.createdAt).toLocaleDateString()}</div>
+            <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
+              <span style="opacity: 0.7;">${new Date(b.createdAt).toLocaleDateString()}</span>
+              ${b.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${b.folder}</span>` : ''}
+            </div>
           </div>
         `}).join('')}
       </div>

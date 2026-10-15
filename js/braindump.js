@@ -1,6 +1,7 @@
 window.BrainDump = (function() {
   const container = document.getElementById('section-braindump');
   let currentFilter = 'all'; // all, pinned, archived
+  let currentFolder = 'all'; // all, or folder name
   let selectedColor = '#FFF9C4';
   let isFormVisible = false;
   let quillInstance = null;
@@ -47,6 +48,7 @@ window.BrainDump = (function() {
         const title = container.querySelector('#thought-title').value.trim();
         const textHTML = quillInstance ? quillInstance.root.innerHTML : '';
         const plainText = quillInstance ? quillInstance.getText().trim() : '';
+        const folder = container.querySelector('#thought-folder') ? container.querySelector('#thought-folder').value : '';
         
         if (plainText) {
           (async () => {
@@ -72,7 +74,7 @@ window.BrainDump = (function() {
             let savedId = null;
             update(() => {
               const newItem = window.Storage.addItem('mj_braindump', {
-                title: title || '', text: textHTML, color: selectedColor, pinned: false, archived: false, tags: []
+                title: title || '', text: textHTML, color: selectedColor, pinned: false, archived: false, folder: folder, tags: []
               });
               savedId = newItem.id;
               isFormVisible = false;
@@ -112,6 +114,46 @@ window.BrainDump = (function() {
             }
           })();
         }
+      }
+      if (e.target.closest('#open-add-folder-btn')) {
+        const titleEl = document.getElementById('folder-form-modal-title');
+        if (titleEl) titleEl.innerHTML = '<i data-lucide="folder-plus" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> New Folder';
+        document.getElementById('folder-name-input').value = '';
+        document.getElementById('folder-old-name').value = '';
+        window.App.openModal('modal-folder-form');
+        setTimeout(() => document.getElementById('folder-name-input').focus(), 150);
+        if (window.lucide) window.lucide.createIcons();
+        return;
+      }
+      if (e.target.closest('.rename-folder-btn')) {
+        e.stopPropagation();
+        const fName = e.target.closest('.rename-folder-btn').dataset.folder;
+        const titleEl = document.getElementById('folder-form-modal-title');
+        if (titleEl) titleEl.innerHTML = '<i data-lucide="edit-2" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> Rename Folder';
+        document.getElementById('folder-name-input').value = fName;
+        document.getElementById('folder-old-name').value = fName;
+        window.App.openModal('modal-folder-form');
+        setTimeout(() => document.getElementById('folder-name-input').focus(), 150);
+        if (window.lucide) window.lucide.createIcons();
+        return;
+      }
+      if (e.target.closest('.delete-folder-btn')) {
+        e.stopPropagation();
+        const fName = e.target.closest('.delete-folder-btn').dataset.folder;
+        window.App.confirmDelete(() => {
+          window.Folders.deleteFolder(fName);
+          window.App.showToast(`Folder "${fName}" deleted. Notes moved to General.`, 'info');
+          currentFolder = 'all';
+          render();
+        });
+        return;
+      }
+      if (e.target.closest('.folder-tab-pill')) {
+        const pill = e.target.closest('.folder-tab-pill');
+        update(() => {
+          currentFolder = pill.dataset.folder;
+        });
+        return;
       }
       if (e.target.closest('.filter-btn')) {
         update(() => {
@@ -290,6 +332,14 @@ window.BrainDump = (function() {
 
     document.getElementById('view-braindump-date').textContent = new Date(item.createdAt).toLocaleDateString();
     
+    // Populate and sync folder dropdown in modal
+    const folderSelect = document.getElementById('view-braindump-folder');
+    if (folderSelect && window.Folders) {
+      const folders = window.Folders.getFolders();
+      folderSelect.innerHTML = `<option value="">General</option>` + folders.map(f => `<option value="${f}">${f}</option>`).join('');
+      folderSelect.value = item.folder || '';
+    }
+    
     const modalContent = modal.querySelector('.modal-content');
     modalContent.style.backgroundColor = item.color;
     modalContent.style.color = '#1a1a1a';
@@ -323,17 +373,27 @@ window.BrainDump = (function() {
   }
 
   function render() {
+    const folders = window.Folders ? window.Folders.getFolders() : ['Ideas', 'Work', 'Personal'];
     const allThoughts = window.Storage.getData('mj_braindump');
+    
+    // Folder filtering
     let filtered = allThoughts;
+    if (currentFolder !== 'all') {
+      filtered = filtered.filter(t => (t.folder || '') === currentFolder);
+    }
 
-    if (currentFilter === 'all') filtered = allThoughts.filter(t => !t.archived);
-    if (currentFilter === 'pinned') filtered = allThoughts.filter(t => t.pinned && !t.archived);
-    if (currentFilter === 'archived') filtered = allThoughts.filter(t => t.archived);
+    // Status filtering (all, pinned, archived)
+    if (currentFilter === 'all') filtered = filtered.filter(t => !t.archived);
+    if (currentFilter === 'pinned') filtered = filtered.filter(t => t.pinned && !t.archived);
+    if (currentFilter === 'archived') filtered = filtered.filter(t => t.archived);
 
     filtered.sort((a, b) => {
       if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
+
+    const activeThoughts = allThoughts.filter(t => !t.archived);
+    const allCount = activeThoughts.length;
 
     let html = `
       <div class="section-header" style="align-items: flex-start;">
@@ -346,17 +406,60 @@ window.BrainDump = (function() {
         </button>
       </div>
 
+      <!-- Folder Bar -->
+      <div class="folder-bar-container">
+        <div class="folder-tabs-strip">
+          <button class="folder-tab-pill ${currentFolder === 'all' ? 'active' : ''}" data-folder="all">
+            <i data-lucide="layout-grid" style="width: 14px; height: 14px;"></i>
+            All Notes
+            <span class="folder-count">${allCount}</span>
+          </button>
+          ${folders.map(f => {
+            const count = activeThoughts.filter(t => t.folder === f).length;
+            const isActive = currentFolder === f;
+            return `
+              <button class="folder-tab-pill ${isActive ? 'active' : ''}" data-folder="${f}">
+                <i data-lucide="folder" style="width: 14px; height: 14px;"></i>
+                ${f}
+                <span class="folder-count">${count}</span>
+                ${isActive ? `
+                  <span class="folder-tab-action rename-folder-btn" data-folder="${f}" title="Rename folder">
+                    <i data-lucide="edit-2" style="width: 12px; height: 12px;"></i>
+                  </span>
+                  <span class="folder-tab-action delete-folder-btn" data-folder="${f}" title="Delete folder">
+                    <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i>
+                  </span>
+                ` : ''}
+              </button>
+            `;
+          }).join('')}
+          <button id="open-add-folder-btn" class="add-folder-pill" title="Create new folder">
+            <i data-lucide="plus" style="width: 13px; height: 13px;"></i>
+            New Folder
+          </button>
+        </div>
+      </div>
+
       ${isFormVisible ? `
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem; animation: fadeIn var(--transition-fast);">
         <input type="text" id="thought-title" class="input" dir="auto" placeholder="Title (optional)" style="margin-bottom: 1rem;">
         <div id="thought-input-container" style="margin-bottom: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; background: var(--bg-secondary);">
            <div id="thought-input" style="min-height: 120px; font-family: var(--font-body); font-size: 1rem;" dir="auto"></div>
         </div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem;">
-          <div style="display: flex; gap: 0.5rem;">
-            ${colors.map(c => `
-              <div class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" style="width: 24px; height: 24px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></div>
-            `).join('')}
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; flex-wrap: wrap; gap: 1rem;">
+          <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
+            <div style="display: flex; gap: 0.5rem;">
+              ${colors.map(c => `
+                <div class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" style="width: 24px; height: 24px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></div>
+              `).join('')}
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px; background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 10px;">
+              <i data-lucide="folder" style="width: 14px; height: 14px; color: var(--text-tertiary);"></i>
+              <select id="thought-folder" style="background: transparent; border: none; font-size: 0.85rem; font-family: inherit; color: var(--text-primary); cursor: pointer; outline: none; font-weight: 500;">
+                <option value="">General</option>
+                ${folders.map(f => `<option value="${f}" ${currentFolder === f ? 'selected' : ''}>${f}</option>`).join('')}
+              </select>
+            </div>
           </div>
           <button id="save-thought" class="btn btn-primary">Save Thought</button>
         </div>
@@ -386,7 +489,10 @@ window.BrainDump = (function() {
             </div>
             ${t.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${t.title}</h3>` : ''}
             <div class="braindump-content quill-content" style="margin-bottom: 1rem;" dir="auto">${t.text}</div>
-            <div style="opacity: 0.6; font-size: 0.8rem;">${new Date(t.createdAt).toLocaleDateString()}</div>
+            <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
+              <span style="opacity: 0.7;">${new Date(t.createdAt).toLocaleDateString()}</span>
+              ${t.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${t.folder}</span>` : ''}
+            </div>
           </div>
         `}).join('')}
       </div>
