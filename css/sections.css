@@ -678,9 +678,20 @@
  * Custom Floating Folder Dropdown (Photo 2 redesign)
  * Replaces ugly native <select> with sleek floating menu
  * =================================================== */
+/* Quick-add composer card stacking & stability */
+.braindump-quick-add-card {
+  position: relative;
+  z-index: 50;
+}
+
+.braindump-quick-add-card:hover {
+  transform: none !important;
+}
+
 .custom-folder-dropdown {
   position: relative;
   display: inline-block;
+  z-index: 60;
 }
 
 .custom-folder-trigger {
@@ -715,15 +726,19 @@
   width: 13px;
   height: 13px;
   flex-shrink: 0;
+  transition: transform var(--transition-fast);
 }
 
 .custom-folder-menu {
   position: absolute;
-  min-width: 180px;
+  min-width: 190px;
+  max-height: 250px;
+  overflow-y: auto;
+  overflow-x: hidden;
   background: var(--bg-primary);
   border: 1px solid var(--border);
   border-radius: 14px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2), 0 2px 10px rgba(0, 0, 0, 0.08);
   backdrop-filter: blur(16px);
   padding: 6px;
   z-index: 10000;
@@ -731,9 +746,10 @@
   flex-direction: column;
   gap: 2px;
   opacity: 0;
-  transform: scale(0.96) translateY(-4px);
+  transform: scale(0.96) translateY(4px);
   pointer-events: none;
   transition: opacity 0.15s ease, transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  scrollbar-width: thin;
 }
 
 .custom-folder-menu.open {
@@ -742,16 +758,20 @@
   pointer-events: auto;
 }
 
-/* Modal footer dropdown opens upward */
+/* Modal footer & quick-add composer dropdown opens upward cleanly */
 .custom-folder-menu.open-up {
   bottom: calc(100% + 8px);
+  top: auto;
   left: 0;
+  transform-origin: bottom left;
 }
 
-/* Quick-add form dropdown opens downward */
+/* Downward opening fallback */
 .custom-folder-menu.open-down {
   top: calc(100% + 8px);
+  bottom: auto;
   left: 0;
+  transform-origin: top left;
 }
 
 .custom-folder-option {

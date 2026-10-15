@@ -230,6 +230,12 @@ window.BrainDump = (function() {
         document.getElementById('open-add-folder-btn').click();
         return;
       }
+      if (!e.target.closest('#quick-folder-dropdown-container')) {
+        const qMenu = document.getElementById('quick-folder-dropdown-menu');
+        if (qMenu && qMenu.classList.contains('open')) {
+          qMenu.classList.remove('open');
+        }
+      }
       if (e.target.closest('.braindump-card')) {
         const id = e.target.closest('.braindump-card').dataset.id;
         openThoughtModal(id);
@@ -473,6 +479,11 @@ window.BrainDump = (function() {
     const folders = window.Folders ? window.Folders.getFolders() : ['Ideas', 'Work', 'Personal'];
     const allThoughts = window.Storage.getData('mj_braindump');
     
+    // Preserve draft if form is open before rebuilding HTML
+    const draftTitle = isFormVisible && container.querySelector('#thought-title') ? container.querySelector('#thought-title').value : '';
+    const draftHtml = isFormVisible && quillInstance ? quillInstance.root.innerHTML : '';
+    const draftFolder = isFormVisible && container.querySelector('#thought-folder') ? container.querySelector('#thought-folder').value : '';
+
     // Folder filtering
     let filtered = allThoughts;
     if (currentFolder !== 'all') {
@@ -538,7 +549,7 @@ window.BrainDump = (function() {
       </div>
 
       ${isFormVisible ? `
-      <div class="card" style="padding: 1.5rem; margin-bottom: 2rem; animation: fadeIn var(--transition-fast);">
+      <div class="card braindump-quick-add-card" style="padding: 1.5rem; margin-bottom: 2rem; position: relative; z-index: 50; animation: fadeIn var(--transition-fast);">
         <input type="text" id="thought-title" class="input" dir="auto" placeholder="Title (optional)" style="margin-bottom: 1rem;">
         <div id="thought-input-container" style="margin-bottom: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; background: var(--bg-secondary);">
            <div id="thought-input" style="min-height: 120px; font-family: var(--font-body); font-size: 1rem;" dir="auto"></div>
@@ -556,7 +567,7 @@ window.BrainDump = (function() {
                 <span id="quick-folder-selected-name">${currentFolder === 'all' ? 'General' : currentFolder}</span>
                 <i data-lucide="chevron-down" id="quick-folder-chevron"></i>
               </button>
-              <div class="custom-folder-menu open-down" id="quick-folder-dropdown-menu"></div>
+              <div class="custom-folder-menu open-up" id="quick-folder-dropdown-menu"></div>
               <input type="hidden" id="thought-folder" value="${currentFolder === 'all' ? '' : currentFolder}">
             </div>
           </div>
@@ -601,9 +612,20 @@ window.BrainDump = (function() {
     if (window.lucide) window.lucide.createIcons();
 
     if (isFormVisible) {
+      if (draftTitle) {
+        const titleInput = container.querySelector('#thought-title');
+        if (titleInput) titleInput.value = draftTitle;
+      }
+      const activeFolder = draftFolder !== undefined && draftFolder !== '' ? draftFolder : (currentFolder === 'all' ? '' : currentFolder);
+      if (draftFolder) {
+        const folderInput = document.getElementById('thought-folder');
+        const folderLabel = document.getElementById('quick-folder-selected-name');
+        if (folderInput) folderInput.value = draftFolder;
+        if (folderLabel) folderLabel.textContent = draftFolder || 'General';
+      }
       populateFolderDropdownMenu(
         document.getElementById('quick-folder-dropdown-menu'),
-        currentFolder === 'all' ? '' : currentFolder
+        activeFolder
       );
 
       if (window.Quill) {
@@ -620,6 +642,10 @@ window.BrainDump = (function() {
             ]
           }
         });
+
+        if (draftHtml && draftHtml !== '<p><br></p>') {
+          quillInstance.root.innerHTML = draftHtml;
+        }
         
         // Remove Quill's annoying default borders on the main container
         document.querySelector('.ql-toolbar').style.border = 'none';
