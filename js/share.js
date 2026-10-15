@@ -12,46 +12,46 @@
 window.Share = (function() {
   const BANNERS = {
     sakura: {
-      name: 'Sakura Dusk',
-      archetype: 'The Reflective Dreamer',
-      url: 'https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1200&auto=format&fit=crop&q=80',
-      gradient: ['#f472b6', '#7c3aed'],
+      name: 'Sakura Reverie',
+      archetype: 'The Gentle Dreamer',
+      url: 'assets/banners/sakura.jpg',
+      gradient: ['#f472b6', '#db2777'],
       accent: '#FDE047'
     },
-    ghibli: {
-      name: 'Ghibli Sky',
-      archetype: 'The Peaceful Mind',
-      url: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=1200&auto=format&fit=crop&q=80',
-      gradient: ['#38bdf8', '#1e40af'],
-      accent: '#93C5FD'
+    paperplanes: {
+      name: 'Skyward Horizons',
+      archetype: 'The Free Spirit',
+      url: 'assets/banners/paperplanes.jpg',
+      gradient: ['#38bdf8', '#0284c7'],
+      accent: '#BAE6FD'
     },
     sunflower: {
-      name: 'Sunflowers',
-      archetype: 'The Vibrant Optimist',
-      url: 'https://images.unsplash.com/photo-1597848212624-a19eb35e2651?w=1200&auto=format&fit=crop&q=80',
-      gradient: ['#f59e0b', '#b45309'],
-      accent: '#FDE68A'
+      name: 'Sunflower Hills',
+      archetype: 'The Warm Optimist',
+      url: 'assets/banners/sunflower.jpg',
+      gradient: ['#fbbf24', '#d97706'],
+      accent: '#FEF08A'
     },
-    lofi: {
-      name: 'Lofi Twilight',
+    twilight: {
+      name: 'Twilight Flight',
       archetype: 'The Creative Night Owl',
-      url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&auto=format&fit=crop&q=80',
-      gradient: ['#c084fc', '#312e81'],
-      accent: '#E9D5FF'
+      url: 'assets/banners/twilight.jpg',
+      gradient: ['#c084fc', '#4338ca'],
+      accent: '#F5D0FE'
     },
-    midnight: {
-      name: 'Midnight Moon',
-      archetype: 'The Deep Thinker',
-      url: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1200&auto=format&fit=crop&q=80',
-      gradient: ['#0f172a', '#1e1b4b'],
-      accent: '#CBD5E1'
-    },
-    forest: {
-      name: 'Emerald Forest',
+    cozycats: {
+      name: 'Cozy Window',
       archetype: 'The Mindful Soul',
-      url: 'https://images.unsplash.com/photo-1511497584788-87676104235f?w=1200&auto=format&fit=crop&q=80',
-      gradient: ['#10b981', '#064e3b'],
-      accent: '#A7F3D0'
+      url: 'assets/banners/cozycats.jpg',
+      gradient: ['#fb923c', '#ea580c'],
+      accent: '#FED7AA'
+    },
+    monomoon: {
+      name: 'Celestial Moon',
+      archetype: 'The Deep Philosopher',
+      url: 'assets/banners/monomoon.jpg',
+      gradient: ['#334155', '#0f172a'],
+      accent: '#E2E8F0'
     }
   };
 
@@ -61,8 +61,43 @@ window.Share = (function() {
     date: '',
     bannerKey: 'sakura',
     customBannerUrl: null,
-    archetype: 'The Reflective Dreamer'
+    archetype: 'The Gentle Dreamer',
+    userName: 'My'
   };
+
+  function getUserSignature() {
+    const user = window.Auth && window.Auth.getUser ? window.Auth.getUser() : null;
+    let seed = '';
+    let userName = 'My';
+
+    if (user) {
+      seed = user.id || user.email || 'user';
+      userName = (user.user_metadata && user.user_metadata.full_name) || (user.email ? user.email.split('@')[0] : 'My');
+      userName = userName.charAt(0).toUpperCase() + userName.slice(1);
+    } else {
+      let savedSeed = localStorage.getItem('mj_soul_seed');
+      if (!savedSeed) {
+        savedSeed = 'soul_' + Math.random().toString(36).substring(2, 9);
+        localStorage.setItem('mj_soul_seed', savedSeed);
+      }
+      seed = savedSeed;
+      userName = 'My';
+    }
+
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) {
+      hash = (hash << 5) - hash + seed.charCodeAt(i);
+      hash |= 0;
+    }
+    const keys = ['sakura', 'paperplanes', 'sunflower', 'twilight', 'cozycats', 'monomoon'];
+    const selectedKey = keys[Math.abs(hash) % keys.length];
+
+    return {
+      key: selectedKey,
+      banner: BANNERS[selectedKey],
+      userName: userName
+    };
+  }
 
   function init() {
     setupModalEvents();
@@ -70,25 +105,6 @@ window.Share = (function() {
   }
 
   function setupModalEvents() {
-    // Banner pill selection
-    const bannerPills = document.querySelectorAll('.share-banner-pill');
-    bannerPills.forEach(pill => {
-      pill.addEventListener('click', () => {
-        bannerPills.forEach(p => {
-          p.classList.remove('selected');
-          p.style.border = '1px solid var(--border)';
-          p.style.color = 'var(--text-secondary)';
-        });
-        pill.classList.add('selected');
-        pill.style.border = '2px solid var(--text-primary)';
-        pill.style.color = 'var(--text-primary)';
-        
-        currentCardData.bannerKey = pill.dataset.banner;
-        currentCardData.customBannerUrl = null;
-        updatePreview();
-      });
-    });
-
     // Custom Banner Upload
     const uploadInput = document.getElementById('share-card-upload-input');
     if (uploadInput) {
@@ -99,19 +115,31 @@ window.Share = (function() {
         const reader = new FileReader();
         reader.onload = (event) => {
           currentCardData.customBannerUrl = event.target.result;
-          currentCardData.bannerKey = 'custom';
 
-          // Deselect standard pills
-          document.querySelectorAll('.share-banner-pill').forEach(p => {
-            p.classList.remove('selected');
-            p.style.border = '1px solid var(--border)';
-            p.style.color = 'var(--text-secondary)';
-          });
+          const customBadge = document.getElementById('share-card-custom-badge');
+          const resetBtn = document.getElementById('share-card-reset-signature-btn');
+          if (customBadge) customBadge.style.display = 'inline-block';
+          if (resetBtn) resetBtn.style.display = 'inline-flex';
 
           updatePreview();
-          window.App.showToast('Custom banner applied! ✨', 'success');
+          window.App.showToast('Custom artwork applied to your card! ✨', 'success');
         };
         reader.readAsDataURL(file);
+      });
+    }
+
+    // Reset back to Signature Banner
+    const resetBtn = document.getElementById('share-card-reset-signature-btn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        currentCardData.customBannerUrl = null;
+
+        const customBadge = document.getElementById('share-card-custom-badge');
+        if (customBadge) customBadge.style.display = 'none';
+        resetBtn.style.display = 'none';
+
+        updatePreview();
+        window.App.showToast('Restored your signature card! ✨', 'info');
       });
     }
 
@@ -234,17 +262,23 @@ window.Share = (function() {
     const archetypeEl = document.getElementById('share-card-archetype');
     if (!preview) return;
 
+    const sig = getUserSignature();
+    const b = BANNERS[currentCardData.bannerKey] || sig.banner;
+
     if (currentCardData.customBannerUrl) {
       preview.style.backgroundImage = `url(${currentCardData.customBannerUrl})`;
       if (archetypeEl) {
-        archetypeEl.textContent = 'Custom Aesthetic';
+        archetypeEl.textContent = currentCardData.userName === 'My' 
+          ? 'Custom Artwork' 
+          : `${currentCardData.userName}'s Custom Art`;
         archetypeEl.style.color = '#FDE047';
       }
     } else {
-      const b = BANNERS[currentCardData.bannerKey] || BANNERS.sakura;
       preview.style.backgroundImage = `url(${b.url})`;
       if (archetypeEl) {
-        archetypeEl.textContent = b.archetype;
+        archetypeEl.textContent = currentCardData.userName === 'My'
+          ? b.archetype
+          : `${currentCardData.userName}'s Card · ${b.archetype}`;
         archetypeEl.style.color = b.accent;
       }
     }
@@ -256,24 +290,16 @@ window.Share = (function() {
    */
   function openCardModal(options) {
     const cleanText = (options.text || '').replace(/<[^>]*>?/gm, '').trim();
-    
-    // Auto-match banner and archetype based on mood/context
-    let defaultBanner = 'sakura';
-    if (options.mood === 'great') defaultBanner = 'sunflower';
-    else if (options.mood === 'good') defaultBanner = 'ghibli';
-    else if (options.mood === 'okay') defaultBanner = 'sakura';
-    else if (options.mood === 'bad') defaultBanner = 'lofi';
-    else if (options.mood === 'awful') defaultBanner = 'midnight';
-
-    const b = BANNERS[defaultBanner] || BANNERS.sakura;
+    const sig = getUserSignature();
 
     currentCardData = {
       title: (options.title || '').trim(),
       text: cleanText,
       date: options.date || new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }),
-      bannerKey: defaultBanner,
-      customBannerUrl: null,
-      archetype: b.archetype
+      bannerKey: sig.key,
+      customBannerUrl: currentCardData.customBannerUrl || null,
+      archetype: sig.banner.archetype,
+      userName: sig.userName
     };
 
     const titleEl = document.getElementById('share-card-title');
@@ -287,13 +313,24 @@ window.Share = (function() {
     if (textEl) textEl.textContent = currentCardData.text;
     if (dateEl) dateEl.textContent = currentCardData.date;
 
-    // Highlight the selected banner pill
-    document.querySelectorAll('.share-banner-pill').forEach(pill => {
-      const isSel = pill.dataset.banner === defaultBanner;
-      pill.classList.toggle('selected', isSel);
-      pill.style.border = isSel ? '2px solid var(--text-primary)' : '1px solid var(--border)';
-      pill.style.color = isSel ? 'var(--text-primary)' : 'var(--text-secondary)';
-    });
+    // Update signature strip
+    const sigThumb = document.getElementById('share-card-signature-thumbnail');
+    const sigTitle = document.getElementById('share-card-signature-title');
+    const sigArchetype = document.getElementById('share-card-signature-archetype');
+    const customBadge = document.getElementById('share-card-custom-badge');
+    const resetBtn = document.getElementById('share-card-reset-signature-btn');
+
+    if (sigThumb) sigThumb.style.backgroundImage = `url(${sig.banner.url})`;
+    if (sigTitle) sigTitle.textContent = sig.banner.name;
+    if (sigArchetype) sigArchetype.textContent = `${sig.banner.archetype} · Assigned to you`;
+
+    if (currentCardData.customBannerUrl) {
+      if (customBadge) customBadge.style.display = 'inline-block';
+      if (resetBtn) resetBtn.style.display = 'inline-flex';
+    } else {
+      if (customBadge) customBadge.style.display = 'none';
+      if (resetBtn) resetBtn.style.display = 'none';
+    }
 
     updatePreview();
     window.App.openModal('modal-share-card');
@@ -432,14 +469,21 @@ window.Share = (function() {
     ctx.stroke();
 
     // 7. Draw Footer Watermark & Archetype
-    const archetypeText = currentCardData.customBannerUrl ? 'Custom Aesthetic' : bannerInfo.archetype;
+    const sig = getUserSignature();
+    const isCustom = !!currentCardData.customBannerUrl;
+    const userLabel = (currentCardData.userName && currentCardData.userName !== 'My')
+      ? `${currentCardData.userName}'s Card`
+      : 'Signature Card';
+
+    const cardArchetype = isCustom ? 'Custom Artwork' : bannerInfo.archetype;
+
     ctx.font = fontMeta;
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText('✦ My Journey', padding, footerY + 24);
 
     const baseWidth = ctx.measureText('✦ My Journey · ').width;
-    ctx.fillStyle = bannerInfo.accent || '#FDE047';
-    ctx.fillText(`· ${archetypeText}`, padding + baseWidth - 6, footerY + 24);
+    ctx.fillStyle = isCustom ? '#FDE047' : (bannerInfo.accent || '#FDE047');
+    ctx.fillText(`· ${userLabel} (${cardArchetype})`, padding + baseWidth - 6, footerY + 24);
 
     ctx.font = '12px "Inter", sans-serif';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';

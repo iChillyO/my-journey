@@ -202,11 +202,75 @@ window.BrainDump = (function() {
         });
         return;
       }
-            if (e.target.closest('.braindump-card')) {
+            if (e.target.closest('#quick-folder-trigger')) {
+        e.stopPropagation();
+        const menu = document.getElementById('quick-folder-dropdown-menu');
+        if (menu) menu.classList.toggle('open');
+        return;
+      }
+      if (e.target.closest('#quick-folder-dropdown-menu .custom-folder-option')) {
+        e.stopPropagation();
+        const opt = e.target.closest('.custom-folder-option');
+        const selected = opt.dataset.folder;
+        const hiddenInput = document.getElementById('thought-folder');
+        const labelEl = document.getElementById('quick-folder-selected-name');
+        if (hiddenInput) hiddenInput.value = selected;
+        if (labelEl) labelEl.textContent = selected || 'General';
+        populateFolderDropdownMenu(document.getElementById('quick-folder-dropdown-menu'), selected);
+        document.getElementById('quick-folder-dropdown-menu').classList.remove('open');
+        return;
+      }
+      if (e.target.closest('#quick-folder-dropdown-menu #dropdown-new-folder-action')) {
+        e.stopPropagation();
+        document.getElementById('quick-folder-dropdown-menu').classList.remove('open');
+        document.getElementById('open-add-folder-btn').click();
+        return;
+      }
+      if (e.target.closest('.braindump-card')) {
         const id = e.target.closest('.braindump-card').dataset.id;
         openThoughtModal(id);
       }
     });
+
+    const viewModal = document.getElementById('modal-view-braindump');
+    if (viewModal) {
+      viewModal.addEventListener('click', function(e) {
+        if (e.target.closest('#view-folder-dropdown-trigger')) {
+          e.stopPropagation();
+          const menu = document.getElementById('view-folder-dropdown-menu');
+          if (menu) menu.classList.toggle('open');
+          return;
+        }
+        if (e.target.closest('#view-folder-dropdown-menu .custom-folder-option')) {
+          e.stopPropagation();
+          const opt = e.target.closest('.custom-folder-option');
+          const selected = opt.dataset.folder;
+          const hiddenInput = document.getElementById('view-braindump-folder');
+          const labelEl = document.getElementById('view-folder-selected-name');
+          if (hiddenInput) hiddenInput.value = selected;
+          if (labelEl) labelEl.textContent = selected || 'General';
+          populateFolderDropdownMenu(document.getElementById('view-folder-dropdown-menu'), selected);
+          document.getElementById('view-folder-dropdown-menu').classList.remove('open');
+          return;
+        }
+        if (e.target.closest('#view-folder-dropdown-menu #dropdown-new-folder-action')) {
+          e.stopPropagation();
+          document.getElementById('view-folder-dropdown-menu').classList.remove('open');
+          const titleEl = document.getElementById('folder-form-modal-title');
+          if (titleEl) titleEl.innerHTML = '<i data-lucide="folder-plus" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> New Folder';
+          document.getElementById('folder-name-input').value = '';
+          document.getElementById('folder-old-name').value = '';
+          window.App.openModal('modal-folder-form');
+          setTimeout(() => document.getElementById('folder-name-input').focus(), 150);
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+        if (!e.target.closest('#view-folder-dropdown-container')) {
+          const menu = document.getElementById('view-folder-dropdown-menu');
+          if (menu) menu.classList.remove('open');
+        }
+      });
+    }
   }
 
   async function handleAIAssist(e) {
@@ -232,6 +296,31 @@ window.BrainDump = (function() {
     } catch (err) {
       window.App.showToast(err.message, 'error');
     }
+  }
+
+  function populateFolderDropdownMenu(menuEl, activeFolder) {
+    if (!menuEl) return;
+    const folders = window.Folders ? window.Folders.getFolders() : ['Ideas', 'Work', 'Personal'];
+    const active = activeFolder || '';
+
+    menuEl.innerHTML = `
+      <button type="button" class="custom-folder-option ${!active ? 'active' : ''}" data-folder="">
+        <span class="opt-left"><i data-lucide="inbox"></i> General</span>
+        ${!active ? '<i data-lucide="check" class="opt-check"></i>' : ''}
+      </button>
+      ${folders.map(f => `
+        <button type="button" class="custom-folder-option ${active === f ? 'active' : ''}" data-folder="${f}">
+          <span class="opt-left"><i data-lucide="folder"></i> ${f}</span>
+          ${active === f ? '<i data-lucide="check" class="opt-check"></i>' : ''}
+        </button>
+      `).join('')}
+      <div class="custom-folder-divider"></div>
+      <button type="button" class="custom-folder-new-action" id="dropdown-new-folder-action">
+        <i data-lucide="plus"></i> New Folder...
+      </button>
+    `;
+
+    if (window.lucide) window.lucide.createIcons({ root: menuEl });
   }
 
   function openThoughtModal(id) {
@@ -332,12 +421,14 @@ window.BrainDump = (function() {
 
     document.getElementById('view-braindump-date').textContent = new Date(item.createdAt).toLocaleDateString();
     
-    // Populate and sync folder dropdown in modal
-    const folderSelect = document.getElementById('view-braindump-folder');
-    if (folderSelect && window.Folders) {
-      const folders = window.Folders.getFolders();
-      folderSelect.innerHTML = `<option value="">General</option>` + folders.map(f => `<option value="${f}">${f}</option>`).join('');
-      folderSelect.value = item.folder || '';
+    // Populate and sync custom folder dropdown in modal
+    const modalMenu = document.getElementById('view-folder-dropdown-menu');
+    const modalHidden = document.getElementById('view-braindump-folder');
+    const modalLabel = document.getElementById('view-folder-selected-name');
+    if (modalHidden && modalLabel) {
+      modalHidden.value = item.folder || '';
+      modalLabel.textContent = item.folder || 'General';
+      populateFolderDropdownMenu(modalMenu, item.folder || '');
     }
     
     const modalContent = modal.querySelector('.modal-content');
@@ -453,12 +544,14 @@ window.BrainDump = (function() {
                 <div class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" style="width: 24px; height: 24px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></div>
               `).join('')}
             </div>
-            <div style="display: flex; align-items: center; gap: 6px; background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 10px;">
-              <i data-lucide="folder" style="width: 14px; height: 14px; color: var(--text-tertiary);"></i>
-              <select id="thought-folder" style="background: transparent; border: none; font-size: 0.85rem; font-family: inherit; color: var(--text-primary); cursor: pointer; outline: none; font-weight: 500;">
-                <option value="">General</option>
-                ${folders.map(f => `<option value="${f}" ${currentFolder === f ? 'selected' : ''}>${f}</option>`).join('')}
-              </select>
+            <div class="custom-folder-dropdown" id="quick-folder-dropdown-container">
+              <button type="button" class="custom-folder-trigger" id="quick-folder-trigger" title="Select folder">
+                <i data-lucide="folder"></i>
+                <span id="quick-folder-selected-name">${currentFolder === 'all' ? 'General' : currentFolder}</span>
+                <i data-lucide="chevron-down" id="quick-folder-chevron"></i>
+              </button>
+              <div class="custom-folder-menu open-down" id="quick-folder-dropdown-menu"></div>
+              <input type="hidden" id="thought-folder" value="${currentFolder === 'all' ? '' : currentFolder}">
             </div>
           </div>
           <button id="save-thought" class="btn btn-primary">Save Thought</button>
@@ -502,6 +595,11 @@ window.BrainDump = (function() {
     if (window.lucide) window.lucide.createIcons();
 
     if (isFormVisible) {
+      populateFolderDropdownMenu(
+        document.getElementById('quick-folder-dropdown-menu'),
+        currentFolder === 'all' ? '' : currentFolder
+      );
+
       if (window.Quill) {
         quillInstance = new Quill('#thought-input', {
           theme: 'snow',

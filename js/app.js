@@ -197,6 +197,16 @@ window.App = (function() {
         return;
       }
 
+      if (e.target.closest('.folder-chip')) {
+        const chip = e.target.closest('.folder-chip');
+        const input = document.getElementById('folder-name-input');
+        if (input && chip.dataset.name) {
+          input.value = chip.dataset.name;
+          input.focus();
+        }
+        return;
+      }
+
       if (e.target.closest('#save-folder-btn')) {
         const input = document.getElementById('folder-name-input');
         const oldName = document.getElementById('folder-old-name').value;
@@ -219,6 +229,13 @@ window.App = (function() {
           showToast(err.message, 'error');
         }
         return;
+      }
+
+      // Close custom dropdowns if clicking outside
+      if (!e.target.closest('.custom-folder-dropdown')) {
+        document.querySelectorAll('.custom-folder-menu.open').forEach(menu => {
+          menu.classList.remove('open');
+        });
       }
     });
 

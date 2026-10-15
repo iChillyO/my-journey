@@ -478,4 +478,334 @@
   margin-top: 0.5rem;
 }
 
+/* ===================================================
+ * Refined Folder Modal (Photo 1 redesign)
+ * =================================================== */
+.folder-modal-content {
+  max-width: 440px !important;
+  width: 92% !important;
+  border-radius: 20px !important;
+  padding: 1.75rem !important;
+  background: var(--bg-primary) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.05) !important;
+  position: relative;
+}
+
+.folder-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 1.5rem;
+}
+
+.folder-modal-icon-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgba(99, 102, 241, 0.12);
+  color: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.15);
+}
+.folder-modal-icon-badge i,
+.folder-modal-icon-badge svg {
+  width: 22px;
+  height: 22px;
+}
+
+.folder-modal-title {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.folder-modal-subtitle {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.folder-modal-body {
+  margin-bottom: 1.75rem;
+}
+
+.folder-input-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+  margin-bottom: 0.5rem;
+}
+
+.folder-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.folder-field-icon {
+  position: absolute;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  color: var(--text-tertiary);
+  pointer-events: none;
+  transition: color var(--transition-fast);
+}
+
+.folder-styled-input {
+  width: 100%;
+  padding: 12px 14px 12px 42px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.98rem;
+  font-weight: 500;
+  transition: all var(--transition-fast);
+  outline: none;
+}
+
+.folder-styled-input:focus {
+  border-color: var(--accent-primary);
+  background: var(--bg-primary);
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+}
+
+.folder-styled-input:focus + .folder-field-icon,
+.folder-input-wrapper:focus-within .folder-field-icon {
+  color: var(--accent-primary);
+}
+
+/* Suggestion Chips */
+.folder-suggestions-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.folder-suggestions-label {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+.folder-suggestion-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.folder-chip {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.8rem;
+  font-weight: 500;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  font-family: var(--font-body);
+}
+
+.folder-chip:hover {
+  background: var(--accent-primary);
+  color: #FFFFFF;
+  border-color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
+.folder-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.folder-modal-cancel-btn {
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.folder-modal-save-btn {
+  padding: 9px 20px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+/* ===================================================
+ * Custom Floating Folder Dropdown (Photo 2 redesign)
+ * Replaces ugly native <select> with sleek floating menu
+ * =================================================== */
+.custom-folder-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.custom-folder-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: inherit;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  outline: none;
+  user-select: none;
+}
+
+.custom-folder-trigger:hover {
+  background: rgba(0, 0, 0, 0.1);
+  transform: translateY(-1px);
+}
+
+.custom-folder-trigger:focus {
+  box-shadow: 0 0 0 2px var(--accent-primary);
+}
+
+.custom-folder-trigger i,
+.custom-folder-trigger svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.custom-folder-menu {
+  position: absolute;
+  min-width: 180px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.06);
+  backdrop-filter: blur(16px);
+  padding: 6px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 0;
+  transform: scale(0.96) translateY(-4px);
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.custom-folder-menu.open {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  pointer-events: auto;
+}
+
+/* Modal footer dropdown opens upward */
+.custom-folder-menu.open-up {
+  bottom: calc(100% + 8px);
+  left: 0;
+}
+
+/* Quick-add form dropdown opens downward */
+.custom-folder-menu.open-down {
+  top: calc(100% + 8px);
+  left: 0;
+}
+
+.custom-folder-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-family: var(--font-body);
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+  transition: all var(--transition-fast);
+}
+
+.custom-folder-option:hover {
+  background: var(--bg-tertiary);
+  color: var(--accent-primary);
+}
+
+.custom-folder-option.active {
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.custom-folder-option .opt-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.custom-folder-option .opt-left i,
+.custom-folder-option .opt-left svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.75;
+}
+
+.custom-folder-option .opt-check {
+  width: 14px;
+  height: 14px;
+  color: var(--accent-primary);
+}
+
+.custom-folder-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 6px;
+}
+
+.custom-folder-new-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: var(--accent-primary);
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  width: 100%;
+  transition: background var(--transition-fast);
+}
+.custom-folder-new-action:hover {
+  background: rgba(99, 102, 241, 0.08);
+}
+
+
 

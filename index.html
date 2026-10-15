@@ -388,11 +388,14 @@
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; flex-wrap: wrap; gap: 0.5rem;">
             <div style="display: flex; align-items: center; gap: 0.75rem;">
               <div id="view-braindump-date" style="opacity: 0.6; font-size: 0.8rem;"></div>
-              <div style="display: flex; align-items: center; gap: 4px; font-size: 0.8rem; background: rgba(0,0,0,0.06); padding: 4px 8px; border-radius: var(--radius-sm);">
-                <i data-lucide="folder" style="width: 13px; height: 13px; opacity: 0.7;"></i>
-                <select id="view-braindump-folder" style="background: transparent; border: none; font-size: 0.8rem; font-family: inherit; color: inherit; cursor: pointer; outline: none; font-weight: 500;">
-                  <option value="">General</option>
-                </select>
+              <div class="custom-folder-dropdown" id="view-folder-dropdown-container">
+                <button type="button" class="custom-folder-trigger" id="view-folder-dropdown-trigger" title="Assign Folder">
+                  <i data-lucide="folder"></i>
+                  <span id="view-folder-selected-name">General</span>
+                  <i data-lucide="chevron-down" id="view-folder-chevron"></i>
+                </button>
+                <div class="custom-folder-menu open-up" id="view-folder-dropdown-menu"></div>
+                <input type="hidden" id="view-braindump-folder" value="">
               </div>
             </div>
             <div style="display: flex; gap: 0.5rem;">
@@ -410,22 +413,41 @@
 
     <!-- Folder Modal (Create / Rename) -->
     <div class="modal-overlay" id="modal-folder-form">
-      <div class="modal-content" style="max-width: 400px; width: 90%;">
-        <div class="modal-header">
-          <h3 id="folder-form-modal-title" style="display: flex; align-items: center; gap: 8px; font-size: 1.15rem; margin: 0;">
-            <i data-lucide="folder-plus" style="color: var(--accent-primary); width: 20px; height: 20px;"></i>
-            New Folder
-          </h3>
-          <button class="modal-close" data-close-modal="modal-folder-form"><i data-lucide="x"></i></button>
+      <div class="modal-content folder-modal-content">
+        <button class="modal-close" data-close-modal="modal-folder-form"><i data-lucide="x"></i></button>
+        <div class="folder-modal-header">
+          <div class="folder-modal-icon-badge">
+            <i data-lucide="folder-plus" id="folder-form-modal-icon"></i>
+          </div>
+          <div>
+            <h3 id="folder-form-modal-title" class="folder-modal-title">New Folder</h3>
+            <p class="folder-modal-subtitle">Organize your thoughts into aesthetic groups.</p>
+          </div>
         </div>
-        <div class="modal-body" style="padding: 1.5rem 0;">
-          <label style="display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.5rem; color: var(--text-secondary);">Folder Name</label>
-          <input type="text" id="folder-name-input" class="input" placeholder="e.g. Work, Ideas, Projects" maxlength="25" autocomplete="off" style="font-size: 1rem;">
+        <div class="folder-modal-body">
+          <label class="folder-input-label">Folder Name</label>
+          <div class="folder-input-wrapper">
+            <i data-lucide="folder" class="folder-field-icon"></i>
+            <input type="text" id="folder-name-input" class="folder-styled-input" placeholder="e.g. Work, Ideas, Daily, Projects" maxlength="25" autocomplete="off">
+          </div>
           <input type="hidden" id="folder-old-name" value="">
+
+          <div class="folder-suggestions-container">
+            <span class="folder-suggestions-label">Suggestions:</span>
+            <div class="folder-suggestion-chips">
+              <button type="button" class="folder-chip" data-name="Ideas">💡 Ideas</button>
+              <button type="button" class="folder-chip" data-name="Work">💼 Work</button>
+              <button type="button" class="folder-chip" data-name="Personal">🌱 Personal</button>
+              <button type="button" class="folder-chip" data-name="Journal">📖 Journal</button>
+              <button type="button" class="folder-chip" data-name="Projects">🚀 Projects</button>
+            </div>
+          </div>
         </div>
-        <div class="modal-footer">
-          <button class="btn btn-secondary" data-close-modal="modal-folder-form">Cancel</button>
-          <button class="btn btn-primary" id="save-folder-btn">Save Folder</button>
+        <div class="folder-modal-footer">
+          <button class="btn btn-secondary folder-modal-cancel-btn" data-close-modal="modal-folder-form">Cancel</button>
+          <button class="btn btn-primary folder-modal-save-btn" id="save-folder-btn">
+            <i data-lucide="check" style="width: 15px; height: 15px;"></i> Save Folder
+          </button>
         </div>
       </div>
     </div>
@@ -438,23 +460,30 @@
           <button class="modal-close" data-close-modal="modal-share-card"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.25rem; background: var(--bg-secondary);">
-          <!-- Aesthetic Banner Selector -->
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
-            <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 500;">Aesthetic Scenery Banner</span>
-            <label for="share-card-upload-input" class="btn btn-secondary btn-sm" style="cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; font-size: 0.8rem;">
-              <i data-lucide="image-plus" style="width: 14px; height: 14px;"></i> Custom Banner
-            </label>
-            <input type="file" id="share-card-upload-input" accept="image/*" style="display: none;">
-          </div>
+          <!-- Unique Signature Card & Custom Banner Strip -->
+          <div style="background: var(--bg-primary); border: 1px solid var(--border); border-radius: 14px; padding: 0.85rem 1.15rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <div id="share-card-signature-thumbnail" style="width: 44px; height: 44px; border-radius: 10px; background-size: cover; background-position: center; border: 1.5px solid var(--border); flex-shrink: 0;"></div>
+              <div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <span id="share-card-signature-badge" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; background: rgba(99, 102, 241, 0.1); color: var(--accent-primary); padding: 2px 7px; border-radius: 6px;">Your Signature Card</span>
+                  <span id="share-card-custom-badge" style="display: none; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; background: rgba(245, 158, 11, 0.15); color: #D97706; padding: 2px 7px; border-radius: 6px;">Custom Artwork</span>
+                </div>
+                <div id="share-card-signature-title" style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-top: 2px;">Sakura Reverie</div>
+                <div id="share-card-signature-archetype" style="font-size: 0.78rem; color: var(--text-secondary);">The Gentle Dreamer</div>
+              </div>
+            </div>
 
-          <!-- Banner Thumbnails Strip -->
-          <div id="share-card-banners" style="display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.5rem; margin-bottom: 1rem;">
-            <button class="share-banner-pill selected" data-banner="sakura" style="padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; border: 2px solid var(--text-primary); background: var(--bg-primary); color: var(--text-primary); white-space: nowrap;">🌸 Sakura Dusk</button>
-            <button class="share-banner-pill" data-banner="ghibli" style="padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-secondary); white-space: nowrap;">☁️ Ghibli Sky</button>
-            <button class="share-banner-pill" data-banner="sunflower" style="padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-secondary); white-space: nowrap;">🌻 Sunflowers</button>
-            <button class="share-banner-pill" data-banner="lofi" style="padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-secondary); white-space: nowrap;">🌆 Lofi Twilight</button>
-            <button class="share-banner-pill" data-banner="midnight" style="padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-secondary); white-space: nowrap;">🌙 Midnight Moon</button>
-            <button class="share-banner-pill" data-banner="forest" style="padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-secondary); white-space: nowrap;">🍃 Emerald Forest</button>
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <label for="share-card-upload-input" class="btn btn-secondary btn-sm" style="cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; font-size: 0.8rem; border-radius: 8px;" title="Upload your own drawing or banner">
+                <i data-lucide="image-plus" style="width: 14px; height: 14px;"></i> Custom Art
+              </label>
+              <input type="file" id="share-card-upload-input" accept="image/*" style="display: none;">
+              
+              <button id="share-card-reset-signature-btn" class="btn btn-secondary btn-sm" style="display: none; align-items: center; gap: 5px; padding: 6px 12px; font-size: 0.8rem; border-radius: 8px;" title="Reset back to your signature card">
+                <i data-lucide="rotate-ccw" style="width: 13px; height: 13px;"></i> Signature
+              </button>
+            </div>
           </div>
 
           <!-- Cinematic Card Preview Container -->
