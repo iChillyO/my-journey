@@ -3,6 +3,27 @@ window.Dashboard = (function() {
 
   function init() {
     container.addEventListener('click', function(e) {
+      const resurfacedCard = e.target.closest('.resurfaced-card');
+      if (resurfacedCard) {
+        e.stopPropagation();
+        const id = resurfacedCard.dataset.id;
+        const type = resurfacedCard.dataset.type;
+        if (type === 'braindump' && window.BrainDump && window.BrainDump.openThoughtModal) {
+          window.BrainDump.openThoughtModal(id);
+        } else if (type === 'journal' && window.App) {
+          window.App.navigate('journal');
+          setTimeout(() => {
+            const entry = document.querySelector(`.journal-entry[data-id="${id}"]`);
+            if (entry) {
+              entry.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              const header = entry.querySelector('.journal-entry-header');
+              if (header) header.click();
+            }
+          }, 200);
+        }
+        return;
+      }
+
       if (e.target.closest('.braindump-card')) {
         e.stopPropagation();
         const card = e.target.closest('.braindump-card');
@@ -70,31 +91,87 @@ window.Dashboard = (function() {
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 3);
 
-    // Resurfacing Logic
+    // Resurfacing Logic (From Your Past)
     const now = new Date();
-    const isSameDay = (d1, d2) => d1.getDate() === d2.getDate() && d1.getMonth() === d2.getMonth() && d1.getFullYear() === d2.getFullYear();
     const resurfacedNotes = [];
     
-    // Check all notes (Braindump + Journal)
+    // Check all past notes (Braindump + Journal)
     const allPast = [
-      ...braindump.map(b => ({ ...b, type: 'braindump', date: new Date(b.createdAt), content: b.text.replace(/<[^>]*>?/gm, '') })),
-      ...journal.map(j => ({ ...j, type: 'journal', date: new Date(j.date), content: j.content, color: 'var(--bg-secondary)' }))
-    ];
+      ...braindump.map(b => ({
+        ...b,
+        type: 'braindump',
+        typeName: 'Brain Dump',
+        date: new Date(b.createdAt),
+        content: (b.text || '').replace(/<[^>]*>?/gm, '').trim()
+      })),
+      ...journal.map(j => ({
+        ...j,
+        type: 'journal',
+        typeName: 'Journal Entry',
+        date: new Date(j.date),
+        content: (j.content || '').replace(/<[^>]*>?/gm, '').trim(),
+        color: null
+      }))
+    ].filter(item => !isNaN(item.date) && item.content);
 
+    // Compute day difference for each note
     allPast.forEach(item => {
-      if (isNaN(item.date)) return;
-      
-      const diffTime = Math.abs(now - item.date);
+      const diffTime = Math.abs(now.getTime() - item.date.getTime());
       const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+      item.diffDays = diffDays;
       
-      // We look for exact matches: 7 days, 30 days, 365 days
-      if (diffDays === 7) resurfacedNotes.push({ ...item, label: '1 Week Ago' });
-      else if (diffDays === 30 || diffDays === 31) resurfacedNotes.push({ ...item, label: '1 Month Ago' });
-      else if (diffDays >= 364 && diffDays <= 366) resurfacedNotes.push({ ...item, label: '1 Year Ago' });
+      // Tier 1: Milestone anniversaries
+      if (diffDays >= 360 && diffDays <= 370) {
+        resurfacedNotes.push({ ...item, label: '1 Year Ago', priority: 1 });
+      } else if (diffDays >= 720 && diffDays <= 740) {
+        resurfacedNotes.push({ ...item, label: '2 Years Ago', priority: 1 });
+      } else if (diffDays >= 175 && diffDays <= 190) {
+        resurfacedNotes.push({ ...item, label: '6 Months Ago', priority: 2 });
+      } else if (diffDays >= 85 && diffDays <= 95) {
+        resurfacedNotes.push({ ...item, label: '3 Months Ago', priority: 2 });
+      } else if (diffDays >= 55 && diffDays <= 65) {
+        resurfacedNotes.push({ ...item, label: '2 Months Ago', priority: 2 });
+      } else if (diffDays >= 27 && diffDays <= 33) {
+        resurfacedNotes.push({ ...item, label: '1 Month Ago', priority: 2 });
+      } else if (diffDays >= 13 && diffDays <= 15) {
+        resurfacedNotes.push({ ...item, label: '2 Weeks Ago', priority: 3 });
+      } else if (diffDays >= 6 && diffDays <= 8) {
+        resurfacedNotes.push({ ...item, label: '1 Week Ago', priority: 3 });
+      }
     });
-    
-    // Limit to 3 random resurfaced notes if there are many
-    resurfacedNotes.sort(() => 0.5 - Math.random());
+
+    // Tier 2: If we don't have 3 milestone notes, surface older memorable notes (> 5 days old)
+    if (resurfacedNotes.length < 3) {
+      const existingIds = new Set(resurfacedNotes.map(n => n.id));
+      const olderCandidates = allPast
+        .filter(n => n.diffDays >= 5 && !existingIds.has(n.id))
+        .sort((a, b) => {
+          const scoreA = (a.title ? 20 : 0) + Math.min(a.content.length, 100);
+          const scoreB = (b.title ? 20 : 0) + Math.min(b.content.length, 100);
+          return scoreB - scoreA;
+        });
+
+      for (const item of olderCandidates) {
+        if (resurfacedNotes.length >= 3) break;
+        let label = '';
+        if (item.diffDays >= 365) {
+          const yrs = Math.floor(item.diffDays / 365);
+          label = `~${yrs} Year${yrs > 1 ? 's' : ''} Ago`;
+        } else if (item.diffDays >= 30) {
+          const mos = Math.floor(item.diffDays / 30);
+          label = `~${mos} Month${mos > 1 ? 's' : ''} Ago`;
+        } else if (item.diffDays >= 7) {
+          const wks = Math.floor(item.diffDays / 7);
+          label = `~${wks} Week${wks > 1 ? 's' : ''} Ago`;
+        } else {
+          label = `${item.diffDays} Days Ago`;
+        }
+        resurfacedNotes.push({ ...item, label, priority: 4 });
+      }
+    }
+
+    // Sort by priority (milestones first), then diffDays descending, take up to 3
+    resurfacedNotes.sort((a, b) => (a.priority || 9) - (b.priority || 9) || b.diffDays - a.diffDays);
     const finalResurfaced = resurfacedNotes.slice(0, 3);
 
     const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
@@ -178,16 +255,38 @@ window.Dashboard = (function() {
         `}).join('')}
       </div>
 
-      <h3 style="margin-top: 2rem; margin-bottom: 1rem;">From Your Past</h3>
-      <div class="braindump-grid">
-        ${finalResurfaced.length === 0 ? '<p class="empty-state">No notes to resurface today.</p>' : finalResurfaced.map(n => {
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2.5rem; margin-bottom: 1rem;">
+        <h3 style="margin: 0; display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="history" style="width: 20px; height: 20px; color: var(--accent-primary);"></i> From Your Past
+        </h3>
+        <span style="font-size: 0.8rem; color: var(--text-tertiary);">Rediscover past reflections</span>
+      </div>
+      <div class="resurfaced-grid">
+        ${finalResurfaced.length === 0 ? `
+          <div class="card" style="grid-column: 1 / -1; padding: 2rem; text-align: center; color: var(--text-secondary); background: var(--bg-secondary);">
+            <i data-lucide="clock" style="width: 28px; height: 28px; margin: 0 auto 0.5rem; opacity: 0.5; display: block;"></i>
+            <p style="margin: 0; font-size: 0.95rem;">No past notes to resurface yet.</p>
+            <p style="margin: 0.25rem 0 0 0; font-size: 0.8rem; color: var(--text-tertiary);">As you write notes and journal entries, memories from weeks and months ago will appear here.</p>
+          </div>
+        ` : finalResurfaced.map(n => {
+          const hasColor = !!n.color && n.color !== 'var(--bg-secondary)';
+          const formattedDate = n.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
           return `
-          <div class="card" style="background-color: ${n.color || 'var(--bg-secondary)'}; cursor: pointer;" onclick="window.App.navigate('${n.type}')">
-            <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.7; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 4px;">
-              <i data-lucide="history" style="width: 14px; height: 14px;"></i> ${n.label}
+          <div class="resurfaced-card ${hasColor ? 'has-color' : ''}" data-id="${n.id}" data-type="${n.type}" style="${hasColor ? `background-color: ${n.color};` : ''}">
+            <div>
+              <div class="resurfaced-card-header">
+                <span class="resurfaced-badge">
+                  <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i> ${n.label}
+                </span>
+                <span class="resurfaced-type">${n.typeName}</span>
+              </div>
+              ${n.title ? `<h4 class="resurfaced-title" dir="auto">${n.title}</h4>` : ''}
+              <div class="resurfaced-body" dir="auto">${n.content}</div>
             </div>
-            ${n.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.1rem;">${n.title}</h3>` : ''}
-            <div style="white-space: pre-wrap; margin-bottom: 1rem; opacity: 0.9; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${n.content}</div>
+            <div class="resurfaced-footer">
+              <span>${formattedDate}</span>
+              <span class="resurfaced-view-link">Open Note <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i></span>
+            </div>
           </div>
         `}).join('')}
       </div>
