@@ -117,7 +117,9 @@ window.BrainDump = (function() {
       }
       if (e.target.closest('#open-add-folder-btn')) {
         const titleEl = document.getElementById('folder-form-modal-title');
-        if (titleEl) titleEl.innerHTML = '<i data-lucide="folder-plus" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> New Folder';
+        if (titleEl) titleEl.textContent = 'New Folder';
+        const badgeIcon = document.getElementById('folder-form-modal-icon');
+        if (badgeIcon) badgeIcon.setAttribute('data-lucide', 'folder-plus');
         document.getElementById('folder-name-input').value = '';
         document.getElementById('folder-old-name').value = '';
         window.App.openModal('modal-folder-form');
@@ -129,7 +131,9 @@ window.BrainDump = (function() {
         e.stopPropagation();
         const fName = e.target.closest('.rename-folder-btn').dataset.folder;
         const titleEl = document.getElementById('folder-form-modal-title');
-        if (titleEl) titleEl.innerHTML = '<i data-lucide="edit-2" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> Rename Folder';
+        if (titleEl) titleEl.textContent = 'Rename Folder';
+        const badgeIcon = document.getElementById('folder-form-modal-icon');
+        if (badgeIcon) badgeIcon.setAttribute('data-lucide', 'edit-2');
         document.getElementById('folder-name-input').value = fName;
         document.getElementById('folder-old-name').value = fName;
         window.App.openModal('modal-folder-form');
@@ -257,7 +261,9 @@ window.BrainDump = (function() {
           e.stopPropagation();
           document.getElementById('view-folder-dropdown-menu').classList.remove('open');
           const titleEl = document.getElementById('folder-form-modal-title');
-          if (titleEl) titleEl.innerHTML = '<i data-lucide="folder-plus" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> New Folder';
+          if (titleEl) titleEl.textContent = 'New Folder';
+          const badgeIcon = document.getElementById('folder-form-modal-icon');
+          if (badgeIcon) badgeIcon.setAttribute('data-lucide', 'folder-plus');
           document.getElementById('folder-name-input').value = '';
           document.getElementById('folder-old-name').value = '';
           window.App.openModal('modal-folder-form');
@@ -287,7 +293,7 @@ window.BrainDump = (function() {
     const textToImprove = quillInstance.getText(range.index, range.length);
     if (!textToImprove.trim()) return;
 
-    window.App.showToast('✨ AI is improving text...', 'success');
+    window.App.showToast('AI is improving text...', 'success');
     
     try {
       const improvedText = await window.AIProvider.improve(textToImprove);
@@ -369,7 +375,7 @@ window.BrainDump = (function() {
            }
            const textToImprove = window.modalQuillInstance.getText(range.index, range.length);
            if (!textToImprove.trim()) return;
-           window.App.showToast('✨ AI is improving text...', 'success');
+           window.App.showToast('AI is improving text...', 'success');
            try {
              const improvedText = await window.AIProvider.improve(textToImprove);
              window.modalQuillInstance.deleteText(range.index, range.length);

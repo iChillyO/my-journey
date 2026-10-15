@@ -105,7 +105,7 @@ window.Journal = (function() {
           btn.innerHTML = '<i data-lucide="loader" class="spin"></i> Summarizing...';
           window.AINotes.summarize(entry.content).then(summary => {
             const summaryContainer = entryCard.querySelector('.journal-summary-container');
-            summaryContainer.innerHTML = `<div style="background: rgba(255,255,255,0.5); padding: 1rem; border-radius: var(--radius-md); border-left: 4px solid var(--accent-primary); margin-bottom: 1rem;"><strong>✨ AI Summary:</strong><br>${summary}</div>`;
+            summaryContainer.innerHTML = `<div style="background: rgba(255,255,255,0.5); padding: 1rem; border-radius: var(--radius-md); border-left: 4px solid var(--accent-primary); margin-bottom: 1rem;"><strong>AI Summary:</strong><br>${summary}</div>`;
             summaryContainer.style.display = 'block';
             btn.style.display = 'none';
           }).catch(err => {

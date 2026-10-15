@@ -492,6 +492,28 @@
   position: relative;
 }
 
+.folder-modal-content .modal-close {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  background: transparent;
+  border: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+  z-index: 2;
+}
+
+.folder-modal-content .modal-close:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
 .folder-modal-header {
   display: flex;
   align-items: center;

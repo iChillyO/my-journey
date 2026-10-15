@@ -129,16 +129,16 @@ window.Plugins = (function() {
         const data = await res.json();
         const weather = data.current_weather;
         
-        // Convert WMO code to emoji
+        // Convert WMO code to condition text
         const wmo = weather.weathercode;
-        let icon = '☁️';
-        if (wmo === 0) icon = '☀️';
-        else if (wmo < 40) icon = '⛅';
-        else if (wmo < 70) icon = '🌧️';
-        else if (wmo < 80) icon = '❄️';
-        else icon = '⛈️';
+        let condition = 'Cloudy';
+        if (wmo === 0) condition = 'Clear';
+        else if (wmo < 40) condition = 'Partly Cloudy';
+        else if (wmo < 70) condition = 'Rain';
+        else if (wmo < 80) condition = 'Snow';
+        else condition = 'Thunderstorm';
 
-        context += `\n\n> ${icon} *Weather: ${weather.temperature}°C*`;
+        context += `\n\n> *Weather: ${weather.temperature}°C, ${condition}*`;
       } catch (err) {
         console.warn('Weather plugin failed to fetch context', err);
       }

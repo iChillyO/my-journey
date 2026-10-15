@@ -122,7 +122,7 @@ window.Share = (function() {
           if (resetBtn) resetBtn.style.display = 'inline-flex';
 
           updatePreview();
-          window.App.showToast('Custom artwork applied to your card! ✨', 'success');
+          window.App.showToast('Custom artwork applied to your card!', 'success');
         };
         reader.readAsDataURL(file);
       });
@@ -139,7 +139,7 @@ window.Share = (function() {
         resetBtn.style.display = 'none';
 
         updatePreview();
-        window.App.showToast('Restored your signature card! ✨', 'info');
+        window.App.showToast('Restored your signature card!', 'info');
       });
     }
 
@@ -157,7 +157,7 @@ window.Share = (function() {
               await navigator.clipboard.write([
                 new ClipboardItem({ 'image/png': blob })
               ]);
-              window.App.showToast('Card copied to clipboard! Paste it anywhere ✨', 'success');
+              window.App.showToast('Card copied to clipboard! Paste it anywhere.', 'success');
             } else {
               downloadCanvas(canvas);
               window.App.showToast('Card downloaded!', 'success');
@@ -214,7 +214,7 @@ window.Share = (function() {
             partner: 'Friend',
             challengeDays: challenge.d || 30
           });
-          window.App.showToast(`Challenge accepted! Added "${challenge.n}" to your habits 🔥`, 'success');
+          window.App.showToast(`Challenge accepted! Added "${challenge.n}" to your habits.`, 'success');
           window.App.closeModal('modal-accept-challenge');
           window.App.navigate('progress');
         } else if (challenge.t === 'goal') {
@@ -230,7 +230,7 @@ window.Share = (function() {
               { id: 'm3', text: 'Day 16-30: Finish strong', completed: false }
             ]
           });
-          window.App.showToast(`Challenge accepted! Added "${challenge.n}" to your goals 🎯`, 'success');
+          window.App.showToast(`Challenge accepted! Added "${challenge.n}" to your goals.`, 'success');
           window.App.closeModal('modal-accept-challenge');
           window.App.navigate('goals');
         }
@@ -479,9 +479,9 @@ window.Share = (function() {
 
     ctx.font = fontMeta;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('✦ My Journey', padding, footerY + 24);
+    ctx.fillText('My Journey', padding, footerY + 24);
 
-    const baseWidth = ctx.measureText('✦ My Journey · ').width;
+    const baseWidth = ctx.measureText('My Journey · ').width;
     ctx.fillStyle = isCustom ? '#FDE047' : (bannerInfo.accent || '#FDE047');
     ctx.fillText(`· ${userLabel} (${cardArchetype})`, padding + baseWidth - 6, footerY + 24);
 
@@ -579,7 +579,7 @@ window.Share = (function() {
     try {
       const encoded = encodeURIComponent(btoa(JSON.stringify(payload)));
       const shareUrl = `${window.location.origin}${window.location.pathname}?challenge=${encoded}`;
-      const shareText = `Accept my ${payload.d}-day "${payload.n}" challenge on My Journey! 🔥`;
+      const shareText = `Accept my ${payload.d}-day "${payload.n}" challenge on My Journey!`;
 
       if (navigator.share) {
         navigator.share({
@@ -589,7 +589,7 @@ window.Share = (function() {
         }).catch(() => {});
       } else {
         navigator.clipboard.writeText(shareUrl).then(() => {
-          window.App.showToast('Challenge link copied! Send it to your friend 🚀', 'success');
+          window.App.showToast('Challenge link copied! Send it to your friend.', 'success');
         }).catch(() => {
           window.prompt('Copy this challenge link:', shareUrl);
         });
