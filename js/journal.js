@@ -226,6 +226,17 @@ window.Journal = (function() {
     if (window.lucide) window.lucide.createIcons();
   }
 
+  function formatContent(raw) {
+    if (!raw) return '';
+    let str = raw.replace(/\\n/g, '\n');
+    const div = document.createElement('div');
+    div.textContent = str;
+    let safe = div.innerHTML;
+    safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    safe = safe.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    return safe;
+  }
+
   function render() {
     const entries = window.Storage.getData('mj_journal');
     
@@ -239,7 +250,10 @@ window.Journal = (function() {
 
       <div class="journal-list" style="display: flex; flex-direction: column; gap: 1rem;">
         ${entries.length === 0 ? '<p class="empty-state" style="text-align: center; padding: 2rem;">No journal entries yet.</p>' : entries.map(e => {
-          const previewText = e.content.length > 150 ? e.content.substring(0, 150) + '...' : e.content;
+          const rawClean = (e.content || '').replace(/\\n/g, '\n');
+          const previewText = rawClean.length > 150 ? rawClean.substring(0, 150) + '...' : rawClean;
+          const formattedPreview = formatContent(previewText);
+          const formattedFull = formatContent(e.content);
           const dateObj = new Date(e.date);
           const dateStr = isNaN(dateObj) ? e.date : dateObj.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
           
@@ -263,10 +277,10 @@ window.Journal = (function() {
               </div>
             </div>
             
-            <div class="content-preview" dir="auto" style="color: var(--text-secondary); white-space: pre-wrap;">${previewText}</div>
+            <div class="content-preview" dir="auto" style="color: var(--text-secondary); white-space: pre-wrap; line-height: 1.6;">${formattedPreview}</div>
             <div class="content-full" dir="auto" style="display: none; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">
               <div class="journal-summary-container" style="display: none;"></div>
-              <div style="white-space: pre-wrap; margin-bottom: 1.5rem;">${e.content}</div>
+              <div style="white-space: pre-wrap; line-height: 1.6; margin-bottom: 1.5rem;">${formattedFull}</div>
               <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem;">
                 <button class="btn btn-secondary btn-sm journal-summarize-btn"><i data-lucide="sparkles"></i> Summarize</button>
                 <button class="btn btn-secondary btn-sm share-journal-btn"><i data-lucide="share-2"></i> Share Card</button>

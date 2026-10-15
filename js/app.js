@@ -26,11 +26,28 @@ window.App = (function() {
       window.Storage.addItem('mj_journal', {
         title: 'Welcome to My Journey! ✨',
         date: new Date().toISOString().split('T')[0],
-        content: "Here's a quick guide to get you started:\\n\\n1. **Brain Dump**: Jot down quick thoughts. The AI will auto-tag and auto-title them for you.\\n2. **Goals & Tasks**: Plan your big milestones and track daily to-dos.\\n3. **Progress**: Build habits and watch your GitHub-style contribution grid grow.\\n4. **Ask My Notes**: Click the chat bubble in the bottom right to talk to your AI assistant about everything you've written!\\n\\nYour data lives exactly where it belongs: entirely on your device. Enjoy your journey!",
+        content: "Here's a quick guide to get you started:\n\n1. **Brain Dump**: Jot down quick thoughts. The AI will auto-tag and auto-title them for you.\n2. **Goals & Tasks**: Plan your big milestones and track daily to-dos.\n3. **Progress**: Build habits and watch your GitHub-style contribution grid grow.\n4. **Ask My Notes**: Click the chat bubble in the bottom right to talk to your AI assistant about everything you've written!\n\nYour data lives exactly where it belongs: entirely on your device. Enjoy your journey!",
         mood: 'great',
         tags: ['onboarding', 'welcome']
       });
       localStorage.setItem('mj_onboarding_done', 'true');
+    }
+
+    // Auto-fix any corrupted literal '\n' in stored journal entries
+    try {
+      const journals = window.Storage.getData('mj_journal');
+      let updated = false;
+      journals.forEach(j => {
+        if (j.content && j.content.includes('\\n')) {
+          j.content = j.content.replace(/\\n/g, '\n');
+          updated = true;
+        }
+      });
+      if (updated) {
+        window.Storage.setData('mj_journal', journals);
+      }
+    } catch (e) {
+      console.warn('Journal migration error:', e);
     }
 
     navigate('dashboard');
