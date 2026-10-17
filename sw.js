@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-journey-v1';
+const CACHE_NAME = 'my-journey-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const ASSETS = [
   './js/ai-notes.js',
   './js/voice.js',
   './js/search.js',
+  './js/folders.js',
   './js/dashboard.js',
   './js/braindump.js',
   './js/goals.js',
@@ -48,7 +49,7 @@ self.addEventListener('activate', event => {
         .filter(key => key !== CACHE_NAME)
         .map(key => caches.delete(key))
       );
-    })
+    }).then(() => self.clients.claim())
   );
 });
 
@@ -56,29 +57,39 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   // We only cache GET requests
   if (event.request.method !== 'GET') return;
-  
-  // Ignore API calls, external CDN files (like Quill/Transformers) will be cached dynamically or rely on normal browser cache
+
+  // For HTML navigation requests, use network-first to get fresh code immediately
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then(response => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request).then(cached => cached || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate or cache-first for other assets
   event.respondWith(
     caches.match(event.request)
       .then(cachedResponse => {
-        // Return cached response if found
         if (cachedResponse) {
           return cachedResponse;
         }
 
-        // Otherwise fetch from network
         return fetch(event.request).then(response => {
-          // Check if we received a valid response
           if (!response || response.status !== 200 || response.type !== 'basic') {
             return response;
           }
 
-          // Clone the response because it's a stream
           const responseToCache = response.clone();
-
           caches.open(CACHE_NAME)
             .then(cache => {
-              // Optionally cache external CDNs (like lucide/quill) if we want true offline
               if (event.request.url.includes('unpkg') || event.request.url.includes('cdn.quilljs')) {
                 cache.put(event.request, responseToCache);
               }
