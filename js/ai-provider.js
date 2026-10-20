@@ -9,7 +9,12 @@ window.AIProvider = (function() {
   let settings = {
     mode: 'byok', // 'cloud', 'local', 'byok'
     provider: 'openai', // 'openai', 'groq', 'anthropic'
-    apiKey: ''
+    apiKey: '',
+    wordingMode: 'clearer', // 'clearer', 'grammar_only'
+    preserveStyle: true,
+    confirmApply: false,
+    autoMetadata: true,
+    allowRemote: true
   };
 
   function loadSettings() {
@@ -25,7 +30,63 @@ window.AIProvider = (function() {
 
   function saveSettings() {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    window.App.showToast('AI Settings saved securely.', 'success');
+    if (window.App && window.App.showToast) {
+      window.App.showToast('AI Settings saved securely.', 'success');
+    }
+  }
+
+  function syncUIFromSettings() {
+    const modeEl = document.getElementById('ai-mode-select');
+    if (modeEl) modeEl.value = settings.mode || 'byok';
+
+    const provEl = document.getElementById('ai-provider-select');
+    if (provEl) provEl.value = settings.provider || 'openai';
+
+    const keyEl = document.getElementById('ai-api-key');
+    if (keyEl) keyEl.value = settings.apiKey || '';
+
+    const wordingEl = document.getElementById('ai-wording-mode');
+    if (wordingEl) wordingEl.value = settings.wordingMode || 'clearer';
+
+    const styleEl = document.getElementById('ai-preserve-style');
+    if (styleEl) styleEl.checked = settings.preserveStyle !== false;
+
+    const confirmEl = document.getElementById('ai-confirm-apply');
+    if (confirmEl) confirmEl.checked = settings.confirmApply === true;
+
+    const metaEl = document.getElementById('ai-auto-metadata');
+    if (metaEl) metaEl.checked = settings.autoMetadata !== false;
+
+    const remoteEl = document.getElementById('ai-allow-remote');
+    if (remoteEl) remoteEl.checked = settings.allowRemote !== false;
+
+    toggleBYOKPanel((settings.mode || 'byok') === 'byok');
+  }
+
+  function readSettingsFromUI() {
+    const modeEl = document.getElementById('ai-mode-select');
+    if (modeEl) settings.mode = modeEl.value;
+
+    const provEl = document.getElementById('ai-provider-select');
+    if (provEl) settings.provider = provEl.value;
+
+    const keyEl = document.getElementById('ai-api-key');
+    if (keyEl) settings.apiKey = keyEl.value.trim();
+
+    const wordingEl = document.getElementById('ai-wording-mode');
+    if (wordingEl) settings.wordingMode = wordingEl.value;
+
+    const styleEl = document.getElementById('ai-preserve-style');
+    if (styleEl) settings.preserveStyle = styleEl.checked;
+
+    const confirmEl = document.getElementById('ai-confirm-apply');
+    if (confirmEl) settings.confirmApply = confirmEl.checked;
+
+    const metaEl = document.getElementById('ai-auto-metadata');
+    if (metaEl) settings.autoMetadata = metaEl.checked;
+
+    const remoteEl = document.getElementById('ai-allow-remote');
+    if (remoteEl) settings.allowRemote = remoteEl.checked;
   }
 
   function initUI() {
@@ -34,31 +95,72 @@ window.AIProvider = (function() {
     const settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) {
       settingsBtn.addEventListener('click', () => {
-        // Populate modal
-        document.getElementById('ai-mode-select').value = settings.mode;
-        document.getElementById('ai-provider-select').value = settings.provider;
-        document.getElementById('ai-api-key').value = settings.apiKey;
-        toggleBYOKPanel(settings.mode === 'byok');
-        
-        window.App.openModal('modal-settings');
+        syncUIFromSettings();
       });
     }
 
     const modeSelect = document.getElementById('ai-mode-select');
     if (modeSelect) {
       modeSelect.addEventListener('change', (e) => {
+        settings.mode = e.target.value;
         toggleBYOKPanel(e.target.value === 'byok');
+        saveSettings();
+      });
+    }
+
+    const provSelect = document.getElementById('ai-provider-select');
+    if (provSelect) {
+      provSelect.addEventListener('change', (e) => {
+        settings.provider = e.target.value;
+        saveSettings();
+      });
+    }
+
+    const wordingSelect = document.getElementById('ai-wording-mode');
+    if (wordingSelect) {
+      wordingSelect.addEventListener('change', (e) => {
+        settings.wordingMode = e.target.value;
+        saveSettings();
+      });
+    }
+
+    const styleToggle = document.getElementById('ai-preserve-style');
+    if (styleToggle) {
+      styleToggle.addEventListener('change', (e) => {
+        settings.preserveStyle = e.target.checked;
+        saveSettings();
+      });
+    }
+
+    const confirmToggle = document.getElementById('ai-confirm-apply');
+    if (confirmToggle) {
+      confirmToggle.addEventListener('change', (e) => {
+        settings.confirmApply = e.target.checked;
+        saveSettings();
+      });
+    }
+
+    const metaToggle = document.getElementById('ai-auto-metadata');
+    if (metaToggle) {
+      metaToggle.addEventListener('change', (e) => {
+        settings.autoMetadata = e.target.checked;
+        saveSettings();
+      });
+    }
+
+    const remoteToggle = document.getElementById('ai-allow-remote');
+    if (remoteToggle) {
+      remoteToggle.addEventListener('change', (e) => {
+        settings.allowRemote = e.target.checked;
+        saveSettings();
       });
     }
 
     const saveBtn = document.getElementById('save-settings-btn');
     if (saveBtn) {
       saveBtn.addEventListener('click', () => {
-        settings.mode = document.getElementById('ai-mode-select').value;
-        settings.provider = document.getElementById('ai-provider-select').value;
-        settings.apiKey = document.getElementById('ai-api-key').value.trim();
+        readSettingsFromUI();
         saveSettings();
-        window.App.closeModal('modal-settings');
       });
     }
   }
@@ -97,15 +199,13 @@ window.AIProvider = (function() {
   }
 
   async function callAnthropic(systemPrompt, userText, apiKey) {
-    // Anthropic requires a proxy if called from browser due to strict CORS.
-    // Assuming standard API for now, but will likely error locally without a proxy.
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
-        'anthropic-dangerously-allow-browser': 'true' // For local dev only
+        'anthropic-dangerously-allow-browser': 'true'
       },
       body: JSON.stringify({
         model: 'claude-3-haiku-20240307',
@@ -127,25 +227,38 @@ window.AIProvider = (function() {
   // ---- Public Abstraction ----
 
   async function dispatchRequest(intent, text, context) {
+    if (settings.allowRemote === false) {
+      throw new Error('Remote AI processing is disabled in Settings > AI & Writing.');
+    }
     if (settings.mode === 'local') {
-      throw new Error('Local-only NLP is too basic for this feature. Please go to Settings > App Settings and select "Bring Your Own Key (BYOK)".');
+      throw new Error('Local-only mode is active. Configure BYOK in Settings to use cloud LLM features.');
     }
     if (settings.mode === 'cloud') {
       throw new Error('Smart Cloud Edge Function is not yet configured. Please use BYOK for now.');
     }
     if (settings.mode === 'byok' && !settings.apiKey) {
-      throw new Error('API Key is missing. Please add it in Settings.');
+      throw new Error('API Key is missing. Please add it in Settings > AI & Writing.');
     }
 
     let systemPrompt = "You are a personalized writing assistant. Follow the user's intent precisely.";
     
     if (intent === 'improve') {
-      systemPrompt = "Fix spelling, grammar, and punctuation. Do not rewrite the sentence structure unnecessarily. Output only the corrected text.";
+      if (settings.wordingMode === 'grammar_only') {
+        systemPrompt = "Fix spelling, grammar, and punctuation mistakes only. Do not alter phrasing or word choices. Output only the corrected text.";
+      } else {
+        systemPrompt = "Improve clarity, flow, and grammatical correctness while keeping the core meaning intact. Output only the improved text.";
+      }
+      if (settings.preserveStyle) {
+        systemPrompt += " Maintain the author's original voice, colloquial style, tone, and rhythm.";
+      }
     } else if (intent === 'rewrite') {
-      systemPrompt = "Rewrite the following text to make it clearer and more professional while preserving the core meaning. Output only the rewritten text.";
+      systemPrompt = "Rewrite the text to make it clearer and more natural while preserving the core meaning. Output only the rewritten text.";
+      if (settings.preserveStyle) {
+        systemPrompt += " Maintain the author's personal voice and vocabulary.";
+      }
     } else if (intent === 'mystyle') {
-      systemPrompt = "Rewrite the text using the user's personal writing style profile.\\n" + 
-                     (context ? `Context Style: ${JSON.stringify(context)}\\n` : '') +
+      systemPrompt = "Rewrite the text using the user's personal writing style profile.\n" + 
+                     (context ? `Context Style: ${JSON.stringify(context)}\n` : '') +
                      "Output only the rewritten text.";
     } else if (intent === 'structured') {
       systemPrompt = "Convert the following brain dump into a clearly structured note with bullet points. Output only the formatted markdown.";

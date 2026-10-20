@@ -547,8 +547,67 @@
                 <h4>AI Writing Assistant</h4>
                 <p>Configure AI providers, privacy preferences, and assisted editing behavior.</p>
               </div>
+
+              <!-- Writing Preferences -->
               <div class="settings-section">
-                <label class="settings-label">AI Provider Mode</label>
+                <label class="settings-label" for="ai-wording-mode">Correction &amp; Suggestion Style</label>
+                <select id="ai-wording-mode" class="select" style="margin-bottom: 1.25rem;">
+                  <option value="clearer">Suggest clearer wording &amp; fluency</option>
+                  <option value="grammar_only">Strict grammar and spelling only</option>
+                </select>
+
+                <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Preserve Original Voice</span>
+                      <span class="settings-toggle-desc">Maintain personal slang, idioms, and natural rhythm</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="ai-preserve-style" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Review Before Applying</span>
+                      <span class="settings-toggle-desc">Ask for confirmation before replacing highlighted text</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="ai-confirm-apply">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Auto-Generate Titles &amp; Tags</span>
+                      <span class="settings-toggle-desc">Generate relevant tags and titles for new braindump thoughts</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="ai-auto-metadata" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Provider & Processing Controls -->
+              <div class="settings-section">
+                <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.25rem;">
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Allow Remote AI Processing</span>
+                      <span class="settings-toggle-desc">Enable sending text snippets to configured LLM providers</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="ai-allow-remote" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <label class="settings-label" for="ai-mode-select">AI Provider Mode</label>
                 <select id="ai-mode-select" class="select" style="margin-bottom: 0.5rem;">
                   <option value="cloud">Smart Cloud (Vercel Edge - Coming Soon)</option>
                   <option value="local">Local Only (Basic Grammar - Offline)</option>
@@ -558,14 +617,14 @@
               </div>
 
               <div id="byok-settings-panel" style="display: none; background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.5rem;">
-                <label class="settings-label">API Provider</label>
+                <label class="settings-label" for="ai-provider-select">API Provider</label>
                 <select id="ai-provider-select" class="select" style="margin-bottom: 1rem;">
                   <option value="openai">OpenAI</option>
                   <option value="groq">Groq (Ultra-fast)</option>
                   <option value="anthropic">Anthropic</option>
                 </select>
                 
-                <label class="settings-label">API Key</label>
+                <label class="settings-label" for="ai-api-key">API Key</label>
                 <input type="password" id="ai-api-key" class="input" placeholder="sk-..." autocomplete="off">
                 <p class="settings-hint">Your key is stored locally in your browser. It never touches our servers.</p>
               </div>

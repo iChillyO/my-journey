@@ -92,8 +92,9 @@ window.BrainDump = (function() {
               window.AISearch.updateEmbeddings();
             }
 
-            // Auto-tag & Auto-title in background
-            if (window.AINotes && savedId) {
+            // Auto-tag & Auto-title in background (if enabled in AI settings)
+            const aiSettings = window.AIProvider ? window.AIProvider.getSettings() : null;
+            if (window.AINotes && savedId && (!aiSettings || aiSettings.autoMetadata !== false)) {
               window.AINotes.autoTag(plainText).then(newTags => {
                 if (newTags && newTags.length > 0) {
                   const current = window.Storage.getItem('mj_braindump', savedId);
@@ -326,6 +327,11 @@ window.BrainDump = (function() {
     
     try {
       const improvedText = await window.AIProvider.improve(textToImprove);
+      const aiSettings = window.AIProvider ? window.AIProvider.getSettings() : null;
+      if (aiSettings && aiSettings.confirmApply) {
+        const ok = confirm(`Apply AI suggestion?\n\n"${improvedText}"\n\nClick OK to apply or Cancel to keep original.`);
+        if (!ok) return;
+      }
       quillInstance.deleteText(range.index, range.length);
       quillInstance.insertText(range.index, improvedText, { 'background': '#FFF9C4' });
     } catch (err) {
@@ -407,6 +413,11 @@ window.BrainDump = (function() {
            window.App.showToast('AI is improving text...', 'success');
            try {
              const improvedText = await window.AIProvider.improve(textToImprove);
+             const aiSettings = window.AIProvider ? window.AIProvider.getSettings() : null;
+             if (aiSettings && aiSettings.confirmApply) {
+               const ok = confirm(`Apply AI suggestion?\n\n"${improvedText}"\n\nClick OK to apply or Cancel to keep original.`);
+               if (!ok) return;
+             }
              window.modalQuillInstance.deleteText(range.index, range.length);
              window.modalQuillInstance.insertText(range.index, improvedText, { 'background': '#FFF9C4' });
            } catch (err) {
