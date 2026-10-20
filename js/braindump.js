@@ -20,7 +20,12 @@ window.BrainDump = (function() {
 
     container.addEventListener('click', function(e) {
       if (e.target.closest('#toggle-form-btn')) {
-        update(() => { isFormVisible = !isFormVisible; });
+        update(() => {
+          isFormVisible = !isFormVisible;
+          if (isFormVisible && window.Settings) {
+            selectedColor = window.Settings.getNoteSetting('defaultColor') || '#FFF9C4';
+          }
+        });
         return;
       }
       if (e.target.closest('.color-circle')) {
@@ -199,11 +204,19 @@ window.BrainDump = (function() {
       if (e.target.closest('.delete-btn')) {
         e.stopPropagation();
         const id = e.target.closest('.braindump-card').dataset.id;
-        window.App.confirmDelete(() => {
+        const shouldConfirm = window.Settings ? (window.Settings.getNoteSetting('confirmDelete') !== false) : true;
+        if (shouldConfirm) {
+          window.App.confirmDelete(() => {
+            update(() => {
+              window.Storage.deleteItem('mj_braindump', id);
+            });
+          });
+        } else {
           update(() => {
             window.Storage.deleteItem('mj_braindump', id);
           });
-        });
+          window.App.showToast('Note deleted', 'info');
+        }
         return;
       }
             if (e.target.closest('#quick-folder-trigger')) {
@@ -495,8 +508,23 @@ window.BrainDump = (function() {
     if (currentFilter === 'pinned') filtered = filtered.filter(t => t.pinned && !t.archived);
     if (currentFilter === 'archived') filtered = filtered.filter(t => t.archived);
 
+    const sortMode = window.Settings ? (window.Settings.getNoteSetting('defaultSort') || 'created_desc') : 'created_desc';
+    const viewMode = window.Settings ? (window.Settings.getNoteSetting('defaultView') || 'grid') : 'grid';
+    const showPreview = window.Settings ? (window.Settings.getNoteSetting('showPreview') !== false) : true;
+    const showTimestamps = window.Settings ? (window.Settings.getNoteSetting('showTimestamps') !== false) : true;
+
     filtered.sort((a, b) => {
       if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      if (sortMode === 'edited_desc') {
+        const timeA = new Date(a.updatedAt || a.createdAt);
+        const timeB = new Date(b.updatedAt || b.createdAt);
+        return timeB - timeA;
+      }
+      if (sortMode === 'alpha_asc') {
+        const titleA = (a.title || a.text || '').replace(/<[^>]*>?/gm, '').toLowerCase();
+        const titleB = (b.title || b.text || '').replace(/<[^>]*>?/gm, '').toLowerCase();
+        return titleA.localeCompare(titleB);
+      }
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
 
@@ -582,7 +610,7 @@ window.BrainDump = (function() {
         <button class="btn filter-btn ${currentFilter === 'archived' ? 'btn-primary' : 'btn-secondary'}" data-filter="archived">Archived</button>
       </div>
 
-      <div class="braindump-grid">
+      <div class="braindump-grid ${viewMode === 'list' ? 'braindump-list-view' : ''}">
         ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">No thoughts found.</p>' : filtered.map(t => {
           return `
           <div class="braindump-card card" data-id="${t.id}" style="background-color: ${t.color}; cursor: pointer; position: relative; view-transition-name: braindump-${t.id};">
@@ -598,9 +626,9 @@ window.BrainDump = (function() {
               </div>
             </div>
             ${t.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${t.title}</h3>` : ''}
-            <div class="braindump-content quill-content" style="margin-bottom: 1rem;" dir="auto">${t.text}</div>
+            ${showPreview ? `<div class="braindump-content quill-content" style="margin-bottom: 1rem;" dir="auto">${t.text}</div>` : ''}
             <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
-              <span style="opacity: 0.7;">${new Date(t.createdAt).toLocaleDateString()}</span>
+              ${showTimestamps ? `<span style="opacity: 0.7;">${new Date(t.createdAt).toLocaleDateString()}</span>` : '<span></span>'}
               ${t.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${t.folder}</span>` : ''}
             </div>
           </div>

@@ -4,6 +4,7 @@
  * ============================================ */
 window.Settings = (function() {
   const UI_SETTINGS_KEY = 'mj_ui_settings';
+  const NOTE_SETTINGS_KEY = 'mj_note_settings';
 
   const ACCENT_PRESETS = {
     default: { primary: '#5B7FFF', hover: '#4A6BE0' },
@@ -22,6 +23,15 @@ window.Settings = (function() {
     density: "comfortable"
   };
 
+  let noteSettings = {
+    defaultView: "grid",
+    defaultSort: "created_desc",
+    defaultColor: "#FFF9C4",
+    showPreview: true,
+    showTimestamps: true,
+    confirmDelete: true
+  };
+
   function init() {
     loadSettings();
     applySettings();
@@ -30,20 +40,25 @@ window.Settings = (function() {
 
   function loadSettings() {
     try {
-      const saved = localStorage.getItem(UI_SETTINGS_KEY);
-      if (saved) {
-        uiSettings = { ...uiSettings, ...JSON.parse(saved) };
+      const savedUI = localStorage.getItem(UI_SETTINGS_KEY);
+      if (savedUI) {
+        uiSettings = { ...uiSettings, ...JSON.parse(savedUI) };
+      }
+      const savedNotes = localStorage.getItem(NOTE_SETTINGS_KEY);
+      if (savedNotes) {
+        noteSettings = { ...noteSettings, ...JSON.parse(savedNotes) };
       }
     } catch (e) {
-      console.error('Failed to load UI settings', e);
+      console.error('Failed to load settings', e);
     }
   }
 
   function saveSettings() {
     try {
       localStorage.setItem(UI_SETTINGS_KEY, JSON.stringify(uiSettings));
+      localStorage.setItem(NOTE_SETTINGS_KEY, JSON.stringify(noteSettings));
     } catch (e) {
-      console.error('Failed to save UI settings', e);
+      console.error('Failed to save settings', e);
     }
   }
 
@@ -83,7 +98,7 @@ window.Settings = (function() {
     }
 
     // Sync Accent swatches
-    document.querySelectorAll('.accent-swatch-btn').forEach(btn => {
+    document.querySelectorAll('.accent-swatch-btn[data-accent]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.accent === (uiSettings.accentColor || 'default'));
     });
 
@@ -92,18 +107,36 @@ window.Settings = (function() {
       btn.classList.toggle('active', btn.dataset.density === (uiSettings.density || 'comfortable'));
     });
 
+    // Sync Note Settings
+    const noteViewSelect = document.getElementById('notes-default-view');
+    if (noteViewSelect) noteViewSelect.value = noteSettings.defaultView || 'grid';
+
+    const noteSortSelect = document.getElementById('notes-default-sort');
+    if (noteSortSelect) noteSortSelect.value = noteSettings.defaultSort || 'created_desc';
+
+    document.querySelectorAll('#notes-default-color-swatches .accent-swatch-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.color === (noteSettings.defaultColor || '#FFF9C4'));
+    });
+
+    const previewToggle = document.getElementById('notes-show-preview');
+    if (previewToggle) previewToggle.checked = noteSettings.showPreview !== false;
+
+    const timestampToggle = document.getElementById('notes-show-timestamps');
+    if (timestampToggle) timestampToggle.checked = noteSettings.showTimestamps !== false;
+
+    const deleteToggle = document.getElementById('notes-confirm-delete');
+    if (deleteToggle) deleteToggle.checked = noteSettings.confirmDelete !== false;
+
     if (window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons();
     }
   }
 
   function switchTab(tabId) {
-    // Nav items
     document.querySelectorAll('.settings-nav-item').forEach(item => {
       item.classList.toggle('active', item.dataset.settingsTab === tabId);
     });
 
-    // Panes
     document.querySelectorAll('.settings-pane').forEach(pane => {
       pane.classList.remove('active');
     });
@@ -140,12 +173,12 @@ window.Settings = (function() {
     });
 
     // 3. Accent Swatches
-    document.querySelectorAll('.accent-swatch-btn').forEach(btn => {
+    document.querySelectorAll('.accent-swatch-btn[data-accent]').forEach(btn => {
       btn.addEventListener('click', () => {
         const accent = btn.dataset.accent || 'default';
         uiSettings.accentColor = accent;
         applySettings();
-        document.querySelectorAll('.accent-swatch-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.accent-swatch-btn[data-accent]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
       });
     });
@@ -178,7 +211,17 @@ window.Settings = (function() {
       });
     }
 
-    // 6. Settings Modal Open button
+    // 6. Notes Color Swatches
+    document.querySelectorAll('#notes-default-color-swatches .accent-swatch-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const color = btn.dataset.color || '#FFF9C4';
+        noteSettings.defaultColor = color;
+        document.querySelectorAll('#notes-default-color-swatches .accent-swatch-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    // 7. Settings Modal Open button
     const settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) {
       settingsBtn.addEventListener('click', () => {
@@ -189,14 +232,39 @@ window.Settings = (function() {
       });
     }
 
-    // 7. Save Settings button
+    // 8. Save Settings button
     const saveBtn = document.getElementById('save-settings-btn');
     if (saveBtn) {
       saveBtn.addEventListener('click', () => {
         if (fontSelect) uiSettings.fontFamily = fontSelect.value;
         if (sizeSelect) uiSettings.fontSize = sizeSelect.value;
+
+        const noteViewSelect = document.getElementById('notes-default-view');
+        if (noteViewSelect) noteSettings.defaultView = noteViewSelect.value;
+
+        const noteSortSelect = document.getElementById('notes-default-sort');
+        if (noteSortSelect) noteSettings.defaultSort = noteSortSelect.value;
+
+        const previewToggle = document.getElementById('notes-show-preview');
+        if (previewToggle) noteSettings.showPreview = previewToggle.checked;
+
+        const timestampToggle = document.getElementById('notes-show-timestamps');
+        if (timestampToggle) noteSettings.showTimestamps = timestampToggle.checked;
+
+        const deleteToggle = document.getElementById('notes-confirm-delete');
+        if (deleteToggle) noteSettings.confirmDelete = deleteToggle.checked;
+
         saveSettings();
         applySettings();
+
+        // If BrainDump is active, re-render to apply new view/sort
+        if (window.BrainDump && window.BrainDump.render) {
+          const bdSection = document.getElementById('section-braindump');
+          if (bdSection && bdSection.classList.contains('active')) {
+            window.BrainDump.render();
+          }
+        }
+
         if (window.App && window.App.showToast) {
           window.App.showToast('Settings saved successfully', 'success');
         }
@@ -208,9 +276,19 @@ window.Settings = (function() {
     return { ...uiSettings };
   }
 
+  function getNoteSetting(key) {
+    return noteSettings[key];
+  }
+
+  function getNoteSettings() {
+    return { ...noteSettings };
+  }
+
   return {
     init,
     getSettings,
+    getNoteSetting,
+    getNoteSettings,
     switchTab,
     syncControlsWithState
   };
