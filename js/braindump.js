@@ -350,8 +350,8 @@ window.BrainDump = (function() {
         ${!active ? '<i data-lucide="check" class="opt-check"></i>' : ''}
       </button>
       ${folders.map(f => `
-        <button type="button" class="custom-folder-option ${active === f ? 'active' : ''}" data-folder="${f}">
-          <span class="opt-left"><i data-lucide="folder"></i> ${f}</span>
+        <button type="button" class="custom-folder-option ${active === f ? 'active' : ''}" data-folder="${window.escapeHTML(f)}">
+          <span class="opt-left"><i data-lucide="folder"></i> ${window.escapeHTML(f)}</span>
           ${active === f ? '<i data-lucide="check" class="opt-check"></i>' : ''}
         </button>
       `).join('')}
@@ -460,9 +460,9 @@ window.BrainDump = (function() {
     }
     
     if (window.modalQuillInstance) {
-       window.modalQuillInstance.root.innerHTML = item.text;
+       window.modalQuillInstance.root.innerHTML = window.sanitizeHTML(item.text);
     } else {
-       document.getElementById('view-braindump-editor').innerHTML = item.text;
+       document.getElementById('view-braindump-editor').innerHTML = window.sanitizeHTML(item.text);
     }
 
     document.getElementById('view-braindump-date').textContent = new Date(item.createdAt).toLocaleDateString();
@@ -495,8 +495,8 @@ window.BrainDump = (function() {
             relatedList.innerHTML = related.map(r => `
               <div style="background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; cursor: pointer; border: 1px solid rgba(0,0,0,0.05);"
                    onclick="window.App.closeModal('modal-view-braindump'); setTimeout(() => window.BrainDump.openThoughtModal('${r.id}'), 300)">
-                <strong style="display:block; margin-bottom: 2px;">${r.rawItem?.title || 'Thought'} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
-                <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${r.rawItem?.text ? r.rawItem.text.replace(/<[^>]*>?/gm, '') : r.text}</span>
+                <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML(r.rawItem?.title || 'Thought')} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
+                <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML(r.rawItem?.text ? r.rawItem.text.replace(/<[^>]*>?/gm, '') : r.text)}</span>
               </div>
             `).join('');
           } else {
@@ -613,11 +613,11 @@ window.BrainDump = (function() {
             <div class="custom-folder-dropdown" id="quick-folder-dropdown-container">
               <button type="button" class="custom-folder-trigger" id="quick-folder-trigger" title="Select folder">
                 <i data-lucide="folder"></i>
-                <span id="quick-folder-selected-name">${currentFolder === 'all' ? 'General' : currentFolder}</span>
+                <span id="quick-folder-selected-name">${window.escapeHTML(currentFolder === 'all' ? 'General' : currentFolder)}</span>
                 <i data-lucide="chevron-down" id="quick-folder-chevron"></i>
               </button>
               <div class="custom-folder-menu open-up" id="quick-folder-dropdown-menu"></div>
-              <input type="hidden" id="thought-folder" value="${currentFolder === 'all' ? '' : currentFolder}">
+              <input type="hidden" id="thought-folder" value="${window.escapeHTML(currentFolder === 'all' ? '' : currentFolder)}">
             </div>
           </div>
           <button id="save-thought" class="btn btn-primary">Save Thought</button>
@@ -658,11 +658,11 @@ window.BrainDump = (function() {
                 <button class="btn-icon delete-btn" title="Delete note"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
-            ${t.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${t.title}</h3>` : ''}
-            ${showPreview ? `<div class="braindump-content quill-content" style="margin-bottom: 1rem;" dir="auto">${t.text}</div>` : ''}
+            ${t.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${window.escapeHTML(t.title)}</h3>` : ''}
+            ${showPreview ? `<div class="braindump-content quill-content" style="margin-bottom: 1rem;" dir="auto">${window.sanitizeHTML(t.text)}</div>` : ''}
             <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
               ${showTimestamps ? `<span style="opacity: 0.7;">${new Date(t.createdAt).toLocaleDateString()}</span>` : '<span></span>'}
-              ${t.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${t.folder}</span>` : ''}
+              ${t.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(t.folder)}</span>` : ''}
             </div>
           </div>
         `}).join('')}

@@ -158,23 +158,35 @@ window.AINotes = (function() {
       const question = input.value.trim();
       if (!question) return;
 
-      // Add user message
-      chat.innerHTML += `<div style="background: var(--accent-primary); color: white; padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-right-radius: 4px; align-self: flex-end; max-width: 85%; font-size: 0.95rem; line-height: 1.5; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">${question}</div>`;
+      // Add user message with safe textContent
+      const userBubble = document.createElement('div');
+      userBubble.style.cssText = 'background: var(--accent-primary); color: white; padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-right-radius: 4px; align-self: flex-end; max-width: 85%; font-size: 0.95rem; line-height: 1.5; box-shadow: 0 2px 4px rgba(0,0,0,0.05); word-break: break-word;';
+      userBubble.textContent = question;
+      chat.appendChild(userBubble);
       input.value = '';
       
       // Add loading state
-      const loadingId = 'loading-' + Date.now();
-      chat.innerHTML += `<div id="${loadingId}" style="background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02); display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="loader" class="spin" style="width: 16px; height: 16px; color: var(--accent-primary);"></i> Thinking...</div>`;
-      if (window.lucide) window.lucide.createIcons();
+      const loadingBubble = document.createElement('div');
+      loadingBubble.style.cssText = 'background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02); display: flex; align-items: center; gap: 0.5rem;';
+      loadingBubble.innerHTML = '<i data-lucide="loader" class="rotating" style="width: 16px; height: 16px; color: var(--accent-primary);"></i> <span>Thinking...</span>';
+      chat.appendChild(loadingBubble);
+      if (window.lucide) window.lucide.createIcons({ root: loadingBubble });
       chat.scrollTop = chat.scrollHeight;
 
       try {
         const answer = await askMyNotes(question);
-        document.getElementById(loadingId).remove();
-        chat.innerHTML += `<div style="background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02);">${answer.replace(/\n/g, '<br>')}</div>`;
+        loadingBubble.remove();
+        const answerBubble = document.createElement('div');
+        answerBubble.style.cssText = 'background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02); word-break: break-word;';
+        const safeFormatted = window.sanitizeHTML ? window.sanitizeHTML(window.escapeHTML(answer).replace(/\n/g, '<br>')) : window.escapeHTML(answer).replace(/\n/g, '<br>');
+        answerBubble.innerHTML = safeFormatted;
+        chat.appendChild(answerBubble);
       } catch (err) {
-        document.getElementById(loadingId).remove();
-        chat.innerHTML += `<div style="background: #FEE2E2; color: #991B1B; padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; border: 1px solid rgba(153, 27, 27, 0.2);">Error: ${err.message}</div>`;
+        loadingBubble.remove();
+        const errBubble = document.createElement('div');
+        errBubble.style.cssText = 'background: #FEE2E2; color: #991B1B; padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; border: 1px solid rgba(153, 27, 27, 0.2); word-break: break-word;';
+        errBubble.textContent = 'Error: ' + err.message;
+        chat.appendChild(errBubble);
       }
       chat.scrollTop = chat.scrollHeight;
     });

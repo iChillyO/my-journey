@@ -178,8 +178,8 @@ window.Tasks = (function() {
             <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
               <input type="checkbox" class="task-checkbox" ${t.status === 'done' ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer; flex-shrink: 0;">
               <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                <span style="font-weight: 500; font-size: 1.1rem; ${t.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${t.title}</span>
-                ${t.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${t.category}</span>` : ''}
+                <span style="font-weight: 500; font-size: 1.1rem; ${t.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${window.escapeHTML(t.title)}</span>
+                ${t.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(t.category)}</span>` : ''}
                 ${t.dueDate ? `<span class="tag ${isOverdue ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; ${isOverdue ? 'color: var(--priority-high); font-weight: bold;' : ''}"><i data-lucide="calendar" style="width:12px;height:12px;"></i> ${t.dueDate}</span>` : ''}
                 <span class="status-badge ${t.status}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize; cursor: pointer; user-select: none;">${t.status}</span>
               </div>
@@ -190,7 +190,7 @@ window.Tasks = (function() {
             </div>
             ${t.description ? `
             <div class="task-details" style="display: none; margin-top: 1rem; padding-left: 2.5rem; color: var(--text-secondary);" dir="auto">
-              ${t.description}
+              ${window.escapeHTML(t.description)}
             </div>` : ''}
           </div>
         `}).join('')}

@@ -105,7 +105,7 @@ window.Journal = (function() {
           btn.innerHTML = '<i data-lucide="loader" class="spin"></i> Summarizing...';
           window.AINotes.summarize(entry.content).then(summary => {
             const summaryContainer = entryCard.querySelector('.journal-summary-container');
-            summaryContainer.innerHTML = `<div style="background: rgba(255,255,255,0.5); padding: 1rem; border-radius: var(--radius-md); border-left: 4px solid var(--accent-primary); margin-bottom: 1rem;"><strong>AI Summary:</strong><br>${summary}</div>`;
+            summaryContainer.innerHTML = `<div style="background: rgba(255,255,255,0.5); padding: 1rem; border-radius: var(--radius-md); border-left: 4px solid var(--accent-primary); margin-bottom: 1rem;"><strong>AI Summary:</strong><br>${window.escapeHTML(summary)}</div>`;
             summaryContainer.style.display = 'block';
             btn.style.display = 'none';
           }).catch(err => {
@@ -139,8 +139,8 @@ window.Journal = (function() {
                   <div style="display: flex; flex-direction: column; gap: 0.5rem;">
                     ${related.map(r => `
                       <div style="background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; border: 1px solid rgba(0,0,0,0.05);">
-                        <strong style="display:block; margin-bottom: 2px;">${r.rawItem?.title || 'Thought'} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
-                        <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${r.rawItem?.content || r.rawItem?.text || r.text}</span>
+                        <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML(r.rawItem?.title || 'Thought')} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
+                        <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML(r.rawItem?.content || r.rawItem?.text || r.text)}</span>
                       </div>
                     `).join('')}
                   </div>`;
@@ -264,10 +264,10 @@ window.Journal = (function() {
                 <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">${dateStr}</div>
                 <h3 style="margin: 0 0 0.5rem 0; display: flex; align-items: center; gap: 0.5rem;" dir="auto">
                   <i data-lucide="${moodIcons[e.mood] || 'meh'}" style="color: ${moodColors[e.mood] || 'inherit'}; width: 24px; height: 24px; flex-shrink: 0;"></i>
-                  ${e.title}
+                  ${window.escapeHTML(e.title)}
                 </h3>
                 <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
-                  ${e.tags.map(t => `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">#${t}</span>`).join('')}
+                  ${(e.tags || []).map(t => `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">#${window.escapeHTML(t)}</span>`).join('')}
                 </div>
               </div>
               <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">

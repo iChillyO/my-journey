@@ -211,8 +211,8 @@ window.Dashboard = (function() {
           <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
             ${upcomingTasks.length === 0 ? '<p class="empty-state">No upcoming tasks.</p>' : upcomingTasks.map(t => `
               <div style="display:flex; justify-content:space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--border);">
-                <span>${t.title}</span>
-                <span class="tag">${t.dueDate}</span>
+                <span>${window.escapeHTML(t.title)}</span>
+                <span class="tag">${window.escapeHTML(t.dueDate)}</span>
               </div>
             `).join('')}
           </div>
@@ -231,7 +231,7 @@ window.Dashboard = (function() {
               return `
               <div style="margin-bottom: 1rem;">
                 <div style="display:flex; justify-content:space-between; margin-bottom: 0.25rem;">
-                  <span>${g.title}</span>
+                  <span>${window.escapeHTML(g.title)}</span>
                   <span>${percent}%</span>
                 </div>
                 <div class="progress-bar" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
@@ -248,11 +248,11 @@ window.Dashboard = (function() {
         ${recentThoughts.length === 0 ? '<p class="empty-state">No recent thoughts.</p>' : recentThoughts.map(b => {
           return `
           <div class="braindump-card card" data-id="${b.id}" style="background-color: ${b.color}; cursor: pointer;">
-            ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${b.title}</h3>` : ''}
-            <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${b.text}</div>
+            ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${window.escapeHTML(b.title)}</h3>` : ''}
+            <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${window.sanitizeHTML(b.text)}</div>
             <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
               <span style="opacity: 0.7;">${new Date(b.createdAt).toLocaleDateString()}</span>
-              ${b.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${b.folder}</span>` : ''}
+              ${b.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(b.folder)}</span>` : ''}
             </div>
           </div>
         `}).join('')}
@@ -279,12 +279,12 @@ window.Dashboard = (function() {
             <div>
               <div class="resurfaced-card-header">
                 <span class="resurfaced-badge">
-                  <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i> ${n.label}
+                  <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i> ${window.escapeHTML(n.label)}
                 </span>
-                <span class="resurfaced-type">${n.typeName}</span>
+                <span class="resurfaced-type">${window.escapeHTML(n.typeName)}</span>
               </div>
-              ${n.title ? `<h4 class="resurfaced-title" dir="auto">${n.title}</h4>` : ''}
-              <div class="resurfaced-body" dir="auto">${n.content}</div>
+              ${n.title ? `<h4 class="resurfaced-title" dir="auto">${window.escapeHTML(n.title)}</h4>` : ''}
+              <div class="resurfaced-body" dir="auto">${window.escapeHTML(n.content)}</div>
             </div>
             <div class="resurfaced-footer">
               <span>${formattedDate}</span>

@@ -31,7 +31,7 @@ window.AIProvider = (function() {
   function saveSettings() {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     if (window.App && window.App.showToast) {
-      window.App.showToast('AI Settings saved securely.', 'success');
+      window.App.showToast('AI Settings saved locally in browser.', 'success');
     }
   }
 
@@ -238,6 +238,19 @@ window.AIProvider = (function() {
     }
     if (settings.mode === 'byok' && !settings.apiKey) {
       throw new Error('API Key is missing. Please add it in Settings > AI & Writing.');
+    }
+
+    // Explicit consent before first remote transmission
+    const consentKey = 'mj_ai_remote_consent';
+    if (!localStorage.getItem(consentKey)) {
+      const providerName = settings.provider === 'openai' ? 'OpenAI' : (settings.provider === 'groq' ? 'Groq' : 'Anthropic');
+      const confirmed = window.confirm(
+        `Privacy Notice:\n\nYou are about to send note text to ${providerName} for processing. Your prompt and note excerpts will be transmitted directly from your browser to ${providerName}'s servers.\n\nDo you want to proceed?`
+      );
+      if (!confirmed) {
+        throw new Error('Remote AI request cancelled by user.');
+      }
+      localStorage.setItem(consentKey, 'true');
     }
 
     let systemPrompt = "You are a personalized writing assistant. Follow the user's intent precisely.";

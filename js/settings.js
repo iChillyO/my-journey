@@ -149,14 +149,24 @@ window.Settings = (function() {
     }
   }
 
-  // ---- Security & PIN Hashing ----
+  // ---- Security & Screen Privacy Lock ----
+
+  function getDeviceSalt() {
+    let salt = localStorage.getItem('mj_pin_device_salt');
+    if (!salt) {
+      salt = 'mj_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 10);
+      localStorage.setItem('mj_pin_device_salt', salt);
+    }
+    return salt;
+  }
 
   async function hashPin(pin) {
     if (!pin) return '';
+    const salt = getDeviceSalt();
     try {
       if (window.crypto && window.crypto.subtle) {
         const enc = new TextEncoder();
-        const data = enc.encode("mj_lock_salt_" + pin);
+        const data = enc.encode(salt + "_" + pin);
         const hashBuf = await window.crypto.subtle.digest('SHA-256', data);
         return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
       }
@@ -165,12 +175,62 @@ window.Settings = (function() {
     }
     // Fallback simple hash
     let hash = 0;
-    const str = "mj_lock_salt_" + pin;
+    const str = salt + "_" + pin;
     for (let i = 0; i < str.length; i++) {
       hash = ((hash << 5) - hash) + str.charCodeAt(i);
       hash |= 0;
     }
     return 'fallback_' + Math.abs(hash).toString(16);
+  }
+
+  let lockoutInterval = null;
+
+  function checkLockoutStatus() {
+    const lockoutUntil = parseInt(localStorage.getItem('mj_pin_lockout_until') || '0', 10);
+    const now = Date.now();
+    if (lockoutUntil > now) {
+      return Math.ceil((lockoutUntil - now) / 1000);
+    }
+    return 0;
+  }
+
+  function startLockoutCountdown(seconds) {
+    const input = document.getElementById('unlock-pin-input');
+    const submitBtn = document.getElementById('btn-unlock-app');
+    const desc = document.getElementById('lock-screen-desc');
+
+    if (input) input.disabled = true;
+    if (submitBtn) submitBtn.disabled = true;
+
+    if (lockoutInterval) clearInterval(lockoutInterval);
+
+    let remaining = seconds;
+    const updateDesc = () => {
+      if (desc) {
+        desc.textContent = `Too many failed attempts. Try again in ${remaining}s...`;
+        desc.style.color = '#ef4444';
+      }
+    };
+    updateDesc();
+
+    lockoutInterval = setInterval(() => {
+      remaining--;
+      if (remaining <= 0) {
+        clearInterval(lockoutInterval);
+        lockoutInterval = null;
+        if (input) {
+          input.disabled = false;
+          input.focus();
+        }
+        if (submitBtn) submitBtn.disabled = false;
+        if (desc) {
+          desc.textContent = 'Enter your 4-digit privacy PIN to access your workspace.';
+          desc.style.color = 'var(--text-secondary)';
+        }
+      } else {
+        updateDesc();
+      }
+    }, 1000);
   }
 
   function lockApp() {
@@ -179,10 +239,25 @@ window.Settings = (function() {
     if (lockScreen) {
       lockScreen.style.display = 'flex';
       const input = document.getElementById('unlock-pin-input');
-      if (input) {
-        input.value = '';
-        setTimeout(() => input.focus(), 100);
+      const submitBtn = document.getElementById('btn-unlock-app');
+      const desc = document.getElementById('lock-screen-desc');
+
+      const remainingLockout = checkLockoutStatus();
+      if (remainingLockout > 0) {
+        startLockoutCountdown(remainingLockout);
+      } else {
+        if (input) {
+          input.disabled = false;
+          input.value = '';
+          setTimeout(() => input.focus(), 100);
+        }
+        if (submitBtn) submitBtn.disabled = false;
+        if (desc) {
+          desc.textContent = 'Enter your 4-digit privacy PIN to access your workspace.';
+          desc.style.color = 'var(--text-secondary)';
+        }
       }
+
       if (window.lucide && window.lucide.createIcons) {
         window.lucide.createIcons({ root: lockScreen });
       }
@@ -196,8 +271,18 @@ window.Settings = (function() {
       return;
     }
 
+    const remainingLockout = checkLockoutStatus();
+    if (remainingLockout > 0) {
+      if (window.App && window.App.showToast) {
+        window.App.showToast(`Too many failed attempts. Locked for ${remainingLockout} seconds.`, 'error');
+      }
+      return;
+    }
+
     const hashed = await hashPin(enteredPin);
     if (hashed === securitySettings.hashedPin) {
+      localStorage.removeItem('mj_pin_failed_attempts');
+      localStorage.removeItem('mj_pin_lockout_until');
       const lockScreen = document.getElementById('app-lock-screen');
       if (lockScreen) lockScreen.style.display = 'none';
       resetInactivityTimer();
@@ -205,11 +290,25 @@ window.Settings = (function() {
         window.App.showToast('Workspace unlocked.', 'success');
       }
     } else {
-      if (window.App && window.App.showToast) {
-        window.App.showToast('Incorrect PIN. Please try again.', 'error');
+      let failedAttempts = parseInt(localStorage.getItem('mj_pin_failed_attempts') || '0', 10) + 1;
+      localStorage.setItem('mj_pin_failed_attempts', failedAttempts.toString());
+
+      if (failedAttempts >= 5) {
+        const penaltySeconds = Math.min(900, 30 * Math.pow(2, failedAttempts - 5)); // 30s, 60s, 120s... max 15m
+        localStorage.setItem('mj_pin_lockout_until', (Date.now() + penaltySeconds * 1000).toString());
+        if (window.App && window.App.showToast) {
+          window.App.showToast(`Too many failed attempts. Locked for ${penaltySeconds} seconds.`, 'error');
+        }
+        startLockoutCountdown(penaltySeconds);
+      } else {
+        const attemptsLeft = 5 - failedAttempts;
+        if (window.App && window.App.showToast) {
+          window.App.showToast(`Incorrect PIN. ${attemptsLeft} attempt${attemptsLeft === 1 ? '' : 's'} remaining.`, 'error');
+        }
       }
+
       const input = document.getElementById('unlock-pin-input');
-      if (input) {
+      if (input && !input.disabled) {
         input.value = '';
         input.focus();
       }
@@ -1277,11 +1376,15 @@ window.Settings = (function() {
     if (syncText) syncText.textContent = 'Syncing...';
 
     try {
-      if (window.Auth && window.Auth.uploadToCloud) {
-        await window.Auth.uploadToCloud();
-      }
-      if (window.Auth && window.Auth.syncFromCloud) {
-        await window.Auth.syncFromCloud();
+      if (window.Auth && window.Auth.syncBidirectional) {
+        await window.Auth.syncBidirectional();
+      } else {
+        if (window.Auth && window.Auth.uploadToCloud) {
+          await window.Auth.uploadToCloud();
+        }
+        if (window.Auth && window.Auth.syncFromCloud) {
+          await window.Auth.syncFromCloud();
+        }
       }
       localStorage.setItem('mj_last_sync', new Date().toISOString());
       updateSyncStatusDisplay();

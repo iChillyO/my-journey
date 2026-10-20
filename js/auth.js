@@ -304,62 +304,109 @@ window.Auth = (function() {
     toggleAuthMode('login');
   }
 
-  // ---- Cloud Sync ----
-  async function syncFromCloud() {
-    if (!currentUser) return;
+  // ---- Cloud Sync (Bidirectional with Deletion Tombstones & Last-Write-Wins) ----
+  async function syncBidirectional() {
+    if (!currentUser) return { success: false, error: 'User not signed in' };
     const client = window.SupabaseClient.client;
-
-    // Check if cloud has data
-    let cloudHasData = false;
+    const tombstones = window.Storage.getTombstones ? window.Storage.getTombstones() : {};
 
     for (const [localKey, table] of Object.entries(KEY_TO_TABLE)) {
       try {
-        const { data, error } = await client.from(table).select('*');
-        if (!error && data && data.length > 0) {
-          cloudHasData = true;
-          const converted = data.map(row => fromDbFormat(row));
-          localStorage.setItem(localKey, JSON.stringify(converted));
+        // 1. Process pending local deletions in cloud
+        const tableTombstones = tombstones[localKey] || {};
+        const tombstoneIds = Object.keys(tableTombstones);
+        if (tombstoneIds.length > 0) {
+          const { error: delErr } = await client.from(table).delete().in('id', tombstoneIds).eq('user_id', currentUser.id);
+          if (!delErr && window.Storage.clearTombstone) {
+            tombstoneIds.forEach(id => window.Storage.clearTombstone(localKey, id));
+          }
         }
-      } catch (err) {
-        console.error(`Error syncing ${table}:`, err);
-      }
-    }
 
-    // If cloud is empty but localStorage has data, upload it (first-time migration)
-    if (!cloudHasData) {
-      let localHasData = false;
-      for (const localKey of Object.keys(KEY_TO_TABLE)) {
-        const items = JSON.parse(localStorage.getItem(localKey) || '[]');
-        if (items.length > 0) {
-          localHasData = true;
-          break;
+        // 2. Fetch all cloud rows for this user
+        const { data: cloudRows, error: fetchErr } = await client.from(table).select('*').eq('user_id', currentUser.id);
+        if (fetchErr) {
+          console.error(`Error fetching cloud data for ${table}:`, fetchErr);
+          continue; // Guard: do not touch local data if network/table error
         }
-      }
-      if (localHasData) {
-        await uploadToCloud();
-      }
-    }
-  }
 
-  async function uploadToCloud() {
-    if (!currentUser) return;
-    const client = window.SupabaseClient.client;
+        const cloudMap = new Map();
+        (cloudRows || []).forEach(row => {
+          const item = fromDbFormat(row);
+          cloudMap.set(item.id, item);
+        });
 
-    for (const [localKey, table] of Object.entries(KEY_TO_TABLE)) {
-      try {
-        const items = JSON.parse(localStorage.getItem(localKey) || '[]');
-        if (items.length > 0) {
-          const rows = items.map(item => {
+        // 3. Local items
+        const localItems = JSON.parse(localStorage.getItem(localKey) || '[]');
+        const localMap = new Map();
+        localItems.forEach(item => localMap.set(item.id, item));
+
+        const merged = [];
+        const toUpload = [];
+        const allIds = new Set([...cloudMap.keys(), ...localMap.keys()]);
+
+        for (const id of allIds) {
+          const inCloud = cloudMap.get(id);
+          const inLocal = localMap.get(id);
+          const wasDeletedLocally = tableTombstones[id] !== undefined;
+
+          if (wasDeletedLocally) {
+            // Local deletion wins, delete from cloud
+            await client.from(table).delete().eq('id', id).eq('user_id', currentUser.id);
+            if (window.Storage.clearTombstone) window.Storage.clearTombstone(localKey, id);
+            continue;
+          }
+
+          if (inLocal && !inCloud) {
+            // New local item -> keep locally and upload to cloud
+            merged.push(inLocal);
+            toUpload.push(inLocal);
+          } else if (!inLocal && inCloud) {
+            // Cloud item created elsewhere -> keep locally
+            merged.push(inCloud);
+          } else if (inLocal && inCloud) {
+            // Conflict resolution: Last-Write-Wins based on timestamps
+            const localTime = new Date(inLocal.updatedAt || inLocal.createdAt || 0).getTime();
+            const cloudTime = new Date(inCloud.updatedAt || inCloud.createdAt || 0).getTime();
+
+            if (localTime >= cloudTime) {
+              merged.push(inLocal);
+              if (localTime > cloudTime) {
+                toUpload.push(inLocal);
+              }
+            } else {
+              merged.push(inCloud);
+            }
+          }
+        }
+
+        // 4. Upsert newer local items to cloud
+        if (toUpload.length > 0) {
+          const rows = toUpload.map(item => {
             const dbItem = toDbFormat(item);
             dbItem.user_id = currentUser.id;
             return dbItem;
           });
-          await client.from(table).upsert(rows, { onConflict: 'id' });
+          const { error: upsertErr } = await client.from(table).upsert(rows, { onConflict: 'id' });
+          if (upsertErr) {
+            console.error(`Error uploading updates to ${table}:`, upsertErr);
+          }
         }
+
+        // 5. Update local storage with merged state
+        localStorage.setItem(localKey, JSON.stringify(merged));
       } catch (err) {
-        console.error(`Error uploading ${table}:`, err);
+        console.error(`Unexpected sync error on ${table}:`, err);
       }
     }
+    return { success: true };
+  }
+
+  async function syncFromCloud() {
+    return await syncBidirectional();
+  }
+
+  async function uploadToCloud() {
+    return await syncBidirectional();
   }
 
   // ---- Cloud CRUD (called by Storage module) ----
@@ -395,33 +442,47 @@ window.Auth = (function() {
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
-    window.SupabaseClient.client.from(table).delete().eq('id', id).then(({ error }) => {
-      if (error) console.error(`Sync delete error (${table}):`, error);
+    window.SupabaseClient.client.from(table).delete().eq('id', id).eq('user_id', currentUser.id).then(({ error }) => {
+      if (error) {
+        console.error(`Sync delete error (${table}):`, error);
+      } else if (window.Storage && window.Storage.clearTombstone) {
+        window.Storage.clearTombstone(localKey, id);
+      }
     });
   }
 
-  function syncSetData(localKey, data) {
-    // Full replace — delete all user's rows in table, then insert new ones
+  async function syncSetData(localKey, data) {
+    // Safe replace: Upsert valid data first to prevent data loss, then delete orphaned IDs
     if (!currentUser) return;
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
-    window.SupabaseClient.client.from(table).delete().eq('user_id', currentUser.id).then(({ error }) => {
-      if (error) {
-        console.error(`Sync setData delete error (${table}):`, error);
-        return;
-      }
+    try {
+      const newIds = data.map(item => item.id);
       if (data.length > 0) {
         const rows = data.map(item => {
           const dbItem = toDbFormat(item);
           dbItem.user_id = currentUser.id;
           return dbItem;
         });
-        window.SupabaseClient.client.from(table).insert(rows).then(({ error: insertError }) => {
-          if (insertError) console.error(`Sync setData insert error (${table}):`, insertError);
-        });
+        const { error: upsertError } = await window.SupabaseClient.client.from(table).upsert(rows, { onConflict: 'id' });
+        if (upsertError) {
+          console.error(`Sync setData upsert error (${table}):`, upsertError);
+          return;
+        }
       }
-    });
+
+      // Query current cloud IDs to delete only items that are removed
+      const { data: existingRows, error: fetchError } = await window.SupabaseClient.client.from(table).select('id').eq('user_id', currentUser.id);
+      if (!fetchError && existingRows) {
+        const toDeleteIds = existingRows.filter(r => !newIds.includes(r.id)).map(r => r.id);
+        if (toDeleteIds.length > 0) {
+          await window.SupabaseClient.client.from(table).delete().in('id', toDeleteIds).eq('user_id', currentUser.id);
+        }
+      }
+    } catch (err) {
+      console.error(`Sync setData error (${table}):`, err);
+    }
   }
 
   function getUser() { return currentUser; }
@@ -435,6 +496,7 @@ window.Auth = (function() {
     syncDelete,
     syncSetData,
     syncFromCloud,
-    uploadToCloud
+    uploadToCloud,
+    syncBidirectional
   };
 })();

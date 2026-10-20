@@ -25,6 +25,7 @@
     <!-- Supabase CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- External Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.9/purify.min.js"></script>
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
@@ -541,6 +542,17 @@
                 <p>Configure AI providers, privacy preferences, and assisted editing behavior.</p>
               </div>
 
+              <!-- Storage & Privacy Notice -->
+              <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--accent-primary); font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">
+                  <i data-lucide="shield-alert" style="width: 16px; height: 16px;"></i>
+                  <span>Storage &amp; Privacy Notice</span>
+                </div>
+                <p style="margin: 0; font-size: 0.775rem; color: var(--text-secondary); line-height: 1.5;">
+                  API keys are stored directly in your browser's local storage (not encrypted server storage). When cloud AI providers (OpenAI, Groq, Anthropic) are enabled, your note text and prompts are transmitted to their respective servers. To keep all data strictly on your machine, turn off remote processing below.
+                </p>
+              </div>
+
               <!-- Writing Preferences -->
               <div class="settings-section">
                 <label class="settings-label" for="ai-wording-mode">Correction &amp; Suggestion Style</label>
@@ -754,12 +766,12 @@
 
               <!-- App Lock with PIN -->
               <div class="settings-section">
-                <label class="settings-label">App Access &amp; Passcode</label>
+                <label class="settings-label">Screen Privacy Lock</label>
                 <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Passcode Lock</span>
-                      <span class="settings-toggle-desc">Require a 4-digit PIN to access your workspace</span>
+                      <span class="settings-toggle-title">Passcode Screen Lock</span>
+                      <span class="settings-toggle-desc">Require a 4-digit PIN to unmask your workspace (with attempt rate-limiting)</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="security-pin-toggle">
@@ -779,6 +791,7 @@
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-save-pin">Set PIN</button>
                       </div>
                     </div>
+                    <p class="settings-hint" style="margin-top: 0.6rem;">Screen lock prevents casual viewing when stepping away. It is not cryptographic disk encryption.</p>
                   </div>
 
                   <div class="settings-toggle-row">
@@ -1460,7 +1473,7 @@
           <i data-lucide="lock" style="width: 24px; height: 24px;"></i>
         </div>
         <h3 style="margin: 0 0 0.5rem 0; font-size: 1.3rem;">My Journey</h3>
-        <p style="margin: 0 0 1.5rem 0; font-size: 0.85rem; color: var(--text-secondary);">Workspace is locked. Enter your 4-digit PIN.</p>
+        <p style="margin: 0 0 1.5rem 0; font-size: 0.85rem; color: var(--text-secondary);" id="lock-screen-desc">Workspace is locked. Enter your 4-digit PIN.</p>
         <div style="display: flex; justify-content: center; margin-bottom: 1.5rem;">
           <input type="password" id="unlock-pin-input" class="input" maxlength="4" placeholder="••••" style="width: 140px; text-align: center; letter-spacing: 0.4em; font-size: 1.4rem; padding: 8px 12px;" autocomplete="off">
         </div>

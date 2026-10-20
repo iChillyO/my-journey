@@ -1,9 +1,82 @@
 /* ============================================
  * Storage Module — My Journey
- * localStorage CRUD + Supabase cloud sync
+ * localStorage CRUD + Supabase cloud sync + Security Sanitizers
  * ============================================ */
+
+/* Global Sanitization & Escaping Helpers */
+window.escapeHTML = function(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+};
+
+window.sanitizeHTML = function(html) {
+  if (!html) return '';
+  if (window.DOMPurify && typeof window.DOMPurify.sanitize === 'function') {
+    return window.DOMPurify.sanitize(html, {
+      ALLOWED_TAGS: [
+        'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike',
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li',
+        'blockquote', 'code', 'pre', 'span', 'a', 'hr'
+      ],
+      ALLOWED_ATTR: ['href', 'target', 'rel', 'class', 'style', 'dir']
+    });
+  }
+  // Safe offline / fallback sanitizer
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const dangerous = template.content.querySelectorAll('script, iframe, object, embed, form, input, button, link, meta, style, base');
+  dangerous.forEach(el => el.remove());
+  const all = template.content.querySelectorAll('*');
+  all.forEach(el => {
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase();
+      const val = attr.value.trim().toLowerCase();
+      if (name.startsWith('on') || val.startsWith('javascript:') || val.startsWith('data:text/html')) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return template.innerHTML;
+};
+
 window.Storage = (function() {
   const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits', 'mj_folders'];
+  const DELETED_KEY = 'mj_deleted_ids';
+
+  function recordTombstone(key, id) {
+    try {
+      const tombstones = JSON.parse(localStorage.getItem(DELETED_KEY) || '{}');
+      if (!tombstones[key]) tombstones[key] = {};
+      tombstones[key][id] = Date.now();
+      localStorage.setItem(DELETED_KEY, JSON.stringify(tombstones));
+    } catch (e) {
+      console.warn('Could not record tombstone', e);
+    }
+  }
+
+  function getTombstones(key) {
+    try {
+      const tombstones = JSON.parse(localStorage.getItem(DELETED_KEY) || '{}');
+      return key ? (tombstones[key] || {}) : tombstones;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function clearTombstone(key, id) {
+    try {
+      const tombstones = JSON.parse(localStorage.getItem(DELETED_KEY) || '{}');
+      if (tombstones[key] && tombstones[key][id]) {
+        delete tombstones[key][id];
+        localStorage.setItem(DELETED_KEY, JSON.stringify(tombstones));
+      }
+    } catch (e) {}
+  }
 
   function generateId() {
     return Date.now().toString() + Math.random().toString(36).substr(2, 9);
@@ -73,6 +146,7 @@ window.Storage = (function() {
   }
 
   function deleteItem(key, id) {
+    recordTombstone(key, id);
     const data = getData(key);
     const filteredData = data.filter(item => item.id !== id);
     localStorage.setItem(key, JSON.stringify(filteredData));
@@ -136,6 +210,9 @@ window.Storage = (function() {
     generateId,
     exportAll,
     importAll,
-    getAllItems
+    getAllItems,
+    recordTombstone,
+    getTombstones,
+    clearTombstone
   };
 })();
