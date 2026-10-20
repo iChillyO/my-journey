@@ -1,11 +1,12 @@
 /* ============================================
  * Settings Module - My Journey
- * Handles Appearance, Notes, AI, Notifications, and General App Preferences
+ * Handles Appearance, Notes, AI, Notifications, Privacy & Security
  * ============================================ */
 window.Settings = (function() {
   const UI_SETTINGS_KEY = 'mj_ui_settings';
   const NOTE_SETTINGS_KEY = 'mj_note_settings';
   const NOTIFICATION_SETTINGS_KEY = 'mj_notification_settings';
+  const SECURITY_SETTINGS_KEY = 'mj_security_settings';
 
   const ACCENT_PRESETS = {
     default: { primary: '#5B7FFF', hover: '#4A6BE0' },
@@ -44,26 +45,35 @@ window.Settings = (function() {
     sound: "chime"
   };
 
+  let securitySettings = {
+    pinEnabled: false,
+    hashedPin: '',
+    privacyBlur: false,
+    autoLock: 'never'
+  };
+
+  let inactivityTimer = null;
+
   function init() {
     loadSettings();
     applySettings();
+    initSecurity();
     setupEventListeners();
   }
 
   function loadSettings() {
     try {
       const savedUI = localStorage.getItem(UI_SETTINGS_KEY);
-      if (savedUI) {
-        uiSettings = { ...uiSettings, ...JSON.parse(savedUI) };
-      }
+      if (savedUI) uiSettings = { ...uiSettings, ...JSON.parse(savedUI) };
+
       const savedNotes = localStorage.getItem(NOTE_SETTINGS_KEY);
-      if (savedNotes) {
-        noteSettings = { ...noteSettings, ...JSON.parse(savedNotes) };
-      }
+      if (savedNotes) noteSettings = { ...noteSettings, ...JSON.parse(savedNotes) };
+
       const savedNotifs = localStorage.getItem(NOTIFICATION_SETTINGS_KEY);
-      if (savedNotifs) {
-        notificationSettings = { ...notificationSettings, ...JSON.parse(savedNotifs) };
-      }
+      if (savedNotifs) notificationSettings = { ...notificationSettings, ...JSON.parse(savedNotifs) };
+
+      const savedSecurity = localStorage.getItem(SECURITY_SETTINGS_KEY);
+      if (savedSecurity) securitySettings = { ...securitySettings, ...JSON.parse(savedSecurity) };
     } catch (e) {
       console.error('Failed to load settings', e);
     }
@@ -74,6 +84,7 @@ window.Settings = (function() {
       localStorage.setItem(UI_SETTINGS_KEY, JSON.stringify(uiSettings));
       localStorage.setItem(NOTE_SETTINGS_KEY, JSON.stringify(noteSettings));
       localStorage.setItem(NOTIFICATION_SETTINGS_KEY, JSON.stringify(notificationSettings));
+      localStorage.setItem(SECURITY_SETTINGS_KEY, JSON.stringify(securitySettings));
     } catch (e) {
       console.error('Failed to save settings', e);
     }
@@ -96,6 +107,125 @@ window.Settings = (function() {
 
     // 3. Layout Density
     document.body.dataset.density = uiSettings.density || 'comfortable';
+  }
+
+  // ---- Security & PIN Hashing ----
+
+  async function hashPin(pin) {
+    if (!pin) return '';
+    try {
+      if (window.crypto && window.crypto.subtle) {
+        const enc = new TextEncoder();
+        const data = enc.encode("mj_lock_salt_" + pin);
+        const hashBuf = await window.crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (e) {
+      console.warn('Subtle crypto fallback', e);
+    }
+    // Fallback simple hash
+    let hash = 0;
+    const str = "mj_lock_salt_" + pin;
+    for (let i = 0; i < str.length; i++) {
+      hash = ((hash << 5) - hash) + str.charCodeAt(i);
+      hash |= 0;
+    }
+    return 'fallback_' + Math.abs(hash).toString(16);
+  }
+
+  function lockApp() {
+    if (!securitySettings.pinEnabled || !securitySettings.hashedPin) return;
+    const lockScreen = document.getElementById('app-lock-screen');
+    if (lockScreen) {
+      lockScreen.style.display = 'flex';
+      const input = document.getElementById('unlock-pin-input');
+      if (input) {
+        input.value = '';
+        setTimeout(() => input.focus(), 100);
+      }
+      if (window.lucide && window.lucide.createIcons) {
+        window.lucide.createIcons({ root: lockScreen });
+      }
+    }
+  }
+
+  async function attemptUnlock(enteredPin) {
+    if (!securitySettings.hashedPin) {
+      const lockScreen = document.getElementById('app-lock-screen');
+      if (lockScreen) lockScreen.style.display = 'none';
+      return;
+    }
+
+    const hashed = await hashPin(enteredPin);
+    if (hashed === securitySettings.hashedPin) {
+      const lockScreen = document.getElementById('app-lock-screen');
+      if (lockScreen) lockScreen.style.display = 'none';
+      resetInactivityTimer();
+      if (window.App && window.App.showToast) {
+        window.App.showToast('Workspace unlocked.', 'success');
+      }
+    } else {
+      if (window.App && window.App.showToast) {
+        window.App.showToast('Incorrect PIN. Please try again.', 'error');
+      }
+      const input = document.getElementById('unlock-pin-input');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+    }
+  }
+
+  function resetInactivityTimer() {
+    if (inactivityTimer) clearTimeout(inactivityTimer);
+    if (!securitySettings.pinEnabled || !securitySettings.hashedPin || securitySettings.autoLock === 'never' || securitySettings.autoLock === 'blur') {
+      return;
+    }
+
+    const minutes = parseInt(securitySettings.autoLock, 10);
+    if (isNaN(minutes) || minutes <= 0) return;
+
+    inactivityTimer = setTimeout(() => {
+      lockApp();
+    }, minutes * 60 * 1000);
+  }
+
+  function initSecurity() {
+    // Window focus / blur listeners for privacy blur and blur auto-lock
+    window.addEventListener('blur', () => {
+      if (securitySettings.privacyBlur) {
+        document.body.classList.add('privacy-blurred');
+      }
+      if (securitySettings.pinEnabled && securitySettings.hashedPin && securitySettings.autoLock === 'blur') {
+        lockApp();
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      document.body.classList.remove('privacy-blurred');
+    });
+
+    // Inactivity activity tracking
+    ['mousemove', 'keydown', 'click', 'touchstart'].forEach(evt => {
+      window.addEventListener(evt, resetInactivityTimer, { passive: true });
+    });
+
+    resetInactivityTimer();
+
+    // Hook unlock screen button
+    const unlockBtn = document.getElementById('btn-unlock-app');
+    const unlockInput = document.getElementById('unlock-pin-input');
+
+    if (unlockBtn && unlockInput) {
+      unlockBtn.addEventListener('click', () => {
+        attemptUnlock(unlockInput.value.trim());
+      });
+      unlockInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          attemptUnlock(unlockInput.value.trim());
+        }
+      });
+    }
   }
 
   function updateNotificationBadge() {
@@ -153,8 +283,8 @@ window.Settings = (function() {
       } else {
         // Soft chime
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
-        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15); // A5
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
         gain.gain.setValueAtTime(0.08, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
         osc.start();
@@ -166,14 +296,13 @@ window.Settings = (function() {
   }
 
   function syncControlsWithState() {
-    // Sync font family & size
+    // 1. Appearance
     const fontSelect = document.getElementById('ui-font-family');
     if (fontSelect) fontSelect.value = uiSettings.fontFamily;
 
     const sizeSelect = document.getElementById('ui-font-size');
     if (sizeSelect) sizeSelect.value = uiSettings.fontSize;
 
-    // Sync Theme cards
     if (window.Theme && window.Theme.getMode) {
       const currentThemeMode = window.Theme.getMode();
       document.querySelectorAll('.theme-choice-card').forEach(card => {
@@ -181,17 +310,15 @@ window.Settings = (function() {
       });
     }
 
-    // Sync Accent swatches
     document.querySelectorAll('.accent-swatch-btn[data-accent]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.accent === (uiSettings.accentColor || 'default'));
     });
 
-    // Sync Density buttons
     document.querySelectorAll('.density-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.density === (uiSettings.density || 'comfortable'));
     });
 
-    // Sync Note Settings
+    // 2. Notes
     const noteViewSelect = document.getElementById('notes-default-view');
     if (noteViewSelect) noteViewSelect.value = noteSettings.defaultView || 'grid';
 
@@ -215,7 +342,7 @@ window.Settings = (function() {
     const deleteToggle = document.getElementById('notes-confirm-delete');
     if (deleteToggle) deleteToggle.checked = noteSettings.confirmDelete !== false;
 
-    // Sync Notification Settings
+    // 3. Notifications
     const startOfWeekSelect = document.getElementById('notif-start-of-week');
     if (startOfWeekSelect) startOfWeekSelect.value = notificationSettings.startOfWeek || 'monday';
 
@@ -238,6 +365,24 @@ window.Settings = (function() {
     if (weeklyToggle) weeklyToggle.checked = notificationSettings.weeklyDigest !== false;
 
     updateNotificationBadge();
+
+    // 4. Privacy & Security
+    const pinToggle = document.getElementById('security-pin-toggle');
+    if (pinToggle) pinToggle.checked = securitySettings.pinEnabled === true;
+
+    const pinConfigArea = document.getElementById('security-pin-config');
+    if (pinConfigArea) pinConfigArea.style.display = securitySettings.pinEnabled ? 'block' : 'none';
+
+    const pinStatusText = document.getElementById('security-pin-status-text');
+    if (pinStatusText) {
+      pinStatusText.textContent = securitySettings.hashedPin ? 'PIN is configured. Enter 4 digits to change.' : 'Enter 4-digit code to protect workspace.';
+    }
+
+    const blurToggle = document.getElementById('security-privacy-blur');
+    if (blurToggle) blurToggle.checked = securitySettings.privacyBlur === true;
+
+    const autolockSelect = document.getElementById('security-autolock-select');
+    if (autolockSelect) autolockSelect.value = securitySettings.autoLock || 'never';
 
     if (window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons();
@@ -504,7 +649,76 @@ window.Settings = (function() {
       });
     }
 
-    // 8. Settings Modal Open button
+    // 8. Privacy & Security Listeners
+    const pinToggle = document.getElementById('security-pin-toggle');
+    const pinConfigArea = document.getElementById('security-pin-config');
+    if (pinToggle) {
+      pinToggle.addEventListener('change', (e) => {
+        securitySettings.pinEnabled = e.target.checked;
+        if (pinConfigArea) pinConfigArea.style.display = e.target.checked ? 'block' : 'none';
+        if (!e.target.checked) {
+          securitySettings.hashedPin = '';
+        }
+        saveSettings();
+      });
+    }
+
+    const savePinBtn = document.getElementById('btn-save-pin');
+    const pinInput = document.getElementById('security-pin-input');
+    if (savePinBtn && pinInput) {
+      savePinBtn.addEventListener('click', async () => {
+        const pin = pinInput.value.trim();
+        if (pin.length !== 4 || isNaN(pin)) {
+          if (window.App && window.App.showToast) window.App.showToast('PIN must be exactly 4 numeric digits.', 'warning');
+          return;
+        }
+        securitySettings.hashedPin = await hashPin(pin);
+        securitySettings.pinEnabled = true;
+        saveSettings();
+        pinInput.value = '';
+        const statusText = document.getElementById('security-pin-status-text');
+        if (statusText) statusText.textContent = 'PIN saved securely. Enter 4 digits to change.';
+        if (window.App && window.App.showToast) window.App.showToast('Passcode saved successfully.', 'success');
+      });
+    }
+
+    const privacyBlurToggle = document.getElementById('security-privacy-blur');
+    if (privacyBlurToggle) {
+      privacyBlurToggle.addEventListener('change', (e) => {
+        securitySettings.privacyBlur = e.target.checked;
+        saveSettings();
+      });
+    }
+
+    const autolockSelect = document.getElementById('security-autolock-select');
+    if (autolockSelect) {
+      autolockSelect.addEventListener('change', (e) => {
+        securitySettings.autoLock = e.target.value;
+        saveSettings();
+        resetInactivityTimer();
+      });
+    }
+
+    const clearCacheBtn = document.getElementById('btn-clear-search-cache');
+    if (clearCacheBtn) {
+      clearCacheBtn.addEventListener('click', () => {
+        try {
+          localStorage.removeItem('mj_search_history');
+          localStorage.removeItem('mj_ai_embeddings');
+          localStorage.removeItem('mj_cached_results');
+          if (window.AISearch && window.AISearch.updateEmbeddings) {
+            window.AISearch.updateEmbeddings();
+          }
+          if (window.App && window.App.showToast) {
+            window.App.showToast('Local search and query cache purged.', 'success');
+          }
+        } catch (err) {
+          console.warn('Cache purge error', err);
+        }
+      });
+    }
+
+    // 9. Settings Modal Open button
     const settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) {
       settingsBtn.addEventListener('click', () => {
@@ -515,7 +729,7 @@ window.Settings = (function() {
       });
     }
 
-    // 9. Save Settings button
+    // 10. Save Settings button
     const saveBtn = document.getElementById('save-settings-btn');
     if (saveBtn) {
       saveBtn.addEventListener('click', () => {
@@ -538,8 +752,12 @@ window.Settings = (function() {
         if (streakToggle) notificationSettings.streakReminders = streakToggle.checked;
         if (weeklyToggle) notificationSettings.weeklyDigest = weeklyToggle.checked;
 
+        if (privacyBlurToggle) securitySettings.privacyBlur = privacyBlurToggle.checked;
+        if (autolockSelect) securitySettings.autoLock = autolockSelect.value;
+
         saveSettings();
         applySettings();
+        resetInactivityTimer();
 
         // If BrainDump is active, re-render to apply new view/sort
         if (window.BrainDump && window.BrainDump.render) {
@@ -596,6 +814,14 @@ window.Settings = (function() {
     return { ...notificationSettings };
   }
 
+  function getSecuritySetting(key) {
+    return securitySettings[key];
+  }
+
+  function getSecuritySettings() {
+    return { ...securitySettings };
+  }
+
   return {
     init,
     getSettings,
@@ -604,7 +830,10 @@ window.Settings = (function() {
     setNoteSetting,
     getNotificationSetting,
     getNotificationSettings,
+    getSecuritySetting,
+    getSecuritySettings,
     playNotificationSound,
+    lockApp,
     switchTab,
     syncControlsWithState
   };

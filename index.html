@@ -756,9 +756,93 @@
             <div class="settings-pane" id="settings-pane-privacy">
               <div class="settings-pane-header">
                 <h4>Privacy &amp; Security</h4>
-                <p>Control local data storage, app lock, search history, and telemetry.</p>
+                <p>Protect your private journals, thoughts, and local data footprint.</p>
               </div>
-              <div id="settings-privacy-container"></div>
+
+              <!-- App Lock with PIN -->
+              <div class="settings-section">
+                <label class="settings-label">App Access &amp; Passcode</label>
+                <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Passcode Lock</span>
+                      <span class="settings-toggle-desc">Require a 4-digit PIN to access your workspace</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="security-pin-toggle">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+
+                  <!-- PIN Setup Area (Collapsible when enabled) -->
+                  <div id="security-pin-config" style="display: none; padding: 1rem 0 0.5rem; border-top: 1px solid var(--border); margin-top: 0.5rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+                      <div>
+                        <span style="font-size: 0.85rem; font-weight: 500; color: var(--text-primary); display: block;">4-Digit Passcode</span>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary);" id="security-pin-status-text">Enter new 4-digit code</span>
+                      </div>
+                      <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <input type="password" id="security-pin-input" class="input" maxlength="4" placeholder="••••" style="width: 100px; text-align: center; letter-spacing: 0.3em; font-size: 1.1rem; padding: 6px;" autocomplete="off">
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-save-pin">Set PIN</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Privacy Blur on Inactivity</span>
+                      <span class="settings-toggle-desc">Blur notes and thoughts when you switch tabs or leave window</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="security-privacy-blur">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Auto-Lock Timeout -->
+              <div class="settings-section">
+                <label class="settings-label" for="security-autolock-select">Auto-Lock Inactivity Timer</label>
+                <select id="security-autolock-select" class="select">
+                  <option value="never">Never (Manual lock only)</option>
+                  <option value="blur">Immediately when tab loses focus</option>
+                  <option value="1">After 1 minute of inactivity</option>
+                  <option value="5">After 5 minutes of inactivity</option>
+                  <option value="15">After 15 minutes of inactivity</option>
+                </select>
+                <p class="settings-hint">Automatically locks the app when you step away from your device.</p>
+              </div>
+
+              <!-- Search History & Cache Purge -->
+              <div class="settings-section">
+                <label class="settings-label">Local Data &amp; Search Cache</label>
+                <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                  <div>
+                    <span class="settings-toggle-title" style="display: block; margin-bottom: 0.2rem;">Clear Search &amp; AI Cache</span>
+                    <span class="settings-toggle-desc">Purge locally cached semantic search queries and temporary index data</span>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-search-cache">
+                    <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                    <span>Clear Cache</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Privacy Policy & Audit Guarantee -->
+              <div style="background: rgba(16, 185, 129, 0.08); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2);">
+                <div style="color: var(--accent-success); font-weight: 600; font-size: 0.875rem; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
+                  <i data-lucide="shield" style="width:16px;height:16px;"></i> Local-First Privacy Protection
+                </div>
+                <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0 0 0.5rem 0; line-height: 1.5;">
+                  Your thoughts, journal entries, and personal goals are stored strictly inside your device's browser memory (IndexedDB &amp; LocalStorage).
+                </p>
+                <ul style="margin: 0; padding: 0 0 0 1.2rem; font-size: 0.775rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.25rem;">
+                  <li>No telemetry or tracking scripts run on your journal entries.</li>
+                  <li>Passcodes are hashed locally and never transmitted across the network.</li>
+                  <li>Clearing browser cache or resetting data deletes everything instantly.</li>
+                </ul>
+              </div>
             </div>
 
             <!-- 6. Data & Backup Pane -->
@@ -959,6 +1043,23 @@
             <button id="accept-challenge-btn" class="btn btn-primary" style="flex: 1;">Accept Challenge</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- App Lock Screen Overlay -->
+    <div id="app-lock-screen" style="display: none; position: fixed; inset: 0; background: var(--bg-primary); z-index: 99999; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
+      <div style="max-width: 320px; width: 90%; text-align: center; background: var(--bg-secondary); padding: 2.5rem 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-lg);">
+        <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--bg-tertiary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: var(--accent-primary);">
+          <i data-lucide="lock" style="width: 24px; height: 24px;"></i>
+        </div>
+        <h3 style="margin: 0 0 0.5rem 0; font-size: 1.3rem;">My Journey</h3>
+        <p style="margin: 0 0 1.5rem 0; font-size: 0.85rem; color: var(--text-secondary);">Workspace is locked. Enter your 4-digit PIN.</p>
+        <div style="display: flex; justify-content: center; margin-bottom: 1.5rem;">
+          <input type="password" id="unlock-pin-input" class="input" maxlength="4" placeholder="••••" style="width: 140px; text-align: center; letter-spacing: 0.4em; font-size: 1.4rem; padding: 8px 12px;" autocomplete="off">
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-unlock-app" style="width: 100%;">
+          <span>Unlock</span>
+        </button>
       </div>
     </div>
 
