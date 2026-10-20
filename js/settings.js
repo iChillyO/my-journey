@@ -111,6 +111,10 @@ window.Settings = (function() {
     const noteViewSelect = document.getElementById('notes-default-view');
     if (noteViewSelect) noteViewSelect.value = noteSettings.defaultView || 'grid';
 
+    document.querySelectorAll('.view-choice-card').forEach(card => {
+      card.classList.toggle('active', card.dataset.viewChoice === (noteSettings.defaultView || 'grid'));
+    });
+
     const noteSortSelect = document.getElementById('notes-default-sort');
     if (noteSortSelect) noteSortSelect.value = noteSettings.defaultSort || 'created_desc';
 
@@ -229,6 +233,23 @@ window.Settings = (function() {
     });
 
     // Live Note Settings Listeners
+    document.querySelectorAll('.view-choice-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const choice = card.dataset.viewChoice;
+        if (choice) {
+          noteSettings.defaultView = choice;
+          const hiddenInput = document.getElementById('notes-default-view');
+          if (hiddenInput) hiddenInput.value = choice;
+          saveSettings();
+          document.querySelectorAll('.view-choice-card').forEach(c => c.classList.remove('active'));
+          card.classList.add('active');
+          if (window.BrainDump && window.BrainDump.render) {
+            window.BrainDump.render();
+          }
+        }
+      });
+    });
+
     const noteViewSelect = document.getElementById('notes-default-view');
     if (noteViewSelect) {
       noteViewSelect.addEventListener('change', (e) => {
@@ -347,6 +368,13 @@ window.Settings = (function() {
   function setNoteSetting(key, val) {
     noteSettings[key] = val;
     saveSettings();
+    if (key === 'defaultView') {
+      document.querySelectorAll('.view-choice-card').forEach(c => {
+        c.classList.toggle('active', c.dataset.viewChoice === val);
+      });
+      const hiddenInput = document.getElementById('notes-default-view');
+      if (hiddenInput) hiddenInput.value = val;
+    }
   }
 
   return {

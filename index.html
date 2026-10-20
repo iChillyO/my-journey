@@ -454,22 +454,40 @@
 
               <!-- General View & Sorting -->
               <div class="settings-section">
-                <div class="settings-grid-2col">
-                  <div>
-                    <label class="settings-label" for="notes-default-view">Default View</label>
-                    <select id="notes-default-view" class="select">
-                      <option value="grid">Grid (Masonry Cards)</option>
-                      <option value="list">List (Compact Rows)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label class="settings-label" for="notes-default-sort">Default Sorting</label>
-                    <select id="notes-default-sort" class="select">
-                      <option value="created_desc">Created Date (Newest first)</option>
-                      <option value="edited_desc">Recently Edited</option>
-                      <option value="alpha_asc">Alphabetical (A - Z)</option>
-                    </select>
-                  </div>
+                <label class="settings-label">Default Note View</label>
+                <div class="view-choice-grid" id="notes-view-choice-grid" style="margin-bottom: 1.25rem;">
+                  <button type="button" class="view-choice-card active" data-view-choice="grid" title="Multi-column masonry sticky cards">
+                    <div class="view-card-preview view-preview-grid">
+                      <div class="preview-col"><div></div><div></div></div>
+                      <div class="preview-col"><div></div><div></div><div></div></div>
+                      <div class="preview-col"><div></div><div></div></div>
+                    </div>
+                    <div class="view-card-info">
+                      <i data-lucide="layout-grid" style="width: 15px; height: 15px;"></i>
+                      <span>Grid View</span>
+                    </div>
+                  </button>
+                  <button type="button" class="view-choice-card" data-view-choice="list" title="Full-width vertical list of notes">
+                    <div class="view-card-preview view-preview-list">
+                      <div class="preview-row"></div>
+                      <div class="preview-row"></div>
+                      <div class="preview-row"></div>
+                    </div>
+                    <div class="view-card-info">
+                      <i data-lucide="list" style="width: 15px; height: 15px;"></i>
+                      <span>List View</span>
+                    </div>
+                  </button>
+                </div>
+                <input type="hidden" id="notes-default-view" value="grid">
+
+                <div style="margin-top: 1rem;">
+                  <label class="settings-label" for="notes-default-sort">Default Sorting</label>
+                  <select id="notes-default-sort" class="select">
+                    <option value="created_desc">Created Date (Newest first)</option>
+                    <option value="edited_desc">Recently Edited</option>
+                    <option value="alpha_asc">Alphabetical (A - Z)</option>
+                  </select>
                 </div>
               </div>
 

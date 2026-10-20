@@ -539,6 +539,88 @@
   padding: 1rem !important;
 }
 
+/* View Choice Cards in Notes Settings */
+.view-choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.view-choice-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0.65rem;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  background: var(--bg-tertiary);
+  cursor: pointer;
+  transition: var(--transition-fast);
+  text-align: center;
+}
+
+.view-choice-card:hover {
+  border-color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
+.view-choice-card.active {
+  border-color: var(--accent-primary);
+  background: var(--bg-secondary);
+  box-shadow: 0 0 0 3px rgba(91, 127, 255, 0.15);
+}
+
+.view-card-preview {
+  height: 52px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--bg-primary);
+  padding: 6px;
+  display: flex;
+  gap: 6px;
+  overflow: hidden;
+}
+
+/* Grid Preview inside card */
+.view-preview-grid .preview-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.view-preview-grid .preview-col div {
+  background: var(--border);
+  border-radius: 2px;
+  height: 10px;
+  width: 100%;
+}
+.view-preview-grid .preview-col:nth-child(2) div:first-child {
+  height: 18px;
+}
+
+/* List Preview inside card */
+.view-preview-list {
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+}
+.view-preview-list .preview-row {
+  height: 8px;
+  width: 100%;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.view-card-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
 /* Settings Toggle Switch */
 .settings-toggle-row {
   display: flex;
