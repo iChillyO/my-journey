@@ -647,7 +647,109 @@
                 <h4>Notifications &amp; Reminders</h4>
                 <p>Manage reminder alerts, daily digests, and productivity summaries.</p>
               </div>
-              <div id="settings-notifications-container"></div>
+
+              <!-- Desktop Permission Banner -->
+              <div class="settings-section">
+                <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                  <div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                      <span class="settings-toggle-title">Browser Desktop Notifications</span>
+                      <span id="notification-permission-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,0.06); color: var(--text-secondary);">Checking...</span>
+                    </div>
+                    <span class="settings-toggle-desc">Receive reminder popups even when My Journey is in a background tab</span>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-request-notification-perm" style="flex-shrink: 0;">
+                    <i data-lucide="bell" style="width: 14px; height: 14px;"></i>
+                    <span id="btn-notification-perm-text">Enable</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Habit & Goal Reminders -->
+              <div class="settings-section">
+                <label class="settings-label">Habit &amp; Goal Reminders</label>
+                <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Daily Reflection &amp; Habit Reminder</span>
+                      <span class="settings-toggle-desc">Gentle prompt to record your journal and check off habits</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                      <input type="time" id="notif-daily-time" class="input" style="padding: 4px 8px; font-size: 0.85rem; width: auto;" value="20:00">
+                      <label class="switch">
+                        <input type="checkbox" id="notif-daily-toggle" checked>
+                        <span class="switch-slider"></span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Task &amp; Goal Due Dates</span>
+                      <span class="settings-toggle-desc">Notify when tasks or milestones reach their scheduled date</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="notif-due-toggle" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Streak Preservation Alert</span>
+                      <span class="settings-toggle-desc">Alert in the evening if your current habit streak hasn't been completed</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="notif-streak-toggle" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Calendar & Week Structure -->
+              <div class="settings-section">
+                <div class="settings-grid-2col">
+                  <div>
+                    <label class="settings-label" for="notif-start-of-week">Start of the Week</label>
+                    <select id="notif-start-of-week" class="select">
+                      <option value="monday">Monday (Standard)</option>
+                      <option value="sunday">Sunday</option>
+                    </select>
+                    <p class="settings-hint">Sets the first column in the calendar and habit tracking charts.</p>
+                  </div>
+                  <div>
+                    <label class="settings-label" for="notif-sound-select">Reminder Sound</label>
+                    <div style="display: flex; gap: 0.5rem;">
+                      <select id="notif-sound-select" class="select" style="flex: 1;">
+                        <option value="chime">Soft Chime</option>
+                        <option value="gentle">Gentle Tap</option>
+                        <option value="mute">Mute (Silent)</option>
+                      </select>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-test-sound" title="Test reminder sound" style="padding: 0 10px;">
+                        <i data-lucide="volume-2" style="width: 14px; height: 14px;"></i>
+                      </button>
+                    </div>
+                    <p class="settings-hint">Audio tone played when reminders trigger.</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Productivity Digest -->
+              <div class="settings-section">
+                <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Weekly Progress Digest</span>
+                      <span class="settings-toggle-desc">Show productivity recap with habit completion percentages each week</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="notif-weekly-digest" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <!-- 5. Privacy & Security Pane -->

@@ -69,7 +69,12 @@ window.Calendar = (function() {
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
     
-    const firstDay = new Date(year, month, 1).getDay();
+    const startOfWeek = window.Settings ? (window.Settings.getNotificationSetting('startOfWeek') || 'monday') : 'monday';
+    const isMonday = startOfWeek === 'monday';
+    const dayNames = isMonday ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    const rawFirstDay = new Date(year, month, 1).getDay();
+    const leadingEmpty = isMonday ? (rawFirstDay + 6) % 7 : rawFirstDay;
     const daysInMonth = getDaysInMonth(year, month);
     
     const todayStr = new Date().toISOString().split('T')[0];
@@ -88,7 +93,7 @@ window.Calendar = (function() {
     let calendarDaysHtml = '';
     
     // Previous month filler
-    for (let i = 0; i < firstDay; i++) {
+    for (let i = 0; i < leadingEmpty; i++) {
       calendarDaysHtml += `<div class="calendar-day empty"></div>`;
     }
 
@@ -119,7 +124,6 @@ window.Calendar = (function() {
     }
 
     const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
     const selectedItems = dateItems[selectedDateStr] || [];
 
