@@ -1025,7 +1025,86 @@
                 <h4>Accessibility &amp; Writing</h4>
                 <p>Fine-tune reading accessibility, motion reduction, and text direction.</p>
               </div>
-              <div id="settings-accessibility-container"></div>
+
+              <!-- Text Direction & Language -->
+              <div class="settings-section">
+                <label class="settings-label" for="access-direction-select">App Layout Direction</label>
+                <select id="access-direction-select" class="select" style="margin-bottom: 0.5rem;">
+                  <option value="ltr">Left-to-Right (LTR - English, Spanish, European languages)</option>
+                  <option value="rtl">Right-to-Left (RTL - Arabic, Hebrew, Urdu, Persian)</option>
+                </select>
+                <p class="settings-hint">Flips the entire application layout, sidebar navigation, and reading flow.</p>
+              </div>
+
+              <!-- Writing & Input Direction -->
+              <div class="settings-section">
+                <label class="settings-label">Note &amp; Editor Writing Flow</label>
+                <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Auto-Detect Text Direction</span>
+                      <span class="settings-toggle-desc">Automatically adjusts note cards and editor text alignment based on typed language (e.g. Arabic vs English)</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="access-auto-detect-dir" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Visual & Motion Preferences -->
+              <div class="settings-section">
+                <label class="settings-label">Visual &amp; Motion Controls</label>
+                <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">High Contrast Mode</span>
+                      <span class="settings-toggle-desc">Enhance element boundaries, button borders, and text contrast for improved readability</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="access-high-contrast">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="settings-toggle-row">
+                    <div class="settings-toggle-info">
+                      <span class="settings-toggle-title">Reduce Motion</span>
+                      <span class="settings-toggle-desc">Disable smooth sliding animations, modal zoom effects, and hover transforms</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="access-reduce-motion">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Keyboard Shortcuts Guide -->
+              <div class="settings-section">
+                <label class="settings-label">Keyboard Shortcuts</label>
+                <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-primary); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);">Global Search</span>
+                      <kbd style="font-family: var(--font-mono, monospace); font-size: 0.75rem; padding: 2px 6px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">Ctrl + K</kbd>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-primary); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);">Open Settings</span>
+                      <kbd style="font-family: var(--font-mono, monospace); font-size: 0.75rem; padding: 2px 6px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">Ctrl + ,</kbd>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-primary); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);">Close Modal / Overlay</span>
+                      <kbd style="font-family: var(--font-mono, monospace); font-size: 0.75rem; padding: 2px 6px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">Esc</kbd>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-primary); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);">Jump to Section</span>
+                      <kbd style="font-family: var(--font-mono, monospace); font-size: 0.75rem; padding: 2px 6px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">Alt + 1..7</kbd>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <!-- 8. About Pane -->

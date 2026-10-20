@@ -1105,3 +1105,36 @@ body.privacy-blurred #main-content {
   animation: spin 0.8s linear infinite !important;
 }
 
+/* High Contrast Mode */
+[data-contrast="high"] {
+  --border: #333333;
+}
+[data-theme="dark"][data-contrast="high"],
+body[data-contrast="high"][data-theme="dark"] {
+  --border: #777777;
+}
+[data-contrast="high"] .card,
+[data-contrast="high"] .btn,
+[data-contrast="high"] .input,
+[data-contrast="high"] .select,
+[data-contrast="high"] .textarea,
+[data-contrast="high"] .braindump-card,
+[data-contrast="high"] .task-item,
+[data-contrast="high"] .goal-card,
+[data-contrast="high"] .journal-card,
+[data-contrast="high"] .modal-content,
+[data-contrast="high"] .settings-pane {
+  border-width: 2px !important;
+  border-color: currentColor !important;
+}
+
+/* Reduced Motion Mode */
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+

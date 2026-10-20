@@ -7,6 +7,7 @@ window.Settings = (function() {
   const NOTE_SETTINGS_KEY = 'mj_note_settings';
   const NOTIFICATION_SETTINGS_KEY = 'mj_notification_settings';
   const SECURITY_SETTINGS_KEY = 'mj_security_settings';
+  const ACCESSIBILITY_SETTINGS_KEY = 'mj_accessibility_settings';
 
   const ACCENT_PRESETS = {
     default: { primary: '#5B7FFF', hover: '#4A6BE0' },
@@ -52,6 +53,13 @@ window.Settings = (function() {
     autoLock: 'never'
   };
 
+  let accessibilitySettings = {
+    textDirection: 'ltr',
+    autoDirectionDetection: true,
+    highContrast: false,
+    reduceMotion: false
+  };
+
   let inactivityTimer = null;
 
   function init() {
@@ -74,6 +82,9 @@ window.Settings = (function() {
 
       const savedSecurity = localStorage.getItem(SECURITY_SETTINGS_KEY);
       if (savedSecurity) securitySettings = { ...securitySettings, ...JSON.parse(savedSecurity) };
+
+      const savedAccess = localStorage.getItem(ACCESSIBILITY_SETTINGS_KEY);
+      if (savedAccess) accessibilitySettings = { ...accessibilitySettings, ...JSON.parse(savedAccess) };
     } catch (e) {
       console.error('Failed to load settings', e);
     }
@@ -85,6 +96,7 @@ window.Settings = (function() {
       localStorage.setItem(NOTE_SETTINGS_KEY, JSON.stringify(noteSettings));
       localStorage.setItem(NOTIFICATION_SETTINGS_KEY, JSON.stringify(notificationSettings));
       localStorage.setItem(SECURITY_SETTINGS_KEY, JSON.stringify(securitySettings));
+      localStorage.setItem(ACCESSIBILITY_SETTINGS_KEY, JSON.stringify(accessibilitySettings));
     } catch (e) {
       console.error('Failed to save settings', e);
     }
@@ -107,6 +119,34 @@ window.Settings = (function() {
 
     // 3. Layout Density
     document.body.dataset.density = uiSettings.density || 'comfortable';
+
+    // 4. Accessibility - Direction
+    if (accessibilitySettings.textDirection === 'rtl') {
+      document.documentElement.setAttribute('dir', 'rtl');
+    } else {
+      document.documentElement.setAttribute('dir', 'ltr');
+    }
+
+    // 5. Accessibility - High Contrast
+    if (accessibilitySettings.highContrast) {
+      document.body.setAttribute('data-contrast', 'high');
+    } else {
+      document.body.removeAttribute('data-contrast');
+    }
+
+    // 6. Accessibility - Reduce Motion
+    if (accessibilitySettings.reduceMotion) {
+      document.body.setAttribute('data-reduced-motion', 'true');
+    } else {
+      document.body.removeAttribute('data-reduced-motion');
+    }
+
+    // 7. Auto Direction Detection
+    if (accessibilitySettings.autoDirectionDetection) {
+      document.querySelectorAll('input[type="text"], input[type="search"], textarea, .ql-editor').forEach(el => {
+        el.setAttribute('dir', 'auto');
+      });
+    }
   }
 
   // ---- Security & PIN Hashing ----
@@ -387,6 +427,19 @@ window.Settings = (function() {
     // 5. Data & Backup
     updateSyncStatusDisplay();
     updateStorageDisplay();
+
+    // 6. Accessibility & Writing
+    const dirSelect = document.getElementById('access-direction-select');
+    if (dirSelect) dirSelect.value = accessibilitySettings.textDirection || 'ltr';
+
+    const autoDirToggle = document.getElementById('access-auto-detect-dir');
+    if (autoDirToggle) autoDirToggle.checked = accessibilitySettings.autoDirectionDetection !== false;
+
+    const contrastToggle = document.getElementById('access-high-contrast');
+    if (contrastToggle) contrastToggle.checked = accessibilitySettings.highContrast === true;
+
+    const reduceMotionToggle = document.getElementById('access-reduce-motion');
+    if (reduceMotionToggle) reduceMotionToggle.checked = accessibilitySettings.reduceMotion === true;
 
     if (window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons();
@@ -764,6 +817,18 @@ window.Settings = (function() {
         if (privacyBlurToggle) securitySettings.privacyBlur = privacyBlurToggle.checked;
         if (autolockSelect) securitySettings.autoLock = autolockSelect.value;
 
+        const accessDirSelect = document.getElementById('access-direction-select');
+        if (accessDirSelect) accessibilitySettings.textDirection = accessDirSelect.value;
+
+        const accessAutoDir = document.getElementById('access-auto-detect-dir');
+        if (accessAutoDir) accessibilitySettings.autoDirectionDetection = accessAutoDir.checked;
+
+        const accessContrast = document.getElementById('access-high-contrast');
+        if (accessContrast) accessibilitySettings.highContrast = accessContrast.checked;
+
+        const accessMotion = document.getElementById('access-reduce-motion');
+        if (accessMotion) accessibilitySettings.reduceMotion = accessMotion.checked;
+
         saveSettings();
         applySettings();
         resetInactivityTimer();
@@ -822,6 +887,75 @@ window.Settings = (function() {
     if (wipeWorkspaceBtn) {
       wipeWorkspaceBtn.addEventListener('click', resetWorkspace);
     }
+
+    // 18. Accessibility & Writing Controls
+    const accessDirSelect = document.getElementById('access-direction-select');
+    if (accessDirSelect) {
+      accessDirSelect.addEventListener('change', () => {
+        accessibilitySettings.textDirection = accessDirSelect.value;
+        saveSettings();
+        applySettings();
+      });
+    }
+
+    const accessAutoDir = document.getElementById('access-auto-detect-dir');
+    if (accessAutoDir) {
+      accessAutoDir.addEventListener('change', () => {
+        accessibilitySettings.autoDirectionDetection = accessAutoDir.checked;
+        saveSettings();
+        applySettings();
+      });
+    }
+
+    const accessContrast = document.getElementById('access-high-contrast');
+    if (accessContrast) {
+      accessContrast.addEventListener('change', () => {
+        accessibilitySettings.highContrast = accessContrast.checked;
+        saveSettings();
+        applySettings();
+      });
+    }
+
+    const accessMotion = document.getElementById('access-reduce-motion');
+    if (accessMotion) {
+      accessMotion.addEventListener('change', () => {
+        accessibilitySettings.reduceMotion = accessMotion.checked;
+        saveSettings();
+        applySettings();
+      });
+    }
+
+    // 19. Global Keyboard Shortcuts
+    document.addEventListener('keydown', (e) => {
+      // Ctrl + , (or Cmd + ,) -> Toggle Settings Modal
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault();
+        const settingsModal = document.getElementById('modal-settings');
+        if (settingsModal) {
+          const isOpen = settingsModal.classList.contains('active');
+          if (isOpen) {
+            if (window.App && window.App.closeModal) window.App.closeModal(settingsModal);
+          } else {
+            if (window.App && window.App.openModal) window.App.openModal(settingsModal);
+          }
+        }
+      }
+
+      // Alt + 1..7 -> Direct section navigation
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '7') {
+        const sections = ['dashboard', 'braindump', 'goals', 'tasks', 'calendar', 'progress', 'journal'];
+        const targetIndex = parseInt(e.key, 10) - 1;
+        const targetSection = sections[targetIndex];
+        if (targetSection && window.App && window.App.navigate) {
+          e.preventDefault();
+          const settingsModal = document.getElementById('modal-settings');
+          if (settingsModal && settingsModal.classList.contains('active')) {
+            if (window.App && window.App.closeModal) window.App.closeModal(settingsModal);
+          }
+          window.App.navigate(targetSection);
+        }
+      }
+    });
   }
 
   // ============================================
@@ -1259,6 +1393,20 @@ window.Settings = (function() {
     return { ...securitySettings };
   }
 
+  function getAccessibilitySetting(key) {
+    return accessibilitySettings[key];
+  }
+
+  function getAccessibilitySettings() {
+    return { ...accessibilitySettings };
+  }
+
+  function setAccessibilitySetting(key, val) {
+    accessibilitySettings[key] = val;
+    saveSettings();
+    applySettings();
+  }
+
   return {
     init,
     getSettings,
@@ -1269,6 +1417,9 @@ window.Settings = (function() {
     getNotificationSettings,
     getSecuritySetting,
     getSecuritySettings,
+    getAccessibilitySetting,
+    getAccessibilitySettings,
+    setAccessibilitySetting,
     playNotificationSound,
     lockApp,
     switchTab,

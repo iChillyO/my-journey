@@ -307,3 +307,47 @@
     display: none;
   }
 }
+
+/* ============================================
+ * RTL (Right-to-Left) Layout Overrides
+ * ============================================ */
+[dir="rtl"] .sidebar {
+  left: auto;
+  right: 0;
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+
+[dir="rtl"] .main-content {
+  margin-left: 0;
+  margin-right: var(--sidebar-width);
+  transition: margin-right var(--transition);
+}
+
+[dir="rtl"] .sidebar.collapsed ~ .main-content {
+  margin-left: 0;
+  margin-right: var(--sidebar-collapsed);
+}
+
+@media (max-width: 1024px) {
+  [dir="rtl"] .main-content {
+    margin-right: var(--sidebar-collapsed);
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  [dir="rtl"] .sidebar {
+    right: 0;
+    left: auto;
+    transform: translateX(100%);
+  }
+  [dir="rtl"] .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+  [dir="rtl"] .main-content,
+  [dir="rtl"] .sidebar.collapsed ~ .main-content {
+    margin-right: 0;
+    margin-left: 0;
+  }
+}
