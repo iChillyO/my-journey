@@ -1,51 +1,82 @@
+/* ============================================
+ * Theme Management Module - My Journey
+ * Supports Light, Dark, and System Default
+ * ============================================ */
 window.Theme = (function() {
+  let currentMode = 'system';
+  let systemMediaQuery = null;
+
   function init() {
-    const savedTheme = localStorage.getItem('mj_theme');
-    let initialTheme = savedTheme;
+    const saved = localStorage.getItem('mj_theme');
+    currentMode = saved || 'system';
     
-    if (!initialTheme) {
-      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      initialTheme = prefersDark ? 'dark' : 'light';
-    }
-    
-    setTheme(initialTheme);
-    
-    const themeToggle = document.getElementById('theme-toggle');
-    if (themeToggle) {
-      themeToggle.addEventListener('click', toggle);
+    setupSystemMediaListener();
+    applyCurrentMode();
+  }
+
+  function setupSystemMediaListener() {
+    if (window.matchMedia) {
+      systemMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const listener = () => {
+        if (currentMode === 'system') {
+          applyCurrentMode();
+        }
+      };
+      if (systemMediaQuery.addEventListener) {
+        systemMediaQuery.addEventListener('change', listener);
+      } else if (systemMediaQuery.addListener) {
+        systemMediaQuery.addListener(listener);
+      }
     }
   }
 
-  function setTheme(themeName) {
-    document.body.dataset.theme = themeName;
-    localStorage.setItem('mj_theme', themeName);
-    
-    const themeToggle = document.getElementById('theme-toggle');
-    if (themeToggle) {
-      const icon = themeToggle.querySelector('i');
-      if (icon) {
-        icon.setAttribute('data-lucide', themeName === 'dark' ? 'sun' : 'moon');
-      }
+  function resolveEffectiveTheme(mode) {
+    if (mode === 'system') {
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return prefersDark ? 'dark' : 'light';
     }
-    
+    return mode === 'dark' ? 'dark' : 'light';
+  }
+
+  function applyCurrentMode() {
+    const effective = resolveEffectiveTheme(currentMode);
+    document.body.dataset.theme = effective;
+
+    // Update settings cards if they are in DOM
+    document.querySelectorAll('.theme-choice-card').forEach(card => {
+      card.classList.toggle('active', card.dataset.themeChoice === currentMode);
+    });
+
     if (window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons();
     }
   }
 
+  function setMode(mode) {
+    currentMode = mode;
+    localStorage.setItem('mj_theme', mode);
+    applyCurrentMode();
+  }
+
   function toggle() {
-    const currentTheme = get();
-    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-    setTheme(newTheme);
+    const currentEffective = resolveEffectiveTheme(currentMode);
+    const next = currentEffective === 'dark' ? 'light' : 'dark';
+    setMode(next);
   }
 
   function get() {
-    return document.body.dataset.theme || 'light';
+    return resolveEffectiveTheme(currentMode);
+  }
+
+  function getMode() {
+    return currentMode;
   }
 
   return {
     init,
+    setMode,
     toggle,
-    get
+    get,
+    getMode
   };
 })();

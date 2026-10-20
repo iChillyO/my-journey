@@ -142,9 +142,6 @@
         <button class="nav-item" id="search-btn" title="Search Everything">
           <i data-lucide="search"></i><span>Search</span>
         </button>
-        <button class="nav-item" id="theme-toggle" title="Toggle Light/Dark Mode">
-          <i data-lucide="moon"></i><span>Theme</span>
-        </button>
         <button class="nav-item" id="export-btn" title="Export all data to JSON">
           <i data-lucide="download"></i><span>Export</span>
         </button>
@@ -303,72 +300,248 @@
 
     <!-- Settings Modal -->
     <div class="modal-overlay" id="modal-settings">
-      <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-content modal-settings-dialog">
         <div class="modal-header">
-          <h3>Settings</h3>
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <i data-lucide="settings" style="width: 20px; height: 20px; color: var(--accent-primary);"></i>
+            <h3 style="margin: 0; font-size: 1.25rem;">Settings</h3>
+          </div>
           <button class="modal-close" data-close-modal="modal-settings"><i data-lucide="x"></i></button>
         </div>
-        <div class="modal-body" style="padding: 1.5rem 0; max-height: 70vh; overflow-y: auto;">
-          <!-- Appearance Section -->
-          <h4 style="margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding: 0 1.5rem 0.5rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="palette" style="width: 18px; height: 18px;"></i> Appearance & Reading</h4>
-          
-          <div style="margin-bottom: 1.5rem; padding: 0 1.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-            <div>
-              <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">Typography</label>
-              <select id="ui-font-family" class="select">
-                <option value="'Inter', sans-serif">Modern (Inter)</option>
-                <option value="'Lora', serif">Classic (Lora)</option>
-                <option value="'JetBrains Mono', monospace">Technical (Mono)</option>
-              </select>
+
+        <div class="settings-layout">
+          <!-- Left Navigation: 8 Categories -->
+          <nav class="settings-nav" aria-label="Settings Categories">
+            <button type="button" class="settings-nav-item active" data-settings-tab="appearance">
+              <i data-lucide="palette"></i>
+              <span>Appearance</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-tab="notes">
+              <i data-lucide="file-text"></i>
+              <span>Notes</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-tab="ai">
+              <i data-lucide="sparkles"></i>
+              <span>AI &amp; Writing</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-tab="notifications">
+              <i data-lucide="bell"></i>
+              <span>Notifications</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-tab="privacy">
+              <i data-lucide="shield-check"></i>
+              <span>Privacy &amp; Security</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-tab="backup">
+              <i data-lucide="database"></i>
+              <span>Data &amp; Backup</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-tab="accessibility">
+              <i data-lucide="eye"></i>
+              <span>Accessibility</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-tab="about">
+              <i data-lucide="info"></i>
+              <span>About</span>
+            </button>
+          </nav>
+
+          <!-- Right Content: Panes for each Category -->
+          <div class="settings-content">
+            <!-- 1. Appearance Pane -->
+            <div class="settings-pane active" id="settings-pane-appearance">
+              <div class="settings-pane-header">
+                <h4>Appearance</h4>
+                <p>Customize the look, typography, theme, and layout density of your workspace.</p>
+              </div>
+
+              <!-- Theme Mode Selection -->
+              <div class="settings-section">
+                <label class="settings-label">Theme</label>
+                <div class="theme-choice-grid">
+                  <button type="button" class="theme-choice-card" data-theme-choice="light">
+                    <div class="theme-card-preview theme-preview-light">
+                      <div class="theme-preview-header"></div>
+                      <div class="theme-preview-body"></div>
+                    </div>
+                    <div class="theme-card-info">
+                      <i data-lucide="sun" style="width: 15px; height: 15px;"></i>
+                      <span>Light</span>
+                    </div>
+                  </button>
+                  <button type="button" class="theme-choice-card" data-theme-choice="dark">
+                    <div class="theme-card-preview theme-preview-dark">
+                      <div class="theme-preview-header"></div>
+                      <div class="theme-preview-body"></div>
+                    </div>
+                    <div class="theme-card-info">
+                      <i data-lucide="moon" style="width: 15px; height: 15px;"></i>
+                      <span>Dark</span>
+                    </div>
+                  </button>
+                  <button type="button" class="theme-choice-card" data-theme-choice="system">
+                    <div class="theme-card-preview theme-preview-system">
+                      <div class="theme-preview-half-light"></div>
+                      <div class="theme-preview-half-dark"></div>
+                    </div>
+                    <div class="theme-card-info">
+                      <i data-lucide="laptop" style="width: 15px; height: 15px;"></i>
+                      <span>System Default</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Accent Color Selection -->
+              <div class="settings-section">
+                <label class="settings-label">Accent Color</label>
+                <div class="accent-swatches-grid" id="accent-swatches">
+                  <button type="button" class="accent-swatch-btn active" data-accent="default" title="Journey Indigo" style="background: #5B7FFF;"></button>
+                  <button type="button" class="accent-swatch-btn" data-accent="terracotta" title="Terracotta Warm" style="background: #E07A5F;"></button>
+                  <button type="button" class="accent-swatch-btn" data-accent="emerald" title="Forest Sage" style="background: #10B981;"></button>
+                  <button type="button" class="accent-swatch-btn" data-accent="ocean" title="Ocean Blue" style="background: #0284C7;"></button>
+                  <button type="button" class="accent-swatch-btn" data-accent="violet" title="Lavender Dusk" style="background: #8B5CF6;"></button>
+                  <button type="button" class="accent-swatch-btn" data-accent="rose" title="Soft Rose" style="background: #F43F5E;"></button>
+                  <button type="button" class="accent-swatch-btn" data-accent="amber" title="Golden Amber" style="background: #D97706;"></button>
+                </div>
+              </div>
+
+              <!-- Typography & Size -->
+              <div class="settings-section">
+                <div class="settings-grid-2col">
+                  <div>
+                    <label class="settings-label" for="ui-font-family">Typography</label>
+                    <select id="ui-font-family" class="select">
+                      <option value="'Inter', sans-serif">Modern (Inter)</option>
+                      <option value="'Lora', serif">Classic (Lora)</option>
+                      <option value="'JetBrains Mono', monospace">Technical (Mono)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="settings-label" for="ui-font-size">Font Size</label>
+                    <select id="ui-font-size" class="select">
+                      <option value="14px">Small (14px)</option>
+                      <option value="16px">Normal (16px)</option>
+                      <option value="18px">Large (18px)</option>
+                      <option value="20px">Extra Large (20px)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Layout Density -->
+              <div class="settings-section">
+                <label class="settings-label">Layout Density</label>
+                <div class="density-segmented-control">
+                  <button type="button" class="density-btn active" data-density="comfortable">
+                    <i data-lucide="layout-grid" style="width: 15px; height: 15px;"></i>
+                    <span>Comfortable</span>
+                  </button>
+                  <button type="button" class="density-btn" data-density="compact">
+                    <i data-lucide="align-justify" style="width: 15px; height: 15px;"></i>
+                    <span>Compact</span>
+                  </button>
+                </div>
+              </div>
             </div>
-            <div>
-              <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">Text Size</label>
-              <select id="ui-font-size" class="select">
-                <option value="14px">Small</option>
-                <option value="16px">Normal</option>
-                <option value="18px">Large</option>
-                <option value="20px">Extra Large</option>
-              </select>
+
+            <!-- 2. Notes Pane -->
+            <div class="settings-pane" id="settings-pane-notes">
+              <div class="settings-pane-header">
+                <h4>Note-taking Preferences</h4>
+                <p>Configure defaults for creating, sorting, and organizing your notes.</p>
+              </div>
+              <div id="settings-notes-container"></div>
             </div>
-          </div>
 
-          <!-- AI Section -->
-          <h4 style="margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding: 0 1.5rem 0.5rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="sparkles" style="width: 18px; height: 18px;"></i> AI Writing Assistant</h4>
-          
-          <div style="margin-bottom: 1.5rem; padding: 0 1.5rem;">
-            <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">AI Provider Mode</label>
-            <select id="ai-mode-select" class="select" style="margin-bottom: 0.5rem;">
-              <option value="cloud">Smart Cloud (Vercel Edge - Coming Soon)</option>
-              <option value="local">Local Only (Basic Grammar - Offline)</option>
-              <option value="byok">Bring Your Own Key (BYOK)</option>
-            </select>
-            <p style="font-size: 0.8rem; color: var(--text-tertiary);">Choose how AI features are processed. BYOK allows you to use your own API account for maximum privacy and unlimited usage.</p>
-          </div>
+            <!-- 3. AI & Writing Pane -->
+            <div class="settings-pane" id="settings-pane-ai">
+              <div class="settings-pane-header">
+                <h4>AI Writing Assistant</h4>
+                <p>Configure AI providers, privacy preferences, and assisted editing behavior.</p>
+              </div>
+              <div class="settings-section">
+                <label class="settings-label">AI Provider Mode</label>
+                <select id="ai-mode-select" class="select" style="margin-bottom: 0.5rem;">
+                  <option value="cloud">Smart Cloud (Vercel Edge - Coming Soon)</option>
+                  <option value="local">Local Only (Basic Grammar - Offline)</option>
+                  <option value="byok">Bring Your Own Key (BYOK)</option>
+                </select>
+                <p class="settings-hint">Choose how AI features are processed. BYOK allows you to use your own API key for maximum privacy.</p>
+              </div>
 
-          <div id="byok-settings-panel" style="display: none; background: var(--bg-tertiary); padding: 1.5rem; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-bottom: 1.5rem;">
-            <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">API Provider</label>
-            <select id="ai-provider-select" class="select" style="margin-bottom: 1.25rem;">
-              <option value="openai">OpenAI</option>
-              <option value="groq">Groq (Ultra-fast)</option>
-              <option value="anthropic">Anthropic</option>
-            </select>
-            
-            <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 0.5rem;">API Key</label>
-            <input type="password" id="ai-api-key" class="input" placeholder="sk-..." autocomplete="off">
-            <p style="font-size: 0.75rem; color: var(--text-tertiary); margin-top: 0.5rem;">Your key is encrypted and stored locally in your browser. It never touches our database.</p>
-          </div>
+              <div id="byok-settings-panel" style="display: none; background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.5rem;">
+                <label class="settings-label">API Provider</label>
+                <select id="ai-provider-select" class="select" style="margin-bottom: 1rem;">
+                  <option value="openai">OpenAI</option>
+                  <option value="groq">Groq (Ultra-fast)</option>
+                  <option value="anthropic">Anthropic</option>
+                </select>
+                
+                <label class="settings-label">API Key</label>
+                <input type="password" id="ai-api-key" class="input" placeholder="sk-..." autocomplete="off">
+                <p class="settings-hint">Your key is stored locally in your browser. It never touches our servers.</p>
+              </div>
 
-          <div style="padding: 0 1.5rem;">
-            <div style="background: rgba(16, 185, 129, 0.1); padding: 1rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2);">
-              <h5 style="color: var(--accent-success); margin: 0 0 0.5rem 0; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="shield-check" style="width:16px;height:16px;"></i> Privacy Guarantee</h5>
-              <ul style="margin: 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.25rem;">
-                <li>We do not store your note content remotely.</li>
-                <li>Your notes are not used for model training.</li>
-                <li>Your personal writing profile stays strictly on your device.</li>
-              </ul>
+              <div style="background: rgba(16, 185, 129, 0.08); padding: 1rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2);">
+                <div style="color: var(--accent-success); font-weight: 600; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
+                  <i data-lucide="shield-check" style="width:16px;height:16px;"></i> Privacy Guarantee
+                </div>
+                <ul style="margin: 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.25rem;">
+                  <li>We do not store your note content remotely.</li>
+                  <li>Your notes are not used for model training.</li>
+                  <li>Your personal writing profile stays strictly on your device.</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- 4. Notifications Pane -->
+            <div class="settings-pane" id="settings-pane-notifications">
+              <div class="settings-pane-header">
+                <h4>Notifications &amp; Reminders</h4>
+                <p>Manage reminder alerts, daily digests, and productivity summaries.</p>
+              </div>
+              <div id="settings-notifications-container"></div>
+            </div>
+
+            <!-- 5. Privacy & Security Pane -->
+            <div class="settings-pane" id="settings-pane-privacy">
+              <div class="settings-pane-header">
+                <h4>Privacy &amp; Security</h4>
+                <p>Control local data storage, app lock, search history, and telemetry.</p>
+              </div>
+              <div id="settings-privacy-container"></div>
+            </div>
+
+            <!-- 6. Data & Backup Pane -->
+            <div class="settings-pane" id="settings-pane-backup">
+              <div class="settings-pane-header">
+                <h4>Data &amp; Backup</h4>
+                <p>Import and export your journals, habits, tasks, and sync status.</p>
+              </div>
+              <div id="settings-backup-container"></div>
+            </div>
+
+            <!-- 7. Accessibility Pane -->
+            <div class="settings-pane" id="settings-pane-accessibility">
+              <div class="settings-pane-header">
+                <h4>Accessibility &amp; Writing</h4>
+                <p>Fine-tune reading accessibility, motion reduction, and text direction.</p>
+              </div>
+              <div id="settings-accessibility-container"></div>
+            </div>
+
+            <!-- 8. About Pane -->
+            <div class="settings-pane" id="settings-pane-about">
+              <div class="settings-pane-header">
+                <h4>About My Journey</h4>
+                <p>App details, version information, shortcuts, and support.</p>
+              </div>
+              <div id="settings-about-container"></div>
             </div>
           </div>
         </div>
+
         <div class="modal-footer">
           <button class="btn btn-secondary" data-close-modal="modal-settings">Cancel</button>
           <button class="btn btn-primary" id="save-settings-btn">Save Settings</button>
