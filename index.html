@@ -1111,9 +1111,125 @@
             <div class="settings-pane" id="settings-pane-about">
               <div class="settings-pane-header">
                 <h4>About My Journey</h4>
-                <p>App details, version information, shortcuts, and support.</p>
+                <p>App details, version information, help center, and support.</p>
               </div>
-              <div id="settings-about-container"></div>
+
+              <!-- App Header & Version Banner -->
+              <div class="settings-section">
+                <div style="background: var(--bg-tertiary); padding: 1.25rem 1.5rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; flex-wrap: wrap;">
+                  <div style="display: flex; align-items: center; gap: 1rem;">
+                    <div style="width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--accent-primary); display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0; box-shadow: 0 4px 14px rgba(91, 127, 255, 0.25);">
+                      <i data-lucide="book-open" style="width: 22px; height: 22px;"></i>
+                    </div>
+                    <div>
+                      <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.25rem;">
+                        <h4 style="margin: 0; font-size: 1.1rem; color: var(--text-primary); font-family: var(--font-heading);">My Journey</h4>
+                        <span style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);">v2.4.0</span>
+                      </div>
+                      <p style="margin: 0; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4;">
+                        Calm, local-first companion for your daily thoughts, habits, and personal growth.
+                      </p>
+                    </div>
+                  </div>
+                  <div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-check-updates">
+                      <i data-lucide="refresh-cw" id="check-updates-icon" style="width: 14px; height: 14px;"></i>
+                      <span id="check-updates-text">Check for Updates</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Help Center & FAQ -->
+              <div class="settings-section">
+                <label class="settings-label">Frequently Asked Questions</label>
+                
+                <details class="faq-accordion-item" open>
+                  <summary class="faq-accordion-summary">
+                    <span>Where is my data stored?</span>
+                    <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
+                  </summary>
+                  <div class="faq-accordion-content">
+                    My Journey operates on a strict local-first architecture. All thoughts, notes, and habits are stored inside your device browser memory (IndexedDB and LocalStorage). If you link a Supabase account, your data is securely synced to your private database table.
+                  </div>
+                </details>
+
+                <details class="faq-accordion-item">
+                  <summary class="faq-accordion-summary">
+                    <span>Can I use My Journey completely offline?</span>
+                    <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
+                  </summary>
+                  <div class="faq-accordion-content">
+                    Yes. As an installed Progressive Web App (PWA), all core assets, scripts, stylesheets, and fonts are cached on your machine. You can read, write, and create entries without an active internet connection.
+                  </div>
+                </details>
+
+                <details class="faq-accordion-item">
+                  <summary class="faq-accordion-summary">
+                    <span>How do I backup and restore my notes?</span>
+                    <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
+                  </summary>
+                  <div class="faq-accordion-content">
+                    Navigate to the <strong>Data &amp; Backup</strong> tab to export your complete workspace as a JSON backup, or download a formatted Markdown (.md) or Plain Text (.txt) archive. You can restore your data anytime using the Import tool.
+                  </div>
+                </details>
+
+                <details class="faq-accordion-item">
+                  <summary class="faq-accordion-summary">
+                    <span>How does the AI writing assistant work?</span>
+                    <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
+                  </summary>
+                  <div class="faq-accordion-content">
+                    The writing assistant operates on a Bring Your Own Key (BYOK) model supporting OpenAI, Groq, and Anthropic. Remote processing is strictly opt-in and your API keys never leave your device browser storage.
+                  </div>
+                </details>
+              </div>
+
+              <!-- Send Feedback & Support -->
+              <div class="settings-section">
+                <label class="settings-label">Feedback &amp; Bug Reports</label>
+                <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                  <div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                      <i data-lucide="message-square" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
+                      <span class="settings-toggle-title">Help us improve My Journey</span>
+                    </div>
+                    <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                      Report an issue, suggest a feature, or submit questions about your workspace.
+                    </p>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-open-feedback-modal">
+                    <i data-lucide="send" style="width: 14px; height: 14px;"></i>
+                    <span>Send Feedback</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Legal, Privacy & Credits -->
+              <div class="settings-section">
+                <label class="settings-label">Privacy &amp; Open Source</label>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem;">
+                  <div style="background: var(--bg-tertiary); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                      <i data-lucide="shield" style="width: 16px; height: 16px; color: var(--accent-success);"></i>
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Privacy Guarantee</span>
+                    </div>
+                    <p style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                      Zero telemetry, zero ads, zero user tracking. Your journals are strictly yours.
+                    </p>
+                  </div>
+
+                  <div style="background: var(--bg-tertiary); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                      <i data-lucide="code" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Open Source Stack</span>
+                    </div>
+                    <p style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                      Built with Lucide Icons, Quill.js, KaTeX, Supabase JS, and standard Web APIs.
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1121,6 +1237,53 @@
         <div class="modal-footer">
           <button class="btn btn-secondary" data-close-modal="modal-settings">Cancel</button>
           <button class="btn btn-primary" id="save-settings-btn">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Feedback & Bug Report -->
+    <div class="modal-overlay" id="modal-feedback">
+      <div class="modal-content" style="max-width: 520px; width: 92%;">
+        <div class="modal-header">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <i data-lucide="message-square" style="width: 18px; height: 18px; color: var(--accent-primary);"></i>
+            <h3 style="margin: 0; font-size: 1.15rem;">Send Feedback &amp; Bug Report</h3>
+          </div>
+          <button class="modal-close" data-close-modal="modal-feedback">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="modal-body" style="padding: 1.25rem 0;">
+          <div style="margin-bottom: 1rem;">
+            <label class="settings-label" for="feedback-type">Category</label>
+            <select id="feedback-type" class="select">
+              <option value="Bug Report">Bug Report</option>
+              <option value="Feature Request">Feature Request</option>
+              <option value="General Feedback">General Feedback / Suggestion</option>
+              <option value="Question">Question</option>
+            </select>
+          </div>
+          <div style="margin-bottom: 1rem;">
+            <label class="settings-label" for="feedback-message">Message</label>
+            <textarea id="feedback-message" class="textarea" rows="4" placeholder="Describe the issue or suggestion in detail..." style="resize: vertical;"></textarea>
+          </div>
+          <div style="background: var(--bg-tertiary); padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+              <span style="font-size: 0.775rem; font-weight: 600; color: var(--text-primary);">System Diagnostics</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-diagnostics" style="padding: 2px 8px; font-size: 0.72rem;">
+                <i data-lucide="copy" style="width: 12px; height: 12px;"></i>
+                <span>Copy Info</span>
+              </button>
+            </div>
+            <pre id="feedback-diagnostics-text" style="font-family: var(--font-mono, monospace); font-size: 0.72rem; color: var(--text-secondary); margin: 0; white-space: pre-wrap; word-break: break-all; max-height: 80px; overflow-y: auto;"></pre>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding-top: 1rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.5rem;">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-feedback">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btn-submit-feedback">
+            <i data-lucide="send" style="width: 14px; height: 14px;"></i>
+            <span>Submit Feedback</span>
+          </button>
         </div>
       </div>
     </div>

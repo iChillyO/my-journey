@@ -1137,4 +1137,54 @@ body[data-contrast="high"][data-theme="dark"] {
   transition-duration: 0.001ms !important;
 }
 
+/* FAQ Accordion Styling */
+.faq-accordion-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  margin-bottom: 0.6rem;
+  overflow: hidden;
+  transition: border-color var(--transition-fast);
+}
+
+.faq-accordion-item[open] {
+  border-color: var(--accent-primary);
+}
+
+.faq-accordion-item[open] .faq-accordion-summary i {
+  transform: rotate(180deg);
+}
+
+.faq-accordion-summary {
+  padding: 0.85rem 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+  list-style: none;
+}
+
+.faq-accordion-summary i {
+  transition: transform var(--transition-fast);
+}
+
+.faq-accordion-summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-accordion-content {
+  padding: 0 1.1rem 1rem 1.1rem;
+  font-size: 0.825rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+  border-top: 1px solid var(--border);
+  margin-top: 0.2rem;
+  padding-top: 0.75rem;
+}
+
+
 
