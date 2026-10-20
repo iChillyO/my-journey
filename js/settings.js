@@ -189,8 +189,15 @@ window.Settings = (function() {
         const density = btn.dataset.density || 'comfortable';
         uiSettings.density = density;
         applySettings();
+        saveSettings();
         document.querySelectorAll('.density-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
+        if (window.BrainDump && window.BrainDump.render) {
+          const bdSection = document.getElementById('section-braindump');
+          if (bdSection && bdSection.classList.contains('active')) {
+            window.BrainDump.render();
+          }
+        }
       });
     });
 
@@ -220,6 +227,59 @@ window.Settings = (function() {
         btn.classList.add('active');
       });
     });
+
+    // Live Note Settings Listeners
+    const noteViewSelect = document.getElementById('notes-default-view');
+    if (noteViewSelect) {
+      noteViewSelect.addEventListener('change', (e) => {
+        noteSettings.defaultView = e.target.value;
+        saveSettings();
+        if (window.BrainDump && window.BrainDump.render) {
+          window.BrainDump.render();
+        }
+      });
+    }
+
+    const noteSortSelect = document.getElementById('notes-default-sort');
+    if (noteSortSelect) {
+      noteSortSelect.addEventListener('change', (e) => {
+        noteSettings.defaultSort = e.target.value;
+        saveSettings();
+        if (window.BrainDump && window.BrainDump.render) {
+          window.BrainDump.render();
+        }
+      });
+    }
+
+    const previewToggle = document.getElementById('notes-show-preview');
+    if (previewToggle) {
+      previewToggle.addEventListener('change', (e) => {
+        noteSettings.showPreview = e.target.checked;
+        saveSettings();
+        if (window.BrainDump && window.BrainDump.render) {
+          window.BrainDump.render();
+        }
+      });
+    }
+
+    const timestampToggle = document.getElementById('notes-show-timestamps');
+    if (timestampToggle) {
+      timestampToggle.addEventListener('change', (e) => {
+        noteSettings.showTimestamps = e.target.checked;
+        saveSettings();
+        if (window.BrainDump && window.BrainDump.render) {
+          window.BrainDump.render();
+        }
+      });
+    }
+
+    const deleteToggle = document.getElementById('notes-confirm-delete');
+    if (deleteToggle) {
+      deleteToggle.addEventListener('change', (e) => {
+        noteSettings.confirmDelete = e.target.checked;
+        saveSettings();
+      });
+    }
 
     // 7. Settings Modal Open button
     const settingsBtn = document.getElementById('settings-btn');
@@ -284,11 +344,17 @@ window.Settings = (function() {
     return { ...noteSettings };
   }
 
+  function setNoteSetting(key, val) {
+    noteSettings[key] = val;
+    saveSettings();
+  }
+
   return {
     init,
     getSettings,
     getNoteSetting,
     getNoteSettings,
+    setNoteSetting,
     switchTab,
     syncControlsWithState
   };

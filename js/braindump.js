@@ -168,6 +168,16 @@ window.BrainDump = (function() {
         update(() => {
           currentFilter = e.target.closest('.filter-btn').dataset.filter;
         });
+        return;
+      }
+      if (e.target.closest('.view-toggle-btn')) {
+        const vBtn = e.target.closest('.view-toggle-btn');
+        const view = vBtn.dataset.view;
+        if (window.Settings && window.Settings.setNoteSetting) {
+          window.Settings.setNoteSetting('defaultView', view);
+        }
+        update(() => render());
+        return;
       }
       if (e.target.closest('.share-card-btn')) {
         e.stopPropagation();
@@ -604,10 +614,22 @@ window.BrainDump = (function() {
       </div>
       ` : ''}
 
-      <div class="filter-bar" style="margin-bottom: 1.5rem; display: flex; gap: 1rem;">
-        <button class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all">All</button>
-        <button class="btn filter-btn ${currentFilter === 'pinned' ? 'btn-primary' : 'btn-secondary'}" data-filter="pinned">Pinned</button>
-        <button class="btn filter-btn ${currentFilter === 'archived' ? 'btn-primary' : 'btn-secondary'}" data-filter="archived">Archived</button>
+      <div class="filter-bar" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div style="display: flex; gap: 0.5rem;">
+          <button class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all">All</button>
+          <button class="btn filter-btn ${currentFilter === 'pinned' ? 'btn-primary' : 'btn-secondary'}" data-filter="pinned">Pinned</button>
+          <button class="btn filter-btn ${currentFilter === 'archived' ? 'btn-primary' : 'btn-secondary'}" data-filter="archived">Archived</button>
+        </div>
+        <div class="view-toggle-container" style="display: flex; align-items: center; gap: 4px; background: var(--bg-tertiary); padding: 3px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+          <button type="button" class="view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}" data-view="grid" title="Grid View" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'grid' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'grid' ? 'var(--shadow-sm)' : 'none'};">
+            <i data-lucide="layout-grid" style="width: 14px; height: 14px;"></i>
+            <span>Grid</span>
+          </button>
+          <button type="button" class="view-toggle-btn ${viewMode === 'list' ? 'active' : ''}" data-view="list" title="List View" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'list' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'list' ? 'var(--shadow-sm)' : 'none'};">
+            <i data-lucide="list" style="width: 14px; height: 14px;"></i>
+            <span>List</span>
+          </button>
+        </div>
       </div>
 
       <div class="braindump-grid ${viewMode === 'list' ? 'braindump-list-view' : ''}">

@@ -51,6 +51,111 @@
   -webkit-line-clamp: unset;
 }
 
+/* Brain Dump List View Mode */
+.braindump-grid.braindump-list-view {
+  display: flex !important;
+  flex-direction: column !important;
+  columns: 1 !important;
+  gap: 0.75rem !important;
+  max-width: 900px;
+  width: 100%;
+}
+
+.braindump-grid.braindump-list-view .braindump-card {
+  width: 100% !important;
+  break-inside: auto !important;
+  margin-bottom: 0.75rem !important;
+  padding: 1rem 1.25rem !important;
+  display: flex !important;
+  flex-direction: column !important;
+  transform: none !important;
+}
+
+.braindump-grid.braindump-list-view .braindump-card:hover {
+  transform: translateX(4px) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.braindump-grid.braindump-list-view .braindump-content {
+  -webkit-line-clamp: 3 !important;
+  margin-bottom: 0.5rem !important;
+}
+
+/* Comprehensive Compact Density Rules */
+[data-density="compact"] .section {
+  padding: 1.25rem !important;
+}
+
+[data-density="compact"] .section-header {
+  margin-bottom: 1.25rem !important;
+}
+
+[data-density="compact"] .section-title {
+  font-size: 1.6rem !important;
+}
+
+[data-density="compact"] .braindump-grid {
+  columns: 3 230px !important;
+  gap: 0.75rem !important;
+}
+
+[data-density="compact"] .braindump-card {
+  padding: 0.85rem 1rem !important;
+  margin-bottom: 0.75rem !important;
+  border-radius: var(--radius-sm) !important;
+}
+
+[data-density="compact"] .braindump-card h3 {
+  font-size: 1.05rem !important;
+  margin-bottom: 0.25rem !important;
+}
+
+[data-density="compact"] .braindump-content {
+  -webkit-line-clamp: 4 !important;
+  margin-bottom: 0.5rem !important;
+  font-size: 0.9rem !important;
+}
+
+[data-density="compact"] .folder-bar-container {
+  margin-bottom: 1rem !important;
+}
+
+[data-density="compact"] .folder-tab-pill {
+  padding: 4px 10px !important;
+  font-size: 0.8rem !important;
+}
+
+[data-density="compact"] .stat-card {
+  padding: 0.85rem 1rem !important;
+  min-height: unset !important;
+}
+
+[data-density="compact"] .stat-card .stat-value {
+  font-size: 1.5rem !important;
+}
+
+[data-density="compact"] .stats-grid,
+[data-density="compact"] .dashboard-grid {
+  gap: 0.85rem !important;
+}
+
+[data-density="compact"] .task-item {
+  padding: 0.45rem 0.75rem !important;
+  margin-bottom: 0.35rem !important;
+  min-height: 38px !important;
+  border-radius: var(--radius-sm) !important;
+}
+
+[data-density="compact"] .goal-card {
+  padding: 0.85rem 1rem !important;
+  margin-bottom: 0.75rem !important;
+}
+
+[data-density="compact"] .journal-card {
+  padding: 0.85rem 1.15rem !important;
+  margin-bottom: 0.75rem !important;
+}
+
 /* Goals */
 .goal-card {
   display: flex;
