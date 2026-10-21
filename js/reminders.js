@@ -1,0 +1,662 @@
+/* ============================================
+ * Reminders & Notifications Module — My Journey
+ * Habit reminders, goal deadlines, and scheduled tasks.
+ * Browser notifications first, with Web Push & Mobile PWA readiness.
+ * Zero lock-in, zero emojis, desktop-first reliability.
+ * ============================================ */
+
+window.Reminders = (function() {
+  const SETTINGS_KEY = 'mj_notification_settings';
+  const NOTIFIED_KEY = 'mj_notified_reminders';
+  let checkIntervalId = null;
+
+  function getTodayStr() {
+    return new Date().toISOString().split('T')[0];
+  }
+
+  function getNowTimeStr() {
+    const d = new Date();
+    const h = String(d.getHours()).padStart(2, '0');
+    const m = String(d.getMinutes()).padStart(2, '0');
+    return `${h}:${m}`;
+  }
+
+  function isTomorrow(dateStr) {
+    if (!dateStr) return false;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return dateStr === tomorrow.toISOString().split('T')[0];
+  }
+
+  function getSettings() {
+    if (window.Settings && window.Settings.getNotificationSettings) {
+      return window.Settings.getNotificationSettings();
+    }
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      return raw ? JSON.parse(raw) : {
+        enabled: false,
+        dailyReminder: true,
+        dailyReminderTime: '20:00',
+        dueReminders: true,
+        streakReminders: true,
+        sound: 'chime'
+      };
+    } catch (e) {
+      return {
+        enabled: false,
+        dailyReminder: true,
+        dailyReminderTime: '20:00',
+        dueReminders: true,
+        streakReminders: true,
+        sound: 'chime'
+      };
+    }
+  }
+
+  function getNotifiedRecord() {
+    try {
+      const raw = localStorage.getItem(NOTIFIED_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function hasBeenNotifiedToday(tag) {
+    const records = getNotifiedRecord();
+    return records[tag] === getTodayStr();
+  }
+
+  function markNotifiedToday(tag) {
+    const records = getNotifiedRecord();
+    records[tag] = getTodayStr();
+
+    // Clean up older records from previous dates to avoid unbounded storage growth
+    const today = getTodayStr();
+    Object.keys(records).forEach(key => {
+      if (records[key] !== today) {
+        delete records[key];
+      }
+    });
+
+    try {
+      localStorage.setItem(NOTIFIED_KEY, JSON.stringify(records));
+    } catch (e) {
+      console.warn('Could not persist notification record', e);
+    }
+  }
+
+  function playSound() {
+    if (window.Settings && window.Settings.playNotificationSound) {
+      window.Settings.playNotificationSound();
+      return;
+    }
+
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    } catch (e) {}
+  }
+
+  // ----------------------------------------------------
+  // Core Dispatcher
+  // ----------------------------------------------------
+  async function sendNotification({ title, body, tag, section, sound = true, force = false }) {
+    if (!force && hasBeenNotifiedToday(tag)) {
+      return false;
+    }
+
+    const settings = getSettings();
+    let delivered = false;
+
+    // 1. Try Browser / Service Worker Notification
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+          const reg = await navigator.serviceWorker.ready;
+          if (reg && reg.showNotification) {
+            await reg.showNotification(title, {
+              body,
+              icon: './assets/favicon.svg',
+              badge: './assets/favicon.svg',
+              tag: tag || 'my-journey-alert',
+              data: { section: section || 'dashboard' },
+              renotify: false
+            });
+            delivered = true;
+          }
+        }
+      } catch (e) {
+        console.warn('Service worker notification failed, trying fallback', e);
+      }
+
+      if (!delivered && window.Notification) {
+        try {
+          const notif = new Notification(title, {
+            body,
+            icon: './assets/favicon.svg',
+            tag: tag || 'my-journey-alert'
+          });
+          notif.onclick = function() {
+            window.focus();
+            if (window.App && section) window.App.navigate(section);
+          };
+          delivered = true;
+        } catch (e) {
+          console.warn('Desktop notification constructor failed', e);
+        }
+      }
+    }
+
+    // 2. In-App Fallback Toast if not delivered or tab is currently focused
+    if (!delivered || !document.hidden) {
+      if (window.App && window.App.showToast) {
+        window.App.showToast(`${title}: ${body}`, 'info');
+      }
+    }
+
+    // 3. Audio Prompt
+    if (sound && settings.sound !== 'mute') {
+      playSound();
+    }
+
+    markNotifiedToday(tag);
+    updateRemindersBadge();
+    return true;
+  }
+
+  // ----------------------------------------------------
+  // Evaluation Engines
+  // ----------------------------------------------------
+  function checkHabitReminders(todayStr, nowTimeStr) {
+    const settings = getSettings();
+    const habits = (window.Storage && window.Storage.getData('mj_habits')) || [];
+    if (habits.length === 0) return;
+
+    // Daily reflection & habits reminder
+    if (settings.dailyReminder !== false) {
+      const scheduledTime = settings.dailyReminderTime || '20:00';
+      if (nowTimeStr >= scheduledTime) {
+        const uncompleted = habits.filter(h => !h.history || !h.history[todayStr]);
+        if (uncompleted.length > 0) {
+          const tag = `habit-daily-${todayStr}`;
+          const habitNames = uncompleted.map(h => h.name).slice(0, 3).join(', ');
+          const extra = uncompleted.length > 3 ? ` and ${uncompleted.length - 3} more` : '';
+          sendNotification({
+            title: 'Daily Habit Reminder',
+            body: `You have ${uncompleted.length} habit(s) remaining for today: ${habitNames}${extra}.`,
+            tag,
+            section: 'progress'
+          });
+        }
+      }
+    }
+
+    // Streak preservation alert (evening check between 18:00 and 23:59)
+    if (settings.streakReminders !== false && nowTimeStr >= '18:00') {
+      habits.forEach(h => {
+        const currentStreak = h.streak || 0;
+        if (currentStreak >= 2) {
+          const completedToday = Boolean(h.history && h.history[todayStr]);
+          if (!completedToday) {
+            const tag = `streak-protect-${h.id}-${todayStr}`;
+            sendNotification({
+              title: 'Protect Your Streak',
+              body: `${h.name} has a ${currentStreak}-day streak. Log it before midnight to keep it going.`,
+              tag,
+              section: 'progress'
+            });
+          }
+        }
+      });
+    }
+  }
+
+  function checkGoalDeadlines(todayStr) {
+    const settings = getSettings();
+    if (settings.dueReminders === false) return;
+
+    const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
+    goals.forEach(g => {
+      if (g.status === 'completed' || !g.deadline) return;
+
+      if (g.deadline === todayStr) {
+        sendNotification({
+          title: 'Goal Deadline Today',
+          body: `"${g.title}" reaches its scheduled deadline today. Review your milestones.`,
+          tag: `goal-due-${g.id}-${todayStr}`,
+          section: 'goals'
+        });
+      } else if (isTomorrow(g.deadline)) {
+        sendNotification({
+          title: 'Goal Deadline Tomorrow',
+          body: `"${g.title}" is due tomorrow (${g.deadline}).`,
+          tag: `goal-tomorrow-${g.id}-${todayStr}`,
+          section: 'goals'
+        });
+      } else if (g.deadline < todayStr) {
+        sendNotification({
+          title: 'Goal Overdue',
+          body: `"${g.title}" was due on ${g.deadline}. Check your progress to get back on track.`,
+          tag: `goal-overdue-${g.id}-${todayStr}`,
+          section: 'goals'
+        });
+      }
+    });
+  }
+
+  function checkTaskReminders(todayStr) {
+    const settings = getSettings();
+    if (settings.dueReminders === false) return;
+
+    const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
+    tasks.forEach(t => {
+      if (t.status === 'done' || !t.dueDate) return;
+
+      if (t.dueDate === todayStr) {
+        const priorityTag = t.priority === 'high' ? ' [High Priority]' : '';
+        sendNotification({
+          title: 'Task Due Today',
+          body: `"${t.title}"${priorityTag} is scheduled for today.`,
+          tag: `task-due-${t.id}-${todayStr}`,
+          section: 'tasks'
+        });
+      } else if (t.dueDate < todayStr) {
+        sendNotification({
+          title: 'Overdue Task',
+          body: `"${t.title}" was due on ${t.dueDate}.`,
+          tag: `task-overdue-${t.id}-${todayStr}`,
+          section: 'tasks'
+        });
+      }
+    });
+  }
+
+  function checkAllReminders() {
+    const todayStr = getTodayStr();
+    const nowTimeStr = getNowTimeStr();
+
+    checkHabitReminders(todayStr, nowTimeStr);
+    checkGoalDeadlines(todayStr);
+    checkTaskReminders(todayStr);
+    updateRemindersBadge();
+  }
+
+  // ----------------------------------------------------
+  // Alerts Aggregator & In-App Alerts Drawer
+  // ----------------------------------------------------
+  function getTodayAlertsSummary() {
+    const todayStr = getTodayStr();
+    const habits = (window.Storage && window.Storage.getData('mj_habits')) || [];
+    const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
+    const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
+
+    const pendingHabits = habits.filter(h => !h.history || !h.history[todayStr]);
+    const dueTasks = tasks.filter(t => t.status !== 'done' && t.dueDate && t.dueDate <= todayStr);
+    const dueGoals = goals.filter(g => g.status !== 'completed' && g.deadline && (g.deadline <= todayStr || isTomorrow(g.deadline)));
+
+    const totalCount = pendingHabits.length + dueTasks.length + dueGoals.length;
+    return {
+      totalCount,
+      pendingHabits,
+      dueTasks,
+      dueGoals
+    };
+  }
+
+  function updateRemindersBadge() {
+    const summary = getTodayAlertsSummary();
+    const badgeEl = document.getElementById('reminders-badge-count');
+    const mobileBadgeEl = document.getElementById('mobile-reminders-badge');
+
+    [badgeEl, mobileBadgeEl].forEach(el => {
+      if (!el) return;
+      if (summary.totalCount > 0) {
+        el.textContent = String(summary.totalCount);
+        el.style.display = 'inline-block';
+      } else {
+        el.style.display = 'none';
+      }
+    });
+  }
+
+  function renderRemindersModal() {
+    const modal = document.getElementById('modal-today-reminders');
+    if (!modal) return;
+
+    const summary = getTodayAlertsSummary();
+    const bodyEl = modal.querySelector('#today-reminders-body');
+    if (!bodyEl) return;
+
+    const todayStr = getTodayStr();
+
+    if (summary.totalCount === 0) {
+      bodyEl.innerHTML = `
+        <div style="text-align: center; padding: 2.5rem 1rem;">
+          <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(16, 185, 129, 0.12); color: var(--accent-success); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.85rem;">
+            <i data-lucide="check-circle-2" style="width: 24px; height: 24px;"></i>
+          </div>
+          <h4 style="margin: 0 0 0.4rem 0; font-size: 1.1rem; color: var(--text-primary);">All Caught Up</h4>
+          <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">No pending habit reminders, overdue tasks, or urgent goal deadlines for today.</p>
+        </div>
+      `;
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+
+    let html = '';
+
+    // 1. Pending Habits
+    if (summary.pendingHabits.length > 0) {
+      html += `
+        <div style="margin-bottom: 1.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+            <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">Habits Pending Today (${summary.pendingHabits.length})</span>
+            <a href="#" class="btn-goto-section" data-section="progress" style="font-size: 0.775rem; color: var(--accent-primary); text-decoration: none;">View in Progress &rarr;</a>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+            ${summary.pendingHabits.map(h => {
+              const streak = h.streak || 0;
+              const streakText = streak > 0 ? `<span style="font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; background: rgba(91, 127, 255, 0.12); color: var(--accent-primary); font-weight: 600;">${streak}-day streak</span>` : '';
+              return `
+                <div style="background: var(--bg-secondary); padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                  <div style="display: flex; align-items: center; gap: 0.6rem;">
+                    <span style="width: 10px; height: 10px; border-radius: 50%; background: ${window.escapeHTML(h.color || 'var(--accent-primary)')};"></span>
+                    <span style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary);">${window.escapeHTML(h.name)}</span>
+                    ${streakText}
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm btn-quick-check-habit" data-habit-id="${window.escapeHTML(h.id)}" style="padding: 4px 10px; font-size: 0.75rem;">
+                    <span>Log Done</span>
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // 2. Due Tasks
+    if (summary.dueTasks.length > 0) {
+      html += `
+        <div style="margin-bottom: 1.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+            <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">Tasks Due &amp; Overdue (${summary.dueTasks.length})</span>
+            <a href="#" class="btn-goto-section" data-section="tasks" style="font-size: 0.775rem; color: var(--accent-primary); text-decoration: none;">View in Tasks &rarr;</a>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+            ${summary.dueTasks.map(t => {
+              const isOverdue = t.dueDate < todayStr;
+              const dueBadge = isOverdue
+                ? `<span style="font-size: 0.725rem; font-weight: 600; color: var(--priority-high);">Overdue: ${window.escapeHTML(t.dueDate)}</span>`
+                : `<span style="font-size: 0.725rem; color: var(--text-secondary);">Due Today</span>`;
+              const priorityColor = t.priority === 'high' ? 'var(--priority-high)' : t.priority === 'medium' ? 'var(--priority-medium)' : 'var(--priority-low)';
+
+              return `
+                <div style="background: var(--bg-secondary); padding: 0.75rem 1rem; border-radius: var(--radius-sm); border-left: 3px solid ${priorityColor}; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                  <div>
+                    <div style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary); margin-bottom: 2px;">${window.escapeHTML(t.title)}</div>
+                    <div>${dueBadge}</div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm btn-quick-check-task" data-task-id="${window.escapeHTML(t.id)}" style="padding: 4px 10px; font-size: 0.75rem;">
+                    <span>Complete</span>
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // 3. Goal Deadlines
+    if (summary.dueGoals.length > 0) {
+      html += `
+        <div style="margin-bottom: 1rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+            <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">Goal Deadlines (${summary.dueGoals.length})</span>
+            <a href="#" class="btn-goto-section" data-section="goals" style="font-size: 0.775rem; color: var(--accent-primary); text-decoration: none;">View in Goals &rarr;</a>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+            ${summary.dueGoals.map(g => {
+              const isOverdue = g.deadline < todayStr;
+              const dueText = isOverdue ? `Overdue: ${g.deadline}` : g.deadline === todayStr ? 'Due Today' : `Due Tomorrow (${g.deadline})`;
+              const dueColor = isOverdue ? 'var(--priority-high)' : 'var(--accent-primary)';
+
+              return `
+                <div style="background: var(--bg-secondary); padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                  <div>
+                    <div style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary); margin-bottom: 2px;">${window.escapeHTML(g.title)}</div>
+                    <div style="font-size: 0.725rem; font-weight: 600; color: ${dueColor};">${window.escapeHTML(dueText)}</div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm btn-goto-section" data-section="goals" style="padding: 4px 10px; font-size: 0.75rem;">
+                    <span>Open Goal</span>
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    bodyEl.innerHTML = html;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function openRemindersModal() {
+    renderRemindersModal();
+    const modal = document.getElementById('modal-today-reminders');
+    if (modal) modal.classList.add('active');
+  }
+
+  // ----------------------------------------------------
+  // Test & Mobile Push Readiness
+  // ----------------------------------------------------
+  async function sendTestNotification() {
+    if (!('Notification' in window)) {
+      if (window.App && window.App.showToast) {
+        window.App.showToast('Browser notifications are not supported in this environment', 'warning');
+      }
+      return;
+    }
+
+    if (Notification.permission !== 'granted') {
+      const res = await Notification.requestPermission();
+      if (res !== 'granted') {
+        if (window.App && window.App.showToast) {
+          window.App.showToast('Permission not granted. Please allow notifications in browser settings.', 'warning');
+        }
+        return;
+      }
+    }
+
+    await sendNotification({
+      title: 'My Journey Alert',
+      body: 'Desktop notifications and reminder tones are active and functioning reliably.',
+      tag: `test-reminder-${Date.now()}`,
+      section: 'dashboard',
+      sound: true,
+      force: true
+    });
+  }
+
+  async function testMobilePushReadiness() {
+    const isPWA = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const hasPush = 'PushManager' in window;
+    const hasSW = 'serviceWorker' in navigator;
+
+    const report = [];
+    report.push(`Browser Push API: ${hasPush ? 'Supported' : 'Not supported in current browser'}`);
+    report.push(`Service Worker Engine: ${hasSW ? 'Active' : 'Missing'}`);
+    report.push(`PWA Standalone Mode: ${isPWA ? 'Installed / Standalone' : 'Running in Web Browser'}`);
+
+    if (hasSW && 'serviceWorker' in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        if (reg.pushManager) {
+          const sub = await reg.pushManager.getSubscription();
+          report.push(`Active Push Subscription: ${sub ? 'Connected' : 'Ready to subscribe'}`);
+        }
+      } catch (e) {
+        report.push(`Push Subscription Check: ${e.message}`);
+      }
+    }
+
+    if (window.App && window.App.showToast) {
+      window.App.showToast(report.join(' | '), 'info');
+    }
+
+    return { hasPush, hasSW, isPWA, report };
+  }
+
+  // ----------------------------------------------------
+  // Initialization & Listeners
+  // ----------------------------------------------------
+  function init() {
+    // Initial evaluation
+    checkAllReminders();
+
+    // Recurring check every 60 seconds
+    if (checkIntervalId) clearInterval(checkIntervalId);
+    checkIntervalId = setInterval(checkAllReminders, 60000);
+
+    // Re-check on tab visibility change
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        checkAllReminders();
+      }
+    });
+
+    // Listen for Service Worker navigation messages
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', event => {
+        if (event.data && event.data.type === 'NAVIGATE' && event.data.section) {
+          if (window.App && window.App.navigate) {
+            window.App.navigate(event.data.section);
+          }
+        }
+      });
+    }
+
+    // Connect reminder bell trigger
+    const reminderBtn = document.getElementById('reminders-nav-btn');
+    if (reminderBtn) {
+      reminderBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        openRemindersModal();
+      });
+    }
+
+    const mobileReminderBtn = document.getElementById('mobile-reminders-btn');
+    if (mobileReminderBtn) {
+      mobileReminderBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        openRemindersModal();
+      });
+    }
+
+    // Connect test notification buttons
+    const testNotifBtn = document.getElementById('btn-test-notification');
+    if (testNotifBtn) {
+      testNotifBtn.addEventListener('click', sendTestNotification);
+    }
+
+    const testPushBtn = document.getElementById('btn-test-mobile-push');
+    if (testPushBtn) {
+      testPushBtn.addEventListener('click', testMobilePushReadiness);
+    }
+
+    // Modal quick action click handlers via event delegation
+    const modalReminders = document.getElementById('modal-today-reminders');
+    if (modalReminders) {
+      modalReminders.addEventListener('click', (e) => {
+        // Quick complete habit
+        const habitBtn = e.target.closest('.btn-quick-check-habit');
+        if (habitBtn && habitBtn.dataset.habitId) {
+          const habitId = habitBtn.dataset.habitId;
+          const todayStr = getTodayStr();
+          const habit = window.Storage.getItem('mj_habits', habitId);
+          if (habit) {
+            const history = habit.history || {};
+            history[todayStr] = true;
+            // Recalculate streak
+            let streak = 0;
+            let checkDate = new Date();
+            while (true) {
+              const dStr = checkDate.toISOString().split('T')[0];
+              if (history[dStr]) {
+                streak++;
+                checkDate.setDate(checkDate.getDate() - 1);
+              } else {
+                break;
+              }
+            }
+            window.Storage.updateItem('mj_habits', habitId, { history, streak });
+            if (window.App && window.App.showToast) {
+              window.App.showToast(`Logged habit: ${habit.name}`, 'success');
+            }
+            renderRemindersModal();
+            updateRemindersBadge();
+            if (window.Progress && window.Progress.render) {
+              window.Progress.render();
+            }
+          }
+          return;
+        }
+
+        // Quick complete task
+        const taskBtn = e.target.closest('.btn-quick-check-task');
+        if (taskBtn && taskBtn.dataset.taskId) {
+          const taskId = taskBtn.dataset.taskId;
+          window.Storage.updateItem('mj_tasks', taskId, { status: 'done' });
+          if (window.App && window.App.showToast) {
+            window.App.showToast('Task marked as completed', 'success');
+          }
+          renderRemindersModal();
+          updateRemindersBadge();
+          if (window.Tasks && window.Tasks.render) {
+            window.Tasks.render();
+          }
+          return;
+        }
+
+        // Navigate to section
+        const navLink = e.target.closest('.btn-goto-section');
+        if (navLink && navLink.dataset.section) {
+          e.preventDefault();
+          modalReminders.classList.remove('active');
+          if (window.App && window.App.navigate) {
+            window.App.navigate(navLink.dataset.section);
+          }
+          return;
+        }
+      });
+    }
+  }
+
+  return {
+    init,
+    sendNotification,
+    checkAllReminders,
+    getTodayAlertsSummary,
+    updateRemindersBadge,
+    openRemindersModal,
+    renderRemindersModal,
+    sendTestNotification,
+    testMobilePushReadiness
+  };
+})();

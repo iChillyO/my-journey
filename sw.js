@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-journey-v16';
+const CACHE_NAME = 'my-journey-v17';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './css/sections.css',
   './js/storage.js',
   './js/backup.js',
+  './js/reminders.js',
   './js/theme.js',
   './js/auth.js',
   './js/settings.js',
@@ -100,4 +101,47 @@ self.addEventListener('fetch', event => {
         });
       })
   );
+});
+
+// Notification Click Event - focus or open client and navigate to section
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const targetSection = (event.notification.data && event.notification.data.section) || 'dashboard';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if (client.url && 'focus' in client) {
+          client.focus();
+          client.postMessage({ type: 'NAVIGATE', section: targetSection });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow('./#section-' + targetSection);
+      }
+    })
+  );
+});
+
+// Push Notification Event for Mobile / PWA Push
+self.addEventListener('push', event => {
+  let data = {};
+  if (event.data) {
+    try {
+      data = event.data.json();
+    } catch (e) {
+      data = { title: 'My Journey', body: event.data.text() };
+    }
+  }
+  const title = data.title || 'My Journey Reminder';
+  const options = {
+    body: data.body || 'You have an upcoming reminder.',
+    icon: './assets/favicon.svg',
+    badge: './assets/favicon.svg',
+    tag: data.tag || 'my-journey-push',
+    data: data.data || { section: 'dashboard' },
+    renotify: true
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
 });

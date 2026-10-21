@@ -19,6 +19,7 @@ window.App = (function() {
     setupExportImport();
     setupModals();
     if (window.Backup) window.Backup.init();
+    if (window.Reminders) window.Reminders.init();
 
     // Onboarding: Check if user is entirely new
     const hasData = window.Storage.getAllItems('mj_journal').length > 0 || 
@@ -55,6 +56,10 @@ window.App = (function() {
 
     if (window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons();
+    }
+
+    if (window.Reminders) {
+      window.Reminders.updateRemindersBadge();
     }
   }
 

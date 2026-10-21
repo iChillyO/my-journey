@@ -140,6 +140,10 @@
           <span class="user-email" id="user-email"></span>
         </div>
 
+        <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" style="position: relative;">
+          <i data-lucide="bell"></i><span>Reminders</span>
+          <span id="reminders-badge-count" style="display: none; position: absolute; right: 12px; top: 10px; background: var(--accent-primary); color: white; font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 10px; min-width: 18px; text-align: center;">0</span>
+        </button>
         <button class="nav-item" id="search-btn" title="Search Everything">
           <i data-lucide="search"></i><span>Search</span>
         </button>
@@ -164,9 +168,15 @@
       <h1 class="logo-text" style="font-size: 1.25rem; margin: 0; display: flex; align-items: center; gap: 8px;">
         <i data-lucide="compass" style="color: var(--accent-primary);"></i> My Journey
       </h1>
-      <button class="mobile-menu-btn" id="mobile-search-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer;">
-        <i data-lucide="search"></i>
-      </button>
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <button class="mobile-menu-btn" id="mobile-reminders-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer; position: relative;" title="Today's Reminders">
+          <i data-lucide="bell"></i>
+          <span id="mobile-reminders-badge" style="display: none; position: absolute; right: 2px; top: 2px; background: var(--accent-primary); color: white; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 8px;">0</span>
+        </button>
+        <button class="mobile-menu-btn" id="mobile-search-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer;">
+          <i data-lucide="search"></i>
+        </button>
+      </div>
     </header>
 
     <!-- ========== MAIN CONTENT ========== -->
@@ -663,10 +673,16 @@
                     </div>
                     <span class="settings-toggle-desc">Receive reminder popups even when My Journey is in a background tab</span>
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-request-notification-perm" style="flex-shrink: 0;">
-                    <i data-lucide="bell" style="width: 14px; height: 14px;"></i>
-                    <span id="btn-notification-perm-text">Enable</span>
-                  </button>
+                  <div style="display: flex; gap: 0.5rem;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-test-notification" title="Send a test reminder to verify notifications">
+                      <i data-lucide="bell-ring" style="width: 14px; height: 14px;"></i>
+                      <span>Send Test Reminder</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-request-notification-perm" style="flex-shrink: 0;">
+                      <i data-lucide="bell" style="width: 14px; height: 14px;"></i>
+                      <span id="btn-notification-perm-text">Enable</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -752,6 +768,29 @@
                       <input type="checkbox" id="notif-weekly-digest" checked>
                       <span class="switch-slider"></span>
                     </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Mobile Push Notifications (PWA / Mobile Readiness) -->
+              <div class="settings-section">
+                <label class="settings-label">Mobile Push Notifications (PWA &amp; App Readiness)</label>
+                <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                  <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+                    <div>
+                      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                        <i data-lucide="smartphone" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
+                        <span class="settings-toggle-title">Web Push &amp; Mobile PWA Support</span>
+                        <span id="push-readiness-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(91, 127, 255, 0.12); color: var(--accent-primary);">Browser-First Active</span>
+                      </div>
+                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                        My Journey uses Web Push and background Service Workers. Browser desktop notifications are active now, and when installed as a PWA on mobile or wrapped as a native mobile app, push alerts operate via the integrated service worker push listener.
+                      </p>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-test-mobile-push">
+                      <i data-lucide="radio" style="width: 14px; height: 14px;"></i>
+                      <span>Check Push Readiness</span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1567,6 +1606,34 @@
       </div>
     </div>
 
+    <!-- Today's Reminders & Alerts Modal -->
+    <div class="modal-overlay" id="modal-today-reminders">
+      <div class="modal-content" style="max-width: 500px; width: 92%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
+        <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(91, 127, 255, 0.15); display: flex; align-items: center; justify-content: center; color: var(--accent-primary);">
+              <i data-lucide="bell" style="width: 18px; height: 18px;"></i>
+            </div>
+            <div>
+              <h3 style="margin: 0; font-size: 1.15rem;">Today's Alerts &amp; Reminders</h3>
+              <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">Active habits, tasks, and goal deadlines for today</div>
+            </div>
+          </div>
+          <button class="modal-close" data-close-modal="modal-today-reminders"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body" id="today-reminders-body" style="padding: 1.5rem; background: var(--bg-primary); max-height: 480px; overflow-y: auto;">
+          <!-- Dynamically populated by Reminders.renderRemindersModal() -->
+        </div>
+        <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-test-reminder" onclick="window.Reminders.sendTestNotification();">
+            <i data-lucide="bell-ring" style="width: 14px; height: 14px;"></i>
+            <span>Test Alert Tone</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-today-reminders">Close</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Restore Inspection Modal -->
     <div class="modal-overlay" id="modal-restore-inspect">
       <div class="modal-content" style="max-width: 520px; width: 92%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
@@ -1674,6 +1741,7 @@
     <script src="js/supabase-client.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/backup.js"></script>
+    <script src="js/reminders.js"></script>
     <script src="js/folders.js"></script>
     <script src="js/theme.js"></script>
     <script src="js/auth.js"></script>
@@ -1704,6 +1772,7 @@
         if (window.Voice) window.Voice.init();
         if (window.Share) window.Share.init();
         if (window.Backup) window.Backup.init();
+        if (window.Reminders) window.Reminders.init();
         // Auth handles everything: session check → show app → App.init()
         window.Auth.init();
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
