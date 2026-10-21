@@ -295,10 +295,20 @@
   height: 14px;
   background-color: var(--bg-tertiary);
   border-radius: 3px;
-  transition: background-color var(--transition-fast);
+  transition: transform 0.1s ease, box-shadow 0.2s ease, opacity var(--transition-fast), background-color var(--transition-fast);
   cursor: pointer;
 }
-.habit-cell:hover { opacity: 0.8; }
+.habit-cell:hover { opacity: 0.9; }
+.habit-cell:not(.future):hover {
+  transform: scale(1.15);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.2);
+  z-index: 2;
+  position: relative;
+}
+.habit-cell.future {
+  cursor: not-allowed;
+  pointer-events: none;
+}
 .habit-cell.completed { background-color: var(--accent-success); }
 
 /* Journal */

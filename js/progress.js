@@ -236,16 +236,22 @@ window.Progress = (function() {
             // Dark mode adjustment for empty cells
             const darkBgAdjustment = isCompleted ? displayColor : (isFuture ? 'transparent' : 'var(--bg-tertiary)');
             
-            gridCells += `<div class="habit-cell ${isCompleted ? 'completed' : ''}" data-date="${dateStr}" style="width: 24px; height: 24px; border-radius: 4px; background-color: var(--theme-adjust-bg, ${darkBgAdjustment}); cursor: ${cursor}; opacity: ${opacity}; transition: transform 0.1s, box-shadow 0.2s;" title="${isFuture ? '' : tooltipDate + (isCompleted ? ' (Completed)' : '')}" onmouseover="if(!${isFuture}) { this.style.transform='scale(1.15)'; this.style.boxShadow='0 0 6px rgba(0,0,0,0.2)'; this.style.zIndex='2'; this.style.position='relative'; }" onmouseout="if(!${isFuture}) { this.style.transform='scale(1)'; this.style.boxShadow='none'; this.style.zIndex='1'; }"></div>`;
+            const safeDateStr = window.escapeHTML(dateStr);
+            const tooltipText = isFuture ? '' : (tooltipDate + (isCompleted ? ' (Completed)' : ''));
+            const safeTooltip = window.escapeHTML(tooltipText);
+            gridCells += `<div class="habit-cell ${isCompleted ? 'completed' : ''} ${isFuture ? 'future' : ''}" data-date="${safeDateStr}" style="width: 24px; height: 24px; border-radius: 4px; background-color: var(--theme-adjust-bg, ${darkBgAdjustment}); cursor: ${cursor}; opacity: ${opacity};" title="${safeTooltip}"></div>`;
           }
 
+          const safeHabitId = window.escapeHTML(h.id);
+          const safeHabitName = window.escapeHTML(h.name);
+
           return `
-          <div class="habit-item card" data-id="${h.id}" style="padding: 1.5rem; view-transition-name: habit-${h.id};">
+          <div class="habit-item card" data-id="${safeHabitId}" style="padding: 1.5rem; view-transition-name: habit-${safeHabitId};">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
               <div style="display: flex; align-items: center; gap: 0.75rem;">
                 <div style="width: 16px; height: 16px; border-radius: 50%; background-color: ${displayColor};"></div>
-                <h4 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
-                  ${h.name}
+                <h4 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;" dir="auto">
+                  ${safeHabitName}
                   ${h.isChallenge ? '<span class="tag" style="background: rgba(139, 92, 246, 0.1); color: #8B5CF6; font-size: 0.7rem; border: 1px solid rgba(139, 92, 246, 0.2);"><i data-lucide="users" style="width: 12px; height: 12px;"></i> Challenge</span>' : ''}
                 </h4>
               </div>
@@ -256,7 +262,7 @@ window.Progress = (function() {
               </div>
             </div>
             
-            <div class="habit-grid-container" data-id="${h.id}" style="display: flex; gap: 1rem; overflow-x: auto; padding-bottom: 0.5rem; width: 100%;">
+            <div class="habit-grid-container" data-id="${safeHabitId}" style="display: flex; gap: 1rem; overflow-x: auto; padding-bottom: 0.5rem; width: 100%;">
               <!-- Weekday Labels -->
               <div style="display: grid; grid-template-rows: repeat(7, 24px); gap: 6px; font-size: 0.75rem; color: var(--text-tertiary); font-weight: 500; text-align: right; user-select: none; align-items: center;">
                 <div style="visibility: hidden;">S</div>
@@ -288,7 +294,7 @@ window.Progress = (function() {
           return `
             <div style="margin-bottom: 1.5rem; last-child { margin-bottom: 0; }">
               <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
-                <span style="font-weight: 500;">${g.title}</span>
+                <span style="font-weight: 500;" dir="auto">${window.escapeHTML(g.title)}</span>
                 <span style="color: var(--text-secondary); font-size: 0.9rem;">${pct}%</span>
               </div>
               <div class="progress-bar">

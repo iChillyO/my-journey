@@ -58,6 +58,13 @@ window.Calendar = (function() {
           withTransition(render);
         });
       }
+      if (e.target.closest('.cal-view-item-btn')) {
+        const btn = e.target.closest('.cal-view-item-btn');
+        const target = btn.dataset.target;
+        if (target && window.App && window.App.navigate) {
+          window.App.navigate(target);
+        }
+      }
     });
   }
 
@@ -147,14 +154,14 @@ window.Calendar = (function() {
 
       <div class="detail-panel card" style="padding: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-          <h3 style="margin: 0;">Events for ${selectedDate.toLocaleDateString()}</h3>
+          <h3 style="margin: 0;">Events for ${window.escapeHTML(selectedDate.toLocaleDateString())}</h3>
           <button id="add-event-btn" class="btn btn-primary btn-sm">Add Event</button>
         </div>
 
         <div id="event-form-panel" style="display: none; margin-bottom: 1rem; padding: 1rem; background: var(--bg-tertiary); border-radius: var(--radius-md);">
           <div style="display: grid; gap: 1rem; grid-template-columns: 1fr 1fr;">
             <input type="text" id="ev-title" class="input" placeholder="Event Title" style="grid-column: 1 / -1;">
-            <input type="date" id="ev-date" class="input" value="${selectedDateStr}">
+            <input type="date" id="ev-date" class="input" value="${window.escapeHTML(selectedDateStr)}">
             <select id="ev-type" class="select">
               <option value="event">Event</option>
               <option value="deadline">Deadline</option>
@@ -176,16 +183,22 @@ window.Calendar = (function() {
             if (item._itemType === 'task') { icon = 'check-square'; subtitle = 'Task'; }
             if (item._itemType === 'goal') { icon = 'target'; subtitle = 'Goal Deadline'; }
             
+            const safeId = window.escapeHTML(item.id || '');
+            const safeColor = window.escapeHTML(item.color || (item._itemType === 'task' ? 'var(--accent-warning)' : 'var(--accent-success)'));
+            const safeTitle = window.escapeHTML(item.title || '');
+            const safeSubtitle = window.escapeHTML(subtitle || item.type || '');
+            const safeItemType = window.escapeHTML(item._itemType || '');
+
             return `
-            <div class="event-item" data-id="${item.id || ''}" style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); view-transition-name: cal-item-${item.id || 'no-id'};">
+            <div class="event-item" data-id="${safeId}" style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); view-transition-name: cal-item-${safeId || 'no-id'};">
               <div style="display: flex; align-items: center; gap: 1rem;">
-                <div style="width: 12px; height: 12px; border-radius: 50%; background-color: ${item.color || (item._itemType === 'task' ? 'var(--accent-warning)' : 'var(--accent-success)')}"></div>
+                <div style="width: 12px; height: 12px; border-radius: 50%; background-color: ${safeColor};"></div>
                 <div>
-                  <div style="font-weight: 500;">${item.title}</div>
-                  <div style="font-size: 0.8rem; color: var(--text-secondary);">${subtitle || item.type}</div>
+                  <div style="font-weight: 500;" dir="auto">${safeTitle}</div>
+                  <div style="font-size: 0.8rem; color: var(--text-secondary);" dir="auto">${safeSubtitle}</div>
                 </div>
               </div>
-              ${item._itemType === 'event' ? `<button class="btn-icon delete-event-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>` : `<button class="btn btn-sm btn-secondary" onclick="window.App.navigate('${item._itemType}s')">View</button>`}
+              ${item._itemType === 'event' ? `<button class="btn-icon delete-event-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>` : `<button class="btn btn-sm btn-secondary cal-view-item-btn" data-target="${safeItemType}s">View</button>`}
             </div>
             `;
           }).join('')}

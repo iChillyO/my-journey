@@ -236,9 +236,9 @@ window.Search = (function() {
         const highlightedTitle = group.isAi ? escapeHTML(titleRaw) : highlightTitle(titleRaw, query);
         const highlightedBody = bodyRaw ? (group.isAi ? escapeHTML(bodyRaw.substring(0, 150)) + (bodyRaw.length>150?'...':'') : highlightSnippet(bodyRaw, query)) : '';
 
-        html += `<div class="search-result-item" data-type="${actualType}" data-id="${item.id}" style="padding: 0.75rem 1rem; cursor: pointer; border-radius: var(--radius-md); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='var(--bg-tertiary)'" onmouseout="this.style.backgroundColor='transparent'">
-                   <div style="font-weight: 500; font-size: 1.05rem; color: var(--text-primary); margin-bottom: ${highlightedBody ? '0.25rem' : '0'};">${highlightedTitle}</div>
-                   ${highlightedBody ? `<div style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; word-wrap: break-word;">${highlightedBody}</div>` : ''}
+        html += `<div class="search-result-item" data-type="${escapeHTML(actualType)}" data-id="${escapeHTML(item.id)}" style="padding: 0.75rem 1rem; cursor: pointer; border-radius: var(--radius-md); transition: background-color 0.2s;">
+                   <div style="font-weight: 500; font-size: 1.05rem; color: var(--text-primary); margin-bottom: ${highlightedBody ? '0.25rem' : '0'};" dir="auto">${highlightedTitle}</div>
+                   ${highlightedBody ? `<div style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; word-wrap: break-word;" dir="auto">${highlightedBody}</div>` : ''}
                  </div>`;
       });
       html += `  </div>

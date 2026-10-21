@@ -493,12 +493,19 @@ window.BrainDump = (function() {
           if (related.length > 0) {
             relatedContainer.style.display = 'block';
             relatedList.innerHTML = related.map(r => `
-              <div style="background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; cursor: pointer; border: 1px solid rgba(0,0,0,0.05);"
-                   onclick="window.App.closeModal('modal-view-braindump'); setTimeout(() => window.BrainDump.openThoughtModal('${r.id}'), 300)">
+              <div class="related-thought-item" data-id="${window.escapeHTML(r.id)}" style="background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; cursor: pointer; border: 1px solid rgba(0,0,0,0.05);">
                 <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML(r.rawItem?.title || 'Thought')} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
                 <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML(r.rawItem?.text ? r.rawItem.text.replace(/<[^>]*>?/gm, '') : r.text)}</span>
               </div>
             `).join('');
+            relatedList.onclick = (evt) => {
+              const itemEl = evt.target.closest('.related-thought-item');
+              if (itemEl && itemEl.dataset.id) {
+                const targetId = itemEl.dataset.id;
+                window.App.closeModal('modal-view-braindump');
+                setTimeout(() => window.BrainDump.openThoughtModal(targetId), 300);
+              }
+            };
           } else {
             relatedContainer.style.display = 'none';
           }
@@ -646,7 +653,7 @@ window.BrainDump = (function() {
       <div class="braindump-grid ${viewMode === 'list' ? 'braindump-list-view' : ''}">
         ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">No thoughts found.</p>' : filtered.map(t => {
           return `
-          <div class="braindump-card card" data-id="${t.id}" style="background-color: ${t.color}; cursor: pointer; position: relative; view-transition-name: braindump-${t.id};">
+          <div class="braindump-card card" data-id="${window.escapeHTML(t.id)}" style="background-color: ${window.escapeHTML(t.color)}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(t.id)};">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
               <div>
                 ${t.pinned ? `<div style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.08); padding: 4px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem;"><i data-lucide="pin" style="width: 12px; height: 12px; fill: currentColor;"></i> Pinned</div>` : ''}

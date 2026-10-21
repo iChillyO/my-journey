@@ -247,7 +247,7 @@ window.Dashboard = (function() {
       <div class="braindump-grid">
         ${recentThoughts.length === 0 ? '<p class="empty-state">No recent thoughts.</p>' : recentThoughts.map(b => {
           return `
-          <div class="braindump-card card" data-id="${b.id}" style="background-color: ${b.color}; cursor: pointer;">
+          <div class="braindump-card card" data-id="${window.escapeHTML(b.id)}" style="background-color: ${window.escapeHTML(b.color)}; cursor: pointer;">
             ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${window.escapeHTML(b.title)}</h3>` : ''}
             <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${window.sanitizeHTML(b.text)}</div>
             <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
@@ -275,7 +275,7 @@ window.Dashboard = (function() {
           const hasColor = !!n.color && n.color !== 'var(--bg-secondary)';
           const formattedDate = n.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
           return `
-          <div class="resurfaced-card ${hasColor ? 'has-color' : ''}" data-id="${n.id}" data-type="${n.type}" style="${hasColor ? `background-color: ${n.color};` : ''}">
+          <div class="resurfaced-card ${hasColor ? 'has-color' : ''}" data-id="${window.escapeHTML(n.id)}" data-type="${window.escapeHTML(n.type)}" style="${hasColor ? `background-color: ${window.escapeHTML(n.color)};` : ''}">
             <div>
               <div class="resurfaced-card-header">
                 <span class="resurfaced-badge">

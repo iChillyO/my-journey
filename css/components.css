@@ -857,6 +857,9 @@
   max-height: 60vh;
   overflow-y: auto;
 }
+.search-result-item:hover {
+  background-color: var(--bg-tertiary) !important;
+}
 
 /* Empty State */
 .empty-state {
