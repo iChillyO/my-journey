@@ -740,6 +740,7 @@
 .braindump-grid.braindump-list-view .braindump-card {
   padding: 1rem 1.25rem !important;
   border-radius: var(--radius-md);
+  margin-bottom: 0 !important;
 }
 
 /* Mobile responsive for settings modal */
