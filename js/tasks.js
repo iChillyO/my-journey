@@ -21,6 +21,9 @@ window.Tasks = (function() {
     }
 
     container.addEventListener('click', function(e) {
+      if (e.target.closest('#export-tasks-csv-btn')) {
+        if (window.Backup) window.Backup.exportTasksCSV();
+      }
       if (e.target.closest('#add-task-btn')) {
         editingId = null;
         withTransition(renderForm);
@@ -166,7 +169,13 @@ window.Tasks = (function() {
     let html = `
       <div class="section-header">
         <h2 class="section-title">Tasks</h2>
-        <button id="add-task-btn" class="btn btn-primary">Add Task</button>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <button id="export-tasks-csv-btn" class="btn btn-secondary btn-sm" title="Export tasks to CSV spreadsheet" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+            <i data-lucide="download" style="width: 14px; height: 14px;"></i>
+            <span>Export CSV</span>
+          </button>
+          <button id="add-task-btn" class="btn btn-primary">Add Task</button>
+        </div>
       </div>
 
       <div class="filter-bar" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">

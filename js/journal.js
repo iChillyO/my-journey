@@ -28,6 +28,16 @@ window.Journal = (function() {
     }
 
     container.addEventListener('click', function(e) {
+      if (e.target.closest('#export-journal-csv-btn')) {
+        if (window.Backup) window.Backup.exportJournalCSV();
+      }
+      if (e.target.closest('.export-journal-md-btn')) {
+        e.stopPropagation();
+        const entryCard = e.target.closest('.journal-entry');
+        if (entryCard && entryCard.dataset.id && window.Backup) {
+          window.Backup.exportSingleJournalMarkdown(entryCard.dataset.id);
+        }
+      }
       if (e.target.closest('#new-entry-btn')) {
         editingId = null;
         withTransition(renderForm);
@@ -261,7 +271,13 @@ window.Journal = (function() {
     let html = `
       <div class="section-header">
         <h2 class="section-title">Journal</h2>
-        <button id="new-entry-btn" class="btn btn-primary">New Entry</button>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <button id="export-journal-csv-btn" class="btn btn-secondary btn-sm" title="Export journal index to CSV" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+            <i data-lucide="download" style="width: 14px; height: 14px;"></i>
+            <span>Export CSV</span>
+          </button>
+          <button id="new-entry-btn" class="btn btn-primary">New Entry</button>
+        </div>
       </div>
 
       <div class="journal-list" style="display: flex; flex-direction: column; gap: 1rem;">
@@ -287,6 +303,7 @@ window.Journal = (function() {
                 </div>
               </div>
               <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">
+                <button class="btn-icon export-journal-md-btn" title="Export as Markdown" style="background:none;border:none;cursor:pointer;"><i data-lucide="file-down"></i></button>
                 <button class="btn-icon share-journal-btn" title="Share as card" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
                 <button class="btn-icon edit-btn" title="Edit entry" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
                 <button class="btn-icon delete-btn" title="Delete entry" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
@@ -297,9 +314,10 @@ window.Journal = (function() {
             <div class="content-full" dir="auto" style="display: none; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">
               <div class="journal-summary-container" style="display: none;"></div>
               <div style="white-space: pre-wrap; line-height: 1.6; margin-bottom: 1.5rem;">${formattedFull}</div>
-              <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem;">
+              <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
                 <button class="btn btn-secondary btn-sm journal-summarize-btn"><i data-lucide="sparkles"></i> Summarize</button>
                 <button class="btn btn-secondary btn-sm share-journal-btn"><i data-lucide="share-2"></i> Share Card</button>
+                <button class="btn btn-secondary btn-sm export-journal-md-btn"><i data-lucide="file-down"></i> Export .md</button>
               </div>
               <div class="journal-related-container" style="padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.05);"></div>
             </div>

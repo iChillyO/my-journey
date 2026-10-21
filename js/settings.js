@@ -983,20 +983,61 @@ window.Settings = (function() {
       syncNowBtn.addEventListener('click', triggerSyncNow);
     }
 
-    const exportMdBtn = document.getElementById('btn-export-markdown');
-    if (exportMdBtn) {
-      exportMdBtn.addEventListener('click', exportNotesToMarkdown);
-    }
-
-    const exportTxtBtn = document.getElementById('btn-export-txt');
-    if (exportTxtBtn) {
-      exportTxtBtn.addEventListener('click', exportNotesToTxt);
-    }
-
     const exportJsonBtn = document.getElementById('export-btn');
     if (exportJsonBtn) {
       exportJsonBtn.addEventListener('click', () => {
-        localStorage.setItem('mj_last_export', new Date().toISOString());
+        if (window.Backup) window.Backup.exportJSON();
+        else localStorage.setItem('mj_last_export', new Date().toISOString());
+      });
+    }
+
+    const exportVaultBtn = document.getElementById('btn-export-vault-zip');
+    if (exportVaultBtn) {
+      exportVaultBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportMarkdownVaultZip();
+      });
+    }
+
+    const exportMdBtn = document.getElementById('btn-export-markdown');
+    if (exportMdBtn) {
+      exportMdBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportUnifiedMarkdown();
+        else exportNotesToMarkdown();
+      });
+    }
+
+    const exportTasksCsvBtn = document.getElementById('btn-export-tasks-csv');
+    if (exportTasksCsvBtn) {
+      exportTasksCsvBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportTasksCSV();
+      });
+    }
+
+    const exportGoalsCsvBtn = document.getElementById('btn-export-goals-csv');
+    if (exportGoalsCsvBtn) {
+      exportGoalsCsvBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportGoalsCSV();
+      });
+    }
+
+    const exportHabitsCsvBtn = document.getElementById('btn-export-habits-csv');
+    if (exportHabitsCsvBtn) {
+      exportHabitsCsvBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportHabitsCSV();
+      });
+    }
+
+    const exportJournalCsvBtn = document.getElementById('btn-export-journal-csv');
+    if (exportJournalCsvBtn) {
+      exportJournalCsvBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportJournalCSV();
+      });
+    }
+
+    const exportAllCsvZipBtn = document.getElementById('btn-export-all-csv-zip');
+    if (exportAllCsvZipBtn) {
+      exportAllCsvZipBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportAllCSVZip();
       });
     }
 

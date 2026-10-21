@@ -18,6 +18,7 @@ window.App = (function() {
     setupSidebarNav();
     setupExportImport();
     setupModals();
+    if (window.Backup) window.Backup.init();
 
     // Onboarding: Check if user is entirely new
     const hasData = window.Storage.getAllItems('mj_journal').length > 0 || 
@@ -107,24 +108,6 @@ window.App = (function() {
   }
 
   function setupExportImport() {
-    const exportBtn = document.getElementById('export-btn');
-    if (exportBtn) {
-      exportBtn.addEventListener('click', () => {
-        const data = window.Storage.exportAll();
-        const blob = new Blob([data], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        const date = new Date().toISOString().split('T')[0];
-        a.href = url;
-        a.download = `my-journey-backup-${date}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('Data exported successfully', 'success');
-      });
-    }
-
     const importBtn = document.getElementById('import-btn');
     const importFile = document.getElementById('import-file');
     if (importBtn && importFile) {
@@ -136,24 +119,26 @@ window.App = (function() {
         const file = e.target.files[0];
         if (!file) return;
 
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const success = window.Storage.importAll(event.target.result);
-          if (success) {
-            showToast('Data imported successfully', 'success');
-            // Refresh current section
-            const activeNav = document.querySelector('.nav-item.active');
-            if (activeNav && activeNav.dataset.section) {
-              navigate(activeNav.dataset.section);
+        if (window.Backup) {
+          window.Backup.handleFileSelected(file);
+        } else {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            const success = window.Storage.importAll(event.target.result);
+            if (success) {
+              showToast('Data imported successfully', 'success');
+              const activeNav = document.querySelector('.nav-item.active');
+              if (activeNav && activeNav.dataset.section) {
+                navigate(activeNav.dataset.section);
+              } else {
+                window.location.reload();
+              }
             } else {
-              window.location.reload();
+              showToast('Failed to import data', 'error');
             }
-          } else {
-            showToast('Failed to import data', 'error');
-          }
-        };
-        reader.readAsText(file);
-        // Reset file input
+          };
+          reader.readAsText(file);
+        }
         importFile.value = '';
       });
     }
@@ -169,6 +154,15 @@ window.App = (function() {
       const closeBtn = e.target.closest('[data-close-modal]');
       if (closeBtn) {
         closeModal(closeBtn.dataset.closeModal);
+      }
+
+      if (e.target.closest('#modal-export-md-braindump')) {
+        const modal = document.getElementById('modal-view-braindump');
+        const id = modal ? modal.dataset.id : null;
+        if (id && window.Backup) {
+          window.Backup.exportSingleNoteMarkdown(id);
+        }
+        return;
       }
 
       if (e.target.closest('#modal-share-braindump')) {

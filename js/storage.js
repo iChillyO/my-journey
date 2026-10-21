@@ -168,31 +168,100 @@ window.Storage = (function() {
   }
 
   function exportAll() {
-    const exportData = {};
+    const data = {};
     KEYS.forEach(key => {
-      exportData[key] = getData(key);
+      data[key] = getData(key);
     });
-    exportData['mj_theme'] = localStorage.getItem('mj_theme') || 'light';
+
+    const exportData = {
+      version: 2,
+      appName: 'My Journey',
+      exportedAt: new Date().toISOString(),
+      stats: {
+        braindump: (data.mj_braindump || []).length,
+        journal: (data.mj_journal || []).length,
+        goals: (data.mj_goals || []).length,
+        tasks: (data.mj_tasks || []).length,
+        events: (data.mj_events || []).length,
+        habits: (data.mj_habits || []).length,
+        folders: (data.mj_folders || []).length
+      },
+      data: data,
+      settings: {}
+    };
+
+    // Flatten keys for backward compatibility
+    KEYS.forEach(key => {
+      exportData[key] = data[key];
+    });
+
+    const settingKeys = ['mj_theme', 'mj_ui_settings', 'mj_note_settings', 'mj_notification_settings', 'mj_accessibility_settings'];
+    settingKeys.forEach(sKey => {
+      const val = localStorage.getItem(sKey);
+      if (val !== null) {
+        exportData.settings[sKey] = val;
+        exportData[sKey] = val;
+      }
+    });
+
     return JSON.stringify(exportData, null, 2);
   }
 
-  function importAll(jsonStr) {
+  function importAll(jsonStr, options = { mode: 'overwrite' }) {
     try {
-      const data = JSON.parse(jsonStr);
+      const parsed = JSON.parse(jsonStr);
+      const data = parsed.data || parsed;
+      const settings = parsed.settings || {};
+      const mode = (options && options.mode) || 'overwrite';
       let isValid = false;
+
       KEYS.forEach(key => {
-        if (data[key] !== undefined && Array.isArray(data[key])) {
-          localStorage.setItem(key, JSON.stringify(data[key]));
-          // Sync each imported section to cloud
-          if (window.Auth && window.Auth.getUser()) {
-            window.Auth.syncSetData(key, data[key]);
+        const incoming = data[key];
+        if (incoming !== undefined && Array.isArray(incoming)) {
+          if (mode === 'merge') {
+            const existing = getData(key);
+            const existingMap = new Map();
+            existing.forEach((item, idx) => {
+              if (item && item.id) existingMap.set(item.id, idx);
+            });
+
+            incoming.forEach(inItem => {
+              if (!inItem || !inItem.id) return;
+              if (existingMap.has(inItem.id)) {
+                const exIdx = existingMap.get(inItem.id);
+                const exItem = existing[exIdx];
+                const inTime = inItem.updatedAt || inItem.createdAt || 0;
+                const exTime = exItem.updatedAt || exItem.createdAt || 0;
+                if (inTime >= exTime) {
+                  existing[exIdx] = inItem;
+                }
+              } else {
+                existing.push(inItem);
+              }
+            });
+
+            localStorage.setItem(key, JSON.stringify(existing));
+            if (window.Auth && window.Auth.getUser()) {
+              window.Auth.syncSetData(key, existing);
+            }
+          } else {
+            localStorage.setItem(key, JSON.stringify(incoming));
+            if (window.Auth && window.Auth.getUser()) {
+              window.Auth.syncSetData(key, incoming);
+            }
           }
           isValid = true;
         }
       });
-      if (data['mj_theme']) {
-        localStorage.setItem('mj_theme', data['mj_theme']);
-      }
+
+      const settingKeys = ['mj_theme', 'mj_ui_settings', 'mj_note_settings', 'mj_notification_settings', 'mj_accessibility_settings'];
+      settingKeys.forEach(sKey => {
+        const sVal = settings[sKey] !== undefined ? settings[sKey] : parsed[sKey];
+        if (sVal !== undefined && sVal !== null) {
+          localStorage.setItem(sKey, typeof sVal === 'object' ? JSON.stringify(sVal) : String(sVal));
+        }
+      });
+
       return isValid;
     } catch (e) {
       console.error("Error importing data:", e);
