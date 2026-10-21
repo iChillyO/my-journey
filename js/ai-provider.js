@@ -224,20 +224,126 @@ window.AIProvider = (function() {
     return data.content[0].text;
   }
 
+  // ---- Local Heuristic Fallbacks (Active when offline or no API key) ----
+  function correctGrammarLocal(text) {
+    if (!text) return '';
+    let str = text;
+    const replacements = [
+      [/\bteh\b/gi, 'the'],
+      [/\badn\b/gi, 'and'],
+      [/\bwaht\b/gi, 'what'],
+      [/\btaht\b/gi, 'that'],
+      [/\bwiht\b/gi, 'with'],
+      [/\brecieve\b/gi, 'receive'],
+      [/\bseperate\b/gi, 'separate'],
+      [/\bdefinately\b/gi, 'definitely'],
+      [/\boccured\b/gi, 'occurred'],
+      [/\bim\b/g, "I'm"],
+      [/\bi\b/g, 'I'],
+      [/\bdont\b/gi, "don't"],
+      [/\bcant\b/gi, "can't"],
+      [/\bwont\b/gi, "won't"],
+      [/\bdidnt\b/gi, "didn't"],
+      [/\bdoesnt\b/gi, "doesn't"],
+      [/\bhavent\b/gi, "haven't"],
+      [/\bhasnt\b/gi, "hasn't"],
+      [/\bisnt\b/gi, "isn't"],
+      [/\barent\b/gi, "aren't"],
+      [/\bwasnt\b/gi, "wasn't"],
+      [/\bwerent\b/gi, "weren't"],
+      [/\byoure\b/gi, "you're"],
+      [/\btheyre\b/gi, "they're"],
+      [/\bweve\b/gi, "we've"],
+      [/\bcoult\b/gi, 'could'],
+      [/\s+([,\.!?;:])/g, '$1'],
+      [/\b([a-z]+)\s+\1\b/gi, '$1']
+    ];
+    for (const [pattern, rep] of replacements) {
+      str = str.replace(pattern, rep);
+    }
+    str = str.replace(/(^\s*|[.!?]\s+)([a-z])/g, (m, p1, p2) => p1 + p2.toUpperCase());
+    if (/[a-zA-Z0-9]$/.test(str.trim())) {
+      str = str.trim() + '.';
+    }
+    return str;
+  }
+
+  function refineVoiceLocal(text) {
+    if (!text) return '';
+    let str = correctGrammarLocal(text);
+    str = str.replace(/[ \t]+/g, ' ');
+    str = str.replace(/\n\s*\n\s*\n+/g, '\n\n');
+    return str.trim();
+  }
+
+  function summarizeLocal(text) {
+    if (!text) return '';
+    const clean = text.replace(/<[^>]*>?/gm, '').trim();
+    const sentences = clean.split(/(?<=[.!?])\s+/).filter(s => s.trim().length > 10);
+    if (sentences.length <= 2) return clean;
+    const core = sentences[0];
+    const points = sentences.slice(1, 4).map(s => `- ${s.trim()}`).join('\n');
+    return `${core}\n\nKey Takeaways:\n${points}`;
+  }
+
+  function extractTasksLocal(text) {
+    if (!text) return [];
+    const clean = text.replace(/<[^>]*>?/gm, '').trim();
+    const lines = clean.split(/\r?\n/);
+    const tasks = [];
+    const taskKeywords = [
+      /^(?:[-*•]\s*(?:\[[\sXx]?\]\s*)?)(.+)$/,
+      /^(?:todo|task|action):\s*(.+)$/i,
+      /\b(?:need to|have to|must|remember to|don't forget to|make sure to)\s+([^.,;\n]+)/i,
+      /^(?:call|email|send|buy|finish|schedule|submit|prepare|write|fix|review|update)\s+([^.,;\n]+)/i
+    ];
+
+    for (let line of lines) {
+      line = line.trim();
+      if (!line) continue;
+      for (const regex of taskKeywords) {
+        const match = line.match(regex);
+        if (match && match[1]) {
+          let taskTitle = match[1].trim();
+          taskTitle = taskTitle.charAt(0).toUpperCase() + taskTitle.slice(1);
+          taskTitle = taskTitle.replace(/[.!?]+$/, '');
+          let priority = 'medium';
+          if (/\b(urgent|asap|today|important|critical)\b/i.test(line)) priority = 'high';
+          else if (/\b(someday|later|minor|maybe)\b/i.test(line)) priority = 'low';
+
+          if (taskTitle.length > 3 && !tasks.some(t => t.title.toLowerCase() === taskTitle.toLowerCase())) {
+            tasks.push({
+              title: taskTitle,
+              priority,
+              dueDate: null,
+              category: 'Personal'
+            });
+          }
+          break;
+        }
+      }
+    }
+    return tasks;
+  }
+
   // ---- Public Abstraction ----
 
   async function dispatchRequest(intent, text, context) {
-    if (settings.allowRemote === false) {
-      throw new Error('Remote AI processing is disabled in Settings > AI & Writing.');
-    }
-    if (settings.mode === 'local') {
-      throw new Error('Local-only mode is active. Configure BYOK in Settings to use cloud LLM features.');
-    }
-    if (settings.mode === 'cloud') {
-      throw new Error('Smart Cloud Edge Function is not yet configured. Please use BYOK for now.');
-    }
-    if (settings.mode === 'byok' && !settings.apiKey) {
-      throw new Error('API Key is missing. Please add it in Settings > AI & Writing.');
+    // Fallback to local heuristic engine if offline, local mode, or no API key set
+    const isLocalMode = settings.allowRemote === false || settings.mode === 'local' || (!settings.apiKey && settings.mode === 'byok');
+    if (isLocalMode) {
+      if (intent === 'grammar') return correctGrammarLocal(text);
+      if (intent === 'refine' || intent === 'improve' || intent === 'rewrite') return refineVoiceLocal(text);
+      if (intent === 'summarize') return summarizeLocal(text);
+      if (intent === 'extract_tasks') return JSON.stringify(extractTasksLocal(text));
+      if (intent === 'autotitle') {
+        const firstLine = text.trim().split(/\n/)[0].replace(/<[^>]*>?/gm, '').trim();
+        return firstLine.slice(0, 30) || 'Untitled Note';
+      }
+      if (intent === 'autotag') return JSON.stringify(['notes', 'personal']);
+      if (intent === 'asknotes') {
+        throw new Error('Ask My Notes requires a configured LLM provider key in Settings > AI & Writing.');
+      }
     }
 
     // Explicit consent before first remote transmission
@@ -255,7 +361,13 @@ window.AIProvider = (function() {
 
     let systemPrompt = "You are a personalized writing assistant. Follow the user's intent precisely.";
     
-    if (intent === 'improve') {
+    if (intent === 'grammar') {
+      systemPrompt = "You are an expert copyeditor. Fix all spelling, grammar, punctuation, and typographical mistakes in the text. You must strictly preserve the author's original words, vocabulary, phrasing, and personal voice. Do NOT rewrite or rephrase. Output ONLY the corrected text, no quotes, no markdown fences, no preamble.";
+    } else if (intent === 'refine') {
+      systemPrompt = "You are a personal writing editor. Refine and polish the user's brain dump into clear, articulate, cohesive prose. You MUST preserve the author's unique personal voice, emotional tone, colloquialisms, and vocabulary. Do not sound corporate or robotic. Fix awkward phrasing and improve flow while staying completely authentic to the user's voice. Output ONLY the refined text.";
+    } else if (intent === 'extract_tasks') {
+      systemPrompt = "Analyze the following text and extract all actionable tasks and to-dos. Return ONLY a valid JSON array of objects with the schema: [{\"title\": \"Task title\", \"priority\": \"high\"|\"medium\"|\"low\", \"dueDate\": null, \"category\": \"Personal\"|\"Work\"}]. If a due date is explicitly mentioned, format as YYYY-MM-DD, otherwise null. Return ONLY the raw JSON array, with no markdown code fences or explanatory text.";
+    } else if (intent === 'improve') {
       if (settings.wordingMode === 'grammar_only') {
         systemPrompt = "Fix spelling, grammar, and punctuation mistakes only. Do not alter phrasing or word choices. Output only the corrected text.";
       } else {
@@ -302,6 +414,13 @@ window.AIProvider = (function() {
   return {
     initUI,
     dispatchRequest,
+    correctGrammar: (text) => dispatchRequest('grammar', text),
+    refineVoice: (text) => dispatchRequest('refine', text),
+    extractTasks: (text) => dispatchRequest('extract_tasks', text),
+    correctGrammarLocal,
+    refineVoiceLocal,
+    summarizeLocal,
+    extractTasksLocal,
     improve: (text, ctx) => dispatchRequest('improve', text, ctx),
     rewrite: (text, ctx) => dispatchRequest('rewrite', text, ctx),
     myStyle: (text, ctx) => dispatchRequest('mystyle', text, ctx),

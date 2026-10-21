@@ -607,6 +607,21 @@ window.BrainDump = (function() {
       ${isFormVisible ? `
       <div class="card braindump-quick-add-card" style="padding: 1.5rem; margin-bottom: 2rem; position: relative; z-index: 50; animation: fadeIn var(--transition-fast);">
         <input type="text" id="thought-title" class="input" dir="auto" placeholder="Title (optional)" style="margin-bottom: 1rem;">
+        <div class="ai-assistant-toolbar" id="quick-braindump-ai-toolbar" style="margin-bottom: 0.75rem;">
+          <span class="ai-toolbar-label"><i data-lucide="sparkles"></i> AI Assistant:</span>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="grammar" data-target="quick-add" title="Correct grammar and spelling while strictly preserving your voice">
+            <i data-lucide="check-check"></i> Fix Grammar
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="refine" data-target="quick-add" title="Refine into articulate prose while strictly preserving your voice">
+            <i data-lucide="sparkles"></i> Refine Voice
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="summarize" data-target="quick-add" title="Summarize into core idea and key takeaways">
+            <i data-lucide="file-text"></i> Summarize
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="tasks" data-target="quick-add" title="Extract actionable to-dos into your task manager">
+            <i data-lucide="list-todo"></i> Extract Tasks
+          </button>
+        </div>
         <div id="thought-input-container" style="margin-bottom: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; background: var(--bg-secondary);">
            <div id="thought-input" style="min-height: 120px; font-family: var(--font-body); font-size: 1rem;" dir="auto"></div>
         </div>
@@ -781,7 +796,7 @@ window.BrainDump = (function() {
     }, 100);
   }
 
-  return { init, render, openThoughtModal, openForm };
+  return { init, render, openThoughtModal, openForm, getQuillInstance: () => quillInstance };
 })();
 
 

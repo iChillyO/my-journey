@@ -1219,5 +1219,154 @@ body[data-contrast="high"][data-theme="dark"] {
   padding-top: 0.75rem;
 }
 
+/* ==========================================================================
+   AI Writing Assistant Styles
+   ========================================================================== */
+
+.ai-assistant-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.45rem 0.65rem;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 0.8rem;
+  user-select: none;
+}
+
+.ai-toolbar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-primary);
+  margin-right: 0.25rem;
+}
+
+.ai-toolbar-label i {
+  width: 14px;
+  height: 14px;
+}
+
+.ai-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.775rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  outline: none;
+}
+
+.ai-toolbar-btn:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  background: var(--bg-primary);
+  transform: translateY(-1px);
+}
+
+.ai-toolbar-btn:active {
+  transform: translateY(0);
+}
+
+.ai-toolbar-btn i {
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+}
+
+/* AI Preview Modal Diff & Layout */
+.ai-preview-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+@media (max-width: 680px) {
+  .ai-preview-container {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+
+.ai-preview-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ai-preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+.ai-preview-box {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.85rem;
+  min-height: 220px;
+  max-height: 380px;
+  overflow-y: auto;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--text-primary);
+  box-sizing: border-box;
+}
+
+.ai-preview-box.editable {
+  outline: none;
+  resize: vertical;
+  width: 100%;
+  border: 1px solid var(--border);
+  transition: border-color var(--transition-fast);
+}
+
+.ai-preview-box.editable:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px rgba(91, 127, 255, 0.15);
+}
+
+/* AI Actionable Tasks Cards */
+.ai-task-card {
+  transition: all var(--transition-fast);
+}
+
+.ai-task-card.excluded {
+  opacity: 0.45;
+  background: var(--bg-primary) !important;
+}
+
+.ai-task-title-input:hover,
+.ai-task-title-input:focus {
+  background: var(--bg-primary) !important;
+  border-color: var(--border) !important;
+}
+
+.ai-task-delete-btn:hover {
+  color: var(--priority-high) !important;
+  background: rgba(239, 68, 68, 0.1) !important;
+}
+
+
 
 

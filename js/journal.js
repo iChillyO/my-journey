@@ -227,6 +227,22 @@ window.Journal = (function() {
             </div>
           </div>
 
+          <div class="ai-assistant-toolbar" id="journal-ai-toolbar" style="margin-top: 0.5rem;">
+            <span class="ai-toolbar-label"><i data-lucide="sparkles"></i> AI Assistant:</span>
+            <button type="button" class="ai-toolbar-btn" data-ai-action="grammar" data-target="journal" title="Correct grammar and spelling while strictly preserving your voice">
+              <i data-lucide="check-check"></i> Fix Grammar
+            </button>
+            <button type="button" class="ai-toolbar-btn" data-ai-action="refine" data-target="journal" title="Refine into articulate prose while strictly preserving your voice">
+              <i data-lucide="sparkles"></i> Refine Voice
+            </button>
+            <button type="button" class="ai-toolbar-btn" data-ai-action="summarize" data-target="journal" title="Summarize into core idea and key takeaways">
+              <i data-lucide="file-text"></i> Summarize
+            </button>
+            <button type="button" class="ai-toolbar-btn" data-ai-action="tasks" data-target="journal" title="Extract actionable to-dos into your task manager">
+              <i data-lucide="list-todo"></i> Extract Tasks
+            </button>
+          </div>
+
           <textarea id="journal-content" class="textarea" dir="auto" placeholder="Write your thoughts..." style="min-height: 200px;">${safeContent}</textarea>
           <input type="text" id="journal-tags" class="input" dir="auto" placeholder="Tags (comma separated)" value="${safeTags}">
 

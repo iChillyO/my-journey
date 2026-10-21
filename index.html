@@ -1448,7 +1448,23 @@
           <button class="modal-close" data-close-modal="modal-view-braindump"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="display: flex; flex-direction: column; flex: 1;">
-          <div id="view-braindump-editor-container" style="margin-top: 1rem; border-radius: var(--radius-sm); border: 1px solid rgba(0,0,0,0.1); background: rgba(255,255,255,0.4);"><div id="view-braindump-editor" dir="auto" style="min-height: 250px; font-family: var(--font-body);"></div></div>
+          <!-- AI Assistant Toolbar -->
+          <div class="ai-assistant-toolbar" id="view-braindump-ai-toolbar" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">
+            <span class="ai-toolbar-label"><i data-lucide="sparkles"></i> AI Assistant:</span>
+            <button type="button" class="ai-toolbar-btn" data-ai-action="grammar" data-target="modal-quill" title="Correct grammar and spelling while strictly preserving your voice">
+              <i data-lucide="check-check"></i> Fix Grammar
+            </button>
+            <button type="button" class="ai-toolbar-btn" data-ai-action="refine" data-target="modal-quill" title="Refine into articulate prose while strictly preserving your voice">
+              <i data-lucide="sparkles"></i> Refine Voice
+            </button>
+            <button type="button" class="ai-toolbar-btn" data-ai-action="summarize" data-target="modal-quill" title="Summarize into core idea and key takeaways">
+              <i data-lucide="file-text"></i> Summarize
+            </button>
+            <button type="button" class="ai-toolbar-btn" data-ai-action="tasks" data-target="modal-quill" title="Extract actionable to-dos into your task manager">
+              <i data-lucide="list-todo"></i> Extract Tasks
+            </button>
+          </div>
+          <div id="view-braindump-editor-container" style="margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid rgba(0,0,0,0.1); background: rgba(255,255,255,0.4);"><div id="view-braindump-editor" dir="auto" style="min-height: 250px; font-family: var(--font-body);"></div></div>
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; flex-wrap: wrap; gap: 0.5rem;">
             <div style="display: flex; align-items: center; gap: 0.75rem;">
               <div id="view-braindump-date" style="opacity: 0.6; font-size: 0.8rem;"></div>
@@ -1720,6 +1736,90 @@
       </div>
     </div>
 
+    <!-- AI Writing Assistant Preview & Diff Modal -->
+    <div class="modal-overlay" id="modal-ai-writing-preview">
+      <div class="modal-content" style="max-width: 800px; width: 94%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
+        <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <div style="width: 34px; height: 34px; border-radius: 8px; background: rgba(91, 127, 255, 0.15); display: flex; align-items: center; justify-content: center; color: var(--accent-primary);">
+              <i data-lucide="sparkles" style="width: 18px; height: 18px;"></i>
+            </div>
+            <div>
+              <h3 id="ai-preview-title" style="margin: 0; font-size: 1.15rem;">AI Writing Assistant</h3>
+              <div id="ai-preview-subtitle" style="font-size: 0.775rem; color: var(--text-secondary); margin-top: 2px;">Review changes and apply them with one click.</div>
+            </div>
+          </div>
+          <button class="modal-close" data-close-modal="modal-ai-writing-preview"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary);">
+          <div class="ai-preview-container">
+            <div class="ai-preview-pane">
+              <div class="ai-preview-header">
+                <span>Original</span>
+                <span id="ai-preview-original-count" style="font-weight: normal; opacity: 0.75;"></span>
+              </div>
+              <div id="ai-preview-original" class="ai-preview-box"></div>
+            </div>
+            <div class="ai-preview-pane">
+              <div class="ai-preview-header">
+                <span style="color: var(--accent-primary); font-weight: 700;">AI Suggestion (Editable)</span>
+                <span id="ai-preview-refined-count" style="font-weight: normal; opacity: 0.75;"></span>
+              </div>
+              <textarea id="ai-preview-refined" class="ai-preview-box editable" dir="auto" placeholder="Refined text will appear here..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-ai-preview-copy" style="display: inline-flex; align-items: center; gap: 4px;">
+            <i data-lucide="copy" style="width: 14px; height: 14px;"></i> <span>Copy to Clipboard</span>
+          </button>
+          <div style="display: flex; gap: 0.5rem;">
+            <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-ai-writing-preview">Cancel</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ai-preview-append" style="display: none; align-items: center; gap: 4px;">
+              <i data-lucide="plus" style="width: 14px; height: 14px;"></i> <span>Append to Note</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-ai-preview-apply" style="display: inline-flex; align-items: center; gap: 4px;">
+              <i data-lucide="check" style="width: 14px; height: 14px;"></i> <span>Apply to Note</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Actionable Tasks Extraction Modal -->
+    <div class="modal-overlay" id="modal-ai-actionable-tasks">
+      <div class="modal-content" style="max-width: 620px; width: 94%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
+        <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <div style="width: 34px; height: 34px; border-radius: 8px; background: rgba(91, 127, 255, 0.15); display: flex; align-items: center; justify-content: center; color: var(--accent-primary);">
+              <i data-lucide="list-todo" style="width: 18px; height: 18px;"></i>
+            </div>
+            <div>
+              <h3 style="margin: 0; font-size: 1.15rem;">Extracted Actionable Tasks</h3>
+              <div style="font-size: 0.775rem; color: var(--text-secondary); margin-top: 2px;">Review tasks identified in your thoughts before adding them to To-Do.</div>
+            </div>
+          </div>
+          <button class="modal-close" data-close-modal="modal-ai-actionable-tasks"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body" style="padding: 1.25rem 1.5rem; background: var(--bg-primary); max-height: 480px; overflow-y: auto;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="button" class="btn btn-secondary btn-sm" id="ai-tasks-select-all" style="font-size: 0.75rem; padding: 3px 8px;">Select All</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="ai-tasks-deselect-all" style="font-size: 0.75rem; padding: 3px 8px;">Deselect All</button>
+            </div>
+            <span id="ai-tasks-count-badge" style="font-size: 0.775rem; color: var(--text-secondary); font-weight: 500;"></span>
+          </div>
+          <div id="ai-tasks-list"></div>
+        </div>
+        <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-ai-actionable-tasks">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-save-extracted-tasks" style="display: inline-flex; align-items: center; gap: 4px;">
+            <i data-lucide="plus" style="width: 14px; height: 14px;"></i> <span>Add Tasks to To-Do</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- App Lock Screen Overlay -->
     <div id="app-lock-screen" style="display: none; position: fixed; inset: 0; background: var(--bg-primary); z-index: 99999; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
       <div style="max-width: 320px; width: 90%; text-align: center; background: var(--bg-secondary); padding: 2.5rem 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-lg);">
@@ -1750,6 +1850,7 @@
     <script src="js/ai-provider.js"></script>
     <script src="js/ai-search.js"></script>
     <script src="js/ai-notes.js"></script>
+    <script src="js/ai-assistant.js"></script>
     <script src="js/voice.js"></script>
     <script src="js/search.js"></script>
     <script src="js/dashboard.js"></script>
@@ -1769,6 +1870,7 @@
         if (window.Settings) window.Settings.init();
         if (window.Plugins) window.Plugins.init();
         if (window.AINotes) window.AINotes.init();
+        if (window.AIAssistant) window.AIAssistant.init();
         if (window.Voice) window.Voice.init();
         if (window.Share) window.Share.init();
         if (window.Backup) window.Backup.init();

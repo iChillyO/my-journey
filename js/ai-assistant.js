@@ -1,0 +1,587 @@
+/**
+ * AI Writing Assistant — My Journey
+ * Features:
+ * 1. Correct Grammar: Fixes spelling, punctuation, capitalization while strictly preserving the author's words, phrasing, and style.
+ * 2. Refine Voice: Polishes brain dumps into articulate prose while strictly preserving the author's authentic voice, emotional tone, colloquialisms, and rhythm.
+ * 3. Summarize Notes: Produces 1-2 sentence core idea + bulleted key takeaways.
+ * 4. Actionable Tasks: Extracts actionable to-dos with priorities, allows interactive editing, and creates them in mj_tasks with 1 click.
+ */
+window.AIAssistant = (function() {
+  let activePreview = null;
+  let extractedTasks = [];
+
+  function init() {
+    setupActionListeners();
+    setupPreviewModalListeners();
+    setupTasksModalListeners();
+  }
+
+  function countWords(str) {
+    if (!str) return 0;
+    return str.trim().split(/\s+/).filter(Boolean).length;
+  }
+
+  /**
+   * Discovers the current active text editing context.
+   * Priority:
+   * 1. View Braindump modal if currently open.
+   * 2. Journal content textarea if Journal section is active and visible.
+   * 3. Brain Dump quick-add Quill instance if open.
+   */
+  function getTargetContext(explicitTarget) {
+    // 1. Check if Note View Modal is active
+    const viewBraindumpModal = document.getElementById('modal-view-braindump');
+    if (viewBraindumpModal && viewBraindumpModal.classList.contains('active') && window.modalQuillInstance) {
+      const q = window.modalQuillInstance;
+      const sel = q.getSelection();
+      const hasSel = sel && sel.length > 0;
+      const text = hasSel ? q.getText(sel.index, sel.length) : q.getText();
+      return {
+        target: 'modal-quill',
+        instance: q,
+        selection: hasSel ? { index: sel.index, length: sel.length } : null,
+        text: (text || '').trim(),
+        title: (document.getElementById('view-braindump-title')?.value || '').trim()
+      };
+    }
+
+    // 2. Check if Journal section is active or explicitTarget is journal
+    const journalSec = document.getElementById('section-journal');
+    const journalTextarea = document.getElementById('journal-content');
+    if (explicitTarget === 'journal' || (journalSec && journalSec.classList.contains('active') && journalTextarea)) {
+      if (journalTextarea) {
+        const hasSel = journalTextarea.selectionStart !== journalTextarea.selectionEnd;
+        const text = hasSel
+          ? journalTextarea.value.substring(journalTextarea.selectionStart, journalTextarea.selectionEnd)
+          : journalTextarea.value;
+        return {
+          target: 'journal',
+          instance: journalTextarea,
+          selection: hasSel ? { start: journalTextarea.selectionStart, end: journalTextarea.selectionEnd } : null,
+          text: (text || '').trim(),
+          title: (document.getElementById('journal-title')?.value || '').trim()
+        };
+      }
+    }
+
+    // 3. Check if Brain Dump quick-add form is active
+    if (window.BrainDump && typeof window.BrainDump.getQuillInstance === 'function') {
+      const q = window.BrainDump.getQuillInstance();
+      if (q) {
+        const sel = q.getSelection();
+        const hasSel = sel && sel.length > 0;
+        const text = hasSel ? q.getText(sel.index, sel.length) : q.getText();
+        return {
+          target: 'quick-quill',
+          instance: q,
+          selection: hasSel ? { index: sel.index, length: sel.length } : null,
+          text: (text || '').trim(),
+          title: (document.getElementById('thought-title')?.value || '').trim()
+        };
+      }
+    }
+
+    return {
+      target: 'unknown',
+      instance: null,
+      selection: null,
+      text: '',
+      title: ''
+    };
+  }
+
+  /**
+   * Executes one of the four AI writing assistant actions.
+   */
+  async function runAction(action, explicitTarget) {
+    if (!window.AIProvider) {
+      window.App.showToast('AI Provider is not loaded.', 'error');
+      return;
+    }
+
+    const ctx = getTargetContext(explicitTarget);
+    if (!ctx.text || !ctx.text.trim()) {
+      window.App.showToast('Please type or highlight some text first.', 'warning');
+      return;
+    }
+
+    window.App.showToast('AI Writing Assistant is processing...', 'info');
+
+    try {
+      if (action === 'grammar') {
+        const refined = await window.AIProvider.correctGrammar(ctx.text);
+        showPreviewModal({
+          action: 'grammar',
+          title: 'Grammar & Spelling Correction',
+          subtitle: 'Spelling, punctuation, and capitalization corrected while strictly preserving your exact phrasing.',
+          originalText: ctx.text,
+          refinedText: refined,
+          context: ctx,
+          allowAppend: false
+        });
+      } else if (action === 'refine') {
+        const refined = await window.AIProvider.refineVoice(ctx.text);
+        showPreviewModal({
+          action: 'refine',
+          title: 'Voice-Preserved Refinement',
+          subtitle: 'Polished into articulate prose while strictly preserving your authentic voice, tone, and rhythm.',
+          originalText: ctx.text,
+          refinedText: refined,
+          context: ctx,
+          allowAppend: false
+        });
+      } else if (action === 'summarize') {
+        const summary = await window.AIProvider.summarize(ctx.text);
+        showPreviewModal({
+          action: 'summarize',
+          title: 'Summary & Key Takeaways',
+          subtitle: 'Core idea and bulleted key takeaways extracted from your note.',
+          originalText: ctx.text,
+          refinedText: summary,
+          context: ctx,
+          allowAppend: true
+        });
+      } else if (action === 'tasks') {
+        const rawResult = await window.AIProvider.extractTasks(ctx.text);
+        let taskItems = [];
+        if (typeof rawResult === 'string') {
+          try {
+            taskItems = JSON.parse(rawResult);
+          } catch (e) {
+            taskItems = window.AIProvider.extractTasksLocal(ctx.text);
+          }
+        } else if (Array.isArray(rawResult)) {
+          taskItems = rawResult;
+        }
+
+        if (!Array.isArray(taskItems) || taskItems.length === 0) {
+          // If model returned empty array, try local heuristics as intelligent fallback
+          taskItems = window.AIProvider.extractTasksLocal(ctx.text);
+        }
+
+        showTasksModal(taskItems, ctx);
+      }
+    } catch (err) {
+      console.error('AIAssistant error:', err);
+      window.App.showToast(err.message || 'AI request failed.', 'error');
+    }
+  }
+
+  /**
+   * Displays the Comparison/Diff Preview Modal.
+   */
+  function showPreviewModal(opts) {
+    activePreview = opts;
+    const modal = document.getElementById('modal-ai-writing-preview');
+    if (!modal) return;
+
+    const titleEl = document.getElementById('ai-preview-title');
+    const subEl = document.getElementById('ai-preview-subtitle');
+    const origBox = document.getElementById('ai-preview-original');
+    const origCount = document.getElementById('ai-preview-original-count');
+    const refBox = document.getElementById('ai-preview-refined');
+    const refCount = document.getElementById('ai-preview-refined-count');
+    const btnAppend = document.getElementById('btn-ai-preview-append');
+    const btnApply = document.getElementById('btn-ai-preview-apply');
+
+    if (titleEl) titleEl.textContent = opts.title;
+    if (subEl) subEl.textContent = opts.subtitle;
+    if (origBox) origBox.textContent = opts.originalText;
+    if (origCount) origCount.textContent = `${countWords(opts.originalText)} words, ${opts.originalText.length} chars`;
+
+    if (refBox) {
+      refBox.value = opts.refinedText;
+      updateRefinedCount();
+    }
+
+    if (btnAppend) {
+      btnAppend.style.display = opts.allowAppend ? 'inline-flex' : 'none';
+    }
+
+    if (btnApply) {
+      const isSelection = opts.context.selection !== null;
+      btnApply.innerHTML = `<i data-lucide="check" style="width: 14px; height: 14px;"></i> <span>${isSelection ? 'Replace Selection' : 'Apply to Note'}</span>`;
+    }
+
+    window.App.openModal('modal-ai-writing-preview');
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function updateRefinedCount() {
+    const refBox = document.getElementById('ai-preview-refined');
+    const refCount = document.getElementById('ai-preview-refined-count');
+    if (refBox && refCount) {
+      const val = refBox.value;
+      refCount.textContent = `${countWords(val)} words, ${val.length} chars`;
+    }
+  }
+
+  /**
+   * Applies the preview changes to the editor.
+   */
+  function applyPreview(mode) {
+    if (!activePreview || !activePreview.context) return;
+    const refBox = document.getElementById('ai-preview-refined');
+    const newText = refBox ? refBox.value.trim() : '';
+
+    if (!newText) {
+      window.App.showToast('Content is empty.', 'warning');
+      return;
+    }
+
+    const ctx = activePreview.context;
+
+    if (mode === 'append') {
+      const appendStr = `\n\n---\nSummary:\n${newText}\n`;
+      if (ctx.target === 'modal-quill' && window.modalQuillInstance) {
+        const len = window.modalQuillInstance.getLength();
+        window.modalQuillInstance.insertText(Math.max(0, len - 1), appendStr);
+      } else if (ctx.target === 'quick-quill' && window.BrainDump?.getQuillInstance) {
+        const q = window.BrainDump.getQuillInstance();
+        if (q) {
+          const len = q.getLength();
+          q.insertText(Math.max(0, len - 1), appendStr);
+        }
+      } else if (ctx.target === 'journal') {
+        const ta = document.getElementById('journal-content');
+        if (ta) ta.value = (ta.value ? ta.value + '\n\n' : '') + `Summary:\n${newText}`;
+      }
+    } else {
+      // Replace mode
+      if (ctx.target === 'modal-quill' && window.modalQuillInstance) {
+        const q = window.modalQuillInstance;
+        if (ctx.selection && ctx.selection.length > 0) {
+          q.deleteText(ctx.selection.index, ctx.selection.length);
+          q.insertText(ctx.selection.index, newText);
+        } else {
+          q.setText(newText + '\n');
+        }
+      } else if (ctx.target === 'quick-quill' && window.BrainDump?.getQuillInstance) {
+        const q = window.BrainDump.getQuillInstance();
+        if (q) {
+          if (ctx.selection && ctx.selection.length > 0) {
+            q.deleteText(ctx.selection.index, ctx.selection.length);
+            q.insertText(ctx.selection.index, newText);
+          } else {
+            q.setText(newText + '\n');
+          }
+        }
+      } else if (ctx.target === 'journal') {
+        const ta = document.getElementById('journal-content');
+        if (ta) {
+          if (ctx.selection && ctx.selection.start !== ctx.selection.end) {
+            const before = ta.value.substring(0, ctx.selection.start);
+            const after = ta.value.substring(ctx.selection.end);
+            ta.value = before + newText + after;
+          } else {
+            ta.value = newText;
+          }
+        }
+      } else if (ctx.onApply) {
+        ctx.onApply(newText);
+      }
+    }
+
+    window.App.closeModal('modal-ai-writing-preview');
+    window.App.showToast('Changes applied successfully.', 'success');
+  }
+
+  /**
+   * Displays the Extracted Actionable Tasks Modal.
+   */
+  function showTasksModal(tasks, context) {
+    const modal = document.getElementById('modal-ai-actionable-tasks');
+    if (!modal) return;
+
+    extractedTasks = (tasks || []).map((t, idx) => ({
+      id: 'task_' + idx + '_' + Date.now(),
+      title: typeof t === 'string' ? t.trim() : (t.title || 'Untitled task').trim(),
+      priority: (t.priority && ['high', 'medium', 'low'].includes(t.priority.toLowerCase())) ? t.priority.toLowerCase() : 'medium',
+      dueDate: t.dueDate || null,
+      category: t.category || 'Personal',
+      selected: true
+    })).filter(t => t.title.length > 0);
+
+    renderTasksList();
+    window.App.openModal('modal-ai-actionable-tasks');
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function renderTasksList() {
+    const listEl = document.getElementById('ai-tasks-list');
+    const badgeEl = document.getElementById('ai-tasks-count-badge');
+    const saveBtn = document.getElementById('btn-save-extracted-tasks');
+    if (!listEl) return;
+
+    const selectedCount = extractedTasks.filter(t => t.selected).length;
+    if (badgeEl) badgeEl.textContent = `${selectedCount} of ${extractedTasks.length} selected`;
+    if (saveBtn) {
+      saveBtn.innerHTML = `<i data-lucide="plus" style="width: 14px; height: 14px;"></i> <span>Add ${selectedCount} ${selectedCount === 1 ? 'Task' : 'Tasks'} to To-Do</span>`;
+      saveBtn.disabled = selectedCount === 0;
+    }
+
+    if (extractedTasks.length === 0) {
+      listEl.innerHTML = `
+        <div style="text-align: center; padding: 2rem; color: var(--text-secondary);">
+          <i data-lucide="check-circle-2" style="width: 32px; height: 32px; margin-bottom: 0.5rem; opacity: 0.4;"></i>
+          <p style="margin: 0; font-size: 0.9rem;">No actionable tasks were detected in this note.</p>
+          <p style="margin: 4px 0 0 0; font-size: 0.775rem; opacity: 0.7;">Try writing to-do items like "Need to call dentist", "Finish report by Friday", or bullet points.</p>
+        </div>
+      `;
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+
+    listEl.innerHTML = extractedTasks.map((task, idx) => `
+      <div class="ai-task-card ${task.selected ? '' : 'excluded'}" data-index="${idx}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); margin-bottom: 0.5rem; transition: all var(--transition-fast);">
+        <input type="checkbox" class="ai-task-checkbox" data-index="${idx}" ${task.selected ? 'checked' : ''} style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent-primary);">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 0.4rem; min-width: 0;">
+          <input type="text" class="ai-task-title-input" data-index="${idx}" value="${window.escapeHTML(task.title)}" placeholder="Task title" style="width: 100%; font-size: 0.875rem; font-weight: 500; border: 1px solid transparent; background: transparent; color: var(--text-primary); padding: 4px 6px; border-radius: 4px; outline: none; transition: all var(--transition-fast);">
+          <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <select class="ai-task-priority-select input" data-index="${idx}" style="font-size: 0.75rem; padding: 2px 6px; height: 26px; width: auto; cursor: pointer;">
+              <option value="high" ${task.priority === 'high' ? 'selected' : ''}>High Priority</option>
+              <option value="medium" ${task.priority === 'medium' ? 'selected' : ''}>Medium Priority</option>
+              <option value="low" ${task.priority === 'low' ? 'selected' : ''}>Low Priority</option>
+            </select>
+            <input type="date" class="ai-task-due-input input" data-index="${idx}" value="${task.dueDate || ''}" style="font-size: 0.75rem; padding: 2px 6px; height: 26px; width: auto;" title="Due Date (optional)">
+            <input type="text" class="ai-task-category-input input" data-index="${idx}" value="${window.escapeHTML(task.category || 'Personal')}" placeholder="Category" style="font-size: 0.75rem; padding: 2px 6px; height: 26px; width: 100px;">
+          </div>
+        </div>
+        <button type="button" class="btn-icon ai-task-delete-btn" data-index="${idx}" title="Remove task" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 4px; border-radius: 4px;">
+          <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+        </button>
+      </div>
+    `).join('');
+
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  /**
+   * Saves selected tasks into mj_tasks in Storage.
+   */
+  function saveExtractedTasks() {
+    const selected = extractedTasks.filter(t => t.selected && t.title.trim().length > 0);
+    if (selected.length === 0) {
+      window.App.showToast('No tasks selected.', 'warning');
+      return;
+    }
+
+    selected.forEach(t => {
+      window.Storage.addItem('mj_tasks', {
+        title: t.title.trim(),
+        description: 'Extracted from notes via Personal AI Writing Assistant',
+        category: t.category.trim() || 'Personal',
+        dueDate: t.dueDate || null,
+        priority: t.priority || 'medium',
+        status: 'todo',
+        tags: ['ai-extracted']
+      });
+    });
+
+    if (window.Reminders) {
+      window.Reminders.updateRemindersBadge();
+    }
+
+    if (window.Tasks && document.getElementById('section-tasks')?.classList.contains('active')) {
+      window.Tasks.render();
+    }
+
+    window.App.closeModal('modal-ai-actionable-tasks');
+    window.App.showToast(`Added ${selected.length} ${selected.length === 1 ? 'task' : 'tasks'} to your to-do list.`, 'success');
+  }
+
+  function setupActionListeners() {
+    // Delegate clicks on any .ai-toolbar-btn across the app
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.ai-toolbar-btn');
+      if (!btn) return;
+      e.preventDefault();
+      const action = btn.dataset.aiAction;
+      const explicitTarget = btn.dataset.target || null;
+      if (action) {
+        runAction(action, explicitTarget);
+      }
+    });
+  }
+
+  function setupPreviewModalListeners() {
+    const modal = document.getElementById('modal-ai-writing-preview');
+    if (!modal) return;
+
+    const refBox = document.getElementById('ai-preview-refined');
+    if (refBox) {
+      refBox.addEventListener('input', updateRefinedCount);
+    }
+
+    const btnCopy = document.getElementById('btn-ai-preview-copy');
+    if (btnCopy) {
+      btnCopy.addEventListener('click', () => {
+        const text = refBox ? refBox.value : '';
+        if (!text) return;
+        navigator.clipboard.writeText(text).then(() => {
+          window.App.showToast('Copied to clipboard.', 'success');
+        }).catch(() => {
+          window.App.showToast('Failed to copy to clipboard.', 'error');
+        });
+      });
+    }
+
+    const btnApply = document.getElementById('btn-ai-preview-apply');
+    if (btnApply) {
+      btnApply.addEventListener('click', () => applyPreview('replace'));
+    }
+
+    const btnAppend = document.getElementById('btn-ai-preview-append');
+    if (btnAppend) {
+      btnAppend.addEventListener('click', () => applyPreview('append'));
+    }
+  }
+
+  function setupTasksModalListeners() {
+    const modal = document.getElementById('modal-ai-actionable-tasks');
+    if (!modal) return;
+
+    // Select all / Deselect all
+    const selectAllBtn = document.getElementById('ai-tasks-select-all');
+    if (selectAllBtn) {
+      selectAllBtn.addEventListener('click', () => {
+        extractedTasks.forEach(t => t.selected = true);
+        renderTasksList();
+      });
+    }
+
+    const deselectAllBtn = document.getElementById('ai-tasks-deselect-all');
+    if (deselectAllBtn) {
+      deselectAllBtn.addEventListener('click', () => {
+        extractedTasks.forEach(t => t.selected = false);
+        renderTasksList();
+      });
+    }
+
+    // Task list event delegation (checkbox, text input, select, delete)
+    const listEl = document.getElementById('ai-tasks-list');
+    if (listEl) {
+      listEl.addEventListener('change', (e) => {
+        const target = e.target;
+        const idx = parseInt(target.dataset.index, 10);
+        if (isNaN(idx) || !extractedTasks[idx]) return;
+
+        if (target.classList.contains('ai-task-checkbox')) {
+          extractedTasks[idx].selected = target.checked;
+          const card = target.closest('.ai-task-card');
+          if (card) {
+            if (target.checked) card.classList.remove('excluded');
+            else card.classList.add('excluded');
+          }
+          const badgeEl = document.getElementById('ai-tasks-count-badge');
+          const saveBtn = document.getElementById('btn-save-extracted-tasks');
+          const selCount = extractedTasks.filter(t => t.selected).length;
+          if (badgeEl) badgeEl.textContent = `${selCount} of ${extractedTasks.length} selected`;
+          if (saveBtn) {
+            saveBtn.innerHTML = `<i data-lucide="plus" style="width: 14px; height: 14px;"></i> <span>Add ${selCount} ${selCount === 1 ? 'Task' : 'Tasks'} to To-Do</span>`;
+            saveBtn.disabled = selCount === 0;
+            if (window.lucide) window.lucide.createIcons();
+          }
+        } else if (target.classList.contains('ai-task-priority-select')) {
+          extractedTasks[idx].priority = target.value;
+        } else if (target.classList.contains('ai-task-due-input')) {
+          extractedTasks[idx].dueDate = target.value || null;
+        } else if (target.classList.contains('ai-task-category-input')) {
+          extractedTasks[idx].category = target.value || 'Personal';
+        }
+      });
+
+      listEl.addEventListener('input', (e) => {
+        const target = e.target;
+        const idx = parseInt(target.dataset.index, 10);
+        if (isNaN(idx) || !extractedTasks[idx]) return;
+
+        if (target.classList.contains('ai-task-title-input')) {
+          extractedTasks[idx].title = target.value;
+        }
+      });
+
+      listEl.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('.ai-task-delete-btn');
+        if (!delBtn) return;
+        const idx = parseInt(delBtn.dataset.index, 10);
+        if (isNaN(idx)) return;
+        extractedTasks.splice(idx, 1);
+        renderTasksList();
+      });
+    }
+
+    const saveBtn = document.getElementById('btn-save-extracted-tasks');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', saveExtractedTasks);
+    }
+  }
+
+  return {
+    init,
+    runAction,
+    getTargetContext,
+    correctGrammar: (text, onApply) => {
+      if (typeof text === 'string') {
+        window.AIProvider.correctGrammar(text).then(res => {
+          showPreviewModal({
+            action: 'grammar',
+            title: 'Grammar & Spelling Correction',
+            subtitle: 'Corrected spelling, punctuation, and capitalization while strictly preserving your exact phrasing.',
+            originalText: text,
+            refinedText: res,
+            context: { onApply },
+            allowAppend: false
+          });
+        });
+      } else {
+        runAction('grammar');
+      }
+    },
+    refineVoice: (text, onApply) => {
+      if (typeof text === 'string') {
+        window.AIProvider.refineVoice(text).then(res => {
+          showPreviewModal({
+            action: 'refine',
+            title: 'Voice-Preserved Refinement',
+            subtitle: 'Polished into articulate prose while strictly preserving your authentic voice, tone, and rhythm.',
+            originalText: text,
+            refinedText: res,
+            context: { onApply },
+            allowAppend: false
+          });
+        });
+      } else {
+        runAction('refine');
+      }
+    },
+    summarize: (text, onApply) => {
+      if (typeof text === 'string') {
+        window.AIProvider.summarize(text).then(res => {
+          showPreviewModal({
+            action: 'summarize',
+            title: 'Summary & Key Takeaways',
+            subtitle: 'Core idea and bulleted key takeaways extracted from your note.',
+            originalText: text,
+            refinedText: res,
+            context: { onApply },
+            allowAppend: true
+          });
+        });
+      } else {
+        runAction('summarize');
+      }
+    },
+    extractTasks: (text) => {
+      if (typeof text === 'string') {
+        window.AIProvider.extractTasks(text).then(res => {
+          let list = [];
+          try { list = typeof res === 'string' ? JSON.parse(res) : res; } catch (e) { list = window.AIProvider.extractTasksLocal(text); }
+          showTasksModal(list, {});
+        });
+      } else {
+        runAction('tasks');
+      }
+    }
+  };
+})();
