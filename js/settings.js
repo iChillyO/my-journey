@@ -523,11 +523,7 @@ window.Settings = (function() {
     const autolockSelect = document.getElementById('security-autolock-select');
     if (autolockSelect) autolockSelect.value = securitySettings.autoLock || 'never';
 
-    // 5. Data & Backup
-    updateSyncStatusDisplay();
-    updateStorageDisplay();
-
-    // 6. Accessibility & Writing
+    // 5. Accessibility & Writing
     const dirSelect = document.getElementById('access-direction-select');
     if (dirSelect) dirSelect.value = accessibilitySettings.textDirection || 'ltr';
 
@@ -540,32 +536,59 @@ window.Settings = (function() {
     const reduceMotionToggle = document.getElementById('access-reduce-motion');
     if (reduceMotionToggle) reduceMotionToggle.checked = accessibilitySettings.reduceMotion === true;
 
-    if (window.lucide && window.lucide.createIcons) {
-      window.lucide.createIcons();
+    // Only render icons if any unconverted [data-lucide] exist inside settings modal
+    const modalSettings = document.getElementById('modal-settings');
+    if (modalSettings && modalSettings.querySelector('[data-lucide]') && window.lucide && window.lucide.createIcons) {
+      window.lucide.createIcons({ root: modalSettings });
     }
   }
 
+  let currentActiveTab = 'appearance';
+  let cachedNavItems = null;
+  let cachedPanes = null;
+  let cachedContentEl = null;
+
   function switchTab(tabId) {
-    document.querySelectorAll('.settings-nav-item').forEach(item => {
+    if (!tabId) return;
+
+    if (!cachedNavItems || !cachedNavItems.length) {
+      cachedNavItems = Array.from(document.querySelectorAll('.settings-nav-item'));
+    }
+    if (!cachedPanes || !cachedPanes.length) {
+      cachedPanes = Array.from(document.querySelectorAll('.settings-pane'));
+    }
+    if (!cachedContentEl) {
+      cachedContentEl = document.querySelector('.settings-content');
+    }
+
+    for (let i = 0; i < cachedNavItems.length; i++) {
+      const item = cachedNavItems[i];
       item.classList.toggle('active', item.dataset.settingsTab === tabId);
-    });
+    }
 
-    document.querySelectorAll('.settings-pane').forEach(pane => {
-      pane.classList.remove('active');
-    });
+    let activePane = null;
+    for (let i = 0; i < cachedPanes.length; i++) {
+      const pane = cachedPanes[i];
+      const isMatch = pane.id === `settings-pane-${tabId}`;
+      pane.classList.toggle('active', isMatch);
+      if (isMatch) activePane = pane;
+    }
 
-    const activePane = document.getElementById(`settings-pane-${tabId}`);
-    if (activePane) {
-      activePane.classList.add('active');
+    currentActiveTab = tabId;
+
+    if (cachedContentEl) {
+      cachedContentEl.scrollTop = 0;
     }
 
     if (tabId === 'backup') {
       updateSyncStatusDisplay();
-      updateStorageDisplay();
+      requestAnimationFrame(() => {
+        updateStorageDisplay();
+      });
     }
 
-    if (window.lucide && window.lucide.createIcons) {
-      window.lucide.createIcons();
+    if (activePane && activePane.querySelector('[data-lucide]') && window.lucide && window.lucide.createIcons) {
+      window.lucide.createIcons({ root: activePane });
     }
   }
 
@@ -1033,9 +1056,10 @@ window.Settings = (function() {
         if (settingsModal) {
           const isOpen = settingsModal.classList.contains('active');
           if (isOpen) {
-            if (window.App && window.App.closeModal) window.App.closeModal(settingsModal);
+            if (window.App && window.App.closeModal) window.App.closeModal('modal-settings');
           } else {
-            if (window.App && window.App.openModal) window.App.openModal(settingsModal);
+            syncControlsWithState();
+            if (window.App && window.App.openModal) window.App.openModal('modal-settings');
           }
         }
       }
@@ -1274,21 +1298,40 @@ window.Settings = (function() {
     let tasksBytes = 0;
     let otherBytes = 0;
 
-    for (let key in localStorage) {
-      if (localStorage.hasOwnProperty(key)) {
-        const val = localStorage.getItem(key) || '';
-        const size = (key.length + val.length) * 2;
-        totalBytes += size;
+    let notesCount = 0;
+    let journalCount = 0;
+    let tasksCount = 0;
+    let goalsCount = 0;
 
-        if (key === 'mj_braindump' || key === 'mj_folders') {
-          notesBytes += size;
-        } else if (key === 'mj_journal') {
-          journalBytes += size;
-        } else if (key === 'mj_goals' || key === 'mj_tasks' || key === 'mj_events' || key === 'mj_habits') {
-          tasksBytes += size;
-        } else {
-          otherBytes += size;
-        }
+    const parseCount = (val) => {
+      if (!val) return 0;
+      try {
+        const parsed = JSON.parse(val);
+        return Array.isArray(parsed) ? parsed.length : 0;
+      } catch (e) {
+        return 0;
+      }
+    };
+
+    const keys = Object.keys(localStorage);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      const val = localStorage.getItem(key) || '';
+      const size = (key.length + val.length) * 2;
+      totalBytes += size;
+
+      if (key === 'mj_braindump' || key === 'mj_folders') {
+        notesBytes += size;
+        if (key === 'mj_braindump') notesCount = parseCount(val);
+      } else if (key === 'mj_journal') {
+        journalBytes += size;
+        journalCount = parseCount(val);
+      } else if (key === 'mj_goals' || key === 'mj_tasks' || key === 'mj_events' || key === 'mj_habits') {
+        tasksBytes += size;
+        if (key === 'mj_tasks') tasksCount = parseCount(val);
+        if (key === 'mj_goals') goalsCount = parseCount(val);
+      } else {
+        otherBytes += size;
       }
     }
 
@@ -1305,17 +1348,13 @@ window.Settings = (function() {
     if (barEl) barEl.style.width = `${percent}%`;
 
     if (notesEl) {
-      const thoughts = window.Storage ? (window.Storage.getData('mj_braindump') || []).length : 0;
-      notesEl.textContent = `${formatSize(notesBytes)} (${thoughts} items)`;
+      notesEl.textContent = `${formatSize(notesBytes)} (${notesCount} items)`;
     }
     if (journalEl) {
-      const journals = window.Storage ? (window.Storage.getData('mj_journal') || []).length : 0;
-      journalEl.textContent = `${formatSize(journalBytes)} (${journals} entries)`;
+      journalEl.textContent = `${formatSize(journalBytes)} (${journalCount} entries)`;
     }
     if (tasksEl) {
-      const tasks = window.Storage ? (window.Storage.getData('mj_tasks') || []).length : 0;
-      const goals = window.Storage ? (window.Storage.getData('mj_goals') || []).length : 0;
-      tasksEl.textContent = `${formatSize(tasksBytes)} (${tasks + goals} items)`;
+      tasksEl.textContent = `${formatSize(tasksBytes)} (${tasksCount + goalsCount} items)`;
     }
     if (otherEl) {
       otherEl.textContent = `${formatSize(otherBytes)}`;

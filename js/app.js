@@ -333,15 +333,16 @@ window.App = (function() {
   }
 
   function openModal(modalId) {
-    const modal = document.getElementById(modalId);
+    const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
     if (modal) modal.classList.add('active');
   }
 
   function closeModal(modalId) {
-    const modal = document.getElementById(modalId);
+    const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
     if (modal) {
       modal.classList.remove('active');
-      if (modalId === 'modal-confirm') {
+      const id = typeof modalId === 'string' ? modalId : (modal.id || '');
+      if (id === 'modal-confirm') {
         confirmCallback = null; // Reset on close/cancel
       }
     }
