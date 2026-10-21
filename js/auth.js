@@ -39,6 +39,7 @@ window.Auth = (function() {
   // ---- Initialization ----
   async function init() {
     setupAuthListeners();
+    setupNetworkSyncListeners();
 
     try {
       const { data: { session } } = await window.SupabaseClient.client.auth.getSession();
@@ -304,9 +305,171 @@ window.Auth = (function() {
     toggleAuthMode('login');
   }
 
+  // ---- Offline Queue & Network State Management ----
+  function getPendingOfflineQueue() {
+    try {
+      return JSON.parse(localStorage.getItem('mj_pending_offline_sync') || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function queueOfflineOperation(action, localKey, id, data) {
+    const queue = getPendingOfflineQueue();
+    const filtered = queue.filter(op => !(op.key === localKey && op.id === id));
+    filtered.push({
+      action,
+      key: localKey,
+      id,
+      data,
+      timestamp: Date.now()
+    });
+    localStorage.setItem('mj_pending_offline_sync', JSON.stringify(filtered));
+    updateSyncStatus('offline', 'Offline Mode • Saved locally');
+  }
+
+  async function processPendingOfflineQueue() {
+    if (!currentUser || !navigator.onLine) return;
+    const queue = getPendingOfflineQueue();
+    if (queue.length === 0) return;
+
+    const client = window.SupabaseClient.client;
+    const remaining = [];
+
+    for (const op of queue) {
+      const table = KEY_TO_TABLE[op.key];
+      if (!table) continue;
+
+      try {
+        if (op.action === 'add' || op.action === 'update') {
+          const dbItem = toDbFormat(op.data);
+          dbItem.user_id = currentUser.id;
+          const { error } = await client.from(table).upsert(dbItem, { onConflict: 'id' });
+          if (error) {
+            console.error(`Offline queue sync error (${op.action} on ${table}):`, error);
+            remaining.push(op);
+          }
+        } else if (op.action === 'delete') {
+          const { error } = await client.from(table).delete().eq('id', op.id).eq('user_id', currentUser.id);
+          if (error) {
+            console.error(`Offline queue delete error (${table}):`, error);
+            remaining.push(op);
+          } else if (window.Storage?.clearTombstone) {
+            window.Storage.clearTombstone(op.key, op.id);
+          }
+        }
+      } catch (err) {
+        console.error(`Offline queue replay exception:`, err);
+        remaining.push(op);
+      }
+    }
+
+    if (remaining.length > 0) {
+      localStorage.setItem('mj_pending_offline_sync', JSON.stringify(remaining));
+    } else {
+      localStorage.removeItem('mj_pending_offline_sync');
+    }
+  }
+
+  function updateSyncStatus(state, message) {
+    const indicator = document.getElementById('sync-status-indicator');
+    const dot = document.getElementById('sync-status-dot');
+    const text = document.getElementById('sync-status-text');
+    const icon = document.getElementById('sync-status-icon');
+
+    if (!indicator || !dot || !text) return;
+
+    dot.className = 'sync-status-dot ' + state;
+
+    if (state === 'online') {
+      text.textContent = message || 'Online • Synced';
+      indicator.title = 'All notes and changes synchronized. Click to force sync now.';
+      if (icon) {
+        icon.style.display = 'none';
+        icon.classList.remove('spin');
+      }
+    } else if (state === 'offline') {
+      text.textContent = message || 'Offline Mode • Saved locally';
+      indicator.title = 'Working offline. Your notes are saved locally on this device and will sync when reconnected.';
+      if (icon) {
+        icon.style.display = 'none';
+        icon.classList.remove('spin');
+      }
+    } else if (state === 'syncing') {
+      text.textContent = message || 'Syncing...';
+      indicator.title = 'Synchronizing notes with cloud...';
+      if (icon) {
+        icon.style.display = 'inline-block';
+        icon.classList.add('spin');
+      }
+    } else if (state === 'error') {
+      text.textContent = message || 'Sync Warning • Retry';
+      indicator.title = 'Sync encountered an issue. Click to retry.';
+      if (icon) {
+        icon.style.display = 'inline-block';
+        icon.classList.remove('spin');
+      }
+    }
+  }
+
+  function setupNetworkSyncListeners() {
+    window.addEventListener('online', async () => {
+      updateSyncStatus('syncing', 'Network restored • Syncing...');
+      window.App?.showToast('Network restored. Synchronizing offline notes with cloud...', 'info');
+      try {
+        await processPendingOfflineQueue();
+        await syncBidirectional();
+        updateSyncStatus('online', 'Online • Synced');
+        window.App?.showToast('All notes and changes synchronized with cloud.', 'success');
+      } catch (e) {
+        updateSyncStatus('error', 'Sync Retry Needed');
+      }
+    });
+
+    window.addEventListener('offline', () => {
+      updateSyncStatus('offline', 'Offline Mode • Saved locally');
+      window.App?.showToast('You are offline. Notes are safely saved on this device.', 'info');
+    });
+
+    // Wire click on status indicator
+    const indicator = document.getElementById('sync-status-indicator');
+    if (indicator) {
+      indicator.addEventListener('click', async () => {
+        if (!navigator.onLine) {
+          window.App?.showToast('You are currently offline. Notes are saved locally and will sync when you reconnect.', 'info');
+          return;
+        }
+        updateSyncStatus('syncing', 'Syncing now...');
+        try {
+          await processPendingOfflineQueue();
+          await syncBidirectional();
+          updateSyncStatus('online', 'Online • Synced');
+          window.App?.showToast('Sync complete.', 'success');
+        } catch (err) {
+          updateSyncStatus('error', 'Sync Retry Needed');
+          window.App?.showToast('Sync failed: ' + (err.message || 'Network error'), 'error');
+        }
+      });
+    }
+
+    if (navigator.onLine) {
+      updateSyncStatus('online', 'Online • Synced');
+    } else {
+      updateSyncStatus('offline', 'Offline Mode • Saved locally');
+    }
+  }
+
   // ---- Cloud Sync (Bidirectional with Deletion Tombstones & Last-Write-Wins) ----
   async function syncBidirectional() {
     if (!currentUser) return { success: false, error: 'User not signed in' };
+    if (!navigator.onLine) {
+      updateSyncStatus('offline', 'Offline Mode • Saved locally');
+      return { success: false, error: 'Offline' };
+    }
+
+    updateSyncStatus('syncing', 'Syncing...');
+    await processPendingOfflineQueue();
+
     const client = window.SupabaseClient.client;
     const tombstones = window.Storage.getTombstones ? window.Storage.getTombstones() : {};
 
@@ -398,6 +561,7 @@ window.Auth = (function() {
         console.error(`Unexpected sync error on ${table}:`, err);
       }
     }
+    updateSyncStatus('online', 'Online • Synced');
     return { success: true };
   }
 
@@ -409,17 +573,27 @@ window.Auth = (function() {
     return await syncBidirectional();
   }
 
-  // ---- Cloud CRUD (called by Storage module) ----
+  // ---- Cloud CRUD (called by Storage module with offline fallback) ----
   function syncAdd(localKey, item) {
     if (!currentUser) return;
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
+    if (!navigator.onLine) {
+      queueOfflineOperation('add', localKey, item.id, item);
+      return;
+    }
+
     const dbItem = toDbFormat(item);
     dbItem.user_id = currentUser.id;
 
     window.SupabaseClient.client.from(table).insert(dbItem).then(({ error }) => {
-      if (error) console.error(`Sync add error (${table}):`, error);
+      if (error) {
+        console.error(`Sync add error (${table}):`, error);
+        queueOfflineOperation('add', localKey, item.id, item);
+      }
+    }).catch(err => {
+      queueOfflineOperation('add', localKey, item.id, item);
     });
   }
 
@@ -428,12 +602,22 @@ window.Auth = (function() {
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
+    if (!navigator.onLine) {
+      queueOfflineOperation('update', localKey, id, updates);
+      return;
+    }
+
     const dbUpdates = toDbFormat(updates);
     delete dbUpdates.user_id; // Don't update user_id
     delete dbUpdates.id;      // Don't update primary key
 
     window.SupabaseClient.client.from(table).update(dbUpdates).eq('id', id).then(({ error }) => {
-      if (error) console.error(`Sync update error (${table}):`, error);
+      if (error) {
+        console.error(`Sync update error (${table}):`, error);
+        queueOfflineOperation('update', localKey, id, updates);
+      }
+    }).catch(err => {
+      queueOfflineOperation('update', localKey, id, updates);
     });
   }
 
@@ -442,12 +626,20 @@ window.Auth = (function() {
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
+    if (!navigator.onLine) {
+      queueOfflineOperation('delete', localKey, id, null);
+      return;
+    }
+
     window.SupabaseClient.client.from(table).delete().eq('id', id).eq('user_id', currentUser.id).then(({ error }) => {
       if (error) {
         console.error(`Sync delete error (${table}):`, error);
+        queueOfflineOperation('delete', localKey, id, null);
       } else if (window.Storage && window.Storage.clearTombstone) {
         window.Storage.clearTombstone(localKey, id);
       }
+    }).catch(err => {
+      queueOfflineOperation('delete', localKey, id, null);
     });
   }
 
@@ -497,6 +689,9 @@ window.Auth = (function() {
     syncSetData,
     syncFromCloud,
     uploadToCloud,
-    syncBidirectional
+    syncBidirectional,
+    getPendingOfflineQueue,
+    processPendingOfflineQueue,
+    updateSyncStatus
   };
 })();

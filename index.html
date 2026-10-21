@@ -140,6 +140,13 @@
           <span class="user-email" id="user-email"></span>
         </div>
 
+        <!-- Connectivity & Offline Sync Status Indicator -->
+        <div class="sync-status-indicator" id="sync-status-indicator" title="Click to synchronize now" style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin: 2px 4px 6px 4px; border-radius: var(--radius-sm); font-size: 0.75rem; cursor: pointer; transition: all var(--transition-fast); background: var(--bg-tertiary); border: 1px solid var(--border); user-select: none;">
+          <span class="sync-status-dot online" id="sync-status-dot" style="width: 8px; height: 8px; border-radius: 50%; background: #10B981; flex-shrink: 0;"></span>
+          <span class="sync-status-text" id="sync-status-text" style="color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">Online &bull; Synced</span>
+          <i data-lucide="refresh-cw" id="sync-status-icon" style="width: 12px; height: 12px; color: var(--text-tertiary); display: none;"></i>
+        </div>
+
         <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" style="position: relative;">
           <i data-lucide="bell"></i><span>Reminders</span>
           <span id="reminders-badge-count" style="display: none; position: absolute; right: 12px; top: 10px; background: var(--accent-primary); color: white; font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 10px; min-width: 18px; text-align: center;">0</span>
@@ -193,18 +200,30 @@
     <!-- Search Overlay -->
     <div class="search-overlay" id="search-overlay">
       <div class="search-container">
-        <div class="search-header" style="flex-direction: column; align-items: flex-start; gap: 1rem;">
+        <div class="search-header" style="flex-direction: column; align-items: flex-start; gap: 0.75rem;">
           <div style="display: flex; align-items: center; width: 100%;">
-            <i data-lucide="search"></i>
-            <input type="text" id="search-input" class="search-input" placeholder="Search everything..." dir="auto" autofocus style="flex: 1;">
-            <button class="search-close" id="search-close"><i data-lucide="x"></i></button>
+            <i data-lucide="search" style="color: var(--text-secondary); width: 20px; height: 20px; margin-right: 0.75rem;"></i>
+            <input type="text" id="search-input" class="search-input" placeholder="Search notes, habits, goals, projects, tasks..." dir="auto" autofocus style="flex: 1;">
+            <button class="search-close" id="search-close" title="Close (Esc)"><i data-lucide="x"></i></button>
           </div>
-          <div style="display: flex; align-items: center; gap: 0.5rem; width: 100%; border-top: 1px solid var(--border); padding-top: 1rem;">
-            <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); cursor: pointer; user-select: none;">
-              <input type="checkbox" id="ai-search-toggle" style="cursor: pointer; width: 16px; height: 16px;">
-              <span>Enable <strong>Local AI</strong> Semantic Search</span>
+          <!-- Category Filter Pills -->
+          <div class="search-filter-pills" id="search-filter-pills" style="display: flex; gap: 0.4rem; width: 100%; overflow-x: auto; padding-bottom: 2px;">
+            <button type="button" class="search-filter-pill active" data-filter="all">All</button>
+            <button type="button" class="search-filter-pill" data-filter="braindump">Notes</button>
+            <button type="button" class="search-filter-pill" data-filter="habits">Habits</button>
+            <button type="button" class="search-filter-pill" data-filter="goals">Goals</button>
+            <button type="button" class="search-filter-pill" data-filter="projects">Projects</button>
+            <button type="button" class="search-filter-pill" data-filter="tasks">Tasks</button>
+            <button type="button" class="search-filter-pill" data-filter="journal">Journal</button>
+          </div>
+          <!-- Semantic Search Option -->
+          <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; border-top: 1px solid var(--border); padding-top: 0.5rem; font-size: 0.75rem;">
+            <label style="display: flex; align-items: center; gap: 0.4rem; color: var(--text-secondary); cursor: pointer; user-select: none;">
+              <input type="checkbox" id="ai-search-toggle" style="cursor: pointer; width: 14px; height: 14px;">
+              <span>Semantic AI search (Experimental)</span>
             </label>
-            <span id="ai-search-status" style="font-size: 0.75rem; color: var(--accent-primary); display: none;"></span>
+            <span id="ai-search-status" style="font-size: 0.725rem; color: var(--accent-primary); display: none;"></span>
+            <span style="color: var(--text-tertiary); font-size: 0.72rem;">Navigate with &uarr;&darr; &bull; Enter to open</span>
           </div>
         </div>
         <div id="search-results" class="search-results"></div>
@@ -644,15 +663,23 @@
                 <p class="settings-hint">Your key is stored locally in your browser. It never touches our servers.</p>
               </div>
 
-              <div style="background: rgba(16, 185, 129, 0.08); padding: 1rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2);">
-                <div style="color: var(--accent-success); font-weight: 600; font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
-                  <i data-lucide="shield-check" style="width:16px;height:16px;"></i> Privacy Guarantee
+              <div style="background: rgba(16, 185, 129, 0.08); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2); margin-bottom: 1.25rem;">
+                <div style="color: var(--accent-success); font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                  <i data-lucide="shield-check" style="width:18px;height:18px;"></i> Privacy &amp; Data Control Guarantee
                 </div>
-                <ul style="margin: 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.25rem;">
-                  <li>We do not store your note content remotely.</li>
-                  <li>Your notes are not used for model training.</li>
-                  <li>Your personal writing profile stays strictly on your device.</li>
+                <ul style="margin: 0 0 1rem 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.35rem;">
+                  <li><strong>Local Heuristic Engine:</strong> By default, writing tools run entirely in your browser with zero network calls and zero telemetry.</li>
+                  <li><strong>BYOK Cloud Processing:</strong> When enabled, text is sent directly from your browser to your selected provider (OpenAI, Groq, Anthropic) under your own API key. No intermediate proxy or log retention.</li>
+                  <li><strong>Zero Training:</strong> Your notes and journal entries are never collected, logged, or used for model training.</li>
                 </ul>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-ai-keys" style="color: var(--priority-high); display: inline-flex; align-items: center; gap: 4px;">
+                    <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i> <span>Purge Saved AI Keys</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-privacy-audit" style="display: inline-flex; align-items: center; gap: 4px;">
+                    <i data-lucide="download" style="width: 14px; height: 14px;"></i> <span>Download Privacy Audit</span>
+                  </button>
+                </div>
               </div>
             </div>
 

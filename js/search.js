@@ -1,26 +1,61 @@
+/**
+ * Universal Search — My Journey
+ * Searches notes, habits, goals, projects, tasks, journal entries, and calendar events from one place.
+ * Features:
+ * - Full-text and substring searching across all collections
+ * - Category filter pills (All, Notes, Habits, Goals, Projects, Tasks, Journal)
+ * - Result count badges per collection
+ * - Keyboard navigation (ArrowUp, ArrowDown, Enter, Escape)
+ * - Safe HTML highlighting and snippet extraction
+ * - Direct deep linking into item modals or views
+ * - Optional semantic search integration
+ */
 window.Search = (function() {
   let debounceTimeout;
+  let activeFilter = 'all';
+  let activeResultsFlat = [];
+  let selectedResultIndex = -1;
 
   function init() {
     const searchBtn = document.getElementById('search-btn');
+    const mobileSearchBtn = document.getElementById('mobile-search-btn');
     const searchClose = document.getElementById('search-close');
     const searchOverlay = document.getElementById('search-overlay');
     const searchInput = document.getElementById('search-input');
+    const filterPillsContainer = document.getElementById('search-filter-pills');
 
     if (searchBtn) searchBtn.addEventListener('click', open);
+    if (mobileSearchBtn) mobileSearchBtn.addEventListener('click', open);
     if (searchClose) searchClose.addEventListener('click', close);
-    
+
     if (searchOverlay) {
       searchOverlay.addEventListener('click', (e) => {
         if (e.target === searchOverlay) close();
       });
     }
 
+    // Keyboard shortcuts & navigation
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') close();
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
         open();
+      }
+
+      // Handle keyboard navigation when search overlay is open
+      if (searchOverlay && searchOverlay.classList.contains('active')) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          moveSelection(1);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          moveSelection(-1);
+        } else if (e.key === 'Enter') {
+          if (selectedResultIndex >= 0 && activeResultsFlat[selectedResultIndex]) {
+            e.preventDefault();
+            activateResult(activeResultsFlat[selectedResultIndex]);
+          }
+        }
       }
     });
 
@@ -29,7 +64,16 @@ window.Search = (function() {
         clearTimeout(debounceTimeout);
         debounceTimeout = setTimeout(() => {
           performSearch(e.target.value);
-        }, 300);
+        }, 200);
+      });
+    }
+
+    if (filterPillsContainer) {
+      filterPillsContainer.addEventListener('click', (e) => {
+        const pill = e.target.closest('.search-filter-pill');
+        if (!pill) return;
+        const filter = pill.dataset.filter || 'all';
+        setFilter(filter);
       });
     }
 
@@ -38,23 +82,25 @@ window.Search = (function() {
     if (aiToggle) {
       aiToggle.addEventListener('change', (e) => {
         if (e.target.checked && window.AISearch && !window.AISearch.isReady) {
-          aiStatus.style.display = 'inline';
+          if (aiStatus) aiStatus.style.display = 'inline';
           window.AISearch.initModel(
             (progress) => {
-              if (progress.status === 'progress') {
-                aiStatus.textContent = `Downloading AI model: ${Math.round(progress.progress)}%...`;
+              if (progress.status === 'progress' && aiStatus) {
+                aiStatus.textContent = `Loading semantic model: ${Math.round(progress.progress)}%...`;
               }
             },
             (statusMsg) => {
-              aiStatus.textContent = statusMsg;
-              if (statusMsg.includes('Ready') || statusMsg.includes('Failed')) {
-                setTimeout(() => { aiStatus.style.display = 'none'; }, 3000);
+              if (aiStatus) {
+                aiStatus.textContent = statusMsg;
+                if (statusMsg.includes('Ready') || statusMsg.includes('Failed')) {
+                  setTimeout(() => { aiStatus.style.display = 'none'; }, 3000);
+                }
               }
             }
           );
         }
-        if (searchInput.value.trim()) {
-           performSearch(searchInput.value);
+        if (searchInput && searchInput.value.trim()) {
+          performSearch(searchInput.value);
         }
       });
     }
@@ -64,115 +110,282 @@ window.Search = (function() {
     const searchOverlay = document.getElementById('search-overlay');
     const searchInput = document.getElementById('search-input');
     const searchResults = document.getElementById('search-results');
-    
+
     if (searchOverlay) searchOverlay.classList.add('active');
     if (searchInput) {
       searchInput.value = '';
-      searchInput.focus();
+      setTimeout(() => searchInput.focus(), 50);
     }
-    if (searchResults) searchResults.innerHTML = '';
+    if (searchResults) {
+      searchResults.innerHTML = `
+        <div class="search-initial-hint" style="text-align: center; padding: 3rem 1.5rem; color: var(--text-secondary);">
+          <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--bg-tertiary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; color: var(--accent-primary);">
+            <i data-lucide="search" style="width: 22px; height: 22px;"></i>
+          </div>
+          <p style="margin: 0; font-size: 0.95rem; font-weight: 500; color: var(--text-primary);">Universal Search</p>
+          <p style="margin: 4px 0 0 0; font-size: 0.8rem; opacity: 0.8;">Instantly find notes, habits, goals, projects, tasks, and journals across your workspace.</p>
+        </div>
+      `;
+      if (window.lucide) window.lucide.createIcons();
+    }
+    activeFilter = 'all';
+    updatePillVisuals();
+    selectedResultIndex = -1;
+    activeResultsFlat = [];
   }
 
   function close() {
     const searchOverlay = document.getElementById('search-overlay');
     if (searchOverlay) searchOverlay.classList.remove('active');
+    selectedResultIndex = -1;
+    activeResultsFlat = [];
   }
 
-  function search(query) {
-    if (!query.trim()) return [];
-    
-    const lowerQuery = query.toLowerCase();
-    const allData = window.Storage.getAllItems();
-    const results = [];
+  function setFilter(filter) {
+    activeFilter = filter;
+    updatePillVisuals();
+    const searchInput = document.getElementById('search-input');
+    if (searchInput && searchInput.value.trim()) {
+      performSearch(searchInput.value);
+    }
+  }
 
-    // BrainDump
-    const braindumpMatches = allData.braindump.filter(item => 
-      (item.text && item.text.toLowerCase().includes(lowerQuery)) || 
-      (item.tags && item.tags.some(tag => tag.toLowerCase().includes(lowerQuery)))
-    );
-    if (braindumpMatches.length > 0) results.push({ type: 'braindump', items: braindumpMatches });
+  function updatePillVisuals() {
+    const pills = document.querySelectorAll('.search-filter-pill');
+    pills.forEach(p => {
+      if (p.dataset.filter === activeFilter) {
+        p.classList.add('active');
+      } else {
+        p.classList.remove('active');
+      }
+    });
+  }
 
-    // Goals
-    const goalMatches = allData.goals.filter(item => 
-      (item.title && item.title.toLowerCase().includes(lowerQuery)) || 
-      (item.description && item.description.toLowerCase().includes(lowerQuery))
-    );
-    if (goalMatches.length > 0) results.push({ type: 'goal', items: goalMatches });
-
-    // Tasks
-    const taskMatches = allData.tasks.filter(item => 
-      (item.title && item.title.toLowerCase().includes(lowerQuery)) || 
-      (item.description && item.description.toLowerCase().includes(lowerQuery))
-    );
-    if (taskMatches.length > 0) results.push({ type: 'task', items: taskMatches });
-
-    // Events
-    const eventMatches = allData.events.filter(item => 
-      (item.title && item.title.toLowerCase().includes(lowerQuery)) ||
-      (item.notes && item.notes.toLowerCase().includes(lowerQuery))
-    );
-    if (eventMatches.length > 0) results.push({ type: 'event', items: eventMatches });
-
-    // Journal
-    const journalMatches = allData.journal.filter(item => 
-      (item.title && item.title.toLowerCase().includes(lowerQuery)) || 
-      (item.content && item.content.toLowerCase().includes(lowerQuery))
-    );
-    if (journalMatches.length > 0) results.push({ type: 'journal', items: journalMatches });
-
-    return results;
+  function stripHtml(html) {
+    if (!html) return '';
+    return html.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
   }
 
   function escapeHTML(str) {
     if (!str) return '';
-    return str.replace(/[&<>'"]/g, 
+    return str.replace(/[&<>'"]/g,
       tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag])
     );
   }
 
-  function highlightSnippet(text, query) {
+  function highlightQuery(text, query) {
     if (!text) return '';
-    
-    // Create snippet first using raw text
-    const lowerText = text.toLowerCase();
-    const lowerQuery = query.toLowerCase();
-    const idx = lowerText.indexOf(lowerQuery);
-    
-    let snippet = text;
-    if (idx > -1) {
-       const start = Math.max(0, idx - 50);
-       const end = Math.min(text.length, idx + query.length + 120);
-       snippet = (start > 0 ? '... ' : '') + text.substring(start, end) + (end < text.length ? ' ...' : '');
-    } else {
-       snippet = text.length > 150 ? text.substring(0, 150) + '...' : text;
-    }
-    
-    if (!query) return escapeHTML(snippet);
+    if (!query) return escapeHTML(text);
 
-    const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')})`, 'gi');
-    const parts = snippet.split(regex);
-    
+    const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    const parts = text.split(regex);
+
     return parts.map((part, i) => {
       if (i % 2 === 1) {
-        return `<mark style="background: transparent; color: var(--accent-primary); font-weight: 700; padding: 0;">${escapeHTML(part)}</mark>`;
+        return `<mark style="background: rgba(91, 127, 255, 0.25); color: var(--accent-primary); font-weight: 700; padding: 1px 3px; border-radius: 2px;">${escapeHTML(part)}</mark>`;
       } else {
         return escapeHTML(part);
       }
     }).join('');
   }
 
-  function highlightTitle(titleRaw, query) {
-     if (!titleRaw) return '';
-     if (!query) return escapeHTML(titleRaw);
-     const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')})`, 'gi');
-     const parts = titleRaw.split(regex);
-     return parts.map((part, i) => {
-       if (i % 2 === 1) {
-         return `<mark style="background: transparent; color: var(--accent-primary); font-weight: 700; padding: 0;">${escapeHTML(part)}</mark>`;
-       } else {
-         return escapeHTML(part);
-       }
-     }).join('');
+  function createSnippet(rawText, query) {
+    const clean = stripHtml(rawText);
+    if (!clean) return '';
+    if (!query) return escapeHTML(clean.length > 130 ? clean.substring(0, 130) + '...' : clean);
+
+    const lower = clean.toLowerCase();
+    const qLower = query.toLowerCase();
+    const idx = lower.indexOf(qLower);
+
+    let snippet = clean;
+    if (idx > -1) {
+      const start = Math.max(0, idx - 45);
+      const end = Math.min(clean.length, idx + query.length + 95);
+      snippet = (start > 0 ? '... ' : '') + clean.substring(start, end) + (end < clean.length ? ' ...' : '');
+    } else {
+      snippet = clean.length > 130 ? clean.substring(0, 130) + '...' : clean;
+    }
+
+    return highlightQuery(snippet, query);
+  }
+
+  /**
+   * Universal search engine executing across all data collections.
+   */
+  function search(query) {
+    if (!query || !query.trim()) return { groups: [], counts: {} };
+
+    const lowerQuery = query.toLowerCase().trim();
+    const allData = window.Storage.getAllItems ? window.Storage.getAllItems() : {};
+
+    const braindump = allData.braindump || [];
+    const habits = allData.habits || [];
+    const goals = allData.goals || [];
+    const tasks = allData.tasks || [];
+    const journal = allData.journal || [];
+    const events = allData.events || [];
+
+    // 1. BrainDump Notes
+    const noteMatches = braindump.filter(item => {
+      const t = (item.title || '').toLowerCase();
+      const txt = stripHtml(item.text || '').toLowerCase();
+      const folder = (item.folder || '').toLowerCase();
+      const tags = (item.tags || []).join(' ').toLowerCase();
+      return t.includes(lowerQuery) || txt.includes(lowerQuery) || folder.includes(lowerQuery) || tags.includes(lowerQuery);
+    });
+
+    // 2. Habits
+    const habitMatches = habits.filter(item => {
+      const name = (item.name || '').toLowerCase();
+      const streak = item.streak ? item.streak.toString() : '';
+      return name.includes(lowerQuery) || streak.includes(lowerQuery);
+    });
+
+    // 3. Goals
+    const goalMatches = goals.filter(item => {
+      const t = (item.title || '').toLowerCase();
+      const desc = (item.description || '').toLowerCase();
+      const cat = (item.category || '').toLowerCase();
+      const pitfalls = (item.pitfalls || '').toLowerCase();
+      const milestones = (item.milestones || []).map(m => (m.text || m.title || '')).join(' ').toLowerCase();
+      return t.includes(lowerQuery) || desc.includes(lowerQuery) || cat.includes(lowerQuery) || pitfalls.includes(lowerQuery) || milestones.includes(lowerQuery);
+    });
+
+    // 4. Projects (Cross-entity aggregation of project goals, notes, and tasks)
+    const projectMatches = [];
+    goals.forEach(item => {
+      const cat = (item.category || '').toLowerCase();
+      const t = (item.title || '').toLowerCase();
+      const desc = (item.description || '').toLowerCase();
+      const isProject = cat.includes('project') || t.includes('project') || item.pitfalls;
+      if (isProject && (t.includes(lowerQuery) || desc.includes(lowerQuery) || cat.includes(lowerQuery))) {
+        projectMatches.push({
+          ...item,
+          projectSource: 'goal',
+          displayCategory: item.category || 'Project'
+        });
+      }
+    });
+
+    braindump.forEach(item => {
+      const folder = (item.folder || '').toLowerCase();
+      const t = (item.title || '').toLowerCase();
+      const txt = stripHtml(item.text || '').toLowerCase();
+      const isProjectNote = folder.includes('project') || (item.tags || []).some(tg => tg.toLowerCase().includes('project'));
+      if (isProjectNote && (t.includes(lowerQuery) || txt.includes(lowerQuery))) {
+        projectMatches.push({
+          ...item,
+          projectSource: 'note',
+          displayCategory: item.folder || 'Projects'
+        });
+      }
+    });
+
+    // 5. Tasks
+    const taskMatches = tasks.filter(item => {
+      const t = (item.title || '').toLowerCase();
+      const desc = (item.description || '').toLowerCase();
+      const cat = (item.category || '').toLowerCase();
+      const prio = (item.priority || '').toLowerCase();
+      return t.includes(lowerQuery) || desc.includes(lowerQuery) || cat.includes(lowerQuery) || prio.includes(lowerQuery);
+    });
+
+    // 6. Journal Entries
+    const journalMatches = journal.filter(item => {
+      const t = (item.title || '').toLowerCase();
+      const content = (item.content || '').toLowerCase();
+      const tags = (item.tags || []).join(' ').toLowerCase();
+      const mood = (item.mood || '').toLowerCase();
+      return t.includes(lowerQuery) || content.includes(lowerQuery) || tags.includes(lowerQuery) || mood.includes(lowerQuery);
+    });
+
+    // 7. Calendar Events
+    const eventMatches = events.filter(item => {
+      const t = (item.title || '').toLowerCase();
+      const notes = (item.notes || '').toLowerCase();
+      const type = (item.type || '').toLowerCase();
+      return t.includes(lowerQuery) || notes.includes(lowerQuery) || type.includes(lowerQuery);
+    });
+
+    const counts = {
+      all: noteMatches.length + habitMatches.length + goalMatches.length + projectMatches.length + taskMatches.length + journalMatches.length + eventMatches.length,
+      braindump: noteMatches.length,
+      habits: habitMatches.length,
+      goals: goalMatches.length,
+      projects: projectMatches.length,
+      tasks: taskMatches.length,
+      journal: journalMatches.length,
+      events: eventMatches.length
+    };
+
+    const allGroups = [
+      { key: 'braindump', label: 'Notes', icon: 'file-text', badgeClass: 'badge-notes', items: noteMatches },
+      { key: 'habits', label: 'Habits', icon: 'activity', badgeClass: 'badge-habits', items: habitMatches },
+      { key: 'goals', label: 'Goals', icon: 'target', badgeClass: 'badge-goals', items: goalMatches },
+      { key: 'projects', label: 'Projects', icon: 'briefcase', badgeClass: 'badge-projects', items: projectMatches },
+      { key: 'tasks', label: 'Tasks', icon: 'check-square', badgeClass: 'badge-tasks', items: taskMatches },
+      { key: 'journal', label: 'Journal', icon: 'book-open', badgeClass: 'badge-journal', items: journalMatches },
+      { key: 'events', label: 'Events', icon: 'calendar', badgeClass: 'badge-events', items: eventMatches }
+    ];
+
+    let filteredGroups = allGroups.filter(g => g.items.length > 0);
+    if (activeFilter !== 'all') {
+      filteredGroups = filteredGroups.filter(g => g.key === activeFilter);
+    }
+
+    return { groups: filteredGroups, counts };
+  }
+
+  function moveSelection(direction) {
+    if (activeResultsFlat.length === 0) return;
+    selectedResultIndex += direction;
+    if (selectedResultIndex < 0) selectedResultIndex = activeResultsFlat.length - 1;
+    if (selectedResultIndex >= activeResultsFlat.length) selectedResultIndex = 0;
+
+    const items = document.querySelectorAll('.search-result-item');
+    items.forEach((item, idx) => {
+      if (idx === selectedResultIndex) {
+        item.classList.add('keyboard-selected');
+        item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      } else {
+        item.classList.remove('keyboard-selected');
+      }
+    });
+  }
+
+  function activateResult(result) {
+    if (!result) return;
+    close();
+
+    const type = result.type;
+    const item = result.item;
+
+    if (type === 'braindump') {
+      window.App.navigate('braindump');
+      if (window.BrainDump && typeof window.BrainDump.openThoughtModal === 'function') {
+        setTimeout(() => window.BrainDump.openThoughtModal(item.id), 120);
+      }
+    } else if (type === 'habits') {
+      window.App.navigate('progress');
+    } else if (type === 'goals') {
+      window.App.navigate('goals');
+    } else if (type === 'projects') {
+      if (item.projectSource === 'note') {
+        window.App.navigate('braindump');
+        if (window.BrainDump && typeof window.BrainDump.openThoughtModal === 'function') {
+          setTimeout(() => window.BrainDump.openThoughtModal(item.id), 120);
+        }
+      } else {
+        window.App.navigate('goals');
+      }
+    } else if (type === 'tasks') {
+      window.App.navigate('tasks');
+    } else if (type === 'journal') {
+      window.App.navigate('journal');
+    } else if (type === 'events') {
+      window.App.navigate('calendar');
+    }
   }
 
   async function performSearch(query) {
@@ -181,84 +394,209 @@ window.Search = (function() {
     if (!searchResults) return;
 
     if (!query.trim()) {
-      searchResults.innerHTML = '';
+      open();
       return;
     }
 
-    let results = [];
     let isAiSearch = aiToggle && aiToggle.checked && window.AISearch && window.AISearch.isReady;
 
     if (isAiSearch) {
-      searchResults.innerHTML = '<div style="text-align:center; color: var(--text-tertiary); padding: 2rem;"><i data-lucide="loader" class="spin"></i> Neural Search in progress...</div>';
+      searchResults.innerHTML = `
+        <div style="text-align:center; color: var(--text-secondary); padding: 2.5rem 1rem;">
+          <div style="margin-bottom: 0.5rem; color: var(--accent-primary);">
+            <i data-lucide="loader-2" class="spin" style="width: 24px; height: 24px;"></i>
+          </div>
+          <p style="margin: 0; font-size: 0.9rem;">Neural semantic search in progress...</p>
+        </div>
+      `;
       if (window.lucide) window.lucide.createIcons();
       const aiItems = await window.AISearch.search(query);
-      if (aiItems.length > 0) {
-        results = [{ type: 'AI Semantic Results', items: aiItems.map(a => a.rawItem), isAi: true }];
+      if (aiItems && aiItems.length > 0) {
+        renderAiSearchResults(aiItems.map(a => a.rawItem), query);
+        return;
       }
-    } else {
-      results = search(query);
     }
-    
-    if (results.length === 0) {
-      searchResults.innerHTML = '<div class="empty-state" style="text-align: center; padding: 2rem;">No results found.</div>';
+
+    const { groups, counts } = search(query);
+
+    // Update filter pills with counts
+    updateFilterCounts(counts);
+
+    if (groups.length === 0) {
+      const filterLabel = activeFilter === 'all' ? 'everything' : activeFilter;
+      searchResults.innerHTML = `
+        <div class="empty-state" style="text-align: center; padding: 3rem 1.5rem; color: var(--text-secondary);">
+          <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--bg-tertiary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; color: var(--text-tertiary);">
+            <i data-lucide="inbox" style="width: 22px; height: 22px;"></i>
+          </div>
+          <p style="margin: 0; font-size: 0.95rem; font-weight: 500; color: var(--text-primary);">No matches found</p>
+          <p style="margin: 4px 0 0 0; font-size: 0.8rem;">No results found for "${escapeHTML(query)}" in ${filterLabel}.</p>
+        </div>
+      `;
+      if (window.lucide) window.lucide.createIcons();
+      activeResultsFlat = [];
+      selectedResultIndex = -1;
       return;
     }
 
+    activeResultsFlat = [];
     let html = '';
-    results.forEach(group => {
-      html += `<div class="search-result-group" style="margin-bottom: 2rem;">
-                 <h4 style="margin: 0 0 0.5rem 0; color: ${group.isAi ? 'var(--accent-primary)' : 'var(--text-tertiary)'}; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; padding-left: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
-                   ${group.isAi ? '<i data-lucide="sparkles" style="width: 14px; height: 14px;"></i>' : ''} ${group.type}
-                 </h4>
-                 <div style="display: flex; flex-direction: column; gap: 0.25rem;">`;
-                 
+
+    groups.forEach(group => {
+      html += `
+        <div class="search-result-group" style="margin-bottom: 1.5rem;">
+          <div class="search-group-header" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); margin-bottom: 0.4rem;">
+            <span style="display: flex; align-items: center; gap: 6px;">
+              <i data-lucide="${group.icon}" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
+              ${group.label}
+            </span>
+            <span style="font-size: 0.7rem; opacity: 0.8;">${group.items.length} ${group.items.length === 1 ? 'match' : 'matches'}</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+      `;
+
       group.items.forEach(item => {
         let titleRaw = '';
-        let bodyRaw = '';
-        
-        const type = item.content !== undefined ? 'journal' : (item.text !== undefined ? 'braindump' : (item.notes !== undefined ? 'event' : (item.title !== undefined ? 'goal' : 'task')));
-        const actualType = group.isAi ? type : group.type;
+        let snippetRaw = '';
+        let metaBadge = '';
 
-        if (actualType === 'braindump') {
-           titleRaw = item.title || 'Thought';
-           bodyRaw = item.text;
-        } else if (actualType === 'goal' || actualType === 'task') {
-           titleRaw = item.title;
-           bodyRaw = item.description || item.pitfalls || '';
-        } else if (actualType === 'event') {
-           titleRaw = item.title;
-           bodyRaw = item.notes;
-        } else if (actualType === 'journal') {
-           titleRaw = item.title;
-           bodyRaw = item.content;
+        if (group.key === 'braindump') {
+          titleRaw = item.title || 'Untitled Note';
+          snippetRaw = item.text || '';
+          if (item.folder) metaBadge = `<span class="search-meta-pill"><i data-lucide="folder" style="width:11px;height:11px;"></i> ${escapeHTML(item.folder)}</span>`;
+        } else if (group.key === 'habits') {
+          titleRaw = item.name || 'Habit';
+          snippetRaw = item.streak ? `Current streak: ${item.streak} days` : 'Daily habit tracking';
+          metaBadge = `<span class="search-meta-pill" style="color: #10B981;"><i data-lucide="check" style="width:11px;height:11px;"></i> Habit</span>`;
+        } else if (group.key === 'goals') {
+          titleRaw = item.title || 'Goal';
+          snippetRaw = item.description || item.pitfalls || '';
+          if (item.category) metaBadge = `<span class="search-meta-pill">${escapeHTML(item.category)}</span>`;
+        } else if (group.key === 'projects') {
+          titleRaw = item.title || 'Project';
+          snippetRaw = item.description || item.text || item.pitfalls || '';
+          metaBadge = `<span class="search-meta-pill" style="color: var(--accent-primary);"><i data-lucide="briefcase" style="width:11px;height:11px;"></i> ${escapeHTML(item.displayCategory || 'Project')}</span>`;
+        } else if (group.key === 'tasks') {
+          titleRaw = item.title || 'Task';
+          snippetRaw = item.description || '';
+          const prioColor = item.priority === 'high' ? 'var(--priority-high)' : (item.priority === 'low' ? 'var(--text-tertiary)' : 'var(--accent-primary)');
+          metaBadge = `<span class="search-meta-pill" style="color: ${prioColor};">${escapeHTML(item.priority || 'task')}</span>`;
+        } else if (group.key === 'journal') {
+          titleRaw = item.title || 'Journal Entry';
+          snippetRaw = item.content || '';
+          if (item.mood) metaBadge = `<span class="search-meta-pill">${escapeHTML(item.mood)}</span>`;
+        } else if (group.key === 'events') {
+          titleRaw = item.title || 'Event';
+          snippetRaw = item.notes || '';
+          if (item.date) metaBadge = `<span class="search-meta-pill">${escapeHTML(item.date)}</span>`;
         }
 
-        const highlightedTitle = group.isAi ? escapeHTML(titleRaw) : highlightTitle(titleRaw, query);
-        const highlightedBody = bodyRaw ? (group.isAi ? escapeHTML(bodyRaw.substring(0, 150)) + (bodyRaw.length>150?'...':'') : highlightSnippet(bodyRaw, query)) : '';
+        const flatIdx = activeResultsFlat.length;
+        activeResultsFlat.push({ type: group.key, item });
 
-        html += `<div class="search-result-item" data-type="${escapeHTML(actualType)}" data-id="${escapeHTML(item.id)}" style="padding: 0.75rem 1rem; cursor: pointer; border-radius: var(--radius-md); transition: background-color 0.2s;">
-                   <div style="font-weight: 500; font-size: 1.05rem; color: var(--text-primary); margin-bottom: ${highlightedBody ? '0.25rem' : '0'};" dir="auto">${highlightedTitle}</div>
-                   ${highlightedBody ? `<div style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; word-wrap: break-word;" dir="auto">${highlightedBody}</div>` : ''}
-                 </div>`;
+        html += `
+          <div class="search-result-item" data-flat-index="${flatIdx}" style="padding: 0.65rem 0.85rem; cursor: pointer; border-radius: var(--radius-md); border: 1px solid transparent; transition: all var(--transition-fast);">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 2px;">
+              <span class="search-result-title" style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary); line-height: 1.3;" dir="auto">${highlightQuery(titleRaw, query)}</span>
+              ${metaBadge}
+            </div>
+            ${snippetRaw ? `<div class="search-result-snippet" style="font-size: 0.825rem; color: var(--text-secondary); line-height: 1.45;" dir="auto">${createSnippet(snippetRaw, query)}</div>` : ''}
+          </div>
+        `;
       });
-      html += `  </div>
-               </div>`;
+
+      html += `
+          </div>
+        </div>
+      `;
     });
 
     searchResults.innerHTML = html;
     if (window.lucide) window.lucide.createIcons();
+    selectedResultIndex = -1;
 
-    // Add click listeners to results
-    const items = searchResults.querySelectorAll('.search-result-item');
+    // Attach click listeners to result cards
+    const cardEls = searchResults.querySelectorAll('.search-result-item');
+    cardEls.forEach(card => {
+      card.addEventListener('click', () => {
+        const idx = parseInt(card.dataset.flatIndex, 10);
+        if (!isNaN(idx) && activeResultsFlat[idx]) {
+          activateResult(activeResultsFlat[idx]);
+        }
+      });
+    });
+  }
+
+  function updateFilterCounts(counts) {
+    const pills = document.querySelectorAll('.search-filter-pill');
+    pills.forEach(p => {
+      const f = p.dataset.filter;
+      const count = counts[f] !== undefined ? counts[f] : 0;
+      const baseLabel = getFilterLabel(f);
+      p.innerHTML = `${baseLabel} <span class="pill-count" style="font-size: 0.7rem; opacity: 0.75; font-weight: 600; padding: 1px 5px; border-radius: 8px; background: rgba(0,0,0,0.08);">${count}</span>`;
+    });
+  }
+
+  function getFilterLabel(f) {
+    switch (f) {
+      case 'all': return 'All';
+      case 'braindump': return 'Notes';
+      case 'habits': return 'Habits';
+      case 'goals': return 'Goals';
+      case 'projects': return 'Projects';
+      case 'tasks': return 'Tasks';
+      case 'journal': return 'Journal';
+      default: return f;
+    }
+  }
+
+  function renderAiSearchResults(items, query) {
+    const searchResults = document.getElementById('search-results');
+    if (!searchResults) return;
+
+    activeResultsFlat = [];
+    let html = `
+      <div class="search-result-group" style="margin-bottom: 1.5rem;">
+        <div class="search-group-header" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-primary); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); margin-bottom: 0.4rem;">
+          <span style="display: flex; align-items: center; gap: 6px;">
+            <i data-lucide="sparkles" style="width: 14px; height: 14px;"></i>
+            Semantic AI Matches
+          </span>
+          <span style="font-size: 0.7rem; opacity: 0.8;">${items.length} relevant</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+    `;
+
     items.forEach(item => {
-      item.addEventListener('click', () => {
-        close();
-        const type = item.getAttribute('data-type');
-        let section = type;
-        if (type === 'goal') section = 'goals';
-        if (type === 'task') section = 'tasks';
-        if (type === 'event') section = 'calendar';
-        window.App.navigate(section);
+      const type = item.content !== undefined ? 'journal' : (item.text !== undefined ? 'braindump' : 'tasks');
+      const titleRaw = item.title || 'Matched Note';
+      const bodyRaw = item.content || item.text || item.description || '';
+      const flatIdx = activeResultsFlat.length;
+      activeResultsFlat.push({ type, item });
+
+      html += `
+        <div class="search-result-item" data-flat-index="${flatIdx}" style="padding: 0.65rem 0.85rem; cursor: pointer; border-radius: var(--radius-md); border: 1px solid transparent; transition: all var(--transition-fast);">
+          <div style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary); margin-bottom: 2px;" dir="auto">${escapeHTML(titleRaw)}</div>
+          <div style="font-size: 0.825rem; color: var(--text-secondary); line-height: 1.45;" dir="auto">${createSnippet(bodyRaw, query)}</div>
+        </div>
+      `;
+    });
+
+    html += `
+        </div>
+      </div>
+    `;
+
+    searchResults.innerHTML = html;
+    if (window.lucide) window.lucide.createIcons();
+
+    const cardEls = searchResults.querySelectorAll('.search-result-item');
+    cardEls.forEach(card => {
+      card.addEventListener('click', () => {
+        const idx = parseInt(card.dataset.flatIndex, 10);
+        if (!isNaN(idx) && activeResultsFlat[idx]) {
+          activateResult(activeResultsFlat[idx]);
+        }
       });
     });
   }
@@ -267,6 +605,7 @@ window.Search = (function() {
     init,
     open,
     close,
-    search
+    search,
+    setFilter
   };
 })();

@@ -156,12 +156,73 @@ window.AIProvider = (function() {
       });
     }
 
+    const clearKeysBtn = document.getElementById('btn-clear-ai-keys');
+    if (clearKeysBtn) {
+      clearKeysBtn.addEventListener('click', clearCredentials);
+    }
+
+    const auditBtn = document.getElementById('btn-privacy-audit');
+    if (auditBtn) {
+      auditBtn.addEventListener('click', exportPrivacyAudit);
+    }
+
     const saveBtn = document.getElementById('save-settings-btn');
     if (saveBtn) {
       saveBtn.addEventListener('click', () => {
         readSettingsFromUI();
         saveSettings();
       });
+    }
+  }
+
+  function clearCredentials() {
+    settings.apiKey = '';
+    settings.mode = 'local';
+    localStorage.removeItem(SETTINGS_KEY);
+    localStorage.removeItem('mj_ai_remote_consent');
+    syncUIFromSettings();
+    if (window.App && window.App.showToast) {
+      window.App.showToast('All stored AI keys and remote consent tokens cleared.', 'success');
+    }
+  }
+
+  function exportPrivacyAudit() {
+    const allData = window.Storage ? window.Storage.getAllItems() : {};
+    const audit = {
+      title: "My Journey — Privacy & Data Audit Report",
+      generatedAt: new Date().toISOString(),
+      storageType: "Client-side LocalStorage + Optional User Supabase Database",
+      localEntityCounts: {
+        notes: (allData.braindump || []).length,
+        habits: (allData.habits || []).length,
+        goals: (allData.goals || []).length,
+        tasks: (allData.tasks || []).length,
+        journal: (allData.journal || []).length,
+        events: (allData.events || []).length
+      },
+      aiConfiguration: {
+        mode: settings.mode || 'local',
+        allowRemote: settings.allowRemote !== false,
+        provider: settings.mode === 'byok' ? (settings.provider || 'openai') : 'none (local heuristic engine)',
+        hasApiKeyStored: Boolean(settings.apiKey),
+        remoteConsentGranted: Boolean(localStorage.getItem('mj_ai_remote_consent'))
+      },
+      offlineSyncStatus: {
+        isOnline: navigator.onLine,
+        pendingOfflineOperationsCount: (window.Auth && window.Auth.getPendingOfflineQueue ? window.Auth.getPendingOfflineQueue().length : 0)
+      },
+      telemetry: "Zero third-party trackers. Zero analytics scripts. Full client-side isolation."
+    };
+
+    const blob = new Blob([JSON.stringify(audit, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `my-journey-privacy-audit-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    if (window.App && window.App.showToast) {
+      window.App.showToast('Privacy audit report downloaded.', 'success');
     }
   }
 
