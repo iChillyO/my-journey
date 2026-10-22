@@ -1157,7 +1157,87 @@
 .sidebar.collapsed .user-email {
   display: none;
 }
-.ql-editor { font-family: var(--font-body); font-size: var(--base-font-size); color: var(--text-primary); } .ql-toolbar .ql-stroke { stroke: var(--text-primary) !important; } .ql-toolbar .ql-fill { fill: var(--text-primary) !important; }
+/* Quill Dark & Light System Theme Support */
+.ql-toolbar.ql-snow {
+  border-color: var(--border) !important;
+  background-color: var(--bg-secondary) !important;
+}
+
+.ql-container.ql-snow {
+  border-color: var(--border) !important;
+  background-color: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+}
+
+.ql-editor {
+  font-family: var(--font-body);
+  font-size: var(--base-font-size);
+  color: var(--text-primary) !important;
+}
+
+.ql-editor p,
+.ql-editor span,
+.ql-editor h1,
+.ql-editor h2,
+.ql-editor h3,
+.ql-editor li {
+  color: inherit;
+}
+
+.ql-editor.ql-blank::before {
+  color: var(--text-tertiary) !important;
+  font-style: italic !important;
+  left: 15px;
+  right: 15px;
+}
+
+.ql-toolbar .ql-stroke {
+  stroke: var(--text-primary) !important;
+}
+
+.ql-toolbar .ql-fill {
+  fill: var(--text-primary) !important;
+}
+
+.ql-snow .ql-picker {
+  color: var(--text-primary) !important;
+}
+
+.ql-snow .ql-picker-options {
+  background-color: var(--bg-secondary) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-md) !important;
+  border-radius: var(--radius-sm) !important;
+}
+
+.ql-snow .ql-picker-item {
+  color: var(--text-primary) !important;
+}
+
+.ql-snow .ql-picker-item:hover,
+.ql-snow .ql-picker-item.ql-selected {
+  color: var(--accent-primary) !important;
+}
+
+.ql-snow button:hover .ql-stroke,
+.ql-snow button.ql-active .ql-stroke {
+  stroke: var(--accent-primary) !important;
+}
+
+.ql-snow button:hover .ql-fill,
+.ql-snow button.ql-active .ql-fill {
+  fill: var(--accent-primary) !important;
+}
+
+/* Global placeholder styling */
+::placeholder,
+.input::placeholder,
+.textarea::placeholder,
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-tertiary) !important;
+  opacity: 1 !important;
+}
 /* Switch styles */
 .switch input:checked + .slider {
   background-color: var(--accent-success);

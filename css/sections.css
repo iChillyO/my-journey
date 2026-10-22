@@ -15,7 +15,7 @@
   columns: 3 280px;
   gap: 1.5rem;
 }
-.braindump-card {
+.braindump-card:not(.braindump-list-item) {
   break-inside: avoid;
   margin-bottom: 1.5rem;
   padding: 1.5rem;
@@ -25,14 +25,14 @@
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.braindump-card p,
-.braindump-card span,
-.braindump-card i,
-.braindump-card svg {
+.braindump-card:not(.braindump-list-item) p,
+.braindump-card:not(.braindump-list-item) span,
+.braindump-card:not(.braindump-list-item) i,
+.braindump-card:not(.braindump-list-item) svg {
   color: inherit !important;
 }
 
-.braindump-card .text-secondary {
+.braindump-card:not(.braindump-list-item) .text-secondary {
   color: rgba(0, 0, 0, 0.6) !important;
 }
 .braindump-card:hover {
@@ -72,6 +72,7 @@
   justify-content: space-between !important;
   gap: 1rem !important;
   background-color: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
   border: 1px solid var(--border) !important;
   border-left-width: 5px !important;
   border-left-style: solid !important;
@@ -82,10 +83,17 @@
 }
 
 .braindump-grid.braindump-list-view .braindump-card.braindump-list-item:hover {
-  background-color: var(--bg-primary) !important;
+  background-color: var(--bg-tertiary) !important;
   transform: translateX(3px) !important;
   box-shadow: var(--shadow-sm) !important;
   border-color: var(--border-hover, var(--accent-primary)) !important;
+}
+
+.braindump-card.braindump-list-item p,
+.braindump-card.braindump-list-item span,
+.braindump-card.braindump-list-item i,
+.braindump-card.braindump-list-item svg {
+  color: unset;
 }
 
 .braindump-list-item .list-item-left {
@@ -100,14 +108,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent-primary);
+  color: var(--accent-primary) !important;
   flex-shrink: 0;
 }
 
 .braindump-list-item .list-item-title {
   font-weight: 600;
   font-size: 0.925rem;
-  color: var(--text-primary);
+  color: var(--text-primary) !important;
   white-space: nowrap;
   flex-shrink: 0;
   max-width: 240px;
@@ -116,7 +124,7 @@
 }
 
 .braindump-list-item .list-item-separator {
-  color: var(--text-tertiary, #94a3b8);
+  color: var(--text-tertiary) !important;
   font-weight: 300;
   flex-shrink: 0;
   user-select: none;
@@ -124,7 +132,7 @@
 
 .braindump-list-item .list-item-snippet {
   font-size: 0.85rem;
-  color: var(--text-secondary);
+  color: var(--text-secondary) !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -966,9 +974,9 @@
   gap: 6px;
   padding: 6px 12px;
   border-radius: 20px;
-  background: rgba(0, 0, 0, 0.06);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  color: inherit;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
   font-family: var(--font-body);
   font-size: 0.82rem;
   font-weight: 600;

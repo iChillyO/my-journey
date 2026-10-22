@@ -478,8 +478,16 @@ window.BrainDump = (function() {
     }
     
     const modalContent = modal.querySelector('.modal-content');
-    modalContent.style.backgroundColor = item.color;
-    modalContent.style.color = '#1a1a1a';
+    const isDark = document.body.dataset.theme === 'dark';
+    if (isDark) {
+      modalContent.style.backgroundColor = 'var(--bg-secondary)';
+      modalContent.style.color = 'var(--text-primary)';
+      modalContent.style.borderLeft = '6px solid ' + (item.color || 'var(--accent-primary)');
+    } else {
+      modalContent.style.backgroundColor = item.color || '#FFF9C4';
+      modalContent.style.color = '#1a1a1a';
+      modalContent.style.borderLeft = 'none';
+    }
     
     // Render related notes
     const relatedContainer = document.getElementById('view-braindump-related');
@@ -493,7 +501,7 @@ window.BrainDump = (function() {
           if (related.length > 0) {
             relatedContainer.style.display = 'block';
             relatedList.innerHTML = related.map(r => `
-              <div class="related-thought-item" data-id="${window.escapeHTML(r.id)}" style="background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; cursor: pointer; border: 1px solid rgba(0,0,0,0.05);">
+              <div class="related-thought-item" data-id="${window.escapeHTML(r.id)}" style="background: var(--bg-tertiary); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; cursor: pointer; border: 1px solid var(--border); color: var(--text-primary);">
                 <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML(r.rawItem?.title || 'Thought')} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
                 <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML(r.rawItem?.text ? r.rawItem.text.replace(/<[^>]*>?/gm, '') : r.text)}</span>
               </div>

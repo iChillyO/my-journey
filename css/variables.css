@@ -94,13 +94,13 @@
   --shadow-lg: 0 8px 30px rgba(0,0,0,0.8);
 }
 
-.braindump-card {
+.braindump-card:not(.braindump-list-item) {
   --text-primary: #1a1a1a;
   --text-secondary: #444444;
   --bg-primary: #ffffff;
   color: var(--text-primary);
 }
-.braindump-card .tag {
+.braindump-card:not(.braindump-list-item) .tag {
   background: rgba(0,0,0,0.08) !important;
   color: var(--text-primary) !important;
 }

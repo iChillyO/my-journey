@@ -42,6 +42,11 @@ window.Theme = (function() {
     const effective = resolveEffectiveTheme(currentMode);
     document.body.dataset.theme = effective;
 
+    // Refresh accent system for the active theme (Night / Day)
+    if (window.Settings && window.Settings.applySettings) {
+      window.Settings.applySettings();
+    }
+
     // Update settings cards if they are in DOM
     document.querySelectorAll('.theme-choice-card').forEach(card => {
       card.classList.toggle('active', card.dataset.themeChoice === currentMode);
