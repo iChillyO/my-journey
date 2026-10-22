@@ -198,6 +198,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 1.5rem;
+  overflow-y: auto;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -215,10 +217,14 @@
   border-radius: var(--radius-lg);
   width: 100%;
   max-width: 500px;
+  max-height: calc(100vh - 3rem);
+  display: flex;
+  flex-direction: column;
   box-shadow: var(--shadow-lg);
   transform: translateY(12px) translateZ(0);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease-out;
   will-change: transform, opacity;
+  overflow: hidden;
 }
 .modal-overlay.active .modal-content {
   transform: translateY(0) translateZ(0);
@@ -232,9 +238,13 @@
   align-items: center;
   padding: 1.5rem;
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 .modal-body {
   padding: 1.5rem;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 auto;
 }
 .modal-footer {
   display: flex;
@@ -242,6 +252,7 @@
   gap: 1rem;
   padding: 1.5rem;
   border-top: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 /* Settings Modal Dialog Layout */
@@ -1193,6 +1204,21 @@
   box-shadow: none !important;
 }
 
+/* Ensure long notes scroll cleanly within the typing view */
+#thought-input .ql-editor {
+  min-height: 140px;
+  max-height: 380px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+#view-braindump-editor .ql-editor {
+  min-height: 180px;
+  max-height: 45vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 /* Completely eliminate distracting outline/borders when typing in the editor */
 .ql-container,
 .ql-container:focus,
@@ -1464,50 +1490,59 @@ body[data-contrast="high"][data-theme="dark"] {
    AI Writing Assistant Styles
    ========================================================================== */
 
+/* Refined AI Assistant Toolbar & Action Chips */
 .ai-assistant-toolbar {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 6px;
   flex-wrap: wrap;
-  padding: 0.45rem 0.65rem;
+  padding: 6px 10px;
   background: var(--bg-tertiary);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg, 16px);
   font-size: 0.8rem;
   user-select: none;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .ai-toolbar-label {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-weight: 600;
-  font-size: 0.75rem;
+  gap: 5px;
+  font-weight: 700;
+  font-size: 0.725rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--accent-primary);
-  margin-right: 0.25rem;
+  padding: 4px 6px 4px 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.ai-toolbar-label i {
+.ai-toolbar-label i,
+.ai-toolbar-label svg {
   width: 14px;
   height: 14px;
+  color: var(--accent-primary);
 }
 
 .ai-toolbar-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
+  gap: 6px;
+  padding: 5px 13px;
+  border-radius: var(--radius-full, 9999px);
   border: 1px solid var(--border);
   background: var(--bg-secondary);
   color: var(--text-primary);
+  font-family: var(--font-body);
   font-size: 0.775rem;
   font-weight: 500;
   cursor: pointer;
   transition: all var(--transition-fast);
   outline: none;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .ai-toolbar-btn:hover {
@@ -1515,16 +1550,40 @@ body[data-contrast="high"][data-theme="dark"] {
   color: var(--accent-primary);
   background: var(--bg-primary);
   transform: translateY(-1px);
+  box-shadow: 0 3px 8px var(--accent-subtle, rgba(0, 0, 0, 0.06));
 }
 
 .ai-toolbar-btn:active {
-  transform: translateY(0);
+  transform: translateY(0) scale(0.98);
+  box-shadow: none;
 }
 
-.ai-toolbar-btn i {
+.ai-toolbar-btn i,
+.ai-toolbar-btn svg {
   width: 13px;
   height: 13px;
+  flex-shrink: 0;
+  color: var(--accent-primary);
   pointer-events: none;
+  transition: transform var(--transition-fast);
+}
+
+.ai-toolbar-btn:hover i,
+.ai-toolbar-btn:hover svg {
+  transform: scale(1.12);
+}
+
+@media (max-width: 640px) {
+  .ai-assistant-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 6px 8px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ai-assistant-toolbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* AI Preview Modal Diff & Layout */
