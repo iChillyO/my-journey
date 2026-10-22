@@ -1189,6 +1189,30 @@
   font-family: var(--font-body);
   font-size: var(--base-font-size);
   color: var(--text-primary) !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Completely eliminate distracting outline/borders when typing in the editor */
+.ql-container,
+.ql-container:focus,
+.ql-container:focus-visible,
+.ql-editor,
+.ql-editor:focus,
+.ql-editor:focus-visible,
+.ql-editor *,
+.ql-editor *:focus,
+.ql-editor *:focus-visible,
+#thought-input,
+#thought-input:focus,
+#thought-input:focus-visible,
+#thought-input-container,
+#thought-input-container:focus,
+#thought-input-container:focus-within,
+#view-braindump-editor,
+#view-braindump-editor:focus,
+#view-braindump-editor:focus-visible {
+  outline: none !important;
 }
 
 .ql-editor p,

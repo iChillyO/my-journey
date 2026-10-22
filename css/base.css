@@ -147,3 +147,12 @@ svg.lucide, i[data-lucide] {
 :focus:not(:focus-visible) {
   outline: none;
 }
+
+/* Exclude rich text contenteditable editors from jarring bounding-box focus outlines */
+.ql-editor:focus-visible,
+.ql-editor:focus,
+[contenteditable="true"]:focus-visible,
+[contenteditable="true"]:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
