@@ -389,7 +389,7 @@ window.BrainDump = (function() {
       const toolbar = modal.querySelector('.ql-toolbar');
       if(toolbar) {
         toolbar.style.border = 'none';
-        toolbar.style.borderBottom = '1px solid rgba(0,0,0,0.1)';
+        toolbar.style.borderBottom = 'none';
       }
       const container = modal.querySelector('.ql-container');
       if(container) container.style.border = 'none';
@@ -768,10 +768,14 @@ window.BrainDump = (function() {
           quillInstance.root.innerHTML = draftHtml;
         }
         
-        // Remove Quill's annoying default borders on the main container
-        document.querySelector('.ql-toolbar').style.border = 'none';
-        document.querySelector('.ql-toolbar').style.borderBottom = '1px solid var(--border)';
-        document.querySelector('.ql-container').style.border = 'none';
+        // Remove Quill's default borders for clean distraction-free typing
+        const qlToolbar = container.querySelector('.ql-toolbar');
+        if (qlToolbar) {
+          qlToolbar.style.border = 'none';
+          qlToolbar.style.borderBottom = 'none';
+        }
+        const qlContainer = container.querySelector('.ql-container');
+        if (qlContainer) qlContainer.style.border = 'none';
         
         // Set the custom AI button icon
         const aiBtn = document.querySelector('.ql-ai-assist');

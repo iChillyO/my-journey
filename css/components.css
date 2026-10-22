@@ -1173,12 +1173,14 @@
 }
 /* Quill Dark & Light System Theme Support */
 .ql-toolbar.ql-snow {
-  border-color: var(--border) !important;
+  border: none !important;
+  border-bottom: none !important;
   background-color: var(--bg-secondary) !important;
 }
 
 .ql-container.ql-snow {
-  border-color: var(--border) !important;
+  border: none !important;
+  border-top: none !important;
   background-color: var(--bg-secondary) !important;
   color: var(--text-primary) !important;
 }
