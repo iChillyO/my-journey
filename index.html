@@ -31,6 +31,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
 </head>
 <body data-theme="light">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
 
     <!-- ========== AUTH SCREEN ========== -->
     <div class="auth-screen" id="auth-screen" style="display: flex;">
@@ -47,8 +48,8 @@
           </div>
           <h2 id="auth-title">Welcome Back</h2>
           <div class="auth-form">
-            <input type="email" id="auth-email" class="input" placeholder="Email address" autocomplete="email">
-            <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password">
+            <input type="email" id="auth-email" class="input" placeholder="Email address" autocomplete="email" aria-label="Email address">
+            <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password" aria-label="Password">
             <p class="auth-error" id="auth-error"></p>
             <button class="btn btn-primary auth-btn" id="auth-submit" data-mode="login">Log In</button>
           </div>
@@ -59,7 +60,7 @@
         <div id="auth-step-1" style="display: none; opacity: 0; transform: translateX(20px); transition: opacity 0.4s ease, transform 0.4s ease; width: 100%; text-align: center;">
           <h2 style="font-size: 1.8rem; margin-bottom: 0.5rem; font-family: 'Playfair Display', serif;">Let's get started</h2>
           <p style="color: var(--text-secondary); margin-bottom: 2rem;">What should we call you?</p>
-          <input type="text" id="onboard-name" class="input" placeholder="Your name" style="font-size: 1.2rem; padding: 1rem; text-align: center; margin-bottom: 1rem;">
+          <input type="text" id="onboard-name" class="input" aria-label="Your preferred name" placeholder="Your name" style="font-size: 1.2rem; padding: 1rem; text-align: center; margin-bottom: 1rem;">
           <button class="btn btn-primary auth-btn" id="onboard-next-1">Continue</button>
           <p style="margin-top: 1.5rem; font-size: 0.85rem;"><a href="#" class="back-to-login" style="color: var(--text-tertiary);">Back to Login</a></p>
         </div>
@@ -88,8 +89,8 @@
           <h2 style="font-size: 1.8rem; margin-bottom: 0.5rem; font-family: 'Playfair Display', serif;">Save your progress</h2>
           <p style="color: var(--text-secondary); margin-bottom: 2rem;">Create an account to sync your journey.</p>
           <div class="auth-form" style="text-align: left;">
-            <input type="email" id="onboard-email" class="input" placeholder="Email address" autocomplete="email">
-            <input type="password" id="onboard-password" class="input" placeholder="Create a password" autocomplete="new-password">
+            <input type="email" id="onboard-email" class="input" placeholder="Email address" autocomplete="email" aria-label="Account email address">
+            <input type="password" id="onboard-password" class="input" placeholder="Create a password" autocomplete="new-password" aria-label="Create account password">
             <p class="auth-error" id="onboard-error"></p>
             <button class="btn btn-primary auth-btn" id="onboard-submit">Create Account</button>
           </div>
@@ -100,17 +101,17 @@
     </div>
 
     <!-- ========== SIDEBAR ========== -->
-    <aside class="sidebar" id="sidebar" style="display: none;">
+    <aside class="sidebar" id="sidebar" style="display: none;" aria-label="Application Sidebar">
       <div class="sidebar-header">
         <span class="logo-badge"><i data-lucide="compass"></i></span>
         <h1 class="logo-text">My Journey</h1>
-        <button class="sidebar-toggle" id="sidebar-toggle" title="Collapse/Expand Menu" aria-label="Toggle sidebar">
+        <button class="sidebar-toggle" id="sidebar-toggle" title="Collapse/Expand Menu" aria-label="Collapse or expand sidebar menu">
           <i data-lucide="menu"></i>
         </button>
       </div>
       
-      <nav class="sidebar-nav" id="sidebar-nav">
-        <a class="nav-item active" data-section="dashboard" href="#" title="Dashboard">
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Main Navigation">
+        <a class="nav-item active" data-section="dashboard" href="#" title="Dashboard" aria-current="page">
           <i data-lucide="layout-dashboard"></i><span>Dashboard</span>
         </a>
         <a class="nav-item" data-section="braindump" href="#" title="Brain Dump">
@@ -147,17 +148,17 @@
           <i data-lucide="refresh-cw" id="sync-status-icon" style="width: 12px; height: 12px; color: var(--text-tertiary); display: none;"></i>
         </div>
 
-        <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" style="position: relative;">
+        <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" aria-label="Today's reminders and alerts" style="position: relative;">
           <i data-lucide="bell"></i><span>Reminders</span>
           <span id="reminders-badge-count" style="display: none; position: absolute; right: 12px; top: 10px; background: var(--accent-primary); color: white; font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 10px; min-width: 18px; text-align: center;">0</span>
         </button>
-        <button class="nav-item" id="search-btn" title="Search Everything">
+        <button class="nav-item" id="search-btn" title="Search Everything" aria-label="Open universal search (Ctrl+K)">
           <i data-lucide="search"></i><span>Search</span>
         </button>
-        <button class="nav-item" id="settings-btn" title="App Settings">
+        <button class="nav-item" id="settings-btn" title="App Settings" aria-label="Open application settings">
           <i data-lucide="settings"></i><span>Settings</span>
         </button>
-        <button class="nav-item" id="logout-btn" title="Log Out" style="color: var(--accent-secondary);">
+        <button class="nav-item" id="logout-btn" title="Log Out" aria-label="Log out of account" style="color: var(--accent-secondary);">
           <i data-lucide="log-out"></i><span>Log Out</span>
         </button>
       </div>
@@ -165,8 +166,8 @@
 
     <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
-    <header class="mobile-header" id="mobile-header">
-      <button class="mobile-menu-btn" id="mobile-menu-btn">
+    <header class="mobile-header" id="mobile-header" aria-label="Mobile Navigation">
+      <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation menu">
         <i data-lucide="menu"></i>
       </button>
       <div style="display: flex; align-items: center; gap: 10px; margin: 0;">
@@ -174,18 +175,18 @@
         <h1 class="logo-text" style="font-size: 1.25rem; margin: 0;">My Journey</h1>
       </div>
       <div style="display: flex; align-items: center; gap: 0.5rem;">
-        <button class="mobile-menu-btn" id="mobile-reminders-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer; position: relative;" title="Today's Reminders">
+        <button class="mobile-menu-btn" id="mobile-reminders-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer; position: relative;" title="Today's Reminders" aria-label="Today's reminders and alerts">
           <i data-lucide="bell"></i>
           <span id="mobile-reminders-badge" style="display: none; position: absolute; right: 2px; top: 2px; background: var(--accent-primary); color: white; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 8px;">0</span>
         </button>
-        <button class="mobile-menu-btn" id="mobile-search-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer;">
+        <button class="mobile-menu-btn" id="mobile-search-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer;" aria-label="Open search">
           <i data-lucide="search"></i>
         </button>
       </div>
     </header>
 
     <!-- ========== MAIN CONTENT ========== -->
-    <main class="main-content" id="main-content" style="display: none;">
+    <main class="main-content" id="main-content" style="display: none;" tabindex="-1" role="main">
       <section id="section-dashboard" class="section active"></section>
       <section id="section-braindump" class="section"></section>
       <section id="section-goals" class="section"></section>
@@ -196,23 +197,23 @@
     </main>
 
     <!-- Search Overlay -->
-    <div class="search-overlay" id="search-overlay">
+    <div class="search-overlay" id="search-overlay" role="dialog" aria-modal="true" aria-label="Universal Search">
       <div class="search-container">
         <div class="search-header" style="flex-direction: column; align-items: flex-start; gap: 0.75rem;">
           <div style="display: flex; align-items: center; width: 100%;">
             <i data-lucide="search" style="color: var(--text-secondary); width: 20px; height: 20px; margin-right: 0.75rem;"></i>
-            <input type="text" id="search-input" class="search-input" placeholder="Search notes, habits, goals, projects, tasks..." dir="auto" autofocus style="flex: 1;">
-            <button class="search-close" id="search-close" title="Close (Esc)"><i data-lucide="x"></i></button>
+            <input type="text" id="search-input" class="search-input" placeholder="Search notes, habits, goals, projects, tasks..." dir="auto" autofocus style="flex: 1;" aria-label="Search workspace" role="searchbox">
+            <button class="search-close" id="search-close" title="Close (Esc)" aria-label="Close search (Escape)"><i data-lucide="x"></i></button>
           </div>
           <!-- Category Filter Pills -->
-          <div class="search-filter-pills" id="search-filter-pills" style="display: flex; gap: 0.4rem; width: 100%; overflow-x: auto; padding-bottom: 2px;">
-            <button type="button" class="search-filter-pill active" data-filter="all">All</button>
-            <button type="button" class="search-filter-pill" data-filter="braindump">Notes</button>
-            <button type="button" class="search-filter-pill" data-filter="habits">Habits</button>
-            <button type="button" class="search-filter-pill" data-filter="goals">Goals</button>
-            <button type="button" class="search-filter-pill" data-filter="projects">Projects</button>
-            <button type="button" class="search-filter-pill" data-filter="tasks">Tasks</button>
-            <button type="button" class="search-filter-pill" data-filter="journal">Journal</button>
+          <div class="search-filter-pills" id="search-filter-pills" role="tablist" aria-label="Filter search categories" style="display: flex; gap: 0.4rem; width: 100%; overflow-x: auto; padding-bottom: 2px;">
+            <button type="button" class="search-filter-pill active" data-filter="all" role="tab" aria-selected="true">All</button>
+            <button type="button" class="search-filter-pill" data-filter="braindump" role="tab" aria-selected="false">Notes</button>
+            <button type="button" class="search-filter-pill" data-filter="habits" role="tab" aria-selected="false">Habits</button>
+            <button type="button" class="search-filter-pill" data-filter="goals" role="tab" aria-selected="false">Goals</button>
+            <button type="button" class="search-filter-pill" data-filter="projects" role="tab" aria-selected="false">Projects</button>
+            <button type="button" class="search-filter-pill" data-filter="tasks" role="tab" aria-selected="false">Tasks</button>
+            <button type="button" class="search-filter-pill" data-filter="journal" role="tab" aria-selected="false">Journal</button>
           </div>
           <!-- Semantic Search Option -->
           <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; border-top: 1px solid var(--border); padding-top: 0.5rem; font-size: 0.75rem;">
@@ -224,20 +225,20 @@
             <span style="color: var(--text-tertiary); font-size: 0.72rem;">Navigate with &uarr;&darr; &bull; Enter to open</span>
           </div>
         </div>
-        <div id="search-results" class="search-results"></div>
+        <div id="search-results" class="search-results" aria-live="polite" aria-label="Search results"></div>
       </div>
     </div>
 
     </div>
 
     <!-- Ask My Notes FAB & Chat Modal -->
-    <button id="ask-notes-fab" class="btn btn-primary ask-notes-fab">
+    <button id="ask-notes-fab" class="btn btn-primary ask-notes-fab" aria-label="Open Ask My Notes AI assistant">
       <i data-lucide="message-square"></i>
     </button>
-    <div id="ask-notes-modal" class="ask-notes-modal" style="display: none;">
+    <div id="ask-notes-modal" class="ask-notes-modal" style="display: none;" role="dialog" aria-modal="true" aria-label="Ask My Notes AI assistant">
       <div class="chat-header" style="padding: 1rem 1.25rem; background: var(--bg-primary); border-bottom: 1px solid rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; border-radius: 16px 16px 0 0;">
         <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; font-family: var(--font-heading);"><i data-lucide="bot" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> Ask My Notes</h3>
-        <button id="close-ask-notes" class="btn-icon" style="background: transparent; border: none; padding: 4px; cursor: pointer; color: var(--text-secondary);"><i data-lucide="x" style="width: 18px; height: 18px;"></i></button>
+        <button id="close-ask-notes" class="btn-icon" style="background: transparent; border: none; padding: 4px; cursor: pointer; color: var(--text-secondary);" aria-label="Close Ask My Notes"><i data-lucide="x" style="width: 18px; height: 18px;"></i></button>
       </div>
       <div id="ask-notes-chat" style="flex: 1; padding: 1.25rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; background: var(--bg-secondary);">
         <div style="background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
@@ -253,11 +254,11 @@
     </div>
 
     <!-- Plugins Modal -->
-    <div class="modal-overlay" id="modal-plugins">
+    <div class="modal-overlay" id="modal-plugins" role="dialog" aria-modal="true" aria-labelledby="plugins-modal-title">
       <div class="modal-content" style="max-width: 500px;">
         <div class="modal-header">
-          <h3>Plugins & Integrations</h3>
-          <button class="modal-close" data-close-modal="modal-plugins"><i data-lucide="x"></i></button>
+          <h3 id="plugins-modal-title">Plugins & Integrations</h3>
+          <button class="modal-close" data-close-modal="modal-plugins" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.5rem 0;">
           <div style="padding: 0 1.5rem; display: flex; flex-direction: column; gap: 1.5rem;">
@@ -305,11 +306,11 @@
     <div id="toast-container" class="toast-container"></div>
 
     <!-- Delete Confirmation Modal -->
-    <div class="modal-overlay" id="modal-confirm">
+    <div class="modal-overlay" id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-desc">
       <div class="modal-content modal-sm">
         <div class="modal-header">
           <h3>Are you sure?</h3>
-          <button class="modal-close" data-close-modal="modal-confirm"><i data-lucide="x"></i></button>
+          <button class="modal-close" data-close-modal="modal-confirm" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body"><p>This action cannot be undone.</p></div>
         <div class="modal-footer">
@@ -320,19 +321,19 @@
     </div>
 
     <!-- Settings Modal -->
-    <div class="modal-overlay" id="modal-settings">
+    <div class="modal-overlay" id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
       <div class="modal-content modal-settings-dialog">
         <div class="modal-header">
           <div style="display: flex; align-items: center; gap: 0.6rem;">
             <i data-lucide="settings" style="width: 20px; height: 20px; color: var(--accent-primary);"></i>
             <h3 style="margin: 0; font-size: 1.25rem;">Settings</h3>
           </div>
-          <button class="modal-close" data-close-modal="modal-settings"><i data-lucide="x"></i></button>
+          <button class="modal-close" data-close-modal="modal-settings" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
 
         <div class="settings-layout">
           <!-- Left Navigation: 8 Categories -->
-          <nav class="settings-nav" aria-label="Settings Categories">
+          <nav class="settings-nav" aria-label="Settings Categories" role="tablist">
             <button type="button" class="settings-nav-item active" data-settings-tab="appearance">
               <i data-lucide="palette"></i>
               <span>Appearance</span>
@@ -1419,16 +1420,14 @@
     </div>
 
     <!-- Modal: Feedback & Bug Report -->
-    <div class="modal-overlay" id="modal-feedback">
+    <div class="modal-overlay" id="modal-feedback" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title">
       <div class="modal-content" style="max-width: 520px; width: 92%;">
         <div class="modal-header">
           <div style="display: flex; align-items: center; gap: 0.5rem;">
             <i data-lucide="message-square" style="width: 18px; height: 18px; color: var(--accent-primary);"></i>
             <h3 style="margin: 0; font-size: 1.15rem;">Send Feedback &amp; Bug Report</h3>
           </div>
-          <button class="modal-close" data-close-modal="modal-feedback">
-            <i data-lucide="x"></i>
-          </button>
+          <button class="modal-close" data-close-modal="modal-feedback" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.25rem 0;">
           <div style="margin-bottom: 1rem;">
@@ -1466,11 +1465,11 @@
     </div>
 
     <!-- View Braindump Modal -->
-    <div class="modal-overlay" id="modal-view-braindump">
+    <div class="modal-overlay" id="modal-view-braindump" role="dialog" aria-modal="true" aria-labelledby="view-thought-modal-title">
       <div class="modal-content" style="max-width: 600px; width: 90%; display: flex; flex-direction: column;">
         <div class="modal-header" style="border-bottom: none; padding-bottom: 0;">
           <input type="text" id="view-braindump-title" placeholder="Title (optional)" dir="auto" style="width: 100%; font-size: 1.5rem; font-weight: bold; background: transparent; border: none; outline: none; margin: 0; color: inherit; font-family: inherit;">
-          <button class="modal-close" data-close-modal="modal-view-braindump"><i data-lucide="x"></i></button>
+          <button class="modal-close" data-close-modal="modal-view-braindump" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="display: flex; flex-direction: column; flex: 1;">
           <!-- AI Assistant Toolbar -->
@@ -1518,9 +1517,9 @@
     </div>
 
     <!-- Folder Modal (Create / Rename) -->
-    <div class="modal-overlay" id="modal-folder-form">
+    <div class="modal-overlay" id="modal-folder-form" role="dialog" aria-modal="true" aria-labelledby="folder-modal-title">
       <div class="modal-content folder-modal-content">
-        <button class="modal-close" data-close-modal="modal-folder-form"><i data-lucide="x"></i></button>
+        <button class="modal-close" data-close-modal="modal-folder-form" aria-label="Close dialog"><i data-lucide="x"></i></button>
         <div class="folder-modal-header">
           <div class="folder-modal-icon-badge">
             <i data-lucide="folder-plus" id="folder-form-modal-icon"></i>
@@ -1559,11 +1558,11 @@
     </div>
 
     <!-- Share Note as Card Modal -->
-    <div class="modal-overlay" id="modal-share-card">
+    <div class="modal-overlay" id="modal-share-card" role="dialog" aria-modal="true" aria-labelledby="share-card-title">
       <div class="modal-content" style="max-width: 580px; width: 94%; padding: 0; overflow: hidden; border-radius: var(--radius-lg);">
         <div class="modal-header" style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--border);">
           <h3 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="sparkles" style="color: var(--accent-primary); width: 18px; height: 18px;"></i> Share as Aesthetic Card</h3>
-          <button class="modal-close" data-close-modal="modal-share-card"><i data-lucide="x"></i></button>
+          <button class="modal-close" data-close-modal="modal-share-card" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.25rem; background: var(--bg-secondary);">
           <!-- Card Palette & Art Banner Selector -->
@@ -1624,7 +1623,7 @@
     </div>
 
     <!-- Accept Challenge Invite Modal -->
-    <div class="modal-overlay" id="modal-accept-challenge">
+    <div class="modal-overlay" id="modal-accept-challenge" role="dialog" aria-modal="true" aria-labelledby="challenge-modal-title">
       <div class="modal-content" style="max-width: 440px; width: 90%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
         <div style="background: linear-gradient(135deg, var(--accent-primary), #8B5CF6); padding: 2rem 1.5rem; text-align: center; color: white;">
           <div style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
@@ -1648,7 +1647,7 @@
     </div>
 
     <!-- Today's Reminders & Alerts Modal -->
-    <div class="modal-overlay" id="modal-today-reminders">
+    <div class="modal-overlay" id="modal-today-reminders" role="dialog" aria-modal="true" aria-labelledby="reminders-modal-title">
       <div class="modal-content" style="max-width: 500px; width: 92%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
         <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
           <div style="display: flex; align-items: center; gap: 0.6rem;">
@@ -1656,11 +1655,11 @@
               <i data-lucide="bell" style="width: 18px; height: 18px;"></i>
             </div>
             <div>
-              <h3 style="margin: 0; font-size: 1.15rem;">Today's Alerts &amp; Reminders</h3>
+              <h3 id="reminders-modal-title" style="margin: 0; font-size: 1.15rem;">Today's Alerts &amp; Reminders</h3>
               <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">Active habits, tasks, and goal deadlines for today</div>
             </div>
           </div>
-          <button class="modal-close" data-close-modal="modal-today-reminders"><i data-lucide="x"></i></button>
+          <button class="modal-close" data-close-modal="modal-today-reminders" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" id="today-reminders-body" style="padding: 1.5rem; background: var(--bg-primary); max-height: 480px; overflow-y: auto;">
           <!-- Dynamically populated by Reminders.renderRemindersModal() -->
@@ -1676,7 +1675,7 @@
     </div>
 
     <!-- Restore Inspection Modal -->
-    <div class="modal-overlay" id="modal-restore-inspect">
+    <div class="modal-overlay" id="modal-restore-inspect" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title">
       <div class="modal-content" style="max-width: 520px; width: 92%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
         <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
           <div style="display: flex; align-items: center; gap: 0.6rem;">
@@ -1684,11 +1683,11 @@
               <i data-lucide="database" style="width: 18px; height: 18px;"></i>
             </div>
             <div>
-              <h3 style="margin: 0; font-size: 1.15rem;">Restore Workspace Backup</h3>
+              <h3 id="restore-modal-title" style="margin: 0; font-size: 1.15rem;">Restore Workspace Backup</h3>
               <div id="restore-inspect-meta" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;"></div>
             </div>
           </div>
-          <button class="modal-close" data-close-modal="modal-restore-inspect"><i data-lucide="x"></i></button>
+          <button class="modal-close" data-close-modal="modal-restore-inspect" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary);">
           <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.6rem;">Backup Contents</label>
@@ -1729,7 +1728,7 @@
     </div>
 
     <!-- Markdown Import Modal -->
-    <div class="modal-overlay" id="modal-import-markdown">
+    <div class="modal-overlay" id="modal-import-markdown" role="dialog" aria-modal="true" aria-labelledby="md-import-heading">
       <div class="modal-content" style="max-width: 480px; width: 92%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
         <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
           <div style="display: flex; align-items: center; gap: 0.6rem;">
@@ -1737,11 +1736,11 @@
               <i data-lucide="file-text" style="width: 18px; height: 18px;"></i>
             </div>
             <div>
-              <h3 style="margin: 0; font-size: 1.15rem;">Import Markdown Document</h3>
+              <h3 id="md-import-heading" style="margin: 0; font-size: 1.15rem;">Import Markdown Document</h3>
               <div id="md-import-title" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;"></div>
             </div>
           </div>
-          <button class="modal-close" data-close-modal="modal-import-markdown"><i data-lucide="x"></i></button>
+          <button class="modal-close" data-close-modal="modal-import-markdown" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary);">
           <div style="background: var(--bg-tertiary); padding: 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 1.25rem; font-size: 0.8rem; color: var(--text-secondary); max-height: 120px; overflow-y: auto; white-space: pre-wrap;" id="md-import-snippet"></div>
@@ -1762,7 +1761,7 @@
     </div>
 
     <!-- AI Writing Assistant Preview & Diff Modal -->
-    <div class="modal-overlay" id="modal-ai-writing-preview">
+    <div class="modal-overlay" id="modal-ai-writing-preview" role="dialog" aria-modal="true" aria-labelledby="ai-preview-title">
       <div class="modal-content" style="max-width: 800px; width: 94%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
         <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
           <div style="display: flex; align-items: center; gap: 0.6rem;">
@@ -1774,7 +1773,7 @@
               <div id="ai-preview-subtitle" style="font-size: 0.775rem; color: var(--text-secondary); margin-top: 2px;">Review changes and apply them with one click.</div>
             </div>
           </div>
-          <button class="modal-close" data-close-modal="modal-ai-writing-preview"><i data-lucide="x"></i></button>
+          <button class="modal-close" data-close-modal="modal-ai-writing-preview" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary);">
           <div class="ai-preview-container">
@@ -1812,7 +1811,7 @@
     </div>
 
     <!-- AI Actionable Tasks Extraction Modal -->
-    <div class="modal-overlay" id="modal-ai-actionable-tasks">
+    <div class="modal-overlay" id="modal-ai-actionable-tasks" role="dialog" aria-modal="true" aria-labelledby="ai-actionable-tasks-title">
       <div class="modal-content" style="max-width: 620px; width: 94%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
         <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
           <div style="display: flex; align-items: center; gap: 0.6rem;">
@@ -1820,11 +1819,11 @@
               <i data-lucide="list-todo" style="width: 18px; height: 18px;"></i>
             </div>
             <div>
-              <h3 style="margin: 0; font-size: 1.15rem;">Extracted Actionable Tasks</h3>
+              <h3 id="ai-actionable-tasks-title" style="margin: 0; font-size: 1.15rem;">Extracted Actionable Tasks</h3>
               <div style="font-size: 0.775rem; color: var(--text-secondary); margin-top: 2px;">Review tasks identified in your thoughts before adding them to To-Do.</div>
             </div>
           </div>
-          <button class="modal-close" data-close-modal="modal-ai-actionable-tasks"><i data-lucide="x"></i></button>
+          <button class="modal-close" data-close-modal="modal-ai-actionable-tasks" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.25rem 1.5rem; background: var(--bg-primary); max-height: 480px; overflow-y: auto;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">

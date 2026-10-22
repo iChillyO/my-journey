@@ -150,10 +150,21 @@ window.App = (function() {
   }
 
   function setupModals() {
+    // Close modal when pressing Escape
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const activeModals = document.querySelectorAll('.modal-overlay.active');
+        if (activeModals.length > 0) {
+          const topModal = activeModals[activeModals.length - 1];
+          closeModal(topModal.id || topModal);
+        }
+      }
+    });
+
     // Close modal when clicking overlay background or close buttons
     document.addEventListener('click', (e) => {
       if (e.target.classList.contains('modal-overlay')) {
-        e.target.classList.remove('active');
+        closeModal(e.target);
       }
       
       const closeBtn = e.target.closest('[data-close-modal]');
@@ -274,13 +285,32 @@ window.App = (function() {
 
     // Update nav active state
     const navItems = document.querySelectorAll('.sidebar-nav .nav-item');
-    navItems.forEach(n => n.classList.remove('active'));
+    navItems.forEach(n => {
+      n.classList.remove('active');
+      n.removeAttribute('aria-current');
+    });
 
     const targetSection = document.getElementById(`section-${section}`);
     if (targetSection) targetSection.classList.add('active');
 
     const targetNav = document.querySelector(`.sidebar-nav .nav-item[data-section="${section}"]`);
-    if (targetNav) targetNav.classList.add('active');
+    if (targetNav) {
+      targetNav.classList.add('active');
+      targetNav.setAttribute('aria-current', 'page');
+    }
+
+    const titleMap = {
+      'dashboard': 'Dashboard',
+      'braindump': 'Brain Dump',
+      'goals': 'Goals',
+      'tasks': 'Tasks',
+      'calendar': 'Calendar',
+      'progress': 'Progress',
+      'journal': 'Journal'
+    };
+    if (titleMap[section]) {
+      document.title = `My Journey - ${titleMap[section]}`;
+    }
 
     // Call render on the corresponding module
     const sectionModules = {
@@ -331,18 +361,34 @@ window.App = (function() {
     }, 3000);
   }
 
+  let lastFocusedElement = null;
+
   function openModal(modalId) {
     const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
-    if (modal) modal.classList.add('active');
+    if (modal) {
+      lastFocusedElement = document.activeElement;
+      modal.classList.add('active');
+      modal.setAttribute('aria-hidden', 'false');
+      
+      const focusable = modal.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      if (focusable) {
+        setTimeout(() => focusable.focus(), 60);
+      }
+    }
   }
 
   function closeModal(modalId) {
     const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
     if (modal) {
       modal.classList.remove('active');
+      modal.setAttribute('aria-hidden', 'true');
       const id = typeof modalId === 'string' ? modalId : (modal.id || '');
       if (id === 'modal-confirm') {
         confirmCallback = null; // Reset on close/cancel
+      }
+      if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+        lastFocusedElement.focus();
+        lastFocusedElement = null;
       }
     }
   }

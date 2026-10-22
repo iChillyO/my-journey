@@ -131,8 +131,8 @@ window.Goals = (function() {
       </div>
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: grid; gap: 1rem;">
-          <input type="text" id="goal-title" class="input" dir="auto" placeholder="Goal Title" value="${safeTitle}">
-          <textarea id="goal-desc" class="textarea" dir="auto" placeholder="Description">${safeDesc}</textarea>
+          <input type="text" id="goal-title" class="input" dir="auto" placeholder="Goal Title" aria-label="Goal title" value="${safeTitle}">
+          <textarea id="goal-desc" class="textarea" dir="auto" placeholder="Description" aria-label="Goal description">${safeDesc}</textarea>
           
           <div>
             <label style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">Project Pitfalls (What NOT to do)</label>
@@ -140,9 +140,9 @@ window.Goals = (function() {
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
-            <input type="text" id="goal-cat" class="input" dir="auto" placeholder="Category" value="${safeCat}">
-            <input type="date" id="goal-deadline" class="input" value="${safeDeadline}">
-            <select id="goal-status" class="select">
+            <input type="text" id="goal-cat" class="input" dir="auto" placeholder="Category" aria-label="Goal category" value="${safeCat}">
+            <input type="date" id="goal-deadline" class="input" aria-label="Goal target deadline" value="${safeDeadline}">
+            <select id="goal-status" class="select" aria-label="Goal status">
               <option value="active" ${goal.status === 'active' ? 'selected' : ''}>Active</option>
               <option value="completed" ${goal.status === 'completed' ? 'selected' : ''}>Completed</option>
               <option value="paused" ${goal.status === 'paused' ? 'selected' : ''}>Paused</option>
@@ -203,11 +203,11 @@ window.Goals = (function() {
         <button id="add-goal-btn" class="btn btn-primary">Add Goal</button>
       </div>
 
-      <div class="filter-bar" style="margin-bottom: 1rem; display: flex; gap: 1rem;">
-        <button class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all">All</button>
-        <button class="btn filter-btn ${currentFilter === 'active' ? 'btn-primary' : 'btn-secondary'}" data-filter="active">Active</button>
-        <button class="btn filter-btn ${currentFilter === 'completed' ? 'btn-primary' : 'btn-secondary'}" data-filter="completed">Completed</button>
-        <button class="btn filter-btn ${currentFilter === 'paused' ? 'btn-primary' : 'btn-secondary'}" data-filter="paused">Paused</button>
+      <div class="filter-bar" style="margin-bottom: 1rem; display: flex; gap: 1rem;" role="tablist" aria-label="Goal status filters">
+        <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">All</button>
+        <button type="button" class="btn filter-btn ${currentFilter === 'active' ? 'btn-primary' : 'btn-secondary'}" data-filter="active" role="tab" aria-selected="${currentFilter === 'active'}">Active</button>
+        <button type="button" class="btn filter-btn ${currentFilter === 'completed' ? 'btn-primary' : 'btn-secondary'}" data-filter="completed" role="tab" aria-selected="${currentFilter === 'completed'}">Completed</button>
+        <button type="button" class="btn filter-btn ${currentFilter === 'paused' ? 'btn-primary' : 'btn-secondary'}" data-filter="paused" role="tab" aria-selected="${currentFilter === 'paused'}">Paused</button>
       </div>
 
       <div class="card-grid">
@@ -227,9 +227,9 @@ window.Goals = (function() {
                 </div>
               </div>
               <div style="display: flex; gap: 0.5rem;">
-                <button class="btn-icon share-goal-btn" title="Invite a friend to this goal" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
-                <button class="btn-icon edit-btn" title="Edit goal" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
-                <button class="btn-icon delete-btn" title="Delete goal" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                <button class="btn-icon share-goal-btn" title="Invite a friend to this goal" aria-label="Invite a friend to ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
+                <button class="btn-icon edit-btn" title="Edit goal" aria-label="Edit goal ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
+                <button class="btn-icon delete-btn" title="Delete goal" aria-label="Delete goal ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
             ${g.description ? `<p style="margin: 0; color: var(--text-secondary); line-height: 1.5;" dir="auto">${window.escapeHTML(g.description)}</p>` : ''}
@@ -241,7 +241,7 @@ window.Goals = (function() {
             ` : ''}
             <div>
               <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 0.25rem;"><span>Progress</span><span>${percent}%</span></div>
-              <div class="progress-bar" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
+              <div class="progress-bar" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} progress" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
                 <div class="progress-fill" style="background: var(--accent-primary); height: 100%; width: ${percent}%;"></div>
               </div>
             </div>
@@ -249,7 +249,7 @@ window.Goals = (function() {
               <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
                 ${g.milestones.map(m => `
                   <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                    <input type="checkbox" class="ms-checkbox" data-id="${window.escapeHTML(m.id)}" ${m.completed ? 'checked' : ''}>
+                    <input type="checkbox" class="ms-checkbox" data-id="${window.escapeHTML(m.id)}" ${m.completed ? 'checked' : ''} aria-label="Milestone: ${window.escapeHTML(m.text)}">
                     <span style="${m.completed ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${window.escapeHTML(m.text)}</span>
                   </label>
                 `).join('')}

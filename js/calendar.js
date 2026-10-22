@@ -141,9 +141,9 @@ window.Calendar = (function() {
 
       <div class="calendar-container card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-          <button class="btn-icon prev-month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-left"></i></button>
+          <button class="btn-icon prev-month" aria-label="Previous month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-left"></i></button>
           <h3 style="margin: 0; font-size: 1.5rem; font-family: 'Playfair Display', serif; font-weight: 700;">${monthNames[month]} ${year}</h3>
-          <button class="btn-icon next-month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-right"></i></button>
+          <button class="btn-icon next-month" aria-label="Next month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-right"></i></button>
         </div>
         
         <div class="calendar-grid">
@@ -160,15 +160,15 @@ window.Calendar = (function() {
 
         <div id="event-form-panel" style="display: none; margin-bottom: 1rem; padding: 1rem; background: var(--bg-tertiary); border-radius: var(--radius-md);">
           <div style="display: grid; gap: 1rem; grid-template-columns: 1fr 1fr;">
-            <input type="text" id="ev-title" class="input" placeholder="Event Title" style="grid-column: 1 / -1;">
-            <input type="date" id="ev-date" class="input" value="${window.escapeHTML(selectedDateStr)}">
-            <select id="ev-type" class="select">
+            <input type="text" id="ev-title" class="input" placeholder="Event Title" aria-label="Event title" style="grid-column: 1 / -1;">
+            <input type="date" id="ev-date" class="input" aria-label="Event date" value="${window.escapeHTML(selectedDateStr)}">
+            <select id="ev-type" class="select" aria-label="Event type">
               <option value="event">Event</option>
               <option value="deadline">Deadline</option>
               <option value="reminder">Reminder</option>
             </select>
-            <input type="color" id="ev-color" value="#5B7FFF" style="width: 100%; height: 40px;">
-            <input type="text" id="ev-notes" class="input" placeholder="Notes" style="grid-column: 1 / -1;">
+            <input type="color" id="ev-color" value="#5B7FFF" aria-label="Event accent color" style="width: 100%; height: 40px;">
+            <input type="text" id="ev-notes" class="input" placeholder="Notes" aria-label="Event notes" style="grid-column: 1 / -1;">
           </div>
           <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem;">
             <button id="cancel-event" class="btn btn-secondary">Cancel</button>

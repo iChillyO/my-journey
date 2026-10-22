@@ -239,7 +239,7 @@ window.Progress = (function() {
             const safeDateStr = window.escapeHTML(dateStr);
             const tooltipText = isFuture ? '' : (tooltipDate + (isCompleted ? ' (Completed)' : ''));
             const safeTooltip = window.escapeHTML(tooltipText);
-            gridCells += `<div class="habit-cell ${isCompleted ? 'completed' : ''} ${isFuture ? 'future' : ''}" data-date="${safeDateStr}" style="width: 24px; height: 24px; border-radius: 4px; background-color: var(--theme-adjust-bg, ${darkBgAdjustment}); cursor: ${cursor}; opacity: ${opacity};" title="${safeTooltip}"></div>`;
+            gridCells += `<button type="button" class="habit-cell ${isCompleted ? 'completed' : ''} ${isFuture ? 'future' : ''}" data-date="${safeDateStr}" role="button" aria-pressed="${isCompleted}" aria-label="${safeHabitName} on ${safeTooltip}" style="width: 24px; height: 24px; border-radius: 4px; background-color: var(--theme-adjust-bg, ${darkBgAdjustment}); cursor: ${cursor}; opacity: ${opacity}; border: none; padding: 0;" title="${safeTooltip}"></button>`;
           }
 
           const safeHabitId = window.escapeHTML(h.id);
@@ -257,8 +257,8 @@ window.Progress = (function() {
               </div>
               <div style="display: flex; align-items: center; gap: 0.75rem;">
                 <span class="tag" style="background-color: ${displayColor}15; color: ${displayColor}; font-weight: 600; font-size: 0.8rem; border: 1px solid ${displayColor}30; display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="flame" style="width: 14px; height: 14px;"></i> ${streak} Day Streak</span>
-                <button class="btn-icon share-challenge-btn" title="Invite a friend to this challenge" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
-                <button class="btn-icon delete-habit-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                <button class="btn-icon share-challenge-btn" title="Invite a friend to this challenge" aria-label="Invite a friend to ${safeHabitName}" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
+                <button class="btn-icon delete-habit-btn" title="Delete habit" aria-label="Delete habit ${safeHabitName}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
             
@@ -297,7 +297,7 @@ window.Progress = (function() {
                 <span style="font-weight: 500;" dir="auto">${window.escapeHTML(g.title)}</span>
                 <span style="color: var(--text-secondary); font-size: 0.9rem;">${pct}%</span>
               </div>
-              <div class="progress-bar">
+              <div class="progress-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} progress">
                 <div class="progress-fill" style="width: ${pct}%; background-color: ${pct === 100 ? 'var(--accent-success)' : 'var(--accent-primary)'};"></div>
               </div>
             </div>

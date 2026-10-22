@@ -212,15 +212,15 @@ window.Journal = (function() {
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: grid; gap: 1rem;">
           <div style="display: flex; gap: 1rem;">
-            <input type="text" id="journal-title" class="input" dir="auto" placeholder="Title" value="${safeTitle}" style="flex: 2;">
-            <input type="date" id="journal-date" class="input" value="${safeDate}" style="flex: 1;">
+            <input type="text" id="journal-title" class="input" dir="auto" placeholder="Title" aria-label="Journal entry title" value="${safeTitle}" style="flex: 2;">
+            <input type="date" id="journal-date" class="input" aria-label="Journal entry date" value="${safeDate}" style="flex: 1;">
           </div>
           
           <div>
             <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary);">How are you feeling?</label>
-            <div style="display: flex; gap: 1rem;">
+            <div style="display: flex; gap: 1rem;" role="radiogroup" aria-label="How are you feeling?">
               ${Object.keys(moodIcons).map(m => `
-                <button type="button" class="mood-select-btn ${entry.mood === m ? 'selected' : ''}" data-mood="${window.escapeHTML(m)}" style="background: none; border: none; cursor: pointer; transition: transform 0.2s; color: ${moodColors[m] || 'inherit'}; ${entry.mood === m ? 'transform: scale(1.2);' : ''}">
+                <button type="button" class="mood-select-btn ${entry.mood === m ? 'selected' : ''}" data-mood="${window.escapeHTML(m)}" role="radio" aria-checked="${entry.mood === m}" aria-label="Mood: ${window.escapeHTML(m)}" style="background: none; border: none; cursor: pointer; transition: transform 0.2s; color: ${moodColors[m] || 'inherit'}; ${entry.mood === m ? 'transform: scale(1.2);' : ''}">
                   <i data-lucide="${moodIcons[m]}" style="width: 32px; height: 32px;"></i>
                 </button>
               `).join('')}
@@ -243,8 +243,8 @@ window.Journal = (function() {
             </button>
           </div>
 
-          <textarea id="journal-content" class="textarea" dir="auto" placeholder="Write your thoughts..." style="min-height: 200px;">${safeContent}</textarea>
-          <input type="text" id="journal-tags" class="input" dir="auto" placeholder="Tags (comma separated)" value="${safeTags}">
+          <textarea id="journal-content" class="textarea" dir="auto" placeholder="Write your thoughts..." aria-label="Journal entry thoughts" style="min-height: 200px;">${safeContent}</textarea>
+          <input type="text" id="journal-tags" class="input" dir="auto" placeholder="Tags (comma separated)" aria-label="Journal tags, comma separated" value="${safeTags}">
 
           <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1rem;">
             <button id="cancel-entry" class="btn btn-secondary">Cancel</button>

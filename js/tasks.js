@@ -111,12 +111,12 @@ window.Tasks = (function() {
       </div>
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: grid; gap: 1rem;">
-          <input type="text" id="task-title" class="input" dir="auto" placeholder="Task Title" value="${safeTitle}">
-          <textarea id="task-desc" class="textarea" dir="auto" placeholder="Description">${safeDesc}</textarea>
+          <input type="text" id="task-title" class="input" dir="auto" placeholder="Task Title" aria-label="Task title" value="${safeTitle}">
+          <textarea id="task-desc" class="textarea" dir="auto" placeholder="Description" aria-label="Task description">${safeDesc}</textarea>
           <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
-            <input type="text" id="task-cat" class="input" dir="auto" placeholder="Category" value="${safeCat}">
-            <input type="date" id="task-due" class="input" value="${safeDue}">
-            <select id="task-priority" class="select">
+            <input type="text" id="task-cat" class="input" dir="auto" placeholder="Category" aria-label="Task category" value="${safeCat}">
+            <input type="date" id="task-due" class="input" aria-label="Task due date" value="${safeDue}">
+            <select id="task-priority" class="select" aria-label="Task priority">
               <option value="low" ${task.priority === 'low' ? 'selected' : ''}>Low Priority</option>
               <option value="medium" ${task.priority === 'medium' ? 'selected' : ''}>Medium Priority</option>
               <option value="high" ${task.priority === 'high' ? 'selected' : ''}>High Priority</option>
@@ -179,14 +179,14 @@ window.Tasks = (function() {
       </div>
 
       <div class="filter-bar" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div style="display: flex; gap: 1rem;">
-          <button class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all">All</button>
-          <button class="btn filter-btn ${currentFilter === 'todo' ? 'btn-primary' : 'btn-secondary'}" data-filter="todo">To Do</button>
-          <button class="btn filter-btn ${currentFilter === 'in-progress' ? 'btn-primary' : 'btn-secondary'}" data-filter="in-progress">In Progress</button>
-          <button class="btn filter-btn ${currentFilter === 'done' ? 'btn-primary' : 'btn-secondary'}" data-filter="done">Done</button>
+        <div style="display: flex; gap: 1rem;" role="tablist" aria-label="Task status filters">
+          <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">All</button>
+          <button type="button" class="btn filter-btn ${currentFilter === 'todo' ? 'btn-primary' : 'btn-secondary'}" data-filter="todo" role="tab" aria-selected="${currentFilter === 'todo'}">To Do</button>
+          <button type="button" class="btn filter-btn ${currentFilter === 'in-progress' ? 'btn-primary' : 'btn-secondary'}" data-filter="in-progress" role="tab" aria-selected="${currentFilter === 'in-progress'}">In Progress</button>
+          <button type="button" class="btn filter-btn ${currentFilter === 'done' ? 'btn-primary' : 'btn-secondary'}" data-filter="done" role="tab" aria-selected="${currentFilter === 'done'}">Done</button>
         </div>
         <div>
-          <select id="sort-select" class="select" style="width: auto;">
+          <select id="sort-select" class="select" aria-label="Sort tasks by" style="width: auto;">
             <option value="dueDate" ${currentSort === 'dueDate' ? 'selected' : ''}>Sort by Due Date</option>
             <option value="priority" ${currentSort === 'priority' ? 'selected' : ''}>Sort by Priority</option>
             <option value="createdAt" ${currentSort === 'createdAt' ? 'selected' : ''}>Sort by Created</option>
@@ -201,7 +201,7 @@ window.Tasks = (function() {
           return `
           <div class="task-item card" data-id="${window.escapeHTML(t.id)}" style="padding: 1rem; border-left: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${window.escapeHTML(t.id)};">
             <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
-              <input type="checkbox" class="task-checkbox" ${t.status === 'done' ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer; flex-shrink: 0;">
+              <input type="checkbox" class="task-checkbox" ${t.status === 'done' ? 'checked' : ''} aria-label="Mark task ${window.escapeHTML(t.title)} as ${t.status === 'done' ? 'incomplete' : 'complete'}" style="width: 20px; height: 20px; cursor: pointer; flex-shrink: 0;">
               <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                 <span style="font-weight: 500; font-size: 1.1rem; ${t.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${window.escapeHTML(t.title)}</span>
                 ${t.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(t.category)}</span>` : ''}
@@ -209,8 +209,8 @@ window.Tasks = (function() {
                 <span class="status-badge ${window.escapeHTML(t.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize; cursor: pointer; user-select: none;">${window.escapeHTML(t.status)}</span>
               </div>
               <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">
-                <button class="btn-icon edit-btn" title="Edit task" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
-                <button class="btn-icon delete-btn" title="Delete task" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                <button class="btn-icon edit-btn" title="Edit task" aria-label="Edit task ${window.escapeHTML(t.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
+                <button class="btn-icon delete-btn" title="Delete task" aria-label="Delete task ${window.escapeHTML(t.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
             ${t.description ? `

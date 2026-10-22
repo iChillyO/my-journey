@@ -628,9 +628,11 @@ window.BrainDump = (function() {
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; flex-wrap: wrap; gap: 1rem;">
           <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
             <div style="display: flex; gap: 0.5rem;">
+              <div role="radiogroup" aria-label="Note card color" style="display: flex; gap: 0.5rem;">
               ${colors.map(c => `
-                <div class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" style="width: 24px; height: 24px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></div>
+                <button type="button" class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" role="radio" aria-checked="${c === selectedColor}" aria-label="Card color ${c}" style="width: 24px; height: 24px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'}; padding: 0;"></button>
               `).join('')}
+            </div>
             </div>
             <div class="custom-folder-dropdown" id="quick-folder-dropdown-container">
               <button type="button" class="custom-folder-trigger" id="quick-folder-trigger" title="Select folder">
@@ -648,17 +650,17 @@ window.BrainDump = (function() {
       ` : ''}
 
       <div class="filter-bar" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div style="display: flex; gap: 0.5rem;">
-          <button class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all">All</button>
-          <button class="btn filter-btn ${currentFilter === 'pinned' ? 'btn-primary' : 'btn-secondary'}" data-filter="pinned">Pinned</button>
-          <button class="btn filter-btn ${currentFilter === 'archived' ? 'btn-primary' : 'btn-secondary'}" data-filter="archived">Archived</button>
+        <div style="display: flex; gap: 0.5rem;" role="tablist" aria-label="Note status filters">
+          <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">All</button>
+          <button type="button" class="btn filter-btn ${currentFilter === 'pinned' ? 'btn-primary' : 'btn-secondary'}" data-filter="pinned" role="tab" aria-selected="${currentFilter === 'pinned'}">Pinned</button>
+          <button type="button" class="btn filter-btn ${currentFilter === 'archived' ? 'btn-primary' : 'btn-secondary'}" data-filter="archived" role="tab" aria-selected="${currentFilter === 'archived'}">Archived</button>
         </div>
-        <div class="view-toggle-container" style="display: flex; align-items: center; gap: 4px; background: var(--bg-tertiary); padding: 3px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-          <button type="button" class="view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}" data-view="grid" title="Grid View" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'grid' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'grid' ? 'var(--shadow-sm)' : 'none'};">
+        <div class="view-toggle-container" role="tablist" aria-label="View layout" style="display: flex; align-items: center; gap: 4px; background: var(--bg-tertiary); padding: 3px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+          <button type="button" class="view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}" data-view="grid" title="Grid View" role="tab" aria-selected="${viewMode === 'grid'}" aria-label="Grid layout" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'grid' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'grid' ? 'var(--shadow-sm)' : 'none'};">
             <i data-lucide="layout-grid" style="width: 14px; height: 14px;"></i>
             <span>Grid</span>
           </button>
-          <button type="button" class="view-toggle-btn ${viewMode === 'list' ? 'active' : ''}" data-view="list" title="List View" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'list' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'list' ? 'var(--shadow-sm)' : 'none'};">
+          <button type="button" class="view-toggle-btn ${viewMode === 'list' ? 'active' : ''}" data-view="list" title="List View" role="tab" aria-selected="${viewMode === 'list'}" aria-label="List layout" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'list' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'list' ? 'var(--shadow-sm)' : 'none'};">
             <i data-lucide="list" style="width: 14px; height: 14px;"></i>
             <span>List</span>
           </button>
@@ -685,10 +687,10 @@ window.BrainDump = (function() {
                 ${t.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(t.folder)}</span>` : ''}
                 ${showTimestamps ? `<span class="list-item-date">${new Date(t.createdAt).toLocaleDateString()}</span>` : ''}
                 <div class="list-item-actions">
-                  <button class="btn-icon share-card-btn" title="Share as card" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
-                  <button class="btn-icon pin-btn ${t.pinned ? 'is-pinned' : ''}" title="${t.pinned ? 'Unpin' : 'Pin'}" style="background:none;border:none;cursor:pointer;"><i data-lucide="pin" style="${t.pinned ? 'fill: currentColor;' : ''}"></i></button>
-                  <button class="btn-icon archive-btn ${t.archived ? 'is-archived' : ''}" title="Archive note" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-                  <button class="btn-icon delete-btn" title="Delete note" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                  <button class="btn-icon share-card-btn" title="Share as card" aria-label="Share note as card" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
+                  <button class="btn-icon pin-btn ${t.pinned ? 'is-pinned' : ''}" title="${t.pinned ? 'Unpin' : 'Pin'}" aria-label="${t.pinned ? 'Unpin note' : 'Pin note'}" aria-pressed="${!!t.pinned}" style="background:none;border:none;cursor:pointer;"><i data-lucide="pin" style="${t.pinned ? 'fill: currentColor;' : ''}"></i></button>
+                  <button class="btn-icon archive-btn ${t.archived ? 'is-archived' : ''}" title="Archive note" aria-label="${t.archived ? 'Unarchive note' : 'Archive note'}" aria-pressed="${!!t.archived}" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+                  <button class="btn-icon delete-btn" title="Delete note" aria-label="Delete note" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
                 </div>
               </div>
             </div>
