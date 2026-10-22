@@ -667,6 +667,34 @@ window.BrainDump = (function() {
 
       <div class="braindump-grid ${viewMode === 'list' ? 'braindump-list-view' : ''}">
         ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">No thoughts found.</p>' : filtered.map(t => {
+          if (viewMode === 'list') {
+            const cleanSnippet = (t.text || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+            const displayTitle = t.title ? window.escapeHTML(t.title) : (cleanSnippet ? window.escapeHTML(cleanSnippet.slice(0, 45)) : 'Untitled Note');
+            const snippetText = t.title ? cleanSnippet : cleanSnippet.slice(45);
+            return `
+            <div class="braindump-card braindump-list-item card" data-id="${window.escapeHTML(t.id)}" style="border-left-color: ${window.escapeHTML(t.color || '#FFF9C4')}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(t.id)};">
+              <div class="list-item-left">
+                ${t.pinned ? `<span class="list-pin-indicator" title="Pinned note"><i data-lucide="pin" style="width: 13px; height: 13px; fill: currentColor;"></i></span>` : ''}
+                <span class="list-item-title" dir="auto">${displayTitle}</span>
+                ${snippetText ? `
+                  <span class="list-item-separator">—</span>
+                  <span class="list-item-snippet" dir="auto">${window.escapeHTML(snippetText)}</span>
+                ` : ''}
+              </div>
+              <div class="list-item-right">
+                ${t.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(t.folder)}</span>` : ''}
+                ${showTimestamps ? `<span class="list-item-date">${new Date(t.createdAt).toLocaleDateString()}</span>` : ''}
+                <div class="list-item-actions">
+                  <button class="btn-icon share-card-btn" title="Share as card" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
+                  <button class="btn-icon pin-btn ${t.pinned ? 'is-pinned' : ''}" title="${t.pinned ? 'Unpin' : 'Pin'}" style="background:none;border:none;cursor:pointer;"><i data-lucide="pin" style="${t.pinned ? 'fill: currentColor;' : ''}"></i></button>
+                  <button class="btn-icon archive-btn ${t.archived ? 'is-archived' : ''}" title="Archive note" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" style="color: ${t.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+                  <button class="btn-icon delete-btn" title="Delete note" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                </div>
+              </div>
+            </div>
+            `;
+          }
+
           return `
           <div class="braindump-card card" data-id="${window.escapeHTML(t.id)}" style="background-color: ${window.escapeHTML(t.color)}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(t.id)};">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">

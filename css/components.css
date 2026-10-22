@@ -731,16 +731,7 @@
   background-color: #FFFFFF;
 }
 
-/* Braindump List View Mode */
-.braindump-grid.braindump-list-view {
-  grid-template-columns: 1fr !important;
-  gap: 0.75rem !important;
-}
-
-.braindump-grid.braindump-list-view .braindump-card {
-  padding: 1rem 1.25rem !important;
-  border-radius: var(--radius-md);
-}
+/* Braindump List View styles moved to sections.css */
 
 /* Mobile responsive for settings modal */
 @media (max-width: 640px) {
