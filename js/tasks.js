@@ -113,7 +113,7 @@ window.Tasks = (function() {
         <div style="display: grid; gap: 1rem;">
           <input type="text" id="task-title" class="input" dir="auto" placeholder="Task Title" aria-label="Task title" value="${safeTitle}">
           <textarea id="task-desc" class="textarea" dir="auto" placeholder="Description" aria-label="Task description">${safeDesc}</textarea>
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
+          <div class="responsive-form-grid">
             <input type="text" id="task-cat" class="input" dir="auto" placeholder="Category" aria-label="Task category" value="${safeCat}">
             <input type="date" id="task-due" class="input" aria-label="Task due date" value="${safeDue}">
             <select id="task-priority" class="select" aria-label="Task priority">

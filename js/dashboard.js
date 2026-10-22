@@ -202,7 +202,7 @@ window.Dashboard = (function() {
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+      <div class="dashboard-split-grid">
         <div>
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <h3>Upcoming Tasks</h3>

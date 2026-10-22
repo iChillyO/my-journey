@@ -139,7 +139,7 @@ window.Goals = (function() {
             <textarea id="goal-pitfalls" class="textarea" dir="auto" placeholder="List the traps, distractions, and anti-goals you need to avoid to make this successful." style="border-left: 3px solid var(--accent-secondary);">${safePitfalls}</textarea>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
+          <div class="responsive-form-grid">
             <input type="text" id="goal-cat" class="input" dir="auto" placeholder="Category" aria-label="Goal category" value="${safeCat}">
             <input type="date" id="goal-deadline" class="input" aria-label="Goal target deadline" value="${safeDeadline}">
             <select id="goal-status" class="select" aria-label="Goal status">
@@ -217,10 +217,10 @@ window.Goals = (function() {
           const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
           return `
           <div class="goal-card card" data-id="${window.escapeHTML(g.id)}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; view-transition-name: goal-${window.escapeHTML(g.id)};">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap;">
               <div>
                 <h3 style="margin: 0 0 0.5rem 0;" dir="auto">${window.escapeHTML(g.title)}</h3>
-                <div style="display: flex; gap: 0.5rem;">
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                   ${g.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(g.category)}</span>` : ''}
                   ${g.deadline ? `<span class="tag ${getDaysLeft(g.deadline) === 'Overdue' ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">${window.escapeHTML(getDaysLeft(g.deadline))}</span>` : ''}
                   <span class="status-badge ${window.escapeHTML(g.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize;">${window.escapeHTML(g.status)}</span>

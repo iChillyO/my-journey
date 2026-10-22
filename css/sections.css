@@ -1117,3 +1117,162 @@
 
 
 
+
+/* ===================================================
+ * Mobile Readiness & Inline Layout QA
+ * Ensures all form rows, cards, and grids adapt smoothly
+ * =================================================== */
+
+.dashboard-split-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+}
+
+.responsive-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 1rem;
+}
+
+.journal-form-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1rem;
+}
+
+.responsive-form-grid-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 768px) {
+  .dashboard-split-grid {
+    grid-template-columns: 1fr !important;
+    gap: 1.25rem !important;
+  }
+  .card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) !important;
+    gap: 0.85rem !important;
+  }
+  .resurfaced-grid {
+    grid-template-columns: 1fr !important;
+    gap: 1rem !important;
+  }
+  .habit-grid-container {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 0.75rem !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .responsive-form-grid {
+    grid-template-columns: 1fr !important;
+    gap: 0.75rem !important;
+  }
+  .journal-form-row {
+    grid-template-columns: 1fr !important;
+    gap: 0.75rem !important;
+  }
+  .responsive-form-grid-pair {
+    grid-template-columns: 1fr !important;
+    gap: 0.75rem !important;
+  }
+  .responsive-form-grid-pair [style*="grid-column: 1 / -1"] {
+    grid-column: auto !important;
+  }
+  
+  /* Task item row mobile adaptation */
+  .task-main-row {
+    flex-wrap: wrap !important;
+    gap: 0.6rem !important;
+  }
+  .task-main-row > div:last-child {
+    margin-left: auto !important;
+  }
+
+  /* Journal entry mobile adaptation */
+  .journal-entry {
+    padding: 1.15rem !important;
+  }
+  .journal-entry-header {
+    flex-direction: column !important;
+    gap: 0.75rem !important;
+  }
+  .journal-entry-header > div:last-child {
+    margin-left: 0 !important;
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  /* Calendar mobile adaptation */
+  .calendar-container {
+    padding: 0.75rem !important;
+  }
+  .calendar-grid {
+    gap: 4px !important;
+  }
+  .calendar-day {
+    min-height: 48px !important;
+    padding: 4px !important;
+    border-radius: 6px !important;
+  }
+  .calendar-day-num {
+    width: 22px !important;
+    height: 22px !important;
+    font-size: 0.75rem !important;
+  }
+
+  /* Habit card mobile adaptation */
+  .habit-item {
+    padding: 1.15rem !important;
+  }
+  .habit-item > div:first-child {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .section-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.75rem !important;
+  }
+  .section-header > div {
+    width: 100% !important;
+    justify-content: space-between !important;
+  }
+  .card-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .filter-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.75rem !important;
+  }
+  .filter-bar > div {
+    width: 100% !important;
+    justify-content: space-between !important;
+  }
+  .modal-content {
+    width: 95% !important;
+    margin: 0.5rem auto !important;
+  }
+  .modal-footer {
+    flex-direction: column !important;
+    gap: 0.5rem !important;
+  }
+  .modal-footer > * {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+  #save-thought {
+    width: 100% !important;
+  }
+  .auth-card {
+    padding: 1.5rem !important;
+  }
+}

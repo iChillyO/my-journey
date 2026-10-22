@@ -159,7 +159,7 @@ window.Calendar = (function() {
         </div>
 
         <div id="event-form-panel" style="display: none; margin-bottom: 1rem; padding: 1rem; background: var(--bg-tertiary); border-radius: var(--radius-md);">
-          <div style="display: grid; gap: 1rem; grid-template-columns: 1fr 1fr;">
+          <div class="responsive-form-grid-pair">
             <input type="text" id="ev-title" class="input" placeholder="Event Title" aria-label="Event title" style="grid-column: 1 / -1;">
             <input type="date" id="ev-date" class="input" aria-label="Event date" value="${window.escapeHTML(selectedDateStr)}">
             <select id="ev-type" class="select" aria-label="Event type">
