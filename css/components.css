@@ -915,9 +915,9 @@
 }
 
 /* Connectivity & Offline Sync Status Indicator */
-.sync-status-indicator:hover {
-  background: var(--bg-primary) !important;
-  border-color: var(--accent-primary) !important;
+.sync-status-nav-item:hover {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
 }
 
 .sync-status-dot.online {

@@ -43,6 +43,7 @@
   justify-content: center;
   color: var(--accent-primary);
   transition: all var(--transition-fast);
+  overflow: hidden;
 }
 
 .logo-badge svg,
@@ -68,18 +69,26 @@
   transition: opacity var(--transition), width var(--transition);
 }
 
+.sidebar.collapsed .sidebar-header {
+  justify-content: center;
+  padding: 0;
+  gap: 0;
+}
+
 .sidebar.collapsed .logo-badge,
 .sidebar.collapsed .logo-icon,
 .sidebar.collapsed .logo-text {
+  display: none !important;
   opacity: 0;
   width: 0;
+  height: 0;
   padding: 0;
   margin: 0;
   pointer-events: none;
-  flex-shrink: 1;
 }
-.sidebar.collapsed .sidebar-header {
-  gap: 0;
+
+.sidebar.collapsed .sidebar-toggle {
+  margin: 0 auto;
 }
 
 .sidebar-toggle {
@@ -172,6 +181,80 @@
   background-color: var(--accent-subtle);
   color: var(--accent-primary);
   font-weight: 500;
+}
+
+/* Sync Status in Sidebar Footer */
+.sync-status-nav-item {
+  position: relative;
+}
+
+.sync-icon-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+
+[dir="rtl"] .sync-icon-wrapper {
+  margin-right: 0;
+  margin-left: 12px;
+}
+
+.sync-icon-wrapper i,
+.sync-icon-wrapper svg {
+  width: 20px !important;
+  height: 20px !important;
+  margin-right: 0 !important;
+}
+
+.sync-icon-wrapper .sync-status-dot {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50%;
+  border: 1.5px solid var(--bg-secondary);
+  box-sizing: content-box;
+  pointer-events: none;
+  opacity: 1 !important;
+  display: block !important;
+}
+
+.sync-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+
+.sidebar.collapsed .sync-status-nav-item {
+  justify-content: center;
+  padding: 12px;
+}
+
+.sidebar.collapsed .sync-icon-wrapper,
+[dir="rtl"] .sidebar.collapsed .sync-icon-wrapper {
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+}
+
+.sidebar.collapsed .sync-icon-wrapper .sync-status-dot {
+  opacity: 1 !important;
+  width: 8px !important;
+  height: 8px !important;
+  display: block !important;
+}
+
+.sidebar.collapsed .sync-status-text {
+  display: none !important;
+  opacity: 0;
+  width: 0;
+  pointer-events: none;
 }
 
 /* Sidebar Footer */

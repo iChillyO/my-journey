@@ -376,6 +376,7 @@ window.Auth = (function() {
     const dot = document.getElementById('sync-status-dot');
     const text = document.getElementById('sync-status-text');
     const icon = document.getElementById('sync-status-icon');
+    const mainIcon = document.getElementById('sync-main-icon');
 
     if (!indicator || !dot || !text) return;
 
@@ -384,6 +385,8 @@ window.Auth = (function() {
     if (state === 'online') {
       text.textContent = message || 'Online • Synced';
       indicator.title = 'All notes and changes synchronized. Click to force sync now.';
+      indicator.setAttribute('aria-label', 'Sync status: Online and synchronized. Click to force sync now.');
+      if (mainIcon) mainIcon.style.display = 'inline-block';
       if (icon) {
         icon.style.display = 'none';
         icon.classList.remove('spin');
@@ -391,6 +394,8 @@ window.Auth = (function() {
     } else if (state === 'offline') {
       text.textContent = message || 'Offline Mode • Saved locally';
       indicator.title = 'Working offline. Your notes are saved locally on this device and will sync when reconnected.';
+      indicator.setAttribute('aria-label', 'Sync status: Working offline. Notes saved locally. Click to attempt sync.');
+      if (mainIcon) mainIcon.style.display = 'inline-block';
       if (icon) {
         icon.style.display = 'none';
         icon.classList.remove('spin');
@@ -398,6 +403,8 @@ window.Auth = (function() {
     } else if (state === 'syncing') {
       text.textContent = message || 'Syncing...';
       indicator.title = 'Synchronizing notes with cloud...';
+      indicator.setAttribute('aria-label', 'Sync status: Synchronizing notes with cloud.');
+      if (mainIcon) mainIcon.style.display = 'none';
       if (icon) {
         icon.style.display = 'inline-block';
         icon.classList.add('spin');
@@ -405,8 +412,10 @@ window.Auth = (function() {
     } else if (state === 'error') {
       text.textContent = message || 'Sync Warning • Retry';
       indicator.title = 'Sync encountered an issue. Click to retry.';
+      indicator.setAttribute('aria-label', 'Sync status: Warning. Click to retry.');
+      if (mainIcon) mainIcon.style.display = 'inline-block';
       if (icon) {
-        icon.style.display = 'inline-block';
+        icon.style.display = 'none';
         icon.classList.remove('spin');
       }
     }

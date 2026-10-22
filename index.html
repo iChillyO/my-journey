@@ -142,11 +142,14 @@
         </div>
 
         <!-- Connectivity & Offline Sync Status Indicator -->
-        <div class="sync-status-indicator" id="sync-status-indicator" title="Click to synchronize now" style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin: 2px 4px 6px 4px; border-radius: var(--radius-sm); font-size: 0.75rem; cursor: pointer; transition: all var(--transition-fast); background: var(--bg-tertiary); border: 1px solid var(--border); user-select: none;">
-          <span class="sync-status-dot online" id="sync-status-dot" style="width: 8px; height: 8px; border-radius: 50%; background: #10B981; flex-shrink: 0;"></span>
-          <span class="sync-status-text" id="sync-status-text" style="color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;">Online &bull; Synced</span>
-          <i data-lucide="refresh-cw" id="sync-status-icon" style="width: 12px; height: 12px; color: var(--text-tertiary); display: none;"></i>
-        </div>
+        <button type="button" class="nav-item sync-status-nav-item" id="sync-status-indicator" title="All notes and changes synchronized. Click to force sync now." aria-label="Sync status: Online and synchronized. Click to force sync now.">
+          <div class="sync-icon-wrapper">
+            <i data-lucide="cloud" id="sync-main-icon"></i>
+            <i data-lucide="refresh-cw" id="sync-status-icon" style="display: none;"></i>
+            <span class="sync-status-dot online" id="sync-status-dot"></span>
+          </div>
+          <span class="sync-status-text" id="sync-status-text">Online &bull; Synced</span>
+        </button>
 
         <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" aria-label="Today's reminders and alerts" style="position: relative;">
           <i data-lucide="bell"></i><span>Reminders</span>
