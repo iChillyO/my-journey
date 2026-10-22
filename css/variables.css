@@ -9,15 +9,32 @@
   --text-primary: #2D2B28;
   --text-secondary: #6B6966;
   --text-tertiary: #9B9894;
+
+  /* Common Accent & Brand Identity System (Default: Periwinkle) */
   --accent-primary: #5B7FFF;
   --accent-hover: #4A6BE0;
+  --accent-active: #3D5DC9;
+  --accent-subtle: rgba(91, 127, 255, 0.12);
+  --accent-subtle-border: rgba(91, 127, 255, 0.25);
+  --accent-glow: rgba(91, 127, 255, 0.25);
+  --accent-contrast: #FFFFFF;
+
+  /* Semantic Status & Category Accents */
   --accent-secondary: #FF6B6B;
-  --accent-success: #4CAF50;
-  --accent-warning: #FF9800;
+  --accent-secondary-subtle: rgba(255, 107, 107, 0.12);
+  --accent-success: #10B981;
+  --accent-success-subtle: rgba(16, 185, 129, 0.12);
+  --accent-warning: #F59E0B;
+  --accent-warning-subtle: rgba(245, 158, 11, 0.12);
+  --accent-danger: #EF4444;
+  --accent-danger-subtle: rgba(239, 68, 68, 0.12);
+
   --border: #E8E5E0;
+  --border-hover: #D5D1CB;
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
   --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
   --shadow-lg: 0 8px 30px rgba(0,0,0,0.12);
+  --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -28,14 +45,14 @@
   --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: 0.5s cubic-bezier(0.4, 0, 0.2, 1);
   
-  --priority-high: #FF5252;
-  --priority-medium: #FF9800;
-  --priority-low: #4CAF50;
-  --mood-great: #4CAF50;
-  --mood-good: #8BC34A;
-  --mood-okay: #FF9800;
-  --mood-bad: #FF5722;
-  --mood-awful: #F44336;
+  --priority-high: #EF4444;
+  --priority-medium: #F59E0B;
+  --priority-low: #10B981;
+  --mood-great: #10B981;
+  --mood-good: #34D399;
+  --mood-okay: #F59E0B;
+  --mood-bad: #F97316;
+  --mood-awful: #EF4444;
   --card-yellow: #FFF9C4;
   --card-blue: #B3E5FC;
   --card-green: #C8E6C9;
@@ -51,12 +68,27 @@
   --text-primary: #F3F4F6;
   --text-secondary: #9CA3AF;
   --text-tertiary: #6B7280;
-  --accent-primary: #7C3AED;
-  --accent-hover: #8B5CF6;
-  --accent-secondary: #EF4444;
-  --accent-success: #10B981;
-  --accent-warning: #F59E0B;
+
+  /* Dark Theme Harmonized Accent System (Maintains brand hue with accessible luminosity) */
+  --accent-primary: #6B8AFF;
+  --accent-hover: #829DFF;
+  --accent-active: #5B7FFF;
+  --accent-subtle: rgba(107, 138, 255, 0.16);
+  --accent-subtle-border: rgba(107, 138, 255, 0.28);
+  --accent-glow: rgba(107, 138, 255, 0.3);
+  --accent-contrast: #FFFFFF;
+
+  --accent-secondary: #FF7B7B;
+  --accent-secondary-subtle: rgba(255, 123, 123, 0.16);
+  --accent-success: #34D399;
+  --accent-success-subtle: rgba(52, 211, 153, 0.16);
+  --accent-warning: #FBBF24;
+  --accent-warning-subtle: rgba(251, 191, 36, 0.16);
+  --accent-danger: #F87171;
+  --accent-danger-subtle: rgba(248, 113, 113, 0.16);
+
   --border: #27272A;
+  --border-hover: #3F3F46;
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.5);
   --shadow-md: 0 4px 12px rgba(0,0,0,0.6);
   --shadow-lg: 0 8px 30px rgba(0,0,0,0.8);

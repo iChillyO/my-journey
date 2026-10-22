@@ -109,7 +109,7 @@
 .input:focus, .textarea:focus, .select:focus {
   outline: none;
   border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px rgba(91, 127, 255, 0.2);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .textarea {
@@ -166,7 +166,7 @@
   background-color: var(--bg-tertiary);
   color: var(--text-secondary);
 }
-.status-badge.active, .status-badge.in-progress { background-color: rgba(91, 127, 255, 0.1); color: var(--accent-primary); }
+.status-badge.active, .status-badge.in-progress { background-color: var(--accent-subtle); color: var(--accent-primary); }
 .status-badge.completed, .status-badge.done { background-color: rgba(76, 175, 80, 0.1); color: var(--accent-success); }
 .status-badge.paused { background-color: rgba(255, 152, 0, 0.1); color: var(--accent-warning); }
 
@@ -432,7 +432,7 @@
 .theme-choice-card.active {
   border-color: var(--accent-primary);
   background: var(--bg-secondary);
-  box-shadow: 0 0 0 3px rgba(91, 127, 255, 0.15);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .theme-card-preview {
@@ -596,7 +596,7 @@
 .view-choice-card.active {
   border-color: var(--accent-primary);
   background: var(--bg-secondary);
-  box-shadow: 0 0 0 3px rgba(91, 127, 255, 0.15);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .view-card-preview {
@@ -988,7 +988,8 @@
   width: 48px;
   height: 48px;
   border-radius: var(--radius-full);
-  background-color: rgba(91, 127, 255, 0.1);
+  background-color: var(--accent-subtle);
+  border: 1px solid var(--accent-subtle-border);
   color: var(--accent-primary);
 }
 .stat-details { flex: 1; }
@@ -1030,14 +1031,41 @@
 }
 
 .auth-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
   margin-bottom: 2rem;
 }
 
+.auth-logo-badge {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background-color: var(--accent-subtle);
+  border: 1px solid var(--accent-subtle-border);
+  color: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.85rem;
+  box-shadow: 0 6px 20px var(--accent-glow);
+  transition: all var(--transition);
+}
+
+.auth-logo-badge svg {
+  width: 32px;
+  height: 32px;
+  stroke-width: 1.75;
+}
+
 .auth-logo h1 {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.75rem;
+  font-family: var(--font-heading);
+  font-size: 1.85rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--text-primary);
-  margin: 0.75rem 0 0.25rem;
+  margin: 0.25rem 0 0.35rem;
 }
 
 .auth-logo p {
@@ -1436,7 +1464,7 @@ body[data-contrast="high"][data-theme="dark"] {
 
 .ai-preview-box.editable:focus {
   border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px rgba(91, 127, 255, 0.15);
+  box-shadow: 0 0 0 2px var(--accent-glow);
 }
 
 /* AI Actionable Tasks Cards */

@@ -182,7 +182,7 @@ window.Search = (function() {
 
     return parts.map((part, i) => {
       if (i % 2 === 1) {
-        return `<mark style="background: rgba(91, 127, 255, 0.25); color: var(--accent-primary); font-weight: 700; padding: 1px 3px; border-radius: 2px;">${escapeHTML(part)}</mark>`;
+        return `<mark style="background: var(--accent-subtle); color: var(--accent-primary); font-weight: 700; padding: 1px 3px; border-radius: 2px;">${escapeHTML(part)}</mark>`;
       } else {
         return escapeHTML(part);
       }

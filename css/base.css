@@ -68,3 +68,36 @@ input, textarea, select {
   background-color: var(--accent-primary);
   color: #ffffff;
 }
+
+/* ============================================
+ * Standardized Icon & Badge Utility System
+ * ============================================ */
+svg.lucide, i[data-lucide] {
+  stroke-width: 1.75;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.icon-xs { width: 12px; height: 12px; }
+.icon-sm { width: 16px; height: 16px; }
+.icon-md { width: 20px; height: 20px; }
+.icon-lg { width: 24px; height: 24px; }
+.icon-xl { width: 32px; height: 32px; }
+
+.icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-subtle);
+  border: 1px solid var(--accent-subtle-border);
+  color: var(--accent-primary);
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+
+.icon-badge-sm { width: 28px; height: 28px; border-radius: 6px; }
+.icon-badge-md { width: 34px; height: 34px; border-radius: 8px; }
+.icon-badge-lg { width: 44px; height: 44px; border-radius: var(--radius-md); }
+.icon-badge-xl { width: 56px; height: 56px; border-radius: var(--radius-md); }
+

@@ -10,13 +10,69 @@ window.Settings = (function() {
   const ACCESSIBILITY_SETTINGS_KEY = 'mj_accessibility_settings';
 
   const ACCENT_PRESETS = {
-    default: { primary: '#5B7FFF', hover: '#4A6BE0' },
-    terracotta: { primary: '#E07A5F', hover: '#D0694E' },
-    emerald: { primary: '#10B981', hover: '#059669' },
-    ocean: { primary: '#0284C7', hover: '#0369A1' },
-    violet: { primary: '#8B5CF6', hover: '#7C3AED' },
-    rose: { primary: '#F43F5E', hover: '#E11D48' },
-    amber: { primary: '#D97706', hover: '#B45309' }
+    default: {
+      primary: '#5B7FFF',
+      hover: '#4A6BE0',
+      active: '#3D5DC9',
+      subtle: 'rgba(91, 127, 255, 0.12)',
+      subtleBorder: 'rgba(91, 127, 255, 0.25)',
+      glow: 'rgba(91, 127, 255, 0.25)',
+      contrast: '#FFFFFF'
+    },
+    terracotta: {
+      primary: '#E07A5F',
+      hover: '#D0694E',
+      active: '#BF593E',
+      subtle: 'rgba(224, 122, 95, 0.12)',
+      subtleBorder: 'rgba(224, 122, 95, 0.25)',
+      glow: 'rgba(224, 122, 95, 0.25)',
+      contrast: '#FFFFFF'
+    },
+    emerald: {
+      primary: '#10B981',
+      hover: '#059669',
+      active: '#047857',
+      subtle: 'rgba(16, 185, 129, 0.12)',
+      subtleBorder: 'rgba(16, 185, 129, 0.25)',
+      glow: 'rgba(16, 185, 129, 0.25)',
+      contrast: '#FFFFFF'
+    },
+    ocean: {
+      primary: '#0284C7',
+      hover: '#0369A1',
+      active: '#075985',
+      subtle: 'rgba(2, 132, 199, 0.12)',
+      subtleBorder: 'rgba(2, 132, 199, 0.25)',
+      glow: 'rgba(2, 132, 199, 0.25)',
+      contrast: '#FFFFFF'
+    },
+    violet: {
+      primary: '#8B5CF6',
+      hover: '#7C3AED',
+      active: '#6D28D9',
+      subtle: 'rgba(139, 92, 246, 0.12)',
+      subtleBorder: 'rgba(139, 92, 246, 0.25)',
+      glow: 'rgba(139, 92, 246, 0.25)',
+      contrast: '#FFFFFF'
+    },
+    rose: {
+      primary: '#F43F5E',
+      hover: '#E11D48',
+      active: '#BE123C',
+      subtle: 'rgba(244, 63, 94, 0.12)',
+      subtleBorder: 'rgba(244, 63, 94, 0.25)',
+      glow: 'rgba(244, 63, 94, 0.25)',
+      contrast: '#FFFFFF'
+    },
+    amber: {
+      primary: '#D97706',
+      hover: '#B45309',
+      active: '#92400E',
+      subtle: 'rgba(217, 119, 6, 0.12)',
+      subtleBorder: 'rgba(217, 119, 6, 0.25)',
+      glow: 'rgba(217, 119, 6, 0.25)',
+      contrast: '#FFFFFF'
+    }
   };
 
   let uiSettings = {
@@ -112,9 +168,19 @@ window.Settings = (function() {
       const accent = ACCENT_PRESETS[uiSettings.accentColor];
       document.documentElement.style.setProperty('--accent-primary', accent.primary);
       document.documentElement.style.setProperty('--accent-hover', accent.hover);
+      document.documentElement.style.setProperty('--accent-active', accent.active);
+      document.documentElement.style.setProperty('--accent-subtle', accent.subtle);
+      document.documentElement.style.setProperty('--accent-subtle-border', accent.subtleBorder);
+      document.documentElement.style.setProperty('--accent-glow', accent.glow);
+      document.documentElement.style.setProperty('--accent-contrast', accent.contrast);
     } else {
       document.documentElement.style.removeProperty('--accent-primary');
       document.documentElement.style.removeProperty('--accent-hover');
+      document.documentElement.style.removeProperty('--accent-active');
+      document.documentElement.style.removeProperty('--accent-subtle');
+      document.documentElement.style.removeProperty('--accent-subtle-border');
+      document.documentElement.style.removeProperty('--accent-glow');
+      document.documentElement.style.removeProperty('--accent-contrast');
     }
 
     // 3. Layout Density

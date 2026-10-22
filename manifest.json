@@ -3,14 +3,15 @@
   "short_name": "My Journey",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#6366f1",
+  "background_color": "#FAF8F5",
+  "theme_color": "#5B7FFF",
   "description": "Your private, AI-powered personal writing assistant and vault.",
   "icons": [
     {
       "src": "assets/favicon.svg",
-      "sizes": "192x192 512x512",
-      "type": "image/svg+xml"
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }

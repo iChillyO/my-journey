@@ -370,7 +370,7 @@ window.Reminders = (function() {
           <div style="display: flex; flex-direction: column; gap: 0.5rem;">
             ${summary.pendingHabits.map(h => {
               const streak = h.streak || 0;
-              const streakText = streak > 0 ? `<span style="font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; background: rgba(91, 127, 255, 0.12); color: var(--accent-primary); font-weight: 600;">${streak}-day streak</span>` : '';
+              const streakText = streak > 0 ? `<span style="font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; background: var(--accent-subtle); color: var(--accent-primary); font-weight: 600;">${streak}-day streak</span>` : '';
               return `
                 <div style="background: var(--bg-secondary); padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                   <div style="display: flex; align-items: center; gap: 0.6rem;">
