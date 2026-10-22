@@ -40,6 +40,7 @@ window.Theme = (function() {
 
   function applyCurrentMode() {
     const effective = resolveEffectiveTheme(currentMode);
+    document.documentElement.dataset.theme = effective;
     document.body.dataset.theme = effective;
 
     // Refresh accent system for the active theme (Night / Day)

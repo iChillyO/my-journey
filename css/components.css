@@ -522,6 +522,20 @@
   transform: scale(1.12);
 }
 
+.accent-swatch-btn.active::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -60%) rotate(45deg);
+  width: 5px;
+  height: 9px;
+  border: solid #FFFFFF;
+  border-width: 0 2px 2px 0;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+  pointer-events: none;
+}
+
 /* Density Segmented Control */
 .density-segmented-control {
   display: inline-flex;

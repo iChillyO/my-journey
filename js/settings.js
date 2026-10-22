@@ -241,27 +241,34 @@ window.Settings = (function() {
     document.documentElement.style.setProperty('--base-font-size', uiSettings.fontSize);
 
     // 2. Accent Color (Dynamically adapts to Night & Day themes)
-    const isDark = (document.body.dataset.theme === 'dark');
+    const isDark = (document.body.dataset.theme === 'dark' || document.documentElement.dataset.theme === 'dark');
     const presetKey = uiSettings.accentColor || 'default';
+    const targets = [document.documentElement, document.body];
 
     if (presetKey !== 'default' && ACCENT_PRESETS[presetKey]) {
       const preset = ACCENT_PRESETS[presetKey];
       const accent = isDark ? (preset.dark || preset.light || preset) : (preset.light || preset);
-      document.documentElement.style.setProperty('--accent-primary', accent.primary);
-      document.documentElement.style.setProperty('--accent-hover', accent.hover);
-      document.documentElement.style.setProperty('--accent-active', accent.active);
-      document.documentElement.style.setProperty('--accent-subtle', accent.subtle);
-      document.documentElement.style.setProperty('--accent-subtle-border', accent.subtleBorder);
-      document.documentElement.style.setProperty('--accent-glow', accent.glow);
-      document.documentElement.style.setProperty('--accent-contrast', accent.contrast);
+      targets.forEach(el => {
+        if (!el) return;
+        el.style.setProperty('--accent-primary', accent.primary);
+        el.style.setProperty('--accent-hover', accent.hover);
+        el.style.setProperty('--accent-active', accent.active);
+        el.style.setProperty('--accent-subtle', accent.subtle);
+        el.style.setProperty('--accent-subtle-border', accent.subtleBorder);
+        el.style.setProperty('--accent-glow', accent.glow);
+        el.style.setProperty('--accent-contrast', accent.contrast);
+      });
     } else {
-      document.documentElement.style.removeProperty('--accent-primary');
-      document.documentElement.style.removeProperty('--accent-hover');
-      document.documentElement.style.removeProperty('--accent-active');
-      document.documentElement.style.removeProperty('--accent-subtle');
-      document.documentElement.style.removeProperty('--accent-subtle-border');
-      document.documentElement.style.removeProperty('--accent-glow');
-      document.documentElement.style.removeProperty('--accent-contrast');
+      targets.forEach(el => {
+        if (!el) return;
+        el.style.removeProperty('--accent-primary');
+        el.style.removeProperty('--accent-hover');
+        el.style.removeProperty('--accent-active');
+        el.style.removeProperty('--accent-subtle');
+        el.style.removeProperty('--accent-subtle-border');
+        el.style.removeProperty('--accent-glow');
+        el.style.removeProperty('--accent-contrast');
+      });
     }
 
     // 3. Layout Density
