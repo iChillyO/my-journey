@@ -64,6 +64,24 @@ window.Theme = (function() {
     applyCurrentMode();
   }
 
+  function preview(mode) {
+    const effective = resolveEffectiveTheme(mode);
+    document.documentElement.dataset.theme = effective;
+    document.body.dataset.theme = effective;
+
+    if (window.Settings && window.Settings.applySettings) {
+      window.Settings.applySettings();
+    }
+
+    document.querySelectorAll('.theme-choice-card').forEach(card => {
+      card.classList.toggle('active', card.dataset.themeChoice === mode);
+    });
+
+    if (window.lucide && window.lucide.createIcons) {
+      window.lucide.createIcons();
+    }
+  }
+
   function toggle() {
     const currentEffective = resolveEffectiveTheme(currentMode);
     const next = currentEffective === 'dark' ? 'light' : 'dark';
@@ -81,6 +99,7 @@ window.Theme = (function() {
   return {
     init,
     setMode,
+    preview,
     toggle,
     get,
     getMode

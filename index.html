@@ -1415,9 +1415,18 @@
           </div>
         </div>
 
-        <div class="modal-footer">
-          <button class="btn btn-secondary" data-close-modal="modal-settings">Cancel</button>
-          <button class="btn btn-primary" id="save-settings-btn">Save Settings</button>
+        <div class="modal-footer modal-settings-footer">
+          <div id="settings-save-status">
+            <span class="settings-status-dot" id="settings-status-indicator"></span>
+            <span id="settings-status-text">All changes saved</span>
+          </div>
+          <div class="modal-settings-actions">
+            <button type="button" class="btn btn-secondary" id="cancel-settings-btn">Cancel</button>
+            <button type="button" class="btn btn-primary" id="save-settings-btn">
+              <i data-lucide="check" id="save-settings-icon" style="width: 15px; height: 15px; display: none;"></i>
+              <span id="save-settings-text">Save Changes</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

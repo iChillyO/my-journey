@@ -194,12 +194,16 @@ window.Settings = (function() {
   };
 
   let inactivityTimer = null;
+  let savedSnapshot = null;
+  let hasUnsavedChanges = false;
+  let draftThemeMode = null;
 
   function init() {
     loadSettings();
     applySettings();
     initSecurity();
     setupEventListeners();
+    captureSettingsSnapshot();
   }
 
   function loadSettings() {
@@ -746,6 +750,252 @@ window.Settings = (function() {
     }
   }
 
+  function captureSettingsSnapshot() {
+    savedSnapshot = {
+      ui: JSON.parse(JSON.stringify(uiSettings)),
+      note: JSON.parse(JSON.stringify(noteSettings)),
+      notification: JSON.parse(JSON.stringify(notificationSettings)),
+      security: JSON.parse(JSON.stringify(securitySettings)),
+      accessibility: JSON.parse(JSON.stringify(accessibilitySettings)),
+      theme: window.Theme && window.Theme.getMode ? window.Theme.getMode() : 'system'
+    };
+    draftThemeMode = savedSnapshot.theme;
+    hasUnsavedChanges = false;
+    updateSaveStatusUI();
+  }
+
+  function markSettingsDirty() {
+    hasUnsavedChanges = true;
+    updateSaveStatusUI();
+  }
+
+  function updateSaveStatusUI() {
+    const indicator = document.getElementById('settings-status-indicator');
+    const text = document.getElementById('settings-status-text');
+    const saveBtn = document.getElementById('save-settings-btn');
+    const saveText = document.getElementById('save-settings-text');
+    const saveIcon = document.getElementById('save-settings-icon');
+
+    if (!indicator || !text) return;
+
+    if (hasUnsavedChanges) {
+      indicator.style.background = 'var(--accent-primary, #5B7FFF)';
+      indicator.style.boxShadow = '0 0 6px var(--accent-glow, rgba(91, 127, 255, 0.4))';
+      text.textContent = 'Unsaved changes';
+      text.style.color = 'var(--text-primary)';
+      if (saveBtn) {
+        saveBtn.classList.add('has-unsaved');
+      }
+    } else {
+      indicator.style.background = 'var(--text-tertiary, #9CA3AF)';
+      indicator.style.boxShadow = 'none';
+      text.textContent = 'All changes saved';
+      text.style.color = 'var(--text-secondary)';
+      if (saveBtn) {
+        saveBtn.classList.remove('has-unsaved');
+      }
+    }
+
+    if (saveText) {
+      saveText.textContent = 'Save Changes';
+    }
+    if (saveIcon) {
+      saveIcon.style.display = 'none';
+    }
+  }
+
+  function readControlsIntoState() {
+    const fontSelect = document.getElementById('ui-font-family');
+    if (fontSelect) uiSettings.fontFamily = fontSelect.value;
+
+    const sizeSelect = document.getElementById('ui-font-size');
+    if (sizeSelect) uiSettings.fontSize = sizeSelect.value;
+
+    const hiddenNoteView = document.getElementById('notes-default-view');
+    if (hiddenNoteView) noteSettings.defaultView = hiddenNoteView.value;
+
+    const noteSortSelect = document.getElementById('notes-default-sort');
+    if (noteSortSelect) noteSettings.defaultSort = noteSortSelect.value;
+
+    const previewToggle = document.getElementById('notes-show-preview');
+    if (previewToggle) noteSettings.showPreview = previewToggle.checked;
+
+    const timestampToggle = document.getElementById('notes-show-timestamps');
+    if (timestampToggle) noteSettings.showTimestamps = timestampToggle.checked;
+
+    const deleteToggle = document.getElementById('notes-confirm-delete');
+    if (deleteToggle) noteSettings.confirmDelete = deleteToggle.checked;
+
+    const startOfWeekSelect = document.getElementById('notif-start-of-week');
+    if (startOfWeekSelect) notificationSettings.startOfWeek = startOfWeekSelect.value;
+
+    const soundSelect = document.getElementById('notif-sound-select');
+    if (soundSelect) notificationSettings.sound = soundSelect.value;
+
+    const dailyTimeInput = document.getElementById('notif-daily-time');
+    if (dailyTimeInput) notificationSettings.dailyReminderTime = dailyTimeInput.value;
+
+    const dailyToggle = document.getElementById('notif-daily-toggle');
+    if (dailyToggle) notificationSettings.dailyReminder = dailyToggle.checked;
+
+    const dueToggle = document.getElementById('notif-due-toggle');
+    if (dueToggle) notificationSettings.dueReminders = dueToggle.checked;
+
+    const streakToggle = document.getElementById('notif-streak-toggle');
+    if (streakToggle) notificationSettings.streakReminders = streakToggle.checked;
+
+    const weeklyToggle = document.getElementById('notif-weekly-digest');
+    if (weeklyToggle) notificationSettings.weeklyDigest = weeklyToggle.checked;
+
+    const privacyBlurToggle = document.getElementById('security-privacy-blur');
+    if (privacyBlurToggle) securitySettings.privacyBlur = privacyBlurToggle.checked;
+
+    const autolockSelect = document.getElementById('security-autolock-select');
+    if (autolockSelect) securitySettings.autoLock = autolockSelect.value;
+
+    const accessDirSelect = document.getElementById('access-direction-select');
+    if (accessDirSelect) accessibilitySettings.textDirection = accessDirSelect.value;
+
+    const accessAutoDir = document.getElementById('access-auto-detect-dir');
+    if (accessAutoDir) accessibilitySettings.autoDirectionDetection = accessAutoDir.checked;
+
+    const accessContrast = document.getElementById('access-high-contrast');
+    if (accessContrast) accessibilitySettings.highContrast = accessContrast.checked;
+
+    const accessMotion = document.getElementById('access-reduce-motion');
+    if (accessMotion) accessibilitySettings.reduceMotion = accessMotion.checked;
+  }
+
+  function confirmAndSaveSettings() {
+    readControlsIntoState();
+    saveSettings();
+
+    if (draftThemeMode && window.Theme && window.Theme.setMode) {
+      window.Theme.setMode(draftThemeMode);
+    }
+
+    applySettings();
+    resetInactivityTimer();
+
+    savedSnapshot = {
+      ui: JSON.parse(JSON.stringify(uiSettings)),
+      note: JSON.parse(JSON.stringify(noteSettings)),
+      notification: JSON.parse(JSON.stringify(notificationSettings)),
+      security: JSON.parse(JSON.stringify(securitySettings)),
+      accessibility: JSON.parse(JSON.stringify(accessibilitySettings)),
+      theme: window.Theme && window.Theme.getMode ? window.Theme.getMode() : 'system'
+    };
+    hasUnsavedChanges = false;
+
+    if (window.BrainDump && window.BrainDump.render) {
+      const bdSection = document.getElementById('section-braindump');
+      if (bdSection && bdSection.classList.contains('active')) {
+        window.BrainDump.render();
+      }
+    }
+
+    if (window.Calendar && window.Calendar.render) {
+      const calSection = document.getElementById('section-calendar');
+      if (calSection && calSection.classList.contains('active')) {
+        window.Calendar.render();
+      }
+    }
+
+    const indicator = document.getElementById('settings-status-indicator');
+    const text = document.getElementById('settings-status-text');
+    const saveBtn = document.getElementById('save-settings-btn');
+    const saveText = document.getElementById('save-settings-text');
+    const saveIcon = document.getElementById('save-settings-icon');
+
+    if (indicator) {
+      indicator.style.background = '#10B981';
+      indicator.style.boxShadow = '0 0 6px rgba(16, 185, 129, 0.4)';
+    }
+    if (text) {
+      text.textContent = 'Changes saved';
+      text.style.color = '#10B981';
+    }
+    if (saveText) {
+      saveText.textContent = 'Saved!';
+    }
+    if (saveIcon) {
+      saveIcon.style.display = 'inline-block';
+    }
+    if (saveBtn) {
+      saveBtn.classList.remove('has-unsaved');
+      saveBtn.classList.add('btn-saved');
+    }
+    if (window.lucide && window.lucide.createIcons) {
+      window.lucide.createIcons();
+    }
+
+    if (window.App && window.App.showToast) {
+      window.App.showToast('Settings saved successfully', 'success');
+    }
+
+    setTimeout(() => {
+      if (window.App && window.App.closeModal) {
+        window.App.closeModal('modal-settings');
+      }
+      if (saveBtn) {
+        saveBtn.classList.remove('btn-saved');
+      }
+      updateSaveStatusUI();
+    }, 450);
+  }
+
+  function cancelSettings() {
+    if (hasUnsavedChanges && savedSnapshot) {
+      uiSettings = JSON.parse(JSON.stringify(savedSnapshot.ui));
+      noteSettings = JSON.parse(JSON.stringify(savedSnapshot.note));
+      notificationSettings = JSON.parse(JSON.stringify(savedSnapshot.notification));
+      securitySettings = JSON.parse(JSON.stringify(savedSnapshot.security));
+      accessibilitySettings = JSON.parse(JSON.stringify(savedSnapshot.accessibility));
+      draftThemeMode = savedSnapshot.theme;
+
+      if (window.Theme && window.Theme.setMode) {
+        window.Theme.setMode(savedSnapshot.theme);
+      }
+
+      applySettings();
+      syncControlsWithState();
+      hasUnsavedChanges = false;
+      updateSaveStatusUI();
+
+      if (window.App && window.App.showToast) {
+        window.App.showToast('Changes discarded', 'info');
+      }
+    }
+
+    if (window.App && window.App.closeModal) {
+      window.App.closeModal('modal-settings');
+    }
+  }
+
+  function onModalClosed() {
+    if (hasUnsavedChanges && savedSnapshot) {
+      uiSettings = JSON.parse(JSON.stringify(savedSnapshot.ui));
+      noteSettings = JSON.parse(JSON.stringify(savedSnapshot.note));
+      notificationSettings = JSON.parse(JSON.stringify(savedSnapshot.notification));
+      securitySettings = JSON.parse(JSON.stringify(savedSnapshot.security));
+      accessibilitySettings = JSON.parse(JSON.stringify(savedSnapshot.accessibility));
+      draftThemeMode = savedSnapshot.theme;
+
+      if (window.Theme && window.Theme.setMode) {
+        window.Theme.setMode(savedSnapshot.theme);
+      }
+
+      applySettings();
+      syncControlsWithState();
+      hasUnsavedChanges = false;
+      updateSaveStatusUI();
+
+      if (window.App && window.App.showToast) {
+        window.App.showToast('Unsaved changes discarded', 'info');
+      }
+    }
+  }
+
   function setupEventListeners() {
     // 1. Tab Navigation
     document.querySelectorAll('.settings-nav-item').forEach(item => {
@@ -759,10 +1009,16 @@ window.Settings = (function() {
     document.querySelectorAll('.theme-choice-card').forEach(card => {
       card.addEventListener('click', () => {
         const choice = card.dataset.themeChoice;
-        if (choice && window.Theme && window.Theme.setMode) {
-          window.Theme.setMode(choice);
+        if (choice) {
+          draftThemeMode = choice;
+          if (window.Theme && window.Theme.preview) {
+            window.Theme.preview(choice);
+          } else if (window.Theme && window.Theme.setMode) {
+            window.Theme.setMode(choice);
+          }
           document.querySelectorAll('.theme-choice-card').forEach(c => c.classList.remove('active'));
           card.classList.add('active');
+          markSettingsDirty();
         }
       });
     });
@@ -773,9 +1029,9 @@ window.Settings = (function() {
         const accent = btn.dataset.accent || 'default';
         uiSettings.accentColor = accent;
         applySettings();
-        saveSettings();
         document.querySelectorAll('.accent-swatch-btn[data-accent]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
+        markSettingsDirty();
       });
     });
 
@@ -785,15 +1041,9 @@ window.Settings = (function() {
         const density = btn.dataset.density || 'comfortable';
         uiSettings.density = density;
         applySettings();
-        saveSettings();
         document.querySelectorAll('.density-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        if (window.BrainDump && window.BrainDump.render) {
-          const bdSection = document.getElementById('section-braindump');
-          if (bdSection && bdSection.classList.contains('active')) {
-            window.BrainDump.render();
-          }
-        }
+        markSettingsDirty();
       });
     });
 
@@ -803,6 +1053,7 @@ window.Settings = (function() {
       fontSelect.addEventListener('change', (e) => {
         uiSettings.fontFamily = e.target.value;
         applySettings();
+        markSettingsDirty();
       });
     }
 
@@ -811,6 +1062,7 @@ window.Settings = (function() {
       sizeSelect.addEventListener('change', (e) => {
         uiSettings.fontSize = e.target.value;
         applySettings();
+        markSettingsDirty();
       });
     }
 
@@ -821,6 +1073,7 @@ window.Settings = (function() {
         noteSettings.defaultColor = color;
         document.querySelectorAll('#notes-default-color-swatches .accent-swatch-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
+        markSettingsDirty();
       });
     });
 
@@ -832,12 +1085,9 @@ window.Settings = (function() {
           noteSettings.defaultView = choice;
           const hiddenInput = document.getElementById('notes-default-view');
           if (hiddenInput) hiddenInput.value = choice;
-          saveSettings();
           document.querySelectorAll('.view-choice-card').forEach(c => c.classList.remove('active'));
           card.classList.add('active');
-          if (window.BrainDump && window.BrainDump.render) {
-            window.BrainDump.render();
-          }
+          markSettingsDirty();
         }
       });
     });
@@ -846,10 +1096,7 @@ window.Settings = (function() {
     if (noteViewSelect) {
       noteViewSelect.addEventListener('change', (e) => {
         noteSettings.defaultView = e.target.value;
-        saveSettings();
-        if (window.BrainDump && window.BrainDump.render) {
-          window.BrainDump.render();
-        }
+        markSettingsDirty();
       });
     }
 
@@ -857,10 +1104,7 @@ window.Settings = (function() {
     if (noteSortSelect) {
       noteSortSelect.addEventListener('change', (e) => {
         noteSettings.defaultSort = e.target.value;
-        saveSettings();
-        if (window.BrainDump && window.BrainDump.render) {
-          window.BrainDump.render();
-        }
+        markSettingsDirty();
       });
     }
 
@@ -868,10 +1112,7 @@ window.Settings = (function() {
     if (previewToggle) {
       previewToggle.addEventListener('change', (e) => {
         noteSettings.showPreview = e.target.checked;
-        saveSettings();
-        if (window.BrainDump && window.BrainDump.render) {
-          window.BrainDump.render();
-        }
+        markSettingsDirty();
       });
     }
 
@@ -879,10 +1120,7 @@ window.Settings = (function() {
     if (timestampToggle) {
       timestampToggle.addEventListener('change', (e) => {
         noteSettings.showTimestamps = e.target.checked;
-        saveSettings();
-        if (window.BrainDump && window.BrainDump.render) {
-          window.BrainDump.render();
-        }
+        markSettingsDirty();
       });
     }
 
@@ -890,7 +1128,7 @@ window.Settings = (function() {
     if (deleteToggle) {
       deleteToggle.addEventListener('change', (e) => {
         noteSettings.confirmDelete = e.target.checked;
-        saveSettings();
+        markSettingsDirty();
       });
     }
 
@@ -899,13 +1137,7 @@ window.Settings = (function() {
     if (startOfWeekSelect) {
       startOfWeekSelect.addEventListener('change', (e) => {
         notificationSettings.startOfWeek = e.target.value;
-        saveSettings();
-        if (window.Calendar && window.Calendar.render) {
-          const calSection = document.getElementById('section-calendar');
-          if (calSection && calSection.classList.contains('active')) {
-            window.Calendar.render();
-          }
-        }
+        markSettingsDirty();
       });
     }
 
@@ -913,7 +1145,7 @@ window.Settings = (function() {
     if (soundSelect) {
       soundSelect.addEventListener('change', (e) => {
         notificationSettings.sound = e.target.value;
-        saveSettings();
+        markSettingsDirty();
       });
     }
 
@@ -936,9 +1168,9 @@ window.Settings = (function() {
           updateNotificationBadge();
           if (res === 'granted') {
             notificationSettings.enabled = true;
-            saveSettings();
+            markSettingsDirty();
             playNotificationSound('chime');
-            if (window.App && window.App.showToast) window.App.showToast('Desktop notifications enabled!', 'success');
+            if (window.App && window.App.showToast) window.App.showToast('Desktop notifications enabled.', 'success');
           } else {
             if (window.App && window.App.showToast) window.App.showToast('Notification permission was not granted.', 'info');
           }
@@ -952,7 +1184,7 @@ window.Settings = (function() {
     if (dailyTimeInput) {
       dailyTimeInput.addEventListener('change', (e) => {
         notificationSettings.dailyReminderTime = e.target.value;
-        saveSettings();
+        markSettingsDirty();
       });
     }
 
@@ -960,7 +1192,7 @@ window.Settings = (function() {
     if (dailyToggle) {
       dailyToggle.addEventListener('change', (e) => {
         notificationSettings.dailyReminder = e.target.checked;
-        saveSettings();
+        markSettingsDirty();
       });
     }
 
@@ -968,7 +1200,7 @@ window.Settings = (function() {
     if (dueToggle) {
       dueToggle.addEventListener('change', (e) => {
         notificationSettings.dueReminders = e.target.checked;
-        saveSettings();
+        markSettingsDirty();
       });
     }
 
@@ -976,7 +1208,7 @@ window.Settings = (function() {
     if (streakToggle) {
       streakToggle.addEventListener('change', (e) => {
         notificationSettings.streakReminders = e.target.checked;
-        saveSettings();
+        markSettingsDirty();
       });
     }
 
@@ -984,7 +1216,7 @@ window.Settings = (function() {
     if (weeklyToggle) {
       weeklyToggle.addEventListener('change', (e) => {
         notificationSettings.weeklyDigest = e.target.checked;
-        saveSettings();
+        markSettingsDirty();
       });
     }
 
@@ -998,7 +1230,7 @@ window.Settings = (function() {
         if (!e.target.checked) {
           securitySettings.hashedPin = '';
         }
-        saveSettings();
+        markSettingsDirty();
       });
     }
 
@@ -1014,6 +1246,10 @@ window.Settings = (function() {
         securitySettings.hashedPin = await hashPin(pin);
         securitySettings.pinEnabled = true;
         saveSettings();
+        if (savedSnapshot && savedSnapshot.security) {
+          savedSnapshot.security.hashedPin = securitySettings.hashedPin;
+          savedSnapshot.security.pinEnabled = true;
+        }
         pinInput.value = '';
         const statusText = document.getElementById('security-pin-status-text');
         if (statusText) statusText.textContent = 'PIN saved securely. Enter 4 digits to change.';
@@ -1025,7 +1261,7 @@ window.Settings = (function() {
     if (privacyBlurToggle) {
       privacyBlurToggle.addEventListener('change', (e) => {
         securitySettings.privacyBlur = e.target.checked;
-        saveSettings();
+        markSettingsDirty();
       });
     }
 
@@ -1033,10 +1269,11 @@ window.Settings = (function() {
     if (autolockSelect) {
       autolockSelect.addEventListener('change', (e) => {
         securitySettings.autoLock = e.target.value;
-        saveSettings();
+        markSettingsDirty();
         resetInactivityTimer();
       });
     }
+
 
     const clearCacheBtn = document.getElementById('btn-clear-search-cache');
     if (clearCacheBtn) {
@@ -1062,6 +1299,7 @@ window.Settings = (function() {
     if (settingsBtn) {
       settingsBtn.addEventListener('click', () => {
         syncControlsWithState();
+        captureSettingsSnapshot();
         if (window.App && window.App.openModal) {
           window.App.openModal('modal-settings');
         }
@@ -1071,65 +1309,13 @@ window.Settings = (function() {
     // 10. Save Settings button
     const saveBtn = document.getElementById('save-settings-btn');
     if (saveBtn) {
-      saveBtn.addEventListener('click', () => {
-        if (fontSelect) uiSettings.fontFamily = fontSelect.value;
-        if (sizeSelect) uiSettings.fontSize = sizeSelect.value;
+      saveBtn.addEventListener('click', confirmAndSaveSettings);
+    }
 
-        const hiddenNoteView = document.getElementById('notes-default-view');
-        if (hiddenNoteView) noteSettings.defaultView = hiddenNoteView.value;
-
-        if (noteSortSelect) noteSettings.defaultSort = noteSortSelect.value;
-        if (previewToggle) noteSettings.showPreview = previewToggle.checked;
-        if (timestampToggle) noteSettings.showTimestamps = timestampToggle.checked;
-        if (deleteToggle) noteSettings.confirmDelete = deleteToggle.checked;
-
-        if (startOfWeekSelect) notificationSettings.startOfWeek = startOfWeekSelect.value;
-        if (soundSelect) notificationSettings.sound = soundSelect.value;
-        if (dailyTimeInput) notificationSettings.dailyReminderTime = dailyTimeInput.value;
-        if (dailyToggle) notificationSettings.dailyReminder = dailyToggle.checked;
-        if (dueToggle) notificationSettings.dueReminders = dueToggle.checked;
-        if (streakToggle) notificationSettings.streakReminders = streakToggle.checked;
-        if (weeklyToggle) notificationSettings.weeklyDigest = weeklyToggle.checked;
-
-        if (privacyBlurToggle) securitySettings.privacyBlur = privacyBlurToggle.checked;
-        if (autolockSelect) securitySettings.autoLock = autolockSelect.value;
-
-        const accessDirSelect = document.getElementById('access-direction-select');
-        if (accessDirSelect) accessibilitySettings.textDirection = accessDirSelect.value;
-
-        const accessAutoDir = document.getElementById('access-auto-detect-dir');
-        if (accessAutoDir) accessibilitySettings.autoDirectionDetection = accessAutoDir.checked;
-
-        const accessContrast = document.getElementById('access-high-contrast');
-        if (accessContrast) accessibilitySettings.highContrast = accessContrast.checked;
-
-        const accessMotion = document.getElementById('access-reduce-motion');
-        if (accessMotion) accessibilitySettings.reduceMotion = accessMotion.checked;
-
-        saveSettings();
-        applySettings();
-        resetInactivityTimer();
-
-        // If BrainDump is active, re-render to apply new view/sort
-        if (window.BrainDump && window.BrainDump.render) {
-          const bdSection = document.getElementById('section-braindump');
-          if (bdSection && bdSection.classList.contains('active')) {
-            window.BrainDump.render();
-          }
-        }
-
-        // If Calendar is active, re-render to apply start of week
-        if (window.Calendar && window.Calendar.render) {
-          const calSection = document.getElementById('section-calendar');
-          if (calSection && calSection.classList.contains('active')) {
-            window.Calendar.render();
-          }
-        }
-
-        if (window.App && window.App.showToast) {
-          window.App.showToast('Settings saved successfully', 'success');
-        }
-      });
+    // 11. Cancel Settings button
+    const cancelBtn = document.getElementById('cancel-settings-btn');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', cancelSettings);
     }
 
     // 17. Data & Backup Action Listeners
@@ -1211,8 +1397,8 @@ window.Settings = (function() {
     if (accessDirSelect) {
       accessDirSelect.addEventListener('change', () => {
         accessibilitySettings.textDirection = accessDirSelect.value;
-        saveSettings();
         applySettings();
+        markSettingsDirty();
       });
     }
 
@@ -1220,8 +1406,8 @@ window.Settings = (function() {
     if (accessAutoDir) {
       accessAutoDir.addEventListener('change', () => {
         accessibilitySettings.autoDirectionDetection = accessAutoDir.checked;
-        saveSettings();
         applySettings();
+        markSettingsDirty();
       });
     }
 
@@ -1229,8 +1415,8 @@ window.Settings = (function() {
     if (accessContrast) {
       accessContrast.addEventListener('change', () => {
         accessibilitySettings.highContrast = accessContrast.checked;
-        saveSettings();
         applySettings();
+        markSettingsDirty();
       });
     }
 
@@ -1238,8 +1424,8 @@ window.Settings = (function() {
     if (accessMotion) {
       accessMotion.addEventListener('change', () => {
         accessibilitySettings.reduceMotion = accessMotion.checked;
-        saveSettings();
         applySettings();
+        markSettingsDirty();
       });
     }
 
@@ -1255,6 +1441,7 @@ window.Settings = (function() {
             if (window.App && window.App.closeModal) window.App.closeModal('modal-settings');
           } else {
             syncControlsWithState();
+            captureSettingsSnapshot();
             if (window.App && window.App.openModal) window.App.openModal('modal-settings');
           }
         }
@@ -1898,6 +2085,10 @@ window.Settings = (function() {
     updateStorageDisplay,
     updateSyncStatusDisplay,
     exportNotesToMarkdown,
-    exportNotesToTxt
+    exportNotesToTxt,
+    captureSettingsSnapshot,
+    confirmAndSaveSettings,
+    cancelSettings,
+    onModalClosed
   };
 })();

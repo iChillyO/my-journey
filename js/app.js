@@ -386,6 +386,9 @@ window.App = (function() {
       if (id === 'modal-confirm') {
         confirmCallback = null; // Reset on close/cancel
       }
+      if (id === 'modal-settings' && window.Settings && window.Settings.onModalClosed) {
+        window.Settings.onModalClosed();
+      }
       if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
         lastFocusedElement.focus();
         lastFocusedElement = null;
