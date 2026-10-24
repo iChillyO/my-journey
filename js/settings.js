@@ -1324,6 +1324,32 @@ window.Settings = (function() {
       syncNowBtn.addEventListener('click', triggerSyncNow);
     }
 
+    const exportEncryptedBtn = document.getElementById('btn-export-encrypted');
+    if (exportEncryptedBtn) {
+      exportEncryptedBtn.addEventListener('click', () => {
+        if (window.Backup && window.Backup.openExportEncryptedModal) {
+          window.Backup.openExportEncryptedModal();
+        }
+      });
+    }
+
+    const reqPersistBtn = document.getElementById('btn-request-persistence');
+    if (reqPersistBtn) {
+      reqPersistBtn.addEventListener('click', async () => {
+        if (window.Storage && window.Storage.requestPersistence) {
+          const granted = await window.Storage.requestPersistence();
+          updateStorageDisplay();
+          if (window.App && window.App.showToast) {
+            if (granted) {
+              window.App.showToast('Persistent storage granted by browser', 'success');
+            } else {
+              window.App.showToast('Browser maintained default storage policy', 'info');
+            }
+          }
+        }
+      });
+    }
+
     const exportJsonBtn = document.getElementById('export-btn');
     if (exportJsonBtn) {
       exportJsonBtn.addEventListener('click', () => {
@@ -1665,16 +1691,48 @@ window.Settings = (function() {
     }
   }
 
-  function updateStorageDisplay() {
+  async function updateStorageDisplay() {
     const textEl = document.getElementById('storage-usage-text');
     const barEl = document.getElementById('storage-usage-bar');
     const notesEl = document.getElementById('storage-notes-count');
     const journalEl = document.getElementById('storage-journal-count');
     const tasksEl = document.getElementById('storage-tasks-count');
     const otherEl = document.getElementById('storage-other-count');
+    const engineBadge = document.getElementById('storage-engine-badge');
+    const persistBadge = document.getElementById('storage-persisted-badge');
+    const reqPersistBtn = document.getElementById('btn-request-persistence');
 
     if (!textEl) return;
 
+    // 1. Engine & Persistence Badges
+    if (engineBadge) {
+      const isIDB = ('indexedDB' in window);
+      engineBadge.textContent = isIDB ? 'IndexedDB (Local-First)' : 'localStorage (Fallback)';
+    }
+
+    if (window.Storage && window.Storage.isPersisted) {
+      try {
+        const persisted = await window.Storage.isPersisted();
+        if (persistBadge) {
+          if (persisted) {
+            persistBadge.textContent = 'Persistent Storage Active';
+            persistBadge.style.background = 'rgba(16, 185, 129, 0.15)';
+            persistBadge.style.color = 'var(--accent-success, #10B981)';
+          } else {
+            persistBadge.textContent = 'Standard Storage';
+            persistBadge.style.background = 'rgba(245, 158, 11, 0.15)';
+            persistBadge.style.color = 'var(--priority-medium, #f59e0b)';
+          }
+        }
+        if (reqPersistBtn) {
+          reqPersistBtn.style.display = persisted ? 'none' : 'inline-flex';
+        }
+      } catch (err) {
+        if (persistBadge) persistBadge.textContent = 'Standard Storage';
+      }
+    }
+
+    // 2. Storage Calculation
     let totalBytes = 0;
     let notesBytes = 0;
     let journalBytes = 0;
@@ -1721,14 +1779,32 @@ window.Settings = (function() {
     const formatSize = (bytes) => {
       if (bytes < 1024) return `${bytes} B`;
       if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
     };
 
-    const maxStorage = 5 * 1024 * 1024; // 5 MB typical browser quota
-    const percent = Math.min(100, Math.max(1, ((totalBytes / maxStorage) * 100))).toFixed(1);
+    // 3. Check for navigator.storage estimate
+    let actualQuota = 0;
+    let actualUsage = totalBytes;
 
-    textEl.textContent = `${formatSize(totalBytes)} of ~5 MB (${percent}%)`;
-    if (barEl) barEl.style.width = `${percent}%`;
+    if (navigator.storage && navigator.storage.estimate) {
+      try {
+        const est = await navigator.storage.estimate();
+        if (est.quota) actualQuota = est.quota;
+        if (est.usage) actualUsage = est.usage;
+      } catch (e) {}
+    }
+
+    if (actualQuota > 0) {
+      const pct = Math.min(100, Math.max(0.1, ((actualUsage / actualQuota) * 100))).toFixed(1);
+      textEl.textContent = `${formatSize(actualUsage)} of ${formatSize(actualQuota)} available (${pct}%)`;
+      if (barEl) barEl.style.width = `${Math.max(1, pct)}%`;
+    } else {
+      const maxStorage = 5 * 1024 * 1024;
+      const percent = Math.min(100, Math.max(1, ((totalBytes / maxStorage) * 100))).toFixed(1);
+      textEl.textContent = `${formatSize(totalBytes)} of ~5 MB (${percent}%)`;
+      if (barEl) barEl.style.width = `${percent}%`;
+    }
 
     if (notesEl) {
       notesEl.textContent = `${formatSize(notesBytes)} (${notesCount} items)`;

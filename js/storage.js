@@ -1,6 +1,7 @@
 /* ============================================
  * Storage Module — My Journey
- * localStorage CRUD + Supabase cloud sync + Security Sanitizers
+ * Local-First IndexedDB Architecture + In-Memory Synchronous Cache
+ * + Persistent Storage API + Supabase cloud sync + Security Sanitizers
  * ============================================ */
 
 /* Global Sanitization & Escaping Helpers */
@@ -26,7 +27,6 @@ window.sanitizeHTML = function(html) {
       ALLOWED_ATTR: ['href', 'target', 'rel', 'class', 'style', 'dir']
     });
   }
-  // Safe offline / fallback sanitizer
   const template = document.createElement('template');
   template.innerHTML = html;
   const dangerous = template.content.querySelectorAll('script, iframe, object, embed, form, input, button, link, meta, style, base');
@@ -45,15 +45,300 @@ window.sanitizeHTML = function(html) {
 };
 
 window.Storage = (function() {
+  const DB_NAME = 'MyJourneyDB';
+  const DB_VERSION = 1;
   const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits', 'mj_folders'];
+  const SETTINGS_KEYS = [
+    'mj_theme',
+    'mj_ui_settings',
+    'mj_note_settings',
+    'mj_notification_settings',
+    'mj_security_settings',
+    'mj_accessibility_settings',
+    'mj_ai_settings',
+    'mj_plugins_config'
+  ];
   const DELETED_KEY = 'mj_deleted_ids';
 
+  // In-memory cache for synchronous, zero-latency reads
+  const cache = {};
+  let dbInstance = null;
+  let isDbReady = false;
+  let readyResolve = null;
+  const readyPromise = new Promise(resolve => { readyResolve = resolve; });
+
+  // 1. Synchronously seed cache from localStorage immediately so all modules load safely
+  KEYS.forEach(key => {
+    try {
+      const val = localStorage.getItem(key);
+      cache[key] = val ? JSON.parse(val) : [];
+      if (!Array.isArray(cache[key])) cache[key] = [];
+    } catch (e) {
+      cache[key] = [];
+    }
+  });
+
+  // ----------------------------------------------------
+  // IndexedDB Helpers
+  // ----------------------------------------------------
+  function openDB() {
+    return new Promise((resolve) => {
+      if (!('indexedDB' in window)) {
+        console.warn('IndexedDB not supported; falling back to localStorage');
+        resolve(null);
+        return;
+      }
+
+      try {
+        const req = window.indexedDB.open(DB_NAME, DB_VERSION);
+
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('collections')) {
+            db.createObjectStore('collections', { keyPath: 'key' });
+          }
+          if (!db.objectStoreNames.contains('settings')) {
+            db.createObjectStore('settings', { keyPath: 'key' });
+          }
+          if (!db.objectStoreNames.contains('snapshots')) {
+            db.createObjectStore('snapshots', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('meta')) {
+            db.createObjectStore('meta', { keyPath: 'key' });
+          }
+        };
+
+        req.onsuccess = (e) => {
+          resolve(e.target.result);
+        };
+
+        req.onerror = (e) => {
+          console.error('IndexedDB open error:', e.target.error);
+          resolve(null); // Fallback to localStorage gracefully
+        };
+      } catch (err) {
+        console.error('IndexedDB init error:', err);
+        resolve(null);
+      }
+    });
+  }
+
+  function idbPut(storeName, item) {
+    if (!dbInstance) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      try {
+        const tx = dbInstance.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.put(item);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function idbGet(storeName, key) {
+    if (!dbInstance) return Promise.resolve(null);
+    return new Promise((resolve, reject) => {
+      try {
+        const tx = dbInstance.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function idbGetAll(storeName) {
+    if (!dbInstance) return Promise.resolve([]);
+    return new Promise((resolve, reject) => {
+      try {
+        const tx = dbInstance.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function idbDelete(storeName, key) {
+    if (!dbInstance) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      try {
+        const tx = dbInstance.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.delete(key);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  // ----------------------------------------------------
+  // Initialization, Migration, and Persistent Storage
+  // ----------------------------------------------------
+  async function init() {
+    try {
+      dbInstance = await openDB();
+      if (dbInstance) {
+        // Load collections from IndexedDB
+        const storedCollections = await idbGetAll('collections');
+
+        if (storedCollections && storedCollections.length > 0) {
+          // IndexedDB already has records: hydrate in-memory cache
+          storedCollections.forEach(record => {
+            if (record && record.key && Array.isArray(record.data)) {
+              cache[record.key] = record.data;
+              // Mirror to localStorage as safety copy
+              try {
+                localStorage.setItem(record.key, JSON.stringify(record.data));
+              } catch (e) {
+                // Ignore QuotaExceededError in localStorage, IndexedDB is primary
+              }
+            }
+          });
+        } else {
+          // One-time automatic migration: migrate localStorage into IndexedDB
+          await migrateFromLocalStorage();
+        }
+      }
+
+      // Request browser persistent storage
+      await requestPersistence();
+    } catch (err) {
+      console.warn('Storage init warning:', err);
+    } finally {
+      isDbReady = true;
+      if (readyResolve) readyResolve();
+      window.dispatchEvent(new CustomEvent('storage:ready', { detail: { engine: dbInstance ? 'indexedDB' : 'localStorage' } }));
+    }
+  }
+
+  async function migrateFromLocalStorage() {
+    if (!dbInstance) return;
+    try {
+      // 1. Migrate Collections
+      for (const key of KEYS) {
+        const data = cache[key] || [];
+        await idbPut('collections', {
+          key: key,
+          data: data,
+          updatedAt: new Date().toISOString()
+        });
+      }
+
+      // 2. Migrate Settings
+      for (const sKey of SETTINGS_KEYS) {
+        const raw = localStorage.getItem(sKey);
+        if (raw !== null) {
+          let parsed = raw;
+          try { parsed = JSON.parse(raw); } catch (e) {}
+          await idbPut('settings', {
+            key: sKey,
+            value: parsed,
+            updatedAt: new Date().toISOString()
+          });
+        }
+      }
+
+      // 3. Migrate Tombstones & Meta
+      const tombstones = getTombstones();
+      await idbPut('meta', {
+        key: 'tombstones',
+        data: tombstones,
+        updatedAt: new Date().toISOString()
+      });
+
+      await idbPut('meta', {
+        key: 'migration_status',
+        migrated: true,
+        migratedAt: new Date().toISOString()
+      });
+    } catch (e) {
+      console.warn('LocalStorage migration error:', e);
+    }
+  }
+
+  async function requestPersistence() {
+    if (navigator.storage && navigator.storage.persist) {
+      try {
+        const isPersisted = await navigator.storage.persisted();
+        if (!isPersisted) {
+          const granted = await navigator.storage.persist();
+          return granted;
+        }
+        return true;
+      } catch (e) {
+        console.warn('Could not request persistent storage:', e);
+        return false;
+      }
+    }
+    return false;
+  }
+
+  async function isPersisted() {
+    if (navigator.storage && navigator.storage.persisted) {
+      try {
+        return await navigator.storage.persisted();
+      } catch (e) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  async function getStorageInfo() {
+    let persisted = false;
+    let quota = 0;
+    let usage = 0;
+
+    if (navigator.storage && navigator.storage.persisted) {
+      try { persisted = await navigator.storage.persisted(); } catch (e) {}
+    }
+
+    if (navigator.storage && navigator.storage.estimate) {
+      try {
+        const est = await navigator.storage.estimate();
+        usage = est.usage || 0;
+        quota = est.quota || 0;
+      } catch (e) {}
+    }
+
+    const counts = {};
+    KEYS.forEach(k => {
+      counts[k] = (cache[k] || []).length;
+    });
+
+    return {
+      engine: dbInstance ? 'IndexedDB' : 'localStorage',
+      persisted,
+      usage,
+      quota,
+      counts
+    };
+  }
+
+  // ----------------------------------------------------
+  // Tombstones & Cloud Sync Helpers
+  // ----------------------------------------------------
   function recordTombstone(key, id) {
     try {
       const tombstones = JSON.parse(localStorage.getItem(DELETED_KEY) || '{}');
       if (!tombstones[key]) tombstones[key] = {};
       tombstones[key][id] = Date.now();
       localStorage.setItem(DELETED_KEY, JSON.stringify(tombstones));
+      if (dbInstance) {
+        idbPut('meta', { key: 'tombstones', data: tombstones, updatedAt: new Date().toISOString() }).catch(() => {});
+      }
     } catch (e) {
       console.warn('Could not record tombstone', e);
     }
@@ -74,6 +359,9 @@ window.Storage = (function() {
       if (tombstones[key] && tombstones[key][id]) {
         delete tombstones[key][id];
         localStorage.setItem(DELETED_KEY, JSON.stringify(tombstones));
+        if (dbInstance) {
+          idbPut('meta', { key: 'tombstones', data: tombstones, updatedAt: new Date().toISOString() }).catch(() => {});
+        }
       }
     } catch (e) {}
   }
@@ -82,25 +370,47 @@ window.Storage = (function() {
     return Date.now().toString() + Math.random().toString(36).substr(2, 9);
   }
 
+  // ----------------------------------------------------
+  // Core CRUD Operations (Synchronous API with Async IndexedDB Persistence)
+  // ----------------------------------------------------
   function getData(key) {
+    if (cache[key] !== undefined) {
+      return cache[key];
+    }
     try {
       const data = localStorage.getItem(key);
-      return data ? JSON.parse(data) : [];
+      const parsed = data ? JSON.parse(data) : [];
+      cache[key] = Array.isArray(parsed) ? parsed : [];
+      return cache[key];
     } catch (e) {
-      console.error(`Error reading ${key} from localStorage:`, e);
+      console.error(`Error reading ${key} from storage:`, e);
       return [];
     }
   }
 
   function setData(key, data) {
+    const list = Array.isArray(data) ? data : [];
+    cache[key] = list;
+
+    // 1. Asynchronously persist to IndexedDB primary store
+    if (dbInstance) {
+      idbPut('collections', {
+        key: key,
+        data: list,
+        updatedAt: new Date().toISOString()
+      }).catch(err => console.error('IndexedDB write error for ' + key, err));
+    }
+
+    // 2. Mirror to localStorage as fallback
     try {
-      localStorage.setItem(key, JSON.stringify(data));
-      // Sync to cloud
-      if (window.Auth && window.Auth.getUser()) {
-        window.Auth.syncSetData(key, data);
-      }
+      localStorage.setItem(key, JSON.stringify(list));
     } catch (e) {
-      console.error(`Error writing ${key} to localStorage:`, e);
+      // Absorb QuotaExceededError in localStorage; IndexedDB has unlimited capacity
+    }
+
+    // 3. Sync to Supabase cloud if user is signed in
+    if (window.Auth && window.Auth.getUser()) {
+      window.Auth.syncSetData(key, list);
     }
   }
 
@@ -118,8 +428,8 @@ window.Storage = (function() {
       updatedAt: new Date().toISOString()
     };
     data.push(newItem);
-    localStorage.setItem(key, JSON.stringify(data));
-    // Sync to cloud
+    setData(key, data);
+
     if (window.Auth && window.Auth.getUser()) {
       window.Auth.syncAdd(key, newItem);
     }
@@ -137,8 +447,8 @@ window.Storage = (function() {
       updatedAt: new Date().toISOString()
     };
     data[index] = updatedItem;
-    localStorage.setItem(key, JSON.stringify(data));
-    // Sync to cloud
+    setData(key, data);
+
     if (window.Auth && window.Auth.getUser()) {
       window.Auth.syncUpdate(key, id, updatedItem);
     }
@@ -149,8 +459,8 @@ window.Storage = (function() {
     recordTombstone(key, id);
     const data = getData(key);
     const filteredData = data.filter(item => item.id !== id);
-    localStorage.setItem(key, JSON.stringify(filteredData));
-    // Sync to cloud
+    setData(key, filteredData);
+
     if (window.Auth && window.Auth.getUser()) {
       window.Auth.syncDelete(key, id);
     }
@@ -163,15 +473,99 @@ window.Storage = (function() {
       tasks: getData('mj_tasks'),
       events: getData('mj_events'),
       journal: getData('mj_journal'),
-      habits: getData('mj_habits')
+      habits: getData('mj_habits'),
+      folders: getData('mj_folders')
     };
   }
 
-  function exportAll() {
-    const data = {};
-    KEYS.forEach(key => {
-      data[key] = getData(key);
+  // ----------------------------------------------------
+  // Versioned Snapshots in IndexedDB
+  // ----------------------------------------------------
+  async function saveSnapshot(name = 'Manual Snapshot') {
+    const allData = {};
+    KEYS.forEach(k => { allData[k] = getData(k); });
+
+    const allSettings = {};
+    SETTINGS_KEYS.forEach(sKey => {
+      const val = localStorage.getItem(sKey);
+      if (val !== null) allSettings[sKey] = val;
     });
+
+    const snapshot = {
+      id: 'snap_' + generateId(),
+      name: name,
+      timestamp: new Date().toISOString(),
+      data: allData,
+      settings: allSettings,
+      stats: {
+        braindump: (allData.mj_braindump || []).length,
+        journal: (allData.mj_journal || []).length,
+        tasks: (allData.mj_tasks || []).length,
+        goals: (allData.mj_goals || []).length,
+        habits: (allData.mj_habits || []).length,
+        events: (allData.mj_events || []).length,
+        folders: (allData.mj_folders || []).length
+      }
+    };
+
+    if (dbInstance) {
+      await idbPut('snapshots', snapshot);
+    }
+    return snapshot;
+  }
+
+  async function listSnapshots() {
+    if (!dbInstance) return [];
+    try {
+      const list = await idbGetAll('snapshots');
+      return (list || []).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function restoreSnapshot(snapshotId) {
+    if (!dbInstance) return false;
+    try {
+      const snap = await idbGet('snapshots', snapshotId);
+      if (!snap || !snap.data) return false;
+
+      // Restore collections
+      KEYS.forEach(k => {
+        if (snap.data[k] !== undefined) {
+          setData(k, snap.data[k]);
+        }
+      });
+
+      // Restore settings
+      if (snap.settings) {
+        SETTINGS_KEYS.forEach(sKey => {
+          if (snap.settings[sKey] !== undefined) {
+            localStorage.setItem(sKey, typeof snap.settings[sKey] === 'object' ? JSON.stringify(snap.settings[sKey]) : String(snap.settings[sKey]));
+          }
+        });
+      }
+      return true;
+    } catch (e) {
+      console.error('Error restoring snapshot:', e);
+      return false;
+    }
+  }
+
+  async function deleteSnapshot(snapshotId) {
+    if (!dbInstance) return;
+    await idbDelete('snapshots', snapshotId);
+  }
+
+  // ----------------------------------------------------
+  // Export & Import Compatibility
+  // ----------------------------------------------------
+  function exportAll() {
+    if (window.Backup && window.Backup.getBackupData) {
+      return JSON.stringify(window.Backup.getBackupData(), null, 2);
+    }
+    const data = {};
+    KEYS.forEach(key => { data[key] = getData(key); });
 
     const exportData = {
       version: 2,
@@ -190,13 +584,8 @@ window.Storage = (function() {
       settings: {}
     };
 
-    // Flatten keys for backward compatibility
-    KEYS.forEach(key => {
-      exportData[key] = data[key];
-    });
-
-    const settingKeys = ['mj_theme', 'mj_ui_settings', 'mj_note_settings', 'mj_notification_settings', 'mj_accessibility_settings'];
-    settingKeys.forEach(sKey => {
+    KEYS.forEach(key => { exportData[key] = data[key]; });
+    SETTINGS_KEYS.forEach(sKey => {
       const val = localStorage.getItem(sKey);
       if (val !== null) {
         exportData.settings[sKey] = val;
@@ -208,6 +597,14 @@ window.Storage = (function() {
   }
 
   function importAll(jsonStr, options = { mode: 'overwrite' }) {
+    if (window.Backup && window.Backup.restoreFromJSON) {
+      try {
+        const parsed = JSON.parse(jsonStr);
+        return window.Backup.restoreFromJSON(parsed, options.mode || 'overwrite', true);
+      } catch (e) {
+        return false;
+      }
+    }
     try {
       const parsed = JSON.parse(jsonStr);
       const data = parsed.data || parsed;
@@ -239,23 +636,15 @@ window.Storage = (function() {
                 existing.push(inItem);
               }
             });
-
-            localStorage.setItem(key, JSON.stringify(existing));
-            if (window.Auth && window.Auth.getUser()) {
-              window.Auth.syncSetData(key, existing);
-            }
+            setData(key, existing);
           } else {
-            localStorage.setItem(key, JSON.stringify(incoming));
-            if (window.Auth && window.Auth.getUser()) {
-              window.Auth.syncSetData(key, incoming);
-            }
+            setData(key, incoming);
           }
           isValid = true;
         }
       });
 
-      const settingKeys = ['mj_theme', 'mj_ui_settings', 'mj_note_settings', 'mj_notification_settings', 'mj_accessibility_settings'];
-      settingKeys.forEach(sKey => {
+      SETTINGS_KEYS.forEach(sKey => {
         const sVal = settings[sKey] !== undefined ? settings[sKey] : parsed[sKey];
         if (sVal !== undefined && sVal !== null) {
           localStorage.setItem(sKey, typeof sVal === 'object' ? JSON.stringify(sVal) : String(sVal));
@@ -269,7 +658,39 @@ window.Storage = (function() {
     }
   }
 
+  async function clearDatabase() {
+    KEYS.forEach(k => {
+      cache[k] = [];
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+    SETTINGS_KEYS.forEach(k => {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+    try { localStorage.removeItem(DELETED_KEY); } catch (e) {}
+
+    if (dbInstance) {
+      try {
+        const tx = dbInstance.transaction(['collections', 'settings', 'snapshots', 'meta'], 'readwrite');
+        tx.objectStore('collections').clear();
+        tx.objectStore('settings').clear();
+        tx.objectStore('snapshots').clear();
+        tx.objectStore('meta').clear();
+      } catch (e) {
+        console.warn('Error clearing IndexedDB:', e);
+      }
+    }
+  }
+
+  // Auto-run init immediately
+  init();
+
   return {
+    init,
+    ready: () => readyPromise,
+    isReady: () => isDbReady,
+    isPersisted,
+    requestPersistence,
+    getStorageInfo,
     getData,
     setData,
     addItem,
@@ -282,6 +703,11 @@ window.Storage = (function() {
     getAllItems,
     recordTombstone,
     getTombstones,
-    clearTombstone
+    clearTombstone,
+    saveSnapshot,
+    listSnapshots,
+    restoreSnapshot,
+    deleteSnapshot,
+    clearDatabase
   };
 })();

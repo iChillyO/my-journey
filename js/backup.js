@@ -23,6 +23,25 @@ window.Backup = (function() {
     return new Date().toISOString().split('T')[0];
   }
 
+  function bytesToBase64(bytes) {
+    let binary = '';
+    const len = bytes.byteLength;
+    const chunk = 8192;
+    for (let i = 0; i < len; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  function base64ToBytes(base64) {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
+
   function sanitizeFilename(str, fallback = 'untitled') {
     if (!str) return fallback;
     const clean = str
@@ -255,6 +274,137 @@ window.Backup = (function() {
     if (window.App && window.App.showToast) {
       window.App.showToast('Full JSON backup downloaded successfully', 'success');
     }
+  }
+
+  // ----------------------------------------------------
+  // Encrypted Personal Backup (Web Crypto API)
+  // AES-256-GCM + PBKDF2 (SHA-256, 250,000 iterations)
+  // ----------------------------------------------------
+  async function exportEncrypted(password, hint = '') {
+    if (!window.crypto || !window.crypto.subtle) {
+      throw new Error('Web Crypto API is not supported in this browser environment.');
+    }
+    if (!password || password.length < 6) {
+      throw new Error('Password must be at least 6 characters long.');
+    }
+
+    const backupObj = getBackupData();
+    const jsonStr = JSON.stringify(backupObj);
+
+    const enc = new TextEncoder();
+    const salt = window.crypto.getRandomValues(new Uint8Array(16));
+    const iv = window.crypto.getRandomValues(new Uint8Array(12));
+
+    const keyMaterial = await window.crypto.subtle.importKey(
+      'raw',
+      enc.encode(password),
+      'PBKDF2',
+      false,
+      ['deriveKey']
+    );
+
+    const key = await window.crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: salt,
+        iterations: 250000,
+        hash: 'SHA-256'
+      },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt']
+    );
+
+    const ciphertextBuffer = await window.crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv: iv },
+      key,
+      enc.encode(jsonStr)
+    );
+
+    const envelope = {
+      format: 'my-journey-encrypted-backup',
+      version: 1,
+      appName: 'My Journey',
+      encryptedAt: new Date().toISOString(),
+      hint: hint ? hint.trim() : undefined,
+      kdf: {
+        algorithm: 'PBKDF2',
+        hash: 'SHA-256',
+        iterations: 250000,
+        salt: bytesToBase64(salt)
+      },
+      cipher: {
+        algorithm: 'AES-GCM',
+        keyLength: 256,
+        iv: bytesToBase64(iv)
+      },
+      ciphertext: bytesToBase64(new Uint8Array(ciphertextBuffer)),
+      stats: backupObj.stats
+    };
+
+    const envelopeStr = JSON.stringify(envelope, null, 2);
+    const blob = new Blob([envelopeStr], { type: 'application/json;charset=utf-8' });
+    const filename = `my-journey-encrypted-backup-${getTodayDateStr()}.mjenc`;
+    downloadBlob(blob, filename);
+
+    localStorage.setItem('mj_last_export', new Date().toISOString());
+    if (window.App && window.App.showToast) {
+      window.App.showToast('Encrypted backup (.mjenc) downloaded successfully', 'success');
+    }
+  }
+
+  async function decryptBackup(envelope, password) {
+    if (!window.crypto || !window.crypto.subtle) {
+      throw new Error('Web Crypto API is not supported in this browser.');
+    }
+    if (!envelope || envelope.format !== 'my-journey-encrypted-backup') {
+      throw new Error('Not a valid My Journey encrypted backup file.');
+    }
+    if (!envelope.ciphertext || !envelope.kdf || !envelope.kdf.salt || !envelope.cipher || !envelope.cipher.iv) {
+      throw new Error('Corrupted encrypted backup file: missing cryptographic components.');
+    }
+
+    const salt = base64ToBytes(envelope.kdf.salt);
+    const iv = base64ToBytes(envelope.cipher.iv);
+    const ciphertext = base64ToBytes(envelope.ciphertext);
+    const iterations = envelope.kdf.iterations || 250000;
+
+    const enc = new TextEncoder();
+    const keyMaterial = await window.crypto.subtle.importKey(
+      'raw',
+      enc.encode(password),
+      'PBKDF2',
+      false,
+      ['deriveKey']
+    );
+
+    const key = await window.crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: salt,
+        iterations: iterations,
+        hash: envelope.kdf.hash || 'SHA-256'
+      },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['decrypt']
+    );
+
+    let decryptedBuffer;
+    try {
+      decryptedBuffer = await window.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: iv },
+        key,
+        ciphertext
+      );
+    } catch (err) {
+      throw new Error('Incorrect password or corrupted backup file.');
+    }
+
+    const decStr = new TextDecoder().decode(decryptedBuffer);
+    return JSON.parse(decStr);
   }
 
   // ----------------------------------------------------
@@ -863,7 +1013,14 @@ window.Backup = (function() {
       SETTINGS_KEYS.forEach(sKey => {
         snapshot.keys[sKey] = localStorage.getItem(sKey);
       });
-      localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snapshot));
+      try {
+        localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snapshot));
+      } catch (err) {
+        // Ignore localStorage quota limit, IndexedDB snapshot will store it below
+      }
+      if (window.Storage && window.Storage.saveSnapshot) {
+        window.Storage.saveSnapshot('Pre-restore safety snapshot').catch(() => {});
+      }
       return true;
     } catch (e) {
       console.warn('Could not create safety snapshot:', e);
@@ -918,10 +1075,24 @@ window.Backup = (function() {
   function inspectFile(fileText, fileName) {
     const lowerName = (fileName || '').toLowerCase();
 
-    // 1. Check for JSON
-    if (lowerName.endsWith('.json') || fileText.trim().startsWith('{')) {
+    // 1. Check for JSON & Encrypted Backups
+    if (lowerName.endsWith('.json') || lowerName.endsWith('.mjenc') || fileText.trim().startsWith('{')) {
       try {
         const parsed = JSON.parse(fileText);
+
+        // Check for My Journey Encrypted Backup Envelope
+        if (parsed && (parsed.format === 'my-journey-encrypted-backup' || (parsed.ciphertext && parsed.kdf && parsed.cipher))) {
+          return {
+            valid: true,
+            type: 'encrypted',
+            fileName,
+            envelope: parsed,
+            hint: parsed.hint || null,
+            encryptedAt: parsed.encryptedAt || null,
+            stats: parsed.stats || null
+          };
+        }
+
         const data = parsed.data || parsed;
         const counts = {
           braindump: Array.isArray(data.mj_braindump) ? data.mj_braindump.length : 0,
@@ -1278,7 +1449,9 @@ window.Backup = (function() {
         return;
       }
 
-      if (inspected.type === 'json') {
+      if (inspected.type === 'encrypted') {
+        openDecryptModal(inspected.envelope, file.name);
+      } else if (inspected.type === 'json') {
         openRestoreModal(inspected);
       } else if (inspected.type === 'markdown') {
         openMarkdownImportModal(inspected);
@@ -1293,6 +1466,72 @@ window.Backup = (function() {
       }
     };
     reader.readAsText(file);
+  }
+
+  let pendingEncryptedEnvelope = null;
+  let pendingEncryptedFilename = null;
+
+  function openDecryptModal(envelope, fileName) {
+    pendingEncryptedEnvelope = envelope;
+    pendingEncryptedFilename = fileName;
+
+    const modal = document.getElementById('modal-decrypt-backup');
+    if (!modal) return;
+
+    const nameEl = document.getElementById('decrypt-file-name');
+    if (nameEl) nameEl.textContent = fileName || 'Encrypted Backup File';
+
+    const hintBanner = document.getElementById('decrypt-hint-banner');
+    const hintText = document.getElementById('decrypt-hint-text');
+    if (hintBanner && hintText) {
+      if (envelope && envelope.hint) {
+        hintText.textContent = envelope.hint;
+        hintBanner.style.display = 'block';
+      } else {
+        hintBanner.style.display = 'none';
+      }
+    }
+
+    const passInput = document.getElementById('decrypt-password-input');
+    if (passInput) {
+      passInput.value = '';
+      passInput.type = 'password';
+    }
+
+    const errBox = document.getElementById('decrypt-error');
+    if (errBox) {
+      errBox.style.display = 'none';
+      errBox.textContent = '';
+    }
+
+    if (window.App && window.App.openModal) {
+      window.App.openModal('modal-decrypt-backup');
+    } else {
+      modal.classList.add('active');
+    }
+    if (window.lucide && window.lucide.createIcons) window.lucide.createIcons({ root: modal });
+  }
+
+  function openExportEncryptedModal() {
+    const modal = document.getElementById('modal-export-encrypted');
+    if (!modal) return;
+
+    const passInput = document.getElementById('enc-backup-password');
+    const confirmInput = document.getElementById('enc-backup-confirm');
+    const hintInput = document.getElementById('enc-backup-hint');
+    const errBox = document.getElementById('enc-export-error');
+
+    if (passInput) { passInput.value = ''; passInput.type = 'password'; }
+    if (confirmInput) { confirmInput.value = ''; confirmInput.type = 'password'; }
+    if (hintInput) hintInput.value = '';
+    if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+
+    if (window.App && window.App.openModal) {
+      window.App.openModal('modal-export-encrypted');
+    } else {
+      modal.classList.add('active');
+    }
+    if (window.lucide && window.lucide.createIcons) window.lucide.createIcons({ root: modal });
   }
 
   function updateUndoBannerDisplay() {
@@ -1354,6 +1593,126 @@ window.Backup = (function() {
       });
     }
 
+    // Decrypt modal action buttons
+    const confirmDecryptBtn = document.getElementById('btn-confirm-decrypt');
+    const decryptPassInput = document.getElementById('decrypt-password-input');
+    const decryptErrBox = document.getElementById('decrypt-error');
+    const toggleDecPassBtn = document.getElementById('btn-toggle-dec-pass');
+
+    if (toggleDecPassBtn && decryptPassInput) {
+      toggleDecPassBtn.addEventListener('click', () => {
+        decryptPassInput.type = decryptPassInput.type === 'password' ? 'text' : 'password';
+      });
+    }
+
+    if (confirmDecryptBtn) {
+      confirmDecryptBtn.addEventListener('click', async () => {
+        if (!pendingEncryptedEnvelope) return;
+        const password = decryptPassInput ? decryptPassInput.value : '';
+        if (!password) {
+          if (decryptErrBox) {
+            decryptErrBox.textContent = 'Please enter the backup password.';
+            decryptErrBox.style.display = 'block';
+          }
+          return;
+        }
+
+        const btnText = document.getElementById('btn-confirm-decrypt-text');
+        if (btnText) btnText.textContent = 'Decrypting...';
+        confirmDecryptBtn.disabled = true;
+
+        try {
+          const decryptedData = await decryptBackup(pendingEncryptedEnvelope, password);
+          if (decryptErrBox) decryptErrBox.style.display = 'none';
+
+          if (window.App && window.App.closeModal) {
+            window.App.closeModal('modal-decrypt-backup');
+          } else {
+            const modal = document.getElementById('modal-decrypt-backup');
+            if (modal) modal.classList.remove('active');
+          }
+
+          // Inspect the decrypted payload
+          const inspected = inspectFile(JSON.stringify(decryptedData), pendingEncryptedFilename || 'decrypted-backup.json');
+          if (inspected && inspected.valid && inspected.type === 'json') {
+            openRestoreModal(inspected);
+          } else {
+            if (window.App && window.App.showToast) {
+              window.App.showToast('Decrypted data did not contain valid workspace structure.', 'error');
+            }
+          }
+        } catch (err) {
+          if (decryptErrBox) {
+            decryptErrBox.textContent = 'Incorrect password or damaged backup. Decryption failed.';
+            decryptErrBox.style.display = 'block';
+          }
+        } finally {
+          if (btnText) btnText.textContent = 'Decrypt & Inspect';
+          confirmDecryptBtn.disabled = false;
+        }
+      });
+    }
+
+    // Export encrypted modal action buttons
+    const exportEncBtn = document.getElementById('btn-export-encrypted');
+    if (exportEncBtn) {
+      exportEncBtn.addEventListener('click', openExportEncryptedModal);
+    }
+
+    const toggleEncPassBtn = document.getElementById('btn-toggle-enc-pass');
+    const encPassInput = document.getElementById('enc-backup-password');
+    if (toggleEncPassBtn && encPassInput) {
+      toggleEncPassBtn.addEventListener('click', () => {
+        encPassInput.type = encPassInput.type === 'password' ? 'text' : 'password';
+      });
+    }
+
+    const confirmExportEncBtn = document.getElementById('btn-confirm-export-encrypted');
+    if (confirmExportEncBtn) {
+      confirmExportEncBtn.addEventListener('click', async () => {
+        const pass = document.getElementById('enc-backup-password')?.value || '';
+        const confirm = document.getElementById('enc-backup-confirm')?.value || '';
+        const hint = document.getElementById('enc-backup-hint')?.value || '';
+        const errBox = document.getElementById('enc-export-error');
+
+        if (!pass || pass.length < 6) {
+          if (errBox) {
+            errBox.textContent = 'Password must be at least 6 characters long.';
+            errBox.style.display = 'block';
+          }
+          return;
+        }
+
+        if (pass !== confirm) {
+          if (errBox) {
+            errBox.textContent = 'Passwords do not match. Please verify.';
+            errBox.style.display = 'block';
+          }
+          return;
+        }
+
+        if (errBox) errBox.style.display = 'none';
+        confirmExportEncBtn.disabled = true;
+
+        try {
+          await exportEncrypted(pass, hint);
+          if (window.App && window.App.closeModal) {
+            window.App.closeModal('modal-export-encrypted');
+          } else {
+            const modal = document.getElementById('modal-export-encrypted');
+            if (modal) modal.classList.remove('active');
+          }
+        } catch (err) {
+          if (errBox) {
+            errBox.textContent = 'Failed to create encrypted backup: ' + (err.message || err);
+            errBox.style.display = 'block';
+          }
+        } finally {
+          confirmExportEncBtn.disabled = false;
+        }
+      });
+    }
+
     // Markdown import modal buttons
     const importAsNoteBtn = document.getElementById('btn-import-as-note');
     if (importAsNoteBtn) {
@@ -1393,6 +1752,10 @@ window.Backup = (function() {
   return {
     init,
     exportJSON,
+    exportEncrypted,
+    decryptBackup,
+    openExportEncryptedModal,
+    openDecryptModal,
     exportTasksCSV,
     exportGoalsCSV,
     exportHabitsCSV,
