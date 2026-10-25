@@ -6,22 +6,65 @@ window.Auth = (function() {
   let currentUser = null;
   let appInitialized = false;
 
-  // ---- Key Mapping (camelCase JS ↔ snake_case DB) ----
+  // ---- Key Mapping (camelCase JS <-> snake_case DB) ----
   const CAMEL_TO_SNAKE = { createdAt: 'created_at', updatedAt: 'updated_at', dueDate: 'due_date', userId: 'user_id' };
   const SNAKE_TO_CAMEL = { created_at: 'createdAt', updated_at: 'updatedAt', due_date: 'dueDate', user_id: 'userId' };
 
-  function toDbFormat(item) {
-    const result = {};
-    for (const [key, val] of Object.entries(item)) {
-      result[CAMEL_TO_SNAKE[key] || key] = val;
+  // Explicit allowed column definitions per table in Supabase schema
+  const TABLE_COLUMNS = {
+    braindump: new Set(['id', 'user_id', 'created_at', 'updated_at', 'title', 'text', 'color', 'pinned', 'archived', 'tags']),
+    goals: new Set(['id', 'user_id', 'created_at', 'updated_at', 'title', 'description', 'tags', 'status', 'category', 'deadline', 'milestones']),
+    tasks: new Set(['id', 'user_id', 'created_at', 'updated_at', 'title', 'description', 'tags', 'due_date', 'status', 'priority', 'category']),
+    events: new Set(['id', 'user_id', 'created_at', 'title', 'notes', 'color', 'date', 'type']),
+    journal: new Set(['id', 'user_id', 'created_at', 'updated_at', 'title', 'content', 'tags', 'date', 'mood']),
+    habits: new Set(['id', 'user_id', 'created_at', 'color', 'name', 'entries'])
+  };
+
+  function toDbFormat(tableOrItem, itemOrTable) {
+    let table = null;
+    let item = null;
+    if (typeof tableOrItem === 'string') {
+      table = tableOrItem;
+      item = itemOrTable;
+    } else {
+      item = tableOrItem;
+      table = itemOrTable;
     }
-    return result;
+    if (!item || typeof item !== 'object') return {};
+
+    const snakeObj = {};
+    for (const [key, val] of Object.entries(item)) {
+      snakeObj[CAMEL_TO_SNAKE[key] || key] = val;
+    }
+
+    // Special field fallbacks
+    if (table === 'braindump' && snakeObj.text === undefined && snakeObj.content !== undefined) {
+      snakeObj.text = snakeObj.content;
+    }
+    if (table === 'journal' && snakeObj.content === undefined && snakeObj.text !== undefined) {
+      snakeObj.content = snakeObj.text;
+    }
+
+    const allowed = table && TABLE_COLUMNS[table];
+    if (allowed) {
+      const result = {};
+      for (const [key, val] of Object.entries(snakeObj)) {
+        if (allowed.has(key)) {
+          result[key] = val;
+        }
+      }
+      return result;
+    }
+    return snakeObj;
   }
 
   function fromDbFormat(row) {
     const result = {};
     for (const [key, val] of Object.entries(row)) {
       result[SNAKE_TO_CAMEL[key] || key] = val;
+    }
+    if (!result.updatedAt && result.createdAt) {
+      result.updatedAt = result.createdAt;
     }
     return result;
   }
@@ -342,25 +385,35 @@ window.Auth = (function() {
 
       try {
         if (op.action === 'add' || op.action === 'update') {
-          const dbItem = toDbFormat(op.data);
+          const dbItem = toDbFormat(table, op.data);
           dbItem.user_id = currentUser.id;
           const { error } = await client.from(table).upsert(dbItem, { onConflict: 'id' });
           if (error) {
             console.error(`Offline queue sync error (${op.action} on ${table}):`, error);
-            remaining.push(op);
+            op.retryCount = (op.retryCount || 0) + 1;
+            // Prune unrecoverable schema/syntax errors or operations that fail repeatedly
+            if (op.retryCount < 3 && (!error.code || (!error.code.startsWith('22') && !error.code.startsWith('42') && error.code !== 'PGRST204'))) {
+              remaining.push(op);
+            }
           }
         } else if (op.action === 'delete') {
           const { error } = await client.from(table).delete().eq('id', op.id).eq('user_id', currentUser.id);
           if (error) {
             console.error(`Offline queue delete error (${table}):`, error);
-            remaining.push(op);
+            op.retryCount = (op.retryCount || 0) + 1;
+            if (op.retryCount < 3) {
+              remaining.push(op);
+            }
           } else if (window.Storage?.clearTombstone) {
             window.Storage.clearTombstone(op.key, op.id);
           }
         }
       } catch (err) {
         console.error(`Offline queue replay exception:`, err);
-        remaining.push(op);
+        op.retryCount = (op.retryCount || 0) + 1;
+        if (op.retryCount < 3) {
+          remaining.push(op);
+        }
       }
     }
 
@@ -554,7 +607,7 @@ window.Auth = (function() {
         // 4. Upsert newer local items to cloud
         if (toUpload.length > 0) {
           const rows = toUpload.map(item => {
-            const dbItem = toDbFormat(item);
+            const dbItem = toDbFormat(table, item);
             dbItem.user_id = currentUser.id;
             return dbItem;
           });
@@ -593,7 +646,7 @@ window.Auth = (function() {
       return;
     }
 
-    const dbItem = toDbFormat(item);
+    const dbItem = toDbFormat(table, item);
     dbItem.user_id = currentUser.id;
 
     window.SupabaseClient.client.from(table).insert(dbItem).then(({ error }) => {
@@ -616,7 +669,7 @@ window.Auth = (function() {
       return;
     }
 
-    const dbUpdates = toDbFormat(updates);
+    const dbUpdates = toDbFormat(table, updates);
     delete dbUpdates.user_id; // Don't update user_id
     delete dbUpdates.id;      // Don't update primary key
 
@@ -662,7 +715,7 @@ window.Auth = (function() {
       const newIds = data.map(item => item.id);
       if (data.length > 0) {
         const rows = data.map(item => {
-          const dbItem = toDbFormat(item);
+          const dbItem = toDbFormat(table, item);
           dbItem.user_id = currentUser.id;
           return dbItem;
         });

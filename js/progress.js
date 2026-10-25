@@ -209,6 +209,8 @@ window.Progress = (function() {
           
           // Map to vibrant color if legacy pastel
           const displayColor = legacyMap[h.color.toUpperCase()] || h.color;
+          const safeHabitId = window.escapeHTML(h.id);
+          const safeHabitName = window.escapeHTML(h.name);
 
           let gridCells = '';
           const currentDayOfWeek = todayObj.getDay(); // 0 = Sunday
@@ -241,9 +243,6 @@ window.Progress = (function() {
             const safeTooltip = window.escapeHTML(tooltipText);
             gridCells += `<button type="button" class="habit-cell ${isCompleted ? 'completed' : ''} ${isFuture ? 'future' : ''}" data-date="${safeDateStr}" role="button" aria-pressed="${isCompleted}" aria-label="${safeHabitName} on ${safeTooltip}" style="width: 24px; height: 24px; border-radius: 4px; background-color: var(--theme-adjust-bg, ${darkBgAdjustment}); cursor: ${cursor}; opacity: ${opacity}; border: none; padding: 0;" title="${safeTooltip}"></button>`;
           }
-
-          const safeHabitId = window.escapeHTML(h.id);
-          const safeHabitName = window.escapeHTML(h.name);
 
           return `
           <div class="habit-item card" data-id="${safeHabitId}" style="padding: 1.5rem; view-transition-name: habit-${safeHabitId};">
