@@ -1127,41 +1127,49 @@
             <div class="settings-pane" id="settings-pane-backup">
               <div class="settings-pane-header">
                 <h4>Data &amp; Backup</h4>
-                <p>Import and export your journals, habits, tasks, and sync status.</p>
+                <p>Manage cloud sync, download backups, and restore your workspace.</p>
               </div>
 
-              <!-- Cloud Synchronization -->
+              <!-- 1. Cloud Synchronization -->
               <div class="settings-section">
-                <label class="settings-label">Cloud Synchronization</label>
-                <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
-                  <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
-                    <div>
-                      <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
-                        <span class="settings-toggle-title">Supabase Cloud Sync</span>
-                        <span id="sync-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success);">Connected</span>
+                <div style="background: var(--bg-tertiary); padding: 1.15rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 0.85rem;">
+                      <div style="width: 38px; height: 38px; border-radius: var(--radius-sm); background: rgba(16, 185, 129, 0.12); display: flex; align-items: center; justify-content: center; color: var(--accent-success); flex-shrink: 0;">
+                        <i data-lucide="cloud" style="width: 20px; height: 20px;"></i>
                       </div>
-                      <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0 0 0.4rem 0;" id="sync-user-info">Connected as account</p>
-                      <span style="font-size: 0.75rem; color: var(--text-tertiary);" id="sync-last-time">Last synced: Just now</span>
+                      <div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.15rem;">
+                          <span style="font-size: 0.925rem; font-weight: 600; color: var(--text-primary);">Supabase Cloud Sync</span>
+                          <span id="sync-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success);">Connected</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.775rem; color: var(--text-secondary);">
+                          <span id="sync-user-info">Connected account</span>
+                          <span style="color: var(--text-tertiary);">&bull;</span>
+                          <span id="sync-last-time" style="color: var(--text-tertiary);">Last synced: Just now</span>
+                        </div>
+                      </div>
                     </div>
+
                     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-                      <button type="button" class="btn btn-secondary btn-sm" id="btn-sync-now">
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-sync-now" style="display: flex; align-items: center; gap: 6px;">
                         <i data-lucide="refresh-cw" id="sync-btn-icon" style="width: 14px; height: 14px;"></i>
                         <span id="sync-btn-text">Sync Now</span>
                       </button>
-                      <button type="button" class="btn btn-secondary btn-sm" id="btn-delete-cloud-data" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.3);">
-                        <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
-                        <span>Delete Cloud Data</span>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-delete-cloud-data" title="Delete cloud copy only" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.25); display: flex; align-items: center; gap: 5px;">
+                        <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+                        <span>Delete Cloud Copy</span>
                       </button>
                     </div>
                   </div>
-                  <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border); font-size: 0.75rem; color: var(--text-tertiary);">
-                    Cloud sync is protected in transit (TLS) and encrypted at rest on server. For zero-knowledge client encryption where only you possess the private key, download an Encrypted Backup (.mjenc) below.
+                  <div style="margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); font-size: 0.725rem; color: var(--text-tertiary);">
+                    Cloud sync is protected in transit (TLS) and encrypted at rest on server. For client-side zero-knowledge encryption where only you possess the private key, use an Encrypted Backup (.mjenc) below.
                   </div>
                 </div>
               </div>
 
               <!-- Undo Safety Snapshot Banner -->
-              <div id="restore-undo-banner" style="display: none; background: var(--accent-subtle); border: 1px solid var(--accent-primary); border-radius: var(--radius-md); padding: 1rem 1.25rem; margin-bottom: 1.5rem; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+              <div id="restore-undo-banner" style="display: none; background: var(--accent-subtle); border: 1px solid var(--accent-primary); border-radius: var(--radius-md); padding: 1rem 1.25rem; margin-bottom: 1.25rem; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
                   <i data-lucide="history" style="width: 20px; height: 20px; color: var(--accent-primary);"></i>
                   <div>
@@ -1175,266 +1183,172 @@
                 </button>
               </div>
 
-              <!-- Export Data -->
+              <!-- 2. Primary Actions: Backup & Restore (Clean 2-Column Hero) -->
               <div class="settings-section">
-                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.35rem; flex-wrap: wrap; gap: 0.5rem;">
-                  <label class="settings-label" style="margin-bottom: 0;">Universal Data Export (Zero Lock-In)</label>
-                  <span style="font-size: 0.75rem; color: var(--text-secondary);">Open Markdown, JSON, and CSV standards</span>
-                </div>
-                <p class="settings-hint" style="margin-bottom: 1rem;">You own all your personal data. Export individual collections or your entire workspace at any time without lock-in.</p>
-
-                <!-- Section 1: Full System Backup & Markdown Suite -->
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; margin-bottom: 1rem;">
-                  <!-- Encrypted Backup (.mjenc) -->
-                  <div style="background: var(--bg-tertiary); padding: 1.1rem; border-radius: var(--radius-md); border: 1px solid var(--accent-subtle-border); display: flex; flex-direction: column; justify-content: space-between; gap: 0.85rem; position: relative;">
-                    <div style="position: absolute; top: 10px; right: 10px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.05em;">
-                      AES-256
-                    </div>
+                <div class="settings-grid-2col">
+                  <!-- Card A: Backup -->
+                  <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 1.1rem;">
                     <div>
-                      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
-                        <i data-lucide="shield-check" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                        <span style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);">Encrypted Backup (.mjenc)</span>
+                      <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem;">
+                        <div style="width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--accent-subtle); display: flex; align-items: center; justify-content: center; color: var(--accent-primary); flex-shrink: 0;">
+                          <i data-lucide="download" style="width: 17px; height: 17px;"></i>
+                        </div>
+                        <div>
+                          <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: block;">Backup Workspace</span>
+                          <span style="font-size: 0.75rem; color: var(--text-secondary);">Save a full local copy of your data</span>
+                        </div>
                       </div>
-                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
-                        Password-protected workspace archive with client-side AES-256-GCM encryption. Safe for Google Drive, iCloud, USB, or email.
+                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
+                        Saves all your notes, journal, habits, goals, and settings to an offline file on your device.
                       </p>
                     </div>
-                    <button type="button" class="btn btn-primary btn-sm" id="btn-export-encrypted" style="width: 100%; justify-content: center;">
-                      <i data-lucide="lock" style="width: 14px; height: 14px;"></i>
-                      <span>Download Encrypted (.mjenc)</span>
-                    </button>
+
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                      <button type="button" class="btn btn-primary btn-sm" id="btn-export-encrypted" style="width: 100%; justify-content: center; padding: 0.6rem 0.8rem; font-weight: 600;">
+                        <i data-lucide="lock" style="width: 14px; height: 14px;"></i>
+                        <span>Download Encrypted Backup (.mjenc)</span>
+                      </button>
+                      <button type="button" class="btn btn-secondary btn-sm" id="export-btn" style="width: 100%; justify-content: center; padding: 0.5rem 0.8rem; font-size: 0.775rem;">
+                        <i data-lucide="database" style="width: 13px; height: 13px;"></i>
+                        <span>Download Standard JSON (.json)</span>
+                      </button>
+                    </div>
                   </div>
 
-                  <!-- Full JSON Backup -->
-                  <div style="background: var(--bg-tertiary); padding: 1.1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 0.85rem;">
+                  <!-- Card B: Restore -->
+                  <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 1.1rem;">
                     <div>
-                      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
-                        <i data-lucide="database" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                        <span style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);">Full JSON Backup</span>
+                      <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem;">
+                        <div style="width: 32px; height: 32px; border-radius: var(--radius-sm); background: rgba(16, 185, 129, 0.12); display: flex; align-items: center; justify-content: center; color: var(--accent-success); flex-shrink: 0;">
+                          <i data-lucide="upload-cloud" style="width: 17px; height: 17px;"></i>
+                        </div>
+                        <div>
+                          <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: block;">Restore Workspace</span>
+                          <span style="font-size: 0.75rem; color: var(--text-secondary);">Recover from a previous backup file</span>
+                        </div>
                       </div>
-                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
-                        Complete raw data snapshot of notes, journal, goals, tasks, habits, events, folders, and preferences.
+                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
+                        Load an encrypted backup (.mjenc) or standard JSON snapshot. You can preview changes before merging.
                       </p>
                     </div>
-                    <button type="button" class="btn btn-primary btn-sm" id="export-btn" style="width: 100%; justify-content: center;">
-                      <i data-lucide="download" style="width: 14px; height: 14px;"></i>
-                      <span>Download JSON (.json)</span>
-                    </button>
-                  </div>
 
-                  <!-- Markdown Vault (ZIP) -->
-                  <div style="background: var(--bg-tertiary); padding: 1.1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 0.85rem;">
                     <div>
-                      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
-                        <i data-lucide="folder-archive" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                        <span style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);">Markdown Vault (.zip)</span>
-                      </div>
-                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
-                        Structured folders of notes and journal entries with YAML frontmatter for Obsidian and Logseq.
-                      </p>
+                      <button type="button" class="btn btn-secondary btn-sm" id="import-btn" style="width: 100%; justify-content: center; padding: 0.6rem 0.8rem; font-weight: 600; background: var(--bg-secondary);">
+                        <i data-lucide="upload" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
+                        <span>Select File to Restore...</span>
+                      </button>
+                      <input type="file" id="import-file" accept=".json,.mjenc,.md,.txt,.csv" style="display:none">
+                      <span style="display: block; font-size: 0.7rem; color: var(--text-tertiary); text-align: center; margin-top: 0.4rem;">
+                        Accepts .mjenc, .json, .md, and .csv
+                      </span>
                     </div>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-export-vault-zip" style="width: 100%; justify-content: center;">
-                      <i data-lucide="download" style="width: 14px; height: 14px;"></i>
-                      <span>Download Vault (.zip)</span>
-                    </button>
-                  </div>
-
-                  <!-- Unified Markdown Document -->
-                  <div style="background: var(--bg-tertiary); padding: 1.1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 0.85rem;">
-                    <div>
-                      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
-                        <i data-lucide="file-text" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                        <span style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);">Unified Markdown (.md)</span>
-                      </div>
-                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
-                        Single combined longform document containing all your notes, journal entries, goals, and tasks.
-                      </p>
-                    </div>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-export-markdown" style="width: 100%; justify-content: center;">
-                      <i data-lucide="download" style="width: 14px; height: 14px;"></i>
-                      <span>Export Markdown (.md)</span>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Section 2: CSV Spreadsheets -->
-                <label class="settings-label" style="font-size: 0.8rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">Spreadsheet &amp; Table Exports (CSV)</label>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
-                  <!-- Tasks CSV -->
-                  <div style="background: var(--bg-tertiary); padding: 0.9rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
-                    <div>
-                      <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.4rem;">
-                        <i data-lucide="check-square" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
-                        <span>Tasks (.csv)</span>
-                      </div>
-                      <p style="font-size: 0.725rem; color: var(--text-secondary); margin: 0;">Due dates, priorities, categories, and status.</p>
-                    </div>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-export-tasks-csv" style="width: 100%; justify-content: center;">
-                      <i data-lucide="download" style="width: 13px; height: 13px;"></i>
-                      <span>Export Tasks</span>
-                    </button>
-                  </div>
-
-                  <!-- Goals CSV -->
-                  <div style="background: var(--bg-tertiary); padding: 0.9rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
-                    <div>
-                      <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.4rem;">
-                        <i data-lucide="target" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
-                        <span>Goals (.csv)</span>
-                      </div>
-                      <p style="font-size: 0.725rem; color: var(--text-secondary); margin: 0;">Deadlines, milestones, progress %, and status.</p>
-                    </div>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-export-goals-csv" style="width: 100%; justify-content: center;">
-                      <i data-lucide="download" style="width: 13px; height: 13px;"></i>
-                      <span>Export Goals</span>
-                    </button>
-                  </div>
-
-                  <!-- Habits CSV -->
-                  <div style="background: var(--bg-tertiary); padding: 0.9rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
-                    <div>
-                      <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.4rem;">
-                        <i data-lucide="activity" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
-                        <span>Habits (.csv)</span>
-                      </div>
-                      <p style="font-size: 0.725rem; color: var(--text-secondary); margin: 0;">Streaks and full daily completion logs.</p>
-                    </div>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-export-habits-csv" style="width: 100%; justify-content: center;">
-                      <i data-lucide="download" style="width: 13px; height: 13px;"></i>
-                      <span>Export Habits</span>
-                    </button>
-                  </div>
-
-                  <!-- Journal CSV -->
-                  <div style="background: var(--bg-tertiary); padding: 0.9rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
-                    <div>
-                      <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.4rem;">
-                        <i data-lucide="book" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
-                        <span>Journal (.csv)</span>
-                      </div>
-                      <p style="font-size: 0.725rem; color: var(--text-secondary); margin: 0;">Dates, moods, tags, word counts, and content.</p>
-                    </div>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-export-journal-csv" style="width: 100%; justify-content: center;">
-                      <i data-lucide="download" style="width: 13px; height: 13px;"></i>
-                      <span>Export Journal</span>
-                    </button>
-                  </div>
-
-                  <!-- All Spreadsheets ZIP -->
-                  <div style="background: var(--bg-tertiary); padding: 0.9rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
-                    <div>
-                      <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.4rem;">
-                        <i data-lucide="file-spreadsheet" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
-                        <span>All CSVs (.zip)</span>
-                      </div>
-                      <p style="font-size: 0.725rem; color: var(--text-secondary); margin: 0;">Tasks, goals, habits, journal, and calendar.</p>
-                    </div>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-export-all-csv-zip" style="width: 100%; justify-content: center;">
-                      <i data-lucide="download" style="width: 13px; height: 13px;"></i>
-                      <span>Export All (.zip)</span>
-                    </button>
                   </div>
                 </div>
               </div>
 
-              <!-- Import & Restore -->
+              <!-- 3. Advanced & Specific Format Exports (Collapsible Accordion) -->
               <div class="settings-section">
-                <label class="settings-label">Smart Import &amp; Restore</label>
-                <p class="settings-hint" style="margin-bottom: 0.75rem;">Restore from a JSON backup with merge or overwrite options, or import notes from Markdown (.md) and tasks from CSV.</p>
-                <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                  <div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-                      <i data-lucide="upload-cloud" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                      <span class="settings-toggle-title">Select Backup or Data File</span>
+                <details class="faq-accordion-item" style="background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden;">
+                  <summary class="faq-accordion-summary" style="padding: 0.85rem 1.15rem; font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">
+                    <div style="display: flex; align-items: center; gap: 0.6rem;">
+                      <i data-lucide="folder-output" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
+                      <span>Individual File &amp; Spreadsheet Exports</span>
+                      <span style="font-size: 0.75rem; font-weight: 400; color: var(--text-secondary);">(Markdown, Obsidian Vault, CSVs)</span>
                     </div>
-                    <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
-                      Supports Encrypted backups (.mjenc), JSON backups (.json), Markdown documents (.md, .txt), and Tasks (.csv).
-                    </p>
+                    <i data-lucide="chevron-down" style="width: 16px; height: 16px; color: var(--text-tertiary);"></i>
+                  </summary>
+
+                  <div class="faq-accordion-content" style="padding: 0.9rem 1.15rem 1.15rem 1.15rem;">
+                    <!-- Markdown Formats -->
+                    <div style="margin-bottom: 1rem;">
+                      <span style="display: block; font-size: 0.775rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;">Notes &amp; Journal (Markdown)</span>
+                      <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-vault-zip" style="flex: 1; min-width: 170px; justify-content: center;">
+                          <i data-lucide="folder-archive" style="width: 13px; height: 13px;"></i>
+                          <span>Obsidian Vault (.zip)</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-markdown" style="flex: 1; min-width: 170px; justify-content: center;">
+                          <i data-lucide="file-text" style="width: 13px; height: 13px;"></i>
+                          <span>Unified Markdown (.md)</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- CSV Formats -->
+                    <div>
+                      <span style="display: block; font-size: 0.775rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;">Spreadsheets (CSV for Excel / Sheets)</span>
+                      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-tasks-csv" style="justify-content: center;">
+                          <i data-lucide="check-square" style="width: 13px; height: 13px;"></i>
+                          <span>Tasks (.csv)</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-goals-csv" style="justify-content: center;">
+                          <i data-lucide="target" style="width: 13px; height: 13px;"></i>
+                          <span>Goals (.csv)</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-habits-csv" style="justify-content: center;">
+                          <i data-lucide="activity" style="width: 13px; height: 13px;"></i>
+                          <span>Habits (.csv)</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-journal-csv" style="justify-content: center;">
+                          <i data-lucide="book" style="width: 13px; height: 13px;"></i>
+                          <span>Journal (.csv)</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-all-csv-zip" style="justify-content: center;">
+                          <i data-lucide="file-spreadsheet" style="width: 13px; height: 13px;"></i>
+                          <span>All CSVs (.zip)</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div style="display: flex; gap: 0.5rem;">
-                    <button type="button" class="btn btn-primary btn-sm" id="import-btn">
-                      <i data-lucide="upload" style="width: 14px; height: 14px;"></i>
-                      <span>Select File to Import</span>
-                    </button>
-                    <input type="file" id="import-file" accept=".json,.mjenc,.md,.txt,.csv" style="display:none">
-                  </div>
-                </div>
+                </details>
               </div>
 
-              <!-- Storage Usage & Local Cache -->
+              <!-- 4. Storage Usage & Device Footprint (Compact & Elegant) -->
               <div class="settings-section">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-                  <label class="settings-label" style="margin-bottom: 0;">Storage Usage &amp; Local Footprint</label>
-                  <div style="display: flex; align-items: center; gap: 0.4rem;">
-                    <span id="storage-engine-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(91, 127, 255, 0.12); color: var(--accent-primary);">IndexedDB (Local-First)</span>
-                    <span id="storage-persisted-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success);">Persistent</span>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-request-persistence" style="display: none; padding: 2px 8px; font-size: 0.72rem;">
-                      <i data-lucide="shield" style="width: 12px; height: 12px;"></i>
-                      <span>Request Persistence</span>
-                    </button>
-                  </div>
-                </div>
-                <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
-                  <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem;">
-                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Browser Storage Allocation</span>
+                <div style="background: var(--bg-tertiary); padding: 1.15rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.5rem;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Device Storage</span>
+                      <span id="storage-engine-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(91, 127, 255, 0.12); color: var(--accent-primary);">IndexedDB (Local-First)</span>
+                      <span id="storage-persisted-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success);">Persistent</span>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-request-persistence" style="display: none; padding: 1px 7px; font-size: 0.7rem;">
+                        <i data-lucide="shield" style="width: 11px; height: 11px;"></i>
+                        <span>Request Persistence</span>
+                      </button>
+                    </div>
                     <span id="storage-usage-text" style="font-size: 0.8rem; font-weight: 500; color: var(--text-secondary);">Calculating...</span>
                   </div>
 
-                  <!-- Progress Bar -->
-                  <div style="width: 100%; height: 8px; background: var(--bg-primary); border-radius: 4px; overflow: hidden; margin-bottom: 1rem; border: 1px solid var(--border);">
-                    <div id="storage-usage-bar" style="height: 100%; width: 0%; background: var(--accent-primary); border-radius: 4px; transition: width 0.4s ease;"></div>
+                  <!-- Thin Progress Bar -->
+                  <div style="width: 100%; height: 6px; background: var(--bg-primary); border-radius: 3px; overflow: hidden; margin-bottom: 0.85rem; border: 1px solid var(--border);">
+                    <div id="storage-usage-bar" style="height: 100%; width: 0%; background: var(--accent-primary); border-radius: 3px; transition: width 0.4s ease;"></div>
                   </div>
 
-                  <!-- Breakdown Details -->
-                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.75rem; margin-bottom: 1.2rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);">
-                    <div>
-                      <span style="display: block; font-size: 0.72rem; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.05em;">Notes &amp; Thoughts</span>
-                      <span id="storage-notes-count" style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">0 KB</span>
-                    </div>
-                    <div>
-                      <span style="display: block; font-size: 0.72rem; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.05em;">Journal Entries</span>
-                      <span id="storage-journal-count" style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">0 KB</span>
-                    </div>
-                    <div>
-                      <span style="display: block; font-size: 0.72rem; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.05em;">Tasks &amp; Goals</span>
-                      <span id="storage-tasks-count" style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">0 KB</span>
-                    </div>
-                    <div>
-                      <span style="display: block; font-size: 0.72rem; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.05em;">Habits &amp; Other</span>
-                      <span id="storage-other-count" style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">0 KB</span>
-                    </div>
+                  <!-- Compact Breakdown Badges -->
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.75rem; color: var(--text-secondary); padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); margin-bottom: 0.75rem;">
+                    <span>Notes: <strong id="storage-notes-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
+                    <span style="color: var(--text-tertiary);">&bull;</span>
+                    <span>Journal: <strong id="storage-journal-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
+                    <span style="color: var(--text-tertiary);">&bull;</span>
+                    <span>Tasks &amp; Goals: <strong id="storage-tasks-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
+                    <span style="color: var(--text-tertiary);">&bull;</span>
+                    <span>Other: <strong id="storage-other-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
                   </div>
 
+                  <!-- Cache & Reset Actions Row -->
                   <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                    <div>
-                      <span style="font-size: 0.85rem; font-weight: 500; color: var(--text-primary); display: block;">Clear Temporary Cache</span>
-                      <span style="font-size: 0.75rem; color: var(--text-secondary);">Frees offline service worker assets and temporary search caches without touching notes.</span>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <span style="font-size: 0.775rem; color: var(--text-secondary);">Temporary offline &amp; search cache</span>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-app-cache" style="font-size: 0.725rem; padding: 3px 8px;">
+                        <i data-lucide="refresh-cw" style="width: 12px; height: 12px;"></i>
+                        <span>Purge Cache</span>
+                      </button>
                     </div>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-app-cache">
-                      <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i>
-                      <span>Purge Cache</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
 
-              <!-- Danger Zone -->
-              <div class="settings-section">
-                <label class="settings-label" style="color: var(--accent-danger, #ef4444);">Danger Zone</label>
-                <div style="background: rgba(239, 68, 68, 0.05); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid rgba(239, 68, 68, 0.25);">
-                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                    <div>
-                      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-                        <i data-lucide="alert-triangle" style="width: 16px; height: 16px; color: #ef4444;"></i>
-                        <span style="font-size: 0.875rem; font-weight: 600; color: #ef4444;">Reset Local Workspace</span>
-                      </div>
-                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
-                        Permanently delete all locally stored notes, journals, habits, tasks, and settings from this browser.
-                      </p>
-                    </div>
-                    <button type="button" class="btn btn-danger btn-sm" id="btn-wipe-workspace">
-                      <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
-                      <span>Reset Workspace</span>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-wipe-workspace" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.3); font-size: 0.725rem; padding: 3px 8px;">
+                      <i data-lucide="alert-triangle" style="width: 12px; height: 12px;"></i>
+                      <span>Reset Local Data</span>
                     </button>
                   </div>
                 </div>
