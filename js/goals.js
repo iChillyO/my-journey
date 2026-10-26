@@ -125,17 +125,111 @@ window.Goals = (function() {
 
     container.addEventListener('change', function(e) {
       if (e.target.classList.contains('ms-checkbox')) {
-        const goalId = e.target.closest('.goal-card').dataset.id;
+        const goalCard = e.target.closest('.goal-card');
+        if (!goalCard) return;
+        const goalId = goalCard.dataset.id;
         const msId = e.target.dataset.id;
         const goal = window.Storage.getItem('mj_goals', goalId);
+        if (!goal || !goal.milestones) return;
         const ms = goal.milestones.find(m => m.id === msId);
         if (ms) {
           ms.completed = e.target.checked;
           window.Storage.updateItem('mj_goals', goalId, { milestones: goal.milestones });
-          withTransition(render);
+
+          // Smooth milestone text strike-through
+          const label = e.target.closest('label');
+          const textSpan = label ? label.querySelector('.ms-text') : null;
+          if (textSpan) {
+            if (ms.completed) {
+              textSpan.style.textDecoration = 'line-through';
+              textSpan.style.opacity = '0.55';
+            } else {
+              textSpan.style.textDecoration = 'none';
+              textSpan.style.opacity = '1';
+            }
+          }
+
+          // Calculate new completion percentage
+          const total = goal.milestones.length;
+          const completed = goal.milestones.filter(m => m.completed).length;
+          const newPercent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+          const progressFill = goalCard.querySelector('.progress-fill');
+          const progressBar = goalCard.querySelector('.progress-bar');
+          const percentSpan = goalCard.querySelector('.goal-percent-text');
+
+          if (progressBar) {
+            progressBar.setAttribute('aria-valuenow', newPercent);
+          }
+
+          // Read current percentage for smooth count up
+          let oldPercent = 0;
+          if (percentSpan) {
+            oldPercent = parseInt(percentSpan.textContent, 10) || 0;
+          }
+
+          // Animate progress bar fill smoothly
+          if (progressFill) {
+            progressFill.style.width = `${newPercent}%`;
+            if (newPercent === 100) {
+              progressFill.style.backgroundColor = 'var(--accent-success)';
+              progressFill.classList.add('celebration');
+            } else {
+              progressFill.style.backgroundColor = 'var(--accent-primary)';
+              progressFill.classList.remove('celebration');
+            }
+          }
+
+          // Animate percentage text counter smoothly
+          if (percentSpan) {
+            animatePercentCounter(percentSpan, oldPercent, newPercent, 650);
+          }
+
+          // Goal status update & celebratory toast on 100%
+          const statusBadge = goalCard.querySelector('.status-badge');
+          if (newPercent === 100 && goal.status === 'active') {
+            goal.status = 'completed';
+            window.Storage.updateItem('mj_goals', goalId, { status: 'completed' });
+            if (statusBadge) {
+              statusBadge.className = 'status-badge completed';
+              statusBadge.textContent = 'completed';
+            }
+            if (window.App && window.App.showToast) {
+              window.App.showToast('Goal completed! Outstanding achievement.', 'success');
+            }
+          } else if (newPercent < 100 && goal.status === 'completed') {
+            goal.status = 'active';
+            window.Storage.updateItem('mj_goals', goalId, { status: 'active' });
+            if (statusBadge) {
+              statusBadge.className = 'status-badge active';
+              statusBadge.textContent = 'active';
+            }
+          }
         }
       }
     });
+  }
+
+  function animatePercentCounter(element, start, end, duration) {
+    if (start === end) {
+      element.textContent = `${end}%`;
+      return;
+    }
+    const startTime = performance.now();
+    function tick(currentTime) {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      // Quintic ease out for silky smooth feel
+      const ease = 1 - Math.pow(1 - progress, 5);
+      const value = Math.round(start + (end - start) * ease);
+      element.textContent = `${value}%`;
+      if (progress < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        element.textContent = `${end}%`;
+      }
+    }
+    requestAnimationFrame(tick);
   }
 
   function getDaysLeft(deadline) {
@@ -399,17 +493,20 @@ window.Goals = (function() {
               </div>
             ` : ''}
             <div>
-              <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 0.25rem;"><span>Progress</span><span>${percent}%</span></div>
-              <div class="progress-bar" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} progress" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
-                <div class="progress-fill" style="background: var(--accent-primary); height: 100%; width: ${percent}%;"></div>
+              <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 0.25rem;">
+                <span style="font-weight: 500;">Progress</span>
+                <span class="goal-percent-text" style="font-weight: 600; color: ${percent === 100 ? 'var(--accent-success)' : 'var(--text-primary)'}; transition: color 0.3s ease;">${percent}%</span>
+              </div>
+              <div class="progress-bar" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} progress" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden; position: relative;">
+                <div class="progress-fill ${percent === 100 ? 'celebration' : ''}" style="background: ${percent === 100 ? 'var(--accent-success)' : 'var(--accent-primary)'}; height: 100%; width: ${percent}%;"></div>
               </div>
             </div>
             ${g.milestones && g.milestones.length > 0 ? `
               <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
                 ${g.milestones.map(m => `
-                  <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                    <input type="checkbox" class="ms-checkbox" data-id="${window.escapeHTML(m.id)}" ${m.completed ? 'checked' : ''} aria-label="Milestone: ${window.escapeHTML(m.text)}">
-                    <span style="${m.completed ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${window.escapeHTML(m.text)}</span>
+                  <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; user-select: none;">
+                    <input type="checkbox" class="ms-checkbox" data-id="${window.escapeHTML(m.id)}" ${m.completed ? 'checked' : ''} aria-label="Milestone: ${window.escapeHTML(m.text)}" style="accent-color: var(--accent-primary); width: 16px; height: 16px; cursor: pointer;">
+                    <span class="ms-text" style="transition: opacity 0.25s ease, text-decoration 0.25s ease, color 0.25s ease; ${m.completed ? 'text-decoration: line-through; opacity: 0.55;' : ''}" dir="auto">${window.escapeHTML(m.text)}</span>
                   </label>
                 `).join('')}
               </div>
