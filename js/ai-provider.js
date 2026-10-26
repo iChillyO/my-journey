@@ -482,6 +482,207 @@ window.AIProvider = (function() {
     return `${clean}\n\nKey Considerations:\n- Explore actionable next steps.\n- Identify primary dependencies and resources needed.\n- Review milestones for practical execution.`;
   }
 
+  function organizeBrainDumpLocal(text) {
+    if (!text) return { summary: '', tasks: [], ideas: [], goals: [], habits: [], notes: '' };
+    const clean = text.replace(/<[^>]*>?/gm, '').trim();
+    const rawSegments = clean.split(/\r?\n/);
+    const lines = [];
+    for (const seg of rawSegments) {
+      const trimmed = seg.trim();
+      if (!trimmed) continue;
+      const sentences = trimmed.split(/(?<=[.!?])\s+/).filter(Boolean);
+      if (sentences.length > 1) {
+        lines.push(...sentences);
+      } else {
+        lines.push(trimmed);
+      }
+    }
+
+    const tasks = [];
+    const ideas = [];
+    const goals = [];
+    const habits = [];
+    const remainingNotes = [];
+
+    const taskKeywords = [
+      /^(?:[-*•]\s*(?:\[[\sXx]?\]\s*)?)(.+)$/,
+      /^(?:todo|task|action):\s*(.+)$/i,
+      /\b(?:need to|have to|must|remember to|don't forget to|make sure to)\s+([^.,;\n]+)/i,
+      /^(?:call|email|send|buy|finish|schedule|submit|prepare|write|fix|review|update)\s+([^.,;\n]+)/i
+    ];
+
+    for (const line of lines) {
+      // 1. Goal heuristic
+      if (/^(?:goal|aim|target):\s*(.+)/i.test(line) || /\b(?:my goal is to|aiming to|want to achieve)\b/i.test(line)) {
+        const goalTitle = line.replace(/^(?:goal|aim|target):\s*/i, '').trim();
+        let cat = 'Personal';
+        if (/\b(work|career|project|job|client|code)\b/i.test(line)) cat = 'Career';
+        else if (/\b(health|run|workout|diet|exercise|sleep)\b/i.test(line)) cat = 'Health';
+        goals.push({ title: goalTitle, category: cat });
+        continue;
+      }
+
+      // 2. Habit heuristic
+      if (/^(?:habit|routine|daily):\s*(.+)/i.test(line) || /\b(?:every day|daily|every morning|every evening)\b/i.test(line)) {
+        const habitName = line.replace(/^(?:habit|routine|daily):\s*/i, '').trim();
+        habits.push(habitName);
+        continue;
+      }
+
+      // 3. Idea heuristic
+      if (/^(?:idea|thought|concept):\s*(.+)/i.test(line) || /\b(?:what if|maybe we could|consider creating|thought:)\b/i.test(line)) {
+        const ideaText = line.replace(/^(?:idea|thought|concept):\s*/i, '').trim();
+        ideas.push(ideaText);
+        continue;
+      }
+
+      // 4. Task heuristic
+      let isTask = false;
+      for (const regex of taskKeywords) {
+        const match = line.match(regex);
+        if (match && match[1]) {
+          let taskTitle = match[1].trim();
+          taskTitle = taskTitle.charAt(0).toUpperCase() + taskTitle.slice(1);
+          taskTitle = taskTitle.replace(/[.!?]+$/, '');
+          let priority = 'medium';
+          if (/\b(urgent|asap|today|important|critical)\b/i.test(line)) priority = 'high';
+          else if (/\b(someday|later|minor|maybe)\b/i.test(line)) priority = 'low';
+
+          if (taskTitle.length > 2 && !tasks.some(t => t.title.toLowerCase() === taskTitle.toLowerCase())) {
+            tasks.push({ title: taskTitle, priority, dueDate: null });
+          }
+          isTask = true;
+          break;
+        }
+      }
+      if (isTask) continue;
+
+      // 5. Remaining note context
+      remainingNotes.push(line);
+    }
+
+    const summary = lines.length > 0 ? (lines[0].replace(/[.!?]+$/, '') + '.') : 'Brain dump summary';
+
+    return {
+      summary,
+      tasks,
+      ideas,
+      goals,
+      habits,
+      notes: remainingNotes.join('\n')
+    };
+  }
+
+  function planGoalLocal(title, constraints) {
+    const cleanTitle = (title || 'Personal Goal').trim();
+    const timeframe = (constraints && constraints.deadline) ? 'Until scheduled deadline' : '30 days';
+
+    const milestones = [
+      {
+        title: 'Phase 1: Setup, Baseline & Resources',
+        targetDay: 7,
+        tasks: [
+          `Define scope and target metrics for "${cleanTitle}"`,
+          'Gather necessary materials, tools, and schedule time blocks',
+          'Establish a daily 15-minute tracking baseline'
+        ]
+      },
+      {
+        title: 'Phase 2: Core Execution & Consistency',
+        targetDay: 21,
+        tasks: [
+          'Complete initial prototype or first major milestone deliverable',
+          'Maintain regular check-in cadence for 14 consecutive days',
+          'Eliminate identified friction points and distractions'
+        ]
+      },
+      {
+        title: 'Phase 3: Final Review, Refinement & Delivery',
+        targetDay: 30,
+        tasks: [
+          'Audit progress against initial target metrics',
+          'Refine deliverables and resolve remaining gaps',
+          'Document learnings and celebrate completion'
+        ]
+      }
+    ];
+
+    const pitfalls = [
+      'Overcommitting in the first week leading to fatigue. Keep daily steps small and sustainable.',
+      'Failing to track daily progress. Review your goal dashboard every morning or evening.',
+      'Letting unexpected blockers derail momentum. Adjust timelines rather than abandoning the goal.'
+    ];
+
+    return {
+      goalTitle: cleanTitle,
+      timeframe,
+      milestones,
+      pitfalls
+    };
+  }
+
+  function generateInsightsLocal(metrics) {
+    const totalHabits = metrics?.totalHabits ?? 0;
+    const bestStreak = metrics?.bestStreak ?? 0;
+    const completionRate = metrics?.completionRate7d ?? 0;
+    const totalGoals = metrics?.totalGoals ?? 0;
+    const completedGoals = metrics?.completedGoals ?? 0;
+
+    let consistencyObservation = '';
+    if (completionRate >= 80) {
+      consistencyObservation = `Your 7-day habit completion rate is outstanding at ${completionRate}%. You are maintaining strong momentum across ${totalHabits} active habit${totalHabits === 1 ? '' : 's'}, with your top streak standing at ${bestStreak} days.`;
+    } else if (completionRate >= 50) {
+      consistencyObservation = `Your 7-day habit completion rate is solid at ${completionRate}%. You have established consistent check-in habits across ${totalHabits} tracked habit${totalHabits === 1 ? '' : 's'}, with a peak streak of ${bestStreak} days.`;
+    } else if (totalHabits > 0) {
+      consistencyObservation = `Your 7-day habit completion rate is currently at ${completionRate}%. Rebuilding momentum with 1 or 2 core habits will help stabilize your streak (current best: ${bestStreak} days).`;
+    } else {
+      consistencyObservation = 'You do not have any habits logged yet. Adding 1-2 small daily habits is the fastest way to build steady momentum.';
+    }
+
+    let goalObservation = '';
+    if (totalGoals > 0) {
+      goalObservation = ` On goals, you have completed ${completedGoals} of ${totalGoals} objective${totalGoals === 1 ? '' : 's'}.`;
+    }
+
+    const nextSteps = [
+      bestStreak > 3 ? `Protect your current ${bestStreak}-day streak by completing your priority habit before noon.` : 'Pick your single most impactful habit and check it off today.',
+      totalGoals > 0 ? 'Review your active goal milestones and schedule 2 concrete subtasks for this week.' : 'Set one clear 30-day goal to focus your weekly efforts.'
+    ];
+
+    return `${consistencyObservation}${goalObservation}\n\nSuggested Next Steps:\n1. ${nextSteps[0]}\n2. ${nextSteps[1]}`;
+  }
+
+  function safeParseJSON(raw, fallback) {
+    if (!raw) return fallback;
+    if (typeof raw === 'object') return raw;
+    let text = String(raw).trim();
+    if (text.startsWith('```')) {
+      text = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+    }
+    const firstBrace = text.indexOf('{');
+    const firstBracket = text.indexOf('[');
+    let startIdx = -1;
+    let endIdx = -1;
+
+    if (firstBrace !== -1 && (firstBracket === -1 || firstBrace < firstBracket)) {
+      startIdx = firstBrace;
+      endIdx = text.lastIndexOf('}');
+    } else if (firstBracket !== -1) {
+      startIdx = firstBracket;
+      endIdx = text.lastIndexOf(']');
+    }
+
+    if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+      text = text.substring(startIdx, endIdx + 1);
+    }
+
+    try {
+      return JSON.parse(text);
+    } catch {
+      return fallback;
+    }
+  }
+
   // ---- Public Abstraction ----
 
   async function callBYOK(intent, text, context) {
@@ -505,6 +706,12 @@ window.AIProvider = (function() {
       systemPrompt = "You are a personal writing editor. Refine and polish the user's brain dump into clear, articulate, cohesive prose. You MUST preserve the author's unique personal voice, emotional tone, colloquialisms, and vocabulary. Do not sound corporate or robotic. Fix awkward phrasing and improve flow while staying completely authentic to the user's voice. Output ONLY the refined text.";
     } else if (intent === 'expand') {
       systemPrompt = "The user has provided a note or thought. Elucidate and expand upon the core idea by exploring logical next considerations, practical details, or related perspectives. Maintain the author's original tone and style. Do not use filler or corporate buzzwords. Output ONLY the expanded content.";
+    } else if (intent === 'organize_dump') {
+      systemPrompt = "Analyze the provided brain dump text and organize it into structured items. Return ONLY a valid JSON object matching this schema: {\"summary\": \"Brief note overview\", \"tasks\": [{\"title\": \"Task title\", \"priority\": \"high\"|\"medium\"|\"low\", \"dueDate\": null}], \"ideas\": [\"Idea string\"], \"goals\": [{\"title\": \"Goal title\", \"category\": \"Personal\"|\"Career\"|\"Health\"}], \"habits\": [\"Habit name\"], \"notes\": \"Remaining context\"}. Do not fabricate deadlines. Return raw JSON only.";
+    } else if (intent === 'goal_plan') {
+      systemPrompt = "Convert the user's goal statement into an actionable plan. Return ONLY a valid JSON object with the schema: {\"goalTitle\": \"Refined goal\", \"timeframe\": \"Estimated duration\", \"milestones\": [{\"title\": \"Milestone title\", \"targetDay\": 7, \"tasks\": [\"Actionable task 1\", \"Actionable task 2\"]}], \"pitfalls\": [\"Potential obstacle and mitigation\"]}. Return raw JSON only.";
+    } else if (intent === 'insights') {
+      systemPrompt = "The user has provided deterministic progress metrics (streaks, completion rates, category distributions). Explain what these computed facts indicate about the user's recent consistency and suggest 1-2 small, practical next steps. Do NOT invent statistics or make overconfident psychological claims. Be encouraging, concise, and realistic. Output ONLY the brief insight explanation.";
     } else if (intent === 'extract_tasks') {
       systemPrompt = "Analyze the following text and extract all actionable tasks and to-dos. Return ONLY a valid JSON array of objects with the schema: [{\"title\": \"Task title\", \"priority\": \"high\"|\"medium\"|\"low\", \"dueDate\": null, \"category\": \"Personal\"|\"Work\"}]. If a due date is explicitly mentioned, format as YYYY-MM-DD, otherwise null. Return ONLY the raw JSON array, with no markdown code fences or explanatory text.";
     } else if (intent === 'improve') {
@@ -563,6 +770,9 @@ window.AIProvider = (function() {
       if (intent === 'refine' || intent === 'improve' || intent === 'rewrite') return refineVoiceLocal(text);
       if (intent === 'summarize') return summarizeLocal(text);
       if (intent === 'expand') return expandLocal(text);
+      if (intent === 'organize_dump') return JSON.stringify(organizeBrainDumpLocal(text));
+      if (intent === 'goal_plan') return JSON.stringify(planGoalLocal(text, context));
+      if (intent === 'insights') return generateInsightsLocal(context && context.metrics ? context.metrics : {});
       if (intent === 'extract_tasks') return JSON.stringify(extractTasksLocal(text));
       if (intent === 'autotitle') {
         const firstLine = text.trim().split(/\n/)[0].replace(/<[^>]*>?/gm, '').trim();
@@ -597,12 +807,19 @@ window.AIProvider = (function() {
     correctGrammar: (text) => dispatchRequest('grammar', text),
     refineVoice: (text) => dispatchRequest('refine', text),
     expand: (text) => dispatchRequest('expand', text),
+    organizeBrainDump: (text) => dispatchRequest('organize_dump', text),
+    planGoal: (title, constraints) => dispatchRequest('goal_plan', title, constraints),
+    generateInsights: (summary, context) => dispatchRequest('insights', summary, context),
     extractTasks: (text) => dispatchRequest('extract_tasks', text),
     correctGrammarLocal,
     refineVoiceLocal,
     summarizeLocal,
     expandLocal,
+    organizeBrainDumpLocal,
+    planGoalLocal,
+    generateInsightsLocal,
     extractTasksLocal,
+    safeParseJSON,
     improve: (text, ctx) => dispatchRequest('improve', text, ctx),
     rewrite: (text, ctx) => dispatchRequest('rewrite', text, ctx),
     myStyle: (text, ctx) => dispatchRequest('mystyle', text, ctx),

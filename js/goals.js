@@ -2,8 +2,11 @@ window.Goals = (function() {
   const container = document.getElementById('section-goals');
   let currentFilter = 'all'; // all, active, completed, paused
   let editingId = null;
+  let activePlan = null;
 
   function init() {
+    setupGoalPlannerListeners();
+
     function withTransition(renderFn) {
       if (document.startViewTransition) {
         document.startViewTransition(renderFn);
@@ -13,6 +16,34 @@ window.Goals = (function() {
     }
 
     container.addEventListener('click', function(e) {
+      if (e.target.closest('#btn-ai-goal-plan')) {
+        const titleInput = container.querySelector('#goal-title');
+        const title = titleInput ? titleInput.value.trim() : '';
+        if (!title) {
+          return window.App.showToast('Please enter a goal title first.', 'warning');
+        }
+
+        const desc = (container.querySelector('#goal-desc')?.value || '').trim();
+        const cat = (container.querySelector('#goal-cat')?.value || '').trim();
+        const deadline = container.querySelector('#goal-deadline')?.value || '';
+
+        window.App.showToast('Generating action plan for your goal...', 'info');
+
+        window.AIProvider.planGoal(title, { description: desc, category: cat, deadline })
+          .then(res => {
+            let plan = window.AIProvider.safeParseJSON(res, null);
+            if (!plan || !plan.milestones || plan.milestones.length === 0) {
+              plan = window.AIProvider.planGoalLocal(title, { description: desc, category: cat, deadline });
+            }
+            openGoalPlannerModal(plan);
+          })
+          .catch(err => {
+            console.error('Goal planning error:', err);
+            window.App.showToast(err.message || 'Failed to generate plan. Using offline planner.', 'warning');
+            const fallbackPlan = window.AIProvider.planGoalLocal(title, { description: desc, category: cat, deadline });
+            openGoalPlannerModal(fallbackPlan);
+          });
+      }
       if (e.target.closest('#add-goal-btn')) {
         editingId = null;
         withTransition(renderForm);
@@ -116,6 +147,126 @@ window.Goals = (function() {
     return `${days} days left`;
   }
 
+  function openGoalPlannerModal(plan) {
+    activePlan = plan;
+    const modal = document.getElementById('modal-ai-goal-planner');
+    if (!modal) return;
+
+    const titleInput = document.getElementById('ai-goal-plan-title-input');
+    const timeframeEl = document.getElementById('ai-goal-plan-timeframe');
+    const pitfallsInput = document.getElementById('ai-goal-plan-pitfalls');
+    const milestonesList = document.getElementById('ai-goal-plan-milestones-list');
+
+    if (titleInput) titleInput.value = plan.goalTitle || '';
+    if (timeframeEl) timeframeEl.textContent = plan.timeframe || '30 Days';
+    if (pitfallsInput) {
+      pitfallsInput.value = Array.isArray(plan.pitfalls) ? plan.pitfalls.join('\n\n') : (plan.pitfalls || '');
+    }
+
+    if (milestonesList) {
+      milestonesList.innerHTML = (plan.milestones || []).map((ms, msIdx) => `
+        <div class="card" style="padding: 1rem; background: var(--bg-secondary); border: 1px solid var(--border);">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+            <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.95rem; cursor: pointer;">
+              <input type="checkbox" class="ai-goal-ms-check" data-ms-idx="${msIdx}" checked style="accent-color: var(--accent-primary); width: 16px; height: 16px;">
+              <span>${window.escapeHTML(ms.title || 'Milestone ' + (msIdx + 1))}</span>
+            </label>
+            ${ms.targetDay ? `<span class="tag" style="font-size: 0.75rem; background: var(--accent-subtle); color: var(--accent-primary); font-weight: 600;">Day ${ms.targetDay}</span>` : ''}
+          </div>
+          <div style="padding-left: 1.5rem; display: flex; flex-direction: column; gap: 0.4rem;">
+            ${(ms.tasks || []).map((t, tIdx) => `
+              <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); cursor: pointer;">
+                <input type="checkbox" class="ai-goal-task-check" data-ms-idx="${msIdx}" data-t-idx="${tIdx}" checked style="accent-color: var(--accent-primary); width: 14px; height: 14px;">
+                <span>${window.escapeHTML(t)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.App.openModal('modal-ai-goal-planner');
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function setupGoalPlannerListeners() {
+    const applyBtn = document.getElementById('btn-apply-goal-plan');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', () => {
+        if (!activePlan) return;
+
+        const titleInput = document.getElementById('ai-goal-plan-title-input');
+        const pitfallsInput = document.getElementById('ai-goal-plan-pitfalls');
+        const updatedTitle = titleInput ? titleInput.value.trim() : (activePlan.goalTitle || '');
+        const updatedPitfalls = pitfallsInput ? pitfallsInput.value.trim() : '';
+
+        // 1. Update Goal Form
+        const formTitle = container.querySelector('#goal-title');
+        const formPitfalls = container.querySelector('#goal-pitfalls');
+        const msContainer = container.querySelector('#milestones-container');
+
+        if (formTitle && updatedTitle) formTitle.value = updatedTitle;
+        if (formPitfalls && updatedPitfalls) formPitfalls.value = updatedPitfalls;
+
+        // 2. Insert Selected Milestones into Form
+        const selectedMsIndices = Array.from(document.querySelectorAll('.ai-goal-ms-check:checked'))
+          .map(el => parseInt(el.dataset.msIdx, 10));
+
+        if (msContainer) {
+          msContainer.innerHTML = '';
+          selectedMsIndices.forEach(idx => {
+            const ms = activePlan.milestones[idx];
+            if (!ms) return;
+            const id = window.Storage.generateId();
+            const div = document.createElement('div');
+            div.style.display = 'flex';
+            div.style.gap = '0.5rem';
+            div.style.marginBottom = '0.5rem';
+            div.innerHTML = `<input type="text" class="input milestone-input" dir="auto" data-id="${window.escapeHTML(id)}" value="${window.escapeHTML(ms.title)}" style="flex:1;"><button class="btn btn-icon remove-ms-btn" type="button"><i data-lucide="x"></i></button>`;
+            msContainer.appendChild(div);
+          });
+        }
+
+        // 3. Deduplicate and create selected actionable tasks in mj_tasks
+        const existingTasks = window.Storage.getData('mj_tasks');
+        const existingTaskTitles = new Set(existingTasks.map(t => (t.title || '').trim().toLowerCase()));
+
+        let tasksCreated = 0;
+        const selectedTaskInputs = Array.from(document.querySelectorAll('.ai-goal-task-check:checked'));
+        selectedTaskInputs.forEach(el => {
+          const msIdx = parseInt(el.dataset.msIdx, 10);
+          const tIdx = parseInt(el.dataset.tIdx, 10);
+          const taskText = activePlan.milestones?.[msIdx]?.tasks?.[tIdx];
+          if (!taskText || !taskText.trim()) return;
+
+          const cleanTaskText = taskText.trim();
+          // Deduplication check
+          if (!existingTaskTitles.has(cleanTaskText.toLowerCase())) {
+            window.Storage.addItem('mj_tasks', {
+              title: cleanTaskText,
+              description: `Generated for goal: ${updatedTitle}`,
+              category: 'Personal',
+              dueDate: null,
+              priority: 'medium',
+              status: 'todo',
+              tags: ['goal-task']
+            });
+            existingTaskTitles.add(cleanTaskText.toLowerCase());
+            tasksCreated++;
+          }
+        });
+
+        if (window.Tasks && document.getElementById('section-tasks')?.classList.contains('active')) {
+          window.Tasks.render();
+        }
+
+        window.App.closeModal('modal-ai-goal-planner');
+        window.App.showToast(`Plan applied with ${selectedMsIndices.length} milestones and ${tasksCreated} new tasks.`, 'success');
+        if (window.lucide) window.lucide.createIcons();
+      });
+    }
+  }
+
   function renderForm() {
     let goal = editingId ? window.Storage.getItem('mj_goals', editingId) : { title: '', description: '', pitfalls: '', category: '', deadline: '', status: 'active', milestones: [] };
     
@@ -131,7 +282,15 @@ window.Goals = (function() {
       </div>
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: grid; gap: 1rem;">
-          <input type="text" id="goal-title" class="input" dir="auto" placeholder="Goal Title" aria-label="Goal title" value="${safeTitle}">
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+              <label for="goal-title" style="font-weight: 500; font-size: 0.9rem;">Goal Title</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-ai-goal-plan" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.775rem; padding: 3px 8px;">
+                <i data-lucide="sparkles" style="width: 13px; height: 13px; color: var(--accent-primary);"></i> AI Action Planner
+              </button>
+            </div>
+            <input type="text" id="goal-title" class="input" dir="auto" placeholder="What do you want to accomplish?" aria-label="Goal title" value="${safeTitle}">
+          </div>
           <textarea id="goal-desc" class="textarea" dir="auto" placeholder="Description" aria-label="Goal description">${safeDesc}</textarea>
           
           <div>

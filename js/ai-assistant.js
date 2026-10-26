@@ -9,11 +9,14 @@
 window.AIAssistant = (function() {
   let activePreview = null;
   let extractedTasks = [];
+  let organizedItems = [];
+  let activeOrganizeContext = null;
 
   function init() {
     setupActionListeners();
     setupPreviewModalListeners();
     setupTasksModalListeners();
+    setupOrganizeModalListeners();
   }
 
   function countWords(str) {
@@ -171,6 +174,13 @@ window.AIAssistant = (function() {
         }
 
         showTasksModal(taskItems, ctx);
+      } else if (action === 'organize_dump') {
+        const rawResult = await window.AIProvider.organizeBrainDump(ctx.text);
+        let parsed = window.AIProvider.safeParseJSON(rawResult, null);
+        if (!parsed || (!parsed.tasks && !parsed.goals && !parsed.habits && !parsed.ideas)) {
+          parsed = window.AIProvider.organizeBrainDumpLocal(ctx.text);
+        }
+        showOrganizeModal(parsed, ctx);
       }
     } catch (err) {
       console.error('AIAssistant error:', err);
@@ -528,6 +538,282 @@ window.AIAssistant = (function() {
     }
   }
 
+  /**
+   * Displays the AI Brain Dump Organizer Modal.
+   */
+  function showOrganizeModal(data, context) {
+    const modal = document.getElementById('modal-ai-organize-dump');
+    if (!modal) return;
+    activeOrganizeContext = context;
+
+    const summaryEl = document.getElementById('ai-organize-summary');
+    if (summaryEl) {
+      summaryEl.textContent = data.summary || 'Overview of your brain dump.';
+    }
+
+    organizedItems = [];
+    let counter = 0;
+
+    // 1. Tasks
+    (data.tasks || []).forEach(t => {
+      const title = typeof t === 'string' ? t.trim() : (t.title || '').trim();
+      if (!title) return;
+      organizedItems.push({
+        id: 'org_item_' + (counter++),
+        type: 'task',
+        title: title,
+        priority: (t.priority && ['high', 'medium', 'low'].includes(t.priority.toLowerCase())) ? t.priority.toLowerCase() : 'medium',
+        dueDate: t.dueDate || null,
+        category: 'Personal',
+        selected: true
+      });
+    });
+
+    // 2. Goals
+    (data.goals || []).forEach(g => {
+      const title = typeof g === 'string' ? g.trim() : (g.title || '').trim();
+      if (!title) return;
+      organizedItems.push({
+        id: 'org_item_' + (counter++),
+        type: 'goal',
+        title: title,
+        category: (g.category && ['Personal', 'Career', 'Health'].includes(g.category)) ? g.category : 'Personal',
+        selected: true
+      });
+    });
+
+    // 3. Habits
+    (data.habits || []).forEach(h => {
+      const name = typeof h === 'string' ? h.trim() : (h.name || '').trim();
+      if (!name) return;
+      organizedItems.push({
+        id: 'org_item_' + (counter++),
+        type: 'habit',
+        title: name,
+        selected: true
+      });
+    });
+
+    // 4. Ideas
+    (data.ideas || []).forEach(idea => {
+      const text = typeof idea === 'string' ? idea.trim() : (idea.text || '').trim();
+      if (!text) return;
+      organizedItems.push({
+        id: 'org_item_' + (counter++),
+        type: 'idea',
+        title: text,
+        selected: true
+      });
+    });
+
+    renderOrganizeItems();
+    window.App.openModal('modal-ai-organize-dump');
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function renderOrganizeItems() {
+    const container = document.getElementById('ai-organize-items-container');
+    const saveBtn = document.getElementById('btn-create-organized-items');
+    if (!container) return;
+
+    const selectedCount = organizedItems.filter(item => item.selected).length;
+    if (saveBtn) {
+      saveBtn.innerHTML = `<i data-lucide="check" style="width: 14px; height: 14px;"></i> <span>Create ${selectedCount} Selected ${selectedCount === 1 ? 'Item' : 'Items'}</span>`;
+      saveBtn.disabled = selectedCount === 0;
+    }
+
+    if (organizedItems.length === 0) {
+      container.innerHTML = `
+        <div style="text-align: center; padding: 2rem; color: var(--text-secondary);">
+          <i data-lucide="check-circle-2" style="width: 32px; height: 32px; margin-bottom: 0.5rem; opacity: 0.4;"></i>
+          <p style="margin: 0; font-size: 0.9rem;">No distinct items were identified from this note.</p>
+        </div>
+      `;
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+
+    const typeBadges = {
+      task: { label: 'Task', color: 'var(--accent-primary)', bg: 'var(--accent-subtle)', icon: 'check-square' },
+      goal: { label: 'Goal', color: '#10B981', bg: 'rgba(16, 185, 129, 0.1)', icon: 'target' },
+      habit: { label: 'Habit', color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.1)', icon: 'repeat' },
+      idea: { label: 'Idea', color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.1)', icon: 'lightbulb' }
+    };
+
+    container.innerHTML = organizedItems.map((item, idx) => {
+      const meta = typeBadges[item.type] || typeBadges.task;
+      return `
+        <div class="ai-organize-item-card ${item.selected ? '' : 'excluded'}" data-index="${idx}" style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); margin-bottom: 0.5rem; transition: all var(--transition-fast);">
+          <input type="checkbox" class="ai-org-checkbox" data-index="${idx}" ${item.selected ? 'checked' : ''} style="width: 18px; height: 18px; margin-top: 4px; cursor: pointer; accent-color: var(--accent-primary);">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 0.4rem; min-width: 0;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span class="tag" style="background: ${meta.bg}; color: ${meta.color}; font-weight: 600; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;">
+                <i data-lucide="${meta.icon}" style="width: 12px; height: 12px;"></i> ${meta.label}
+              </span>
+              ${item.type === 'task' ? `
+                <select class="ai-org-priority-select input" data-index="${idx}" style="font-size: 0.75rem; padding: 2px 6px; height: 24px; width: auto;">
+                  <option value="high" ${item.priority === 'high' ? 'selected' : ''}>High</option>
+                  <option value="medium" ${item.priority === 'medium' ? 'selected' : ''}>Medium</option>
+                  <option value="low" ${item.priority === 'low' ? 'selected' : ''}>Low</option>
+                </select>
+              ` : ''}
+              ${item.type === 'goal' ? `
+                <select class="ai-org-category-select input" data-index="${idx}" style="font-size: 0.75rem; padding: 2px 6px; height: 24px; width: auto;">
+                  <option value="Personal" ${item.category === 'Personal' ? 'selected' : ''}>Personal</option>
+                  <option value="Career" ${item.category === 'Career' ? 'selected' : ''}>Career</option>
+                  <option value="Health" ${item.category === 'Health' ? 'selected' : ''}>Health</option>
+                </select>
+              ` : ''}
+            </div>
+            <input type="text" class="ai-org-title-input" data-index="${idx}" value="${window.escapeHTML(item.title)}" style="width: 100%; font-size: 0.875rem; font-weight: 500; border: 1px solid transparent; background: transparent; color: var(--text-primary); padding: 2px 4px; border-radius: 4px; outline: none;">
+          </div>
+          <button type="button" class="btn-icon ai-org-delete-btn" data-index="${idx}" title="Remove item" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 4px; border-radius: 4px;">
+            <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function saveOrganizedItems() {
+    const selected = organizedItems.filter(item => item.selected && item.title.trim().length > 0);
+    if (selected.length === 0) {
+      window.App.showToast('No items selected.', 'warning');
+      return;
+    }
+
+    let createdCount = 0;
+    selected.forEach(item => {
+      const title = item.title.trim();
+      if (item.type === 'task') {
+        window.Storage.addItem('mj_tasks', {
+          title: title,
+          description: 'Organized from brain dump',
+          category: 'Personal',
+          dueDate: item.dueDate || null,
+          priority: item.priority || 'medium',
+          status: 'todo',
+          tags: ['ai-organized']
+        });
+        createdCount++;
+      } else if (item.type === 'goal') {
+        window.Storage.addItem('mj_goals', {
+          title: title,
+          description: 'Goal organized from brain dump',
+          pitfalls: 'Maintain consistency and focus on initial milestones.',
+          category: item.category || 'Personal',
+          deadline: '',
+          status: 'active',
+          milestones: [],
+          tags: ['ai-organized']
+        });
+        createdCount++;
+      } else if (item.type === 'habit') {
+        window.Storage.addItem('mj_habits', {
+          name: title,
+          color: '#3B82F6',
+          entries: {}
+        });
+        createdCount++;
+      } else if (item.type === 'idea') {
+        window.Storage.addItem('mj_tasks', {
+          title: `Idea: ${title}`,
+          description: 'Captured idea from brain dump',
+          category: 'Personal',
+          dueDate: null,
+          priority: 'low',
+          status: 'todo',
+          tags: ['ai-idea']
+        });
+        createdCount++;
+      }
+    });
+
+    if (window.Reminders) window.Reminders.updateRemindersBadge();
+    if (window.Tasks && document.getElementById('section-tasks')?.classList.contains('active')) window.Tasks.render();
+    if (window.Goals && document.getElementById('section-goals')?.classList.contains('active')) window.Goals.render();
+    if (window.Progress && document.getElementById('section-progress')?.classList.contains('active')) window.Progress.render();
+
+    window.App.closeModal('modal-ai-organize-dump');
+    window.App.showToast(`Created ${createdCount} items. Your original note is preserved.`, 'success');
+  }
+
+  function setupOrganizeModalListeners() {
+    const modal = document.getElementById('modal-ai-organize-dump');
+    if (!modal) return;
+
+    const selectAllBtn = document.getElementById('ai-organize-select-all');
+    if (selectAllBtn) {
+      selectAllBtn.addEventListener('click', () => {
+        organizedItems.forEach(i => i.selected = true);
+        renderOrganizeItems();
+      });
+    }
+
+    const deselectAllBtn = document.getElementById('ai-organize-deselect-all');
+    if (deselectAllBtn) {
+      deselectAllBtn.addEventListener('click', () => {
+        organizedItems.forEach(i => i.selected = false);
+        renderOrganizeItems();
+      });
+    }
+
+    const container = document.getElementById('ai-organize-items-container');
+    if (container) {
+      container.addEventListener('change', (e) => {
+        const target = e.target;
+        const idx = parseInt(target.dataset.index, 10);
+        if (isNaN(idx) || !organizedItems[idx]) return;
+
+        if (target.classList.contains('ai-org-checkbox')) {
+          organizedItems[idx].selected = target.checked;
+          const card = target.closest('.ai-organize-item-card');
+          if (card) {
+            if (target.checked) card.classList.remove('excluded');
+            else card.classList.add('excluded');
+          }
+          const saveBtn = document.getElementById('btn-create-organized-items');
+          const selCount = organizedItems.filter(i => i.selected).length;
+          if (saveBtn) {
+            saveBtn.innerHTML = `<i data-lucide="check" style="width: 14px; height: 14px;"></i> <span>Create ${selCount} Selected ${selCount === 1 ? 'Item' : 'Items'}</span>`;
+            saveBtn.disabled = selCount === 0;
+            if (window.lucide) window.lucide.createIcons();
+          }
+        } else if (target.classList.contains('ai-org-priority-select')) {
+          organizedItems[idx].priority = target.value;
+        } else if (target.classList.contains('ai-org-category-select')) {
+          organizedItems[idx].category = target.value;
+        }
+      });
+
+      container.addEventListener('input', (e) => {
+        const target = e.target;
+        const idx = parseInt(target.dataset.index, 10);
+        if (isNaN(idx) || !organizedItems[idx]) return;
+
+        if (target.classList.contains('ai-org-title-input')) {
+          organizedItems[idx].title = target.value;
+        }
+      });
+
+      container.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('.ai-org-delete-btn');
+        if (!delBtn) return;
+        const idx = parseInt(delBtn.dataset.index, 10);
+        if (isNaN(idx)) return;
+        organizedItems.splice(idx, 1);
+        renderOrganizeItems();
+      });
+    }
+
+    const createBtn = document.getElementById('btn-create-organized-items');
+    if (createBtn) {
+      createBtn.addEventListener('click', saveOrganizedItems);
+    }
+  }
+
   return {
     init,
     runAction,
@@ -609,6 +895,19 @@ window.AIAssistant = (function() {
         });
       } else {
         runAction('tasks');
+      }
+    },
+    organizeBrainDump: (text) => {
+      if (typeof text === 'string') {
+        window.AIProvider.organizeBrainDump(text).then(res => {
+          let parsed = window.AIProvider.safeParseJSON(res, null);
+          if (!parsed || (!parsed.tasks && !parsed.goals && !parsed.habits && !parsed.ideas)) {
+            parsed = window.AIProvider.organizeBrainDumpLocal(text);
+          }
+          showOrganizeModal(parsed, {});
+        });
+      } else {
+        runAction('organize_dump');
       }
     }
   };

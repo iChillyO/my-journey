@@ -122,6 +122,90 @@ window.Progress = (function() {
           withTransition(render);
         });
       }
+      if (e.target.closest('#btn-generate-trend-insights')) {
+        const habits = window.Storage.getData('mj_habits');
+        const goals = window.Storage.getData('mj_goals');
+        const todayObj = getLocalToday();
+
+        let bestStreak = 0;
+        habits.forEach(h => {
+          if (!h.entries) h.entries = {};
+          let streak = 0;
+          let d = new Date(todayObj);
+          while (h.entries[getLocalDateString(d)]) {
+            streak++;
+            d.setDate(d.getDate() - 1);
+          }
+          if (streak > bestStreak) bestStreak = streak;
+        });
+
+        let completedThisWeek = 0;
+        let possibleThisWeek = habits.length * 7;
+        habits.forEach(h => {
+          for (let i = 0; i < 7; i++) {
+            const d = new Date(todayObj);
+            d.setDate(d.getDate() - i);
+            if (h.entries[getLocalDateString(d)]) completedThisWeek++;
+          }
+        });
+        const completionRate = possibleThisWeek === 0 ? 0 : Math.round((completedThisWeek / possibleThisWeek) * 100);
+
+        const weekdayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const weekdayCounts = [0, 0, 0, 0, 0, 0, 0];
+        habits.forEach(h => {
+          for (let i = 0; i < 28; i++) {
+            const d = new Date(todayObj);
+            d.setDate(d.getDate() - i);
+            if (h.entries[getLocalDateString(d)]) {
+              weekdayCounts[d.getDay()]++;
+            }
+          }
+        });
+        let maxDayIdx = 0;
+        for (let i = 1; i < 7; i++) {
+          if (weekdayCounts[i] > weekdayCounts[maxDayIdx]) maxDayIdx = i;
+        }
+        const bestDayOfWeek = weekdayCounts[maxDayIdx] > 0 ? weekdayNames[maxDayIdx] : 'Midweek';
+
+        const totalGoals = goals.length;
+        const completedGoals = goals.filter(g => g.status === 'completed').length;
+        const activeGoals = goals.filter(g => g.status === 'active').length;
+
+        const metrics = {
+          totalHabits: habits.length,
+          bestStreak,
+          completionRate7d: completionRate,
+          bestDayOfWeek,
+          totalGoals,
+          completedGoals,
+          activeGoals
+        };
+
+        const summaryText = `Computed facts: ${habits.length} habits tracked, peak streak ${bestStreak} days, 7-day completion rate ${completionRate}%, peak activity day ${bestDayOfWeek}, ${completedGoals}/${totalGoals} goals completed.`;
+
+        const contentEl = document.getElementById('progress-insights-content');
+        const btn = document.getElementById('btn-generate-trend-insights');
+        if (btn) btn.disabled = true;
+        if (contentEl) contentEl.textContent = 'Analyzing your completion trends and milestones...';
+        window.App.showToast('Generating AI trend insights...', 'info');
+
+        window.AIProvider.generateInsights(summaryText, { metrics })
+          .then(res => {
+            if (contentEl) contentEl.textContent = res;
+            localStorage.setItem('mj_progress_insights', res);
+            window.App.showToast('Trend insights generated.', 'success');
+          })
+          .catch(err => {
+            console.error('Insights generation error:', err);
+            window.App.showToast(err.message || 'Falling back to offline heuristics.', 'warning');
+            const fallback = window.AIProvider.generateInsightsLocal(metrics);
+            if (contentEl) contentEl.textContent = fallback;
+            localStorage.setItem('mj_progress_insights', fallback);
+          })
+          .finally(() => {
+            if (btn) btn.disabled = false;
+          });
+      }
     });
   }
 
@@ -182,7 +266,7 @@ window.Progress = (function() {
         </div>
       </div>
 
-      <div class="card-grid" style="margin-bottom: 2rem;">
+      <div class="card-grid" style="margin-bottom: 1.5rem;">
         <div class="card stat-card" style="padding: 1.5rem; text-align: center;">
           <h3 style="margin:0; font-size: 2rem;">${totalHabits}</h3>
           <p style="margin:0; color: var(--text-secondary);">Total Habits</p>
@@ -194,6 +278,27 @@ window.Progress = (function() {
         <div class="card stat-card" style="padding: 1.5rem; text-align: center;">
           <h3 style="margin:0; font-size: 2rem;">${completionRate}%</h3>
           <p style="margin:0; color: var(--text-secondary);">Completion (7 days)</p>
+        </div>
+      </div>
+
+      <!-- Grounded AI Trend Insights Card -->
+      <div class="card" id="progress-ai-insights-card" style="padding: 1.25rem 1.5rem; margin-bottom: 2rem; background: var(--bg-secondary); border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <div style="width: 30px; height: 30px; border-radius: 6px; background: var(--accent-subtle); display: flex; align-items: center; justify-content: center; color: var(--accent-primary);">
+              <i data-lucide="sparkles" style="width: 16px; height: 16px;"></i>
+            </div>
+            <div>
+              <h4 style="margin: 0; font-size: 1rem;">Habit & Goal Trend Insights</h4>
+              <span style="font-size: 0.75rem; color: var(--text-secondary);">Explains computed metrics with practical next steps</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-generate-trend-insights" style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; padding: 4px 10px;">
+            <i data-lucide="sparkles" style="width: 13px; height: 13px; color: var(--accent-primary);"></i> <span>Generate Insights</span>
+          </button>
+        </div>
+        <div id="progress-insights-content" style="font-size: 0.875rem; line-height: 1.5; color: var(--text-primary); white-space: pre-line; background: var(--bg-primary); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+          ${window.escapeHTML(localStorage.getItem('mj_progress_insights') || 'Click "Generate Insights" to examine completion patterns, peak momentum days, and actionable recommendations based on your actual data.')}
         </div>
       </div>
 
