@@ -739,11 +739,49 @@ window.Auth = (function() {
     }
   }
 
+  async function deleteCloudAccountAndData() {
+    if (!currentUser || !window.SupabaseClient?.client) {
+      if (window.App?.showToast) window.App.showToast('You are not signed in to a cloud account.', 'info');
+      return;
+    }
+
+    try {
+      const client = window.SupabaseClient.client;
+      const uid = currentUser.id;
+
+      // Delete user rows across all cloud sync tables and settings
+      await Promise.allSettled([
+        client.from('braindump').delete().eq('user_id', uid),
+        client.from('goals').delete().eq('user_id', uid),
+        client.from('tasks').delete().eq('user_id', uid),
+        client.from('events').delete().eq('user_id', uid),
+        client.from('journal').delete().eq('user_id', uid),
+        client.from('habits').delete().eq('user_id', uid),
+        client.from('user_ai_settings').delete().eq('user_id', uid)
+      ]);
+
+      // Sign out without wiping local-first device storage
+      await client.auth.signOut();
+      currentUser = null;
+
+      if (window.App?.showToast) {
+        window.App.showToast('Your cloud data has been deleted. Local records on this device remain safe.', 'success');
+      }
+      updateSyncStatus();
+    } catch (err) {
+      console.error('Error deleting cloud data:', err);
+      if (window.App?.showToast) {
+        window.App.showToast('Could not delete all cloud records. Please try again.', 'error');
+      }
+    }
+  }
+
   function getUser() { return currentUser; }
 
   return {
     init,
     signOut,
+    deleteCloudAccountAndData,
     getUser,
     syncAdd,
     syncUpdate,

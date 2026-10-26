@@ -1298,6 +1298,20 @@ window.Settings = (function() {
       });
     }
 
+    const revokeAiConsentBtn = document.getElementById('btn-revoke-ai-consent');
+    if (revokeAiConsentBtn) {
+      revokeAiConsentBtn.addEventListener('click', () => {
+        localStorage.removeItem('mj_ai_remote_consent');
+        if (window.AIProvider) {
+          const s = window.AIProvider.getSettings();
+          s.allowRemote = false;
+        }
+        if (window.App && window.App.showToast) {
+          window.App.showToast('Remote AI processing consent revoked. Local heuristic mode active.', 'info');
+        }
+      });
+    }
+
     // 9. Settings Modal Open button
     const settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) {
@@ -1331,6 +1345,18 @@ window.Settings = (function() {
     const syncNowBtn = document.getElementById('btn-sync-now');
     if (syncNowBtn) {
       syncNowBtn.addEventListener('click', triggerSyncNow);
+    }
+
+    const deleteCloudDataBtn = document.getElementById('btn-delete-cloud-data');
+    if (deleteCloudDataBtn) {
+      deleteCloudDataBtn.addEventListener('click', () => {
+        const confirmed = window.confirm(
+          'Delete Cloud Data:\n\nAre you sure you want to delete all synced notes, habits, goals, and tasks stored in Supabase?\n\nYour local data on this device will NOT be deleted.'
+        );
+        if (confirmed && window.Auth && window.Auth.deleteCloudAccountAndData) {
+          window.Auth.deleteCloudAccountAndData();
+        }
+      });
     }
 
     const exportEncryptedBtn = document.getElementById('btn-export-encrypted');

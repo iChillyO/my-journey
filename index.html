@@ -1067,19 +1067,59 @@
                 </div>
               </div>
 
-              <!-- Privacy Policy & Audit Guarantee -->
-              <div style="background: rgba(16, 185, 129, 0.08); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2);">
+              <!-- Three-Layer Storage & Backup Architecture -->
+              <div class="settings-section">
+                <label class="settings-label">Three-Layer Storage &amp; Privacy Architecture</label>
+                <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                  <!-- Layer 1 -->
+                  <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border-left: 4px solid #10B981; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem;">
+                      <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Layer 1: Local-First Storage (Active)</span>
+                      <span class="tag" style="background: rgba(16, 185, 129, 0.15); color: #10B981; font-size: 0.7rem; font-weight: 600;">100% Free Forever</span>
+                    </div>
+                    <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
+                      All notes, brain dumps, habits, goals, and settings are saved locally in your device's IndexedDB. Fully accessible offline, no third-party trackers, no ad networks.
+                    </p>
+                  </div>
+
+                  <!-- Layer 2 -->
+                  <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border-left: 4px solid var(--accent-primary); border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem;">
+                      <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Layer 2: Encrypted Personal Backup (Active)</span>
+                      <span class="tag" style="background: var(--accent-subtle); color: var(--accent-primary); font-size: 0.7rem; font-weight: 600;">AES-256-GCM</span>
+                    </div>
+                    <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
+                      Export on-demand password-protected backup archives (.mjenc) encrypted directly in your browser with WebCrypto. Safe for Google Drive, iCloud, USB, or local disk. My Journey never sees your password or unencrypted content.
+                    </p>
+                  </div>
+
+                  <!-- Layer 3 -->
+                  <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border-left: 4px solid #8B5CF6; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem;">
+                      <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Layer 3: Optional Cloud Sync (In Progress)</span>
+                      <span class="tag" style="background: rgba(139, 92, 246, 0.15); color: #8B5CF6; font-size: 0.7rem; font-weight: 600;">Server Encrypted</span>
+                    </div>
+                    <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
+                      Enables seamless synchronization across devices via Supabase Postgres. Protected in transit (TLS) and encrypted at rest on server. Client-side zero-knowledge ciphertext sync is planned for a future layer.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- AI Privacy & Telemetry Guarantee -->
+              <div style="background: rgba(16, 185, 129, 0.08); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2); margin-top: 1rem;">
                 <div style="color: var(--accent-success); font-weight: 600; font-size: 0.875rem; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
-                  <i data-lucide="shield" style="width:16px;height:16px;"></i> Local-First Privacy Protection
+                  <i data-lucide="shield-check" style="width:16px;height:16px;"></i> Content-Free Telemetry Guarantee
                 </div>
                 <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0 0 0.5rem 0; line-height: 1.5;">
-                  Your thoughts, journal entries, and personal goals are stored strictly inside your device's browser memory (IndexedDB &amp; LocalStorage).
+                  Operational usage logs in Supabase record strictly operational metadata (token counts, operation type, latency, cost) and <strong>NEVER record prompt text, note content, or AI responses</strong>.
                 </p>
-                <ul style="margin: 0; padding: 0 0 0 1.2rem; font-size: 0.775rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.25rem;">
-                  <li>No telemetry or tracking scripts run on your journal entries.</li>
-                  <li>Passcodes are hashed locally and never transmitted across the network.</li>
-                  <li>Clearing browser cache or resetting data deletes everything instantly.</li>
-                </ul>
+                <div style="display: flex; justify-content: flex-end; margin-top: 0.5rem;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-revoke-ai-consent" style="font-size: 0.75rem; padding: 4px 8px;">
+                    <i data-lucide="x-circle" style="width: 13px; height: 13px;"></i>
+                    <span>Revoke Remote AI Processing Consent</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1103,12 +1143,19 @@
                       <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0 0 0.4rem 0;" id="sync-user-info">Connected as account</p>
                       <span style="font-size: 0.75rem; color: var(--text-tertiary);" id="sync-last-time">Last synced: Just now</span>
                     </div>
-                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-sync-now">
                         <i data-lucide="refresh-cw" id="sync-btn-icon" style="width: 14px; height: 14px;"></i>
                         <span id="sync-btn-text">Sync Now</span>
                       </button>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-delete-cloud-data" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.3);">
+                        <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                        <span>Delete Cloud Data</span>
+                      </button>
                     </div>
+                  </div>
+                  <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border); font-size: 0.75rem; color: var(--text-tertiary);">
+                    Cloud sync is protected in transit (TLS) and encrypted at rest on server. For zero-knowledge client encryption where only you possess the private key, download an Encrypted Backup (.mjenc) below.
                   </div>
                 </div>
               </div>
