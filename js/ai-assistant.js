@@ -141,6 +141,17 @@ window.AIAssistant = (function() {
           context: ctx,
           allowAppend: true
         });
+      } else if (action === 'expand') {
+        const expanded = await window.AIProvider.expand(ctx.text);
+        showPreviewModal({
+          action: 'expand',
+          title: 'Elaborate & Expand Idea',
+          subtitle: 'Expands your core thought with practical considerations while preserving your personal voice.',
+          originalText: ctx.text,
+          refinedText: expanded,
+          context: ctx,
+          allowAppend: true
+        });
       } else if (action === 'tasks') {
         const rawResult = await window.AIProvider.extractTasks(ctx.text);
         let taskItems = [];
@@ -570,6 +581,23 @@ window.AIAssistant = (function() {
         });
       } else {
         runAction('summarize');
+      }
+    },
+    expand: (text, onApply) => {
+      if (typeof text === 'string') {
+        window.AIProvider.expand(text).then(res => {
+          showPreviewModal({
+            action: 'expand',
+            title: 'Elaborate & Expand Idea',
+            subtitle: 'Expands your core thought with practical considerations while preserving your personal voice.',
+            originalText: text,
+            refinedText: res,
+            context: { onApply },
+            allowAppend: true
+          });
+        });
+      } else {
+        runAction('expand');
       }
     },
     extractTasks: (text) => {

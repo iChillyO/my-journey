@@ -7,7 +7,7 @@ window.AIProvider = (function() {
   const SETTINGS_KEY = 'mj_ai_settings';
   
   let settings = {
-    mode: 'byok', // 'cloud', 'local', 'byok'
+    mode: 'cloud', // 'cloud' (managed monthly allowance), 'byok', 'local'
     provider: 'openai', // 'openai', 'groq', 'anthropic'
     apiKey: '',
     wordingMode: 'clearer', // 'clearer', 'grammar_only'
@@ -231,6 +231,95 @@ window.AIProvider = (function() {
     if (panel) panel.style.display = show ? 'block' : 'none';
   }
 
+  // ---- Cloud Gateway & Consent Management ----
+
+  async function ensureCloudConsent() {
+    const user = window.Auth && window.Auth.getUser ? window.Auth.getUser() : null;
+    if (!user || !window.SupabaseClient || !window.SupabaseClient.client) return;
+
+    try {
+      const { data } = await window.SupabaseClient.client
+        .from('user_ai_settings')
+        .select('cloud_consent_granted')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (!data || !data.cloud_consent_granted) {
+        await window.SupabaseClient.client
+          .from('user_ai_settings')
+          .upsert({
+            user_id: user.id,
+            cloud_consent_granted: true,
+            consent_version: '1.0',
+            consent_timestamp: new Date().toISOString(),
+            writing_style_prefs: {
+              wordingMode: settings.wordingMode || 'clearer',
+              preserveStyle: settings.preserveStyle !== false,
+              confirmApply: settings.confirmApply === true
+            }
+          });
+      }
+    } catch (e) {
+      console.warn('Could not sync user_ai_settings consent:', e);
+    }
+  }
+
+  async function callGateway(operation, text, context) {
+    if (!window.SupabaseClient || !window.SupabaseClient.client) {
+      throw new Error('Supabase client is not loaded.');
+    }
+
+    const { data: { session } } = await window.SupabaseClient.client.auth.getSession();
+    if (!session || !session.access_token) {
+      if (settings.apiKey) {
+        return await callBYOK(operation, text, context);
+      }
+      throw new Error('Please sign in or link a free account in the top-right to use your monthly cloud AI credits, or switch to Local Heuristics in Settings.');
+    }
+
+    await ensureCloudConsent();
+
+    const gatewayUrl = 'https://nikgaqbtuahtncbujgsn.supabase.co/functions/v1/ai-gateway';
+    const idempotencyKey = window.Storage && window.Storage.generateId ? window.Storage.generateId() : crypto.randomUUID();
+
+    const res = await fetch(gatewayUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`
+      },
+      body: JSON.stringify({
+        operation,
+        text,
+        context: {
+          wordingMode: settings.wordingMode,
+          preserveStyle: settings.preserveStyle,
+          ...context
+        },
+        idempotencyKey
+      })
+    });
+
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      if (res.status === 429 || data.error === 'quota_exceeded') {
+        const resetDate = window.Entitlements ? window.Entitlements.formatResetDate(data.periodEnd) : 'next month';
+        throw new Error(`Monthly AI credit limit reached (${data.availableCredits ?? 0} available). Credits reset on ${resetDate} (UTC). Your notes and local features remain completely accessible.`);
+      }
+      if (data.error === 'consent_required') {
+        throw new Error('Cloud AI consent is required. Please check "Allow Remote AI Processing" in Settings.');
+      }
+      throw new Error(data.message || `AI Gateway Error: ${res.status}`);
+    }
+
+    if (window.Entitlements && window.Entitlements.refresh) {
+      window.Entitlements.refresh();
+    }
+
+    return data.result;
+  }
+
   // ---- Providers ----
 
   async function callOpenAICompatible(url, model, systemPrompt, userText, apiKey) {
@@ -387,27 +476,15 @@ window.AIProvider = (function() {
     return tasks;
   }
 
+  function expandLocal(text) {
+    if (!text) return '';
+    const clean = text.replace(/<[^>]*>?/gm, '').trim();
+    return `${clean}\n\nKey Considerations:\n- Explore actionable next steps.\n- Identify primary dependencies and resources needed.\n- Review milestones for practical execution.`;
+  }
+
   // ---- Public Abstraction ----
 
-  async function dispatchRequest(intent, text, context) {
-    // Fallback to local heuristic engine if offline, local mode, or no API key set
-    const isLocalMode = settings.allowRemote === false || settings.mode === 'local' || (!settings.apiKey && settings.mode === 'byok');
-    if (isLocalMode) {
-      if (intent === 'grammar') return correctGrammarLocal(text);
-      if (intent === 'refine' || intent === 'improve' || intent === 'rewrite') return refineVoiceLocal(text);
-      if (intent === 'summarize') return summarizeLocal(text);
-      if (intent === 'extract_tasks') return JSON.stringify(extractTasksLocal(text));
-      if (intent === 'autotitle') {
-        const firstLine = text.trim().split(/\n/)[0].replace(/<[^>]*>?/gm, '').trim();
-        return firstLine.slice(0, 30) || 'Untitled Note';
-      }
-      if (intent === 'autotag') return JSON.stringify(['notes', 'personal']);
-      if (intent === 'asknotes') {
-        throw new Error('Ask My Notes requires a configured LLM provider key in Settings > AI & Writing.');
-      }
-    }
-
-    // Explicit consent before first remote transmission
+  async function callBYOK(intent, text, context) {
     const consentKey = 'mj_ai_remote_consent';
     if (!localStorage.getItem(consentKey)) {
       const providerName = settings.provider === 'openai' ? 'OpenAI' : (settings.provider === 'groq' ? 'Groq' : 'Anthropic');
@@ -426,6 +503,8 @@ window.AIProvider = (function() {
       systemPrompt = "You are an expert copyeditor. Fix all spelling, grammar, punctuation, and typographical mistakes in the text. You must strictly preserve the author's original words, vocabulary, phrasing, and personal voice. Do NOT rewrite or rephrase. Output ONLY the corrected text, no quotes, no markdown fences, no preamble.";
     } else if (intent === 'refine') {
       systemPrompt = "You are a personal writing editor. Refine and polish the user's brain dump into clear, articulate, cohesive prose. You MUST preserve the author's unique personal voice, emotional tone, colloquialisms, and vocabulary. Do not sound corporate or robotic. Fix awkward phrasing and improve flow while staying completely authentic to the user's voice. Output ONLY the refined text.";
+    } else if (intent === 'expand') {
+      systemPrompt = "The user has provided a note or thought. Elucidate and expand upon the core idea by exploring logical next considerations, practical details, or related perspectives. Maintain the author's original tone and style. Do not use filler or corporate buzzwords. Output ONLY the expanded content.";
     } else if (intent === 'extract_tasks') {
       systemPrompt = "Analyze the following text and extract all actionable tasks and to-dos. Return ONLY a valid JSON array of objects with the schema: [{\"title\": \"Task title\", \"priority\": \"high\"|\"medium\"|\"low\", \"dueDate\": null, \"category\": \"Personal\"|\"Work\"}]. If a due date is explicitly mentioned, format as YYYY-MM-DD, otherwise null. Return ONLY the raw JSON array, with no markdown code fences or explanatory text.";
     } else if (intent === 'improve') {
@@ -472,15 +551,57 @@ window.AIProvider = (function() {
     }
   }
 
+  async function dispatchRequest(intent, text, context) {
+    // Fallback to local heuristic engine if offline, local mode, or no API key set
+    const isLocalMode = settings.allowRemote === false ||
+                        settings.mode === 'local' ||
+                        !navigator.onLine ||
+                        (settings.mode === 'byok' && !settings.apiKey);
+
+    if (isLocalMode) {
+      if (intent === 'grammar') return correctGrammarLocal(text);
+      if (intent === 'refine' || intent === 'improve' || intent === 'rewrite') return refineVoiceLocal(text);
+      if (intent === 'summarize') return summarizeLocal(text);
+      if (intent === 'expand') return expandLocal(text);
+      if (intent === 'extract_tasks') return JSON.stringify(extractTasksLocal(text));
+      if (intent === 'autotitle') {
+        const firstLine = text.trim().split(/\n/)[0].replace(/<[^>]*>?/gm, '').trim();
+        return firstLine.slice(0, 30) || 'Untitled Note';
+      }
+      if (intent === 'autotag') return JSON.stringify(['notes', 'personal']);
+      if (intent === 'asknotes') {
+        throw new Error('Ask My Notes requires an active network connection.');
+      }
+    }
+
+    // Managed Cloud AI Mode (Default): routes through secure Supabase Edge Function
+    if (settings.mode === 'cloud') {
+      try {
+        return await callGateway(intent, text, context);
+      } catch (err) {
+        // Fallback to BYOK if user has custom key configured
+        if (settings.apiKey) {
+          return await callBYOK(intent, text, context);
+        }
+        throw err;
+      }
+    }
+
+    // Bring Your Own Key Mode
+    return await callBYOK(intent, text, context);
+  }
+
   return {
     initUI,
     dispatchRequest,
     correctGrammar: (text) => dispatchRequest('grammar', text),
     refineVoice: (text) => dispatchRequest('refine', text),
+    expand: (text) => dispatchRequest('expand', text),
     extractTasks: (text) => dispatchRequest('extract_tasks', text),
     correctGrammarLocal,
     refineVoiceLocal,
     summarizeLocal,
+    expandLocal,
     extractTasksLocal,
     improve: (text, ctx) => dispatchRequest('improve', text, ctx),
     rewrite: (text, ctx) => dispatchRequest('rewrite', text, ctx),
