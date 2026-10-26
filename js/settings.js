@@ -745,6 +745,10 @@ window.Settings = (function() {
       });
     }
 
+    if (tabId === 'plan' || tabId === 'ai') {
+      updatePlanDisplay();
+    }
+
     if (activePane && activePane.querySelector('[data-lucide]') && window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons({ root: activePane });
     }
@@ -1300,11 +1304,16 @@ window.Settings = (function() {
       settingsBtn.addEventListener('click', () => {
         syncControlsWithState();
         captureSettingsSnapshot();
+        updatePlanDisplay();
         if (window.App && window.App.openModal) {
           window.App.openModal('modal-settings');
         }
       });
     }
+
+    window.addEventListener('myjourney:entitlements-changed', () => {
+      updatePlanDisplay();
+    });
 
     // 10. Save Settings button
     const saveBtn = document.getElementById('save-settings-btn');
@@ -1856,6 +1865,81 @@ window.Settings = (function() {
     }
   }
 
+  function updatePlanDisplay() {
+    if (!window.Entitlements) return;
+
+    const credits = window.Entitlements.getCredits();
+    const isPlus = window.Entitlements.isPlus();
+    const resetDateStr = window.Entitlements.formatResetDate(credits.periodEnd);
+
+    // 1. Plan & Credits Pane Elements
+    const badge = document.getElementById('plan-status-badge');
+    const title = document.getElementById('plan-status-title');
+    const desc = document.getElementById('plan-status-desc');
+    const creditsCount = document.getElementById('plan-credits-count');
+    const creditsBar = document.getElementById('plan-credits-bar');
+    const resetDate = document.getElementById('plan-reset-date');
+    const upgradeBox = document.getElementById('plan-upgrade-box');
+
+    if (badge) {
+      badge.textContent = isPlus ? 'Plus Active' : 'Free Plan';
+      badge.style.background = isPlus ? 'rgba(139, 92, 246, 0.15)' : 'rgba(91, 127, 255, 0.15)';
+      badge.style.color = isPlus ? '#8B5CF6' : 'var(--accent-primary)';
+    }
+
+    if (title) {
+      title.textContent = isPlus ? 'My Journey Plus' : 'Free Workspace Plan';
+    }
+
+    if (desc) {
+      desc.textContent = isPlus
+        ? 'Active Plus subscription with 100 monthly AI credits and advanced capabilities.'
+        : 'All core notes, habits, goals, local backups, and exports are free forever. Includes 5 AI credits each calendar month.';
+    }
+
+    if (creditsCount) {
+      creditsCount.textContent = `${credits.available} of ${credits.allocated} credits available`;
+    }
+
+    if (creditsBar) {
+      const pct = credits.allocated > 0 ? Math.round((credits.available / credits.allocated) * 100) : 0;
+      creditsBar.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+      creditsBar.style.background = credits.available <= 1 ? 'var(--accent-warning, #FF9800)' : 'var(--accent-primary, #5B7FFF)';
+    }
+
+    if (resetDate) {
+      resetDate.textContent = `Credits reset automatically on ${resetDateStr} (UTC).`;
+    }
+
+    if (upgradeBox) {
+      upgradeBox.style.display = isPlus ? 'none' : 'block';
+    }
+
+    // 2. AI & Writing Pane Quota Banner
+    const aiQuotaCount = document.getElementById('ai-settings-quota-count');
+    const aiQuotaBar = document.getElementById('ai-settings-quota-bar');
+    const aiQuotaReset = document.getElementById('ai-settings-quota-reset');
+    const aiPlanBadge = document.getElementById('ai-settings-plan-badge');
+
+    if (aiPlanBadge) {
+      aiPlanBadge.textContent = isPlus ? 'Plus' : 'Free';
+      aiPlanBadge.style.background = isPlus ? 'rgba(139, 92, 246, 0.15)' : 'rgba(91, 127, 255, 0.15)';
+      aiPlanBadge.style.color = isPlus ? '#8B5CF6' : 'var(--accent-primary)';
+    }
+
+    if (aiQuotaCount) {
+      aiQuotaCount.textContent = `${credits.available} / ${credits.allocated} credits`;
+    }
+    if (aiQuotaBar) {
+      const pct = credits.allocated > 0 ? Math.round((credits.available / credits.allocated) * 100) : 0;
+      aiQuotaBar.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+      aiQuotaBar.style.background = credits.available <= 1 ? 'var(--accent-warning, #FF9800)' : 'var(--accent-primary, #5B7FFF)';
+    }
+    if (aiQuotaReset) {
+      aiQuotaReset.textContent = `Resets ${resetDateStr} (UTC)`;
+    }
+  }
+
   async function triggerSyncNow() {
     const user = window.Auth && window.Auth.getUser ? window.Auth.getUser() : null;
     const syncBtn = document.getElementById('btn-sync-now');
@@ -2160,6 +2244,7 @@ window.Settings = (function() {
     syncControlsWithState,
     updateStorageDisplay,
     updateSyncStatusDisplay,
+    updatePlanDisplay,
     exportNotesToMarkdown,
     exportNotesToTxt,
     captureSettingsSnapshot,

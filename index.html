@@ -349,6 +349,10 @@
               <i data-lucide="sparkles"></i>
               <span>AI &amp; Writing</span>
             </button>
+            <button type="button" class="settings-nav-item" data-settings-tab="plan">
+              <i data-lucide="crown"></i>
+              <span>Plan &amp; Credits</span>
+            </button>
             <button type="button" class="settings-nav-item" data-settings-tab="notifications">
               <i data-lucide="bell"></i>
               <span>Notifications</span>
@@ -573,6 +577,25 @@
                 <p>Configure AI providers, privacy preferences, and assisted editing behavior.</p>
               </div>
 
+              <!-- Monthly AI Quota Status Card -->
+              <div style="background: var(--bg-tertiary); padding: 1.1rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.25rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+                  <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <i data-lucide="sparkles" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
+                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Monthly AI Allowance</span>
+                    <span id="ai-settings-plan-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);">Free</span>
+                  </div>
+                  <span id="ai-settings-quota-count" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">5 / 5 credits</span>
+                </div>
+                <div style="width: 100%; height: 6px; background: var(--bg-primary); border-radius: 3px; overflow: hidden; margin-bottom: 0.5rem; border: 1px solid var(--border);">
+                  <div id="ai-settings-quota-bar" style="height: 100%; width: 100%; background: var(--accent-primary); border-radius: 3px; transition: width 0.4s ease;"></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.725rem; color: var(--text-tertiary); flex-wrap: wrap; gap: 0.5rem;">
+                  <span id="ai-settings-quota-reset">Resets on the 1st of each calendar month (UTC)</span>
+                  <button type="button" class="btn-text-link" id="link-view-all-plans" style="background:none;border:none;padding:0;color:var(--accent-primary);cursor:pointer;font-size:0.725rem;font-weight:600;">View Plan Details</button>
+                </div>
+              </div>
+
               <!-- Storage & Privacy Notice -->
               <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.25rem;">
                 <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--accent-primary); font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">
@@ -681,6 +704,143 @@
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-privacy-audit" style="display: inline-flex; align-items: center; gap: 4px;">
                     <i data-lucide="download" style="width: 14px; height: 14px;"></i> <span>Download Privacy Audit</span>
                   </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Plan & Credits Pane -->
+            <div class="settings-pane" id="settings-pane-plan">
+              <div class="settings-pane-header">
+                <h4>Plan &amp; AI Credits</h4>
+                <p>Manage your account entitlement, monthly AI allowances, and subscription benefits.</p>
+              </div>
+
+              <!-- Core Guarantee Banner -->
+              <div style="background: rgba(16, 185, 129, 0.08); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2); margin-bottom: 1.5rem;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--accent-success); font-weight: 600; font-size: 0.9rem; margin-bottom: 0.4rem;">
+                  <i data-lucide="shield-check" style="width: 18px; height: 18px;"></i>
+                  <span>Zero Paywalls on Core Productivity</span>
+                </div>
+                <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0; line-height: 1.5;">
+                  Your notes, brain dumps, habits, goals, reminders, encrypted backups, and data exports remain completely free forever on your device without ads or data collection.
+                </p>
+              </div>
+
+              <!-- Current Plan Card -->
+              <div class="settings-section">
+                <label class="settings-label">Current Workspace Plan</label>
+                <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.5rem;">
+                  <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                    <div>
+                      <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
+                        <span id="plan-status-title" style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">Free Workspace Plan</span>
+                        <span id="plan-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);">Free Plan</span>
+                      </div>
+                      <p id="plan-status-desc" style="font-size: 0.8rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                        All core notes, habits, goals, local backups, and exports are free forever. Includes 5 AI credits each calendar month.
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Monthly AI Credit Meter -->
+                  <div style="padding-top: 1rem; border-top: 1px solid var(--border);">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem;">
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Monthly AI Allowance</span>
+                      <span id="plan-credits-count" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">5 of 5 credits available</span>
+                    </div>
+
+                    <div style="width: 100%; height: 8px; background: var(--bg-primary); border-radius: 4px; overflow: hidden; margin-bottom: 0.6rem; border: 1px solid var(--border);">
+                      <div id="plan-credits-bar" style="height: 100%; width: 100%; background: var(--accent-primary); border-radius: 4px; transition: width 0.4s ease;"></div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-tertiary); flex-wrap: wrap; gap: 0.5rem;">
+                      <span id="plan-reset-date">Credits reset automatically on the 1st of each calendar month (UTC).</span>
+                      <span>Never blocked: local AI fallbacks remain available</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Operation Cost Reference -->
+              <div class="settings-section">
+                <label class="settings-label">AI Operation Credits Reference</label>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem;">
+                  <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <i data-lucide="check" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
+                      <span style="font-size: 0.825rem; font-weight: 500;">Grammar &amp; Spelling</span>
+                    </div>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">1 credit</span>
+                  </div>
+
+                  <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <i data-lucide="sparkles" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
+                      <span style="font-size: 0.825rem; font-weight: 500;">Voice Refinement</span>
+                    </div>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">1 credit</span>
+                  </div>
+
+                  <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <i data-lucide="file-text" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
+                      <span style="font-size: 0.825rem; font-weight: 500;">Summarize Content</span>
+                    </div>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">1 credit</span>
+                  </div>
+
+                  <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <i data-lucide="layers" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
+                      <span style="font-size: 0.825rem; font-weight: 500;">Brain Dump Organizer</span>
+                    </div>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">2 credits</span>
+                  </div>
+
+                  <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <i data-lucide="target" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
+                      <span style="font-size: 0.825rem; font-weight: 500;">Goal Action Planner</span>
+                    </div>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">2 credits</span>
+                  </div>
+
+                  <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <i data-lucide="trending-up" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
+                      <span style="font-size: 0.825rem; font-weight: 500;">Trend Insights</span>
+                    </div>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">1 credit</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- My Journey Plus Preview Card -->
+              <div id="plan-upgrade-box" class="settings-section">
+                <label class="settings-label">Upgrade to My Journey Plus</label>
+                <div style="background: linear-gradient(135deg, rgba(91, 127, 255, 0.08) 0%, rgba(139, 92, 246, 0.08) 100%); padding: 1.5rem; border-radius: var(--radius-md); border: 1px solid rgba(139, 92, 246, 0.25);">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+                    <div>
+                      <h5 style="margin: 0 0 0.25rem 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">My Journey Plus</h5>
+                      <p style="margin: 0; font-size: 0.8rem; color: var(--text-secondary);">Provisional $4.99 / month or $29.99 / year</p>
+                    </div>
+                    <span style="font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 12px; background: rgba(139, 92, 246, 0.15); color: #8B5CF6;">100 Credits / mo</span>
+                  </div>
+
+                  <ul style="margin: 0 0 1.25rem 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.4rem; line-height: 1.4;">
+                    <li>100 monthly AI credits for Writing Assistant, Brain Dump Organizer, and Goal Planner.</li>
+                    <li>Advanced themes, custom visual palettes, and formatted progress reports.</li>
+                    <li>Annual subscribers receive a monthly AI allowance (100 credits/mo), not an entire year upfront.</li>
+                    <li>Subscription expiration never deletes or locks notes; basic export and recovery remain free forever.</li>
+                  </ul>
+
+                  <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-upgrade-plan" style="background: #8B5CF6; border-color: #8B5CF6;">
+                      <i data-lucide="sparkles" style="width: 14px; height: 14px;"></i>
+                      <span>Learn More About Plus</span>
+                    </button>
+                    <span style="font-size: 0.725rem; color: var(--text-tertiary);">Billing managed securely via Google Play / Supabase.</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2021,6 +2181,7 @@
     <script src="js/folders.js"></script>
     <script src="js/theme.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/entitlements.js"></script>
     <script src="js/settings.js"></script>
       <script src="js/plugins.js"></script>
     <script src="js/ai-provider.js"></script>
@@ -2043,6 +2204,7 @@
       document.addEventListener('DOMContentLoaded', () => {
         // Theme needs to init early for auth screen colors
         window.Theme.init();
+        if (window.Entitlements) window.Entitlements.init();
         if (window.Settings) window.Settings.init();
         if (window.Plugins) window.Plugins.init();
         if (window.AINotes) window.AINotes.init();
@@ -2053,6 +2215,17 @@
         if (window.Reminders) window.Reminders.init();
         // Auth handles everything: session check → show app → App.init()
         window.Auth.init();
+
+        const planLink = document.getElementById('link-view-all-plans');
+        if (planLink) {
+          planLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (window.Settings && window.Settings.switchTab) {
+              window.Settings.switchTab('plan');
+            }
+          });
+        }
+
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
       });
     </script>
