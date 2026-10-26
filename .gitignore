@@ -1,1 +1,11 @@
 .vercel
+node_modules/
+www/
+scratch/
+.gradle/
+**/build/
+*.apk
+*.aab
+.idea/
+*.iml
+
