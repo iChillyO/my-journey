@@ -1726,6 +1726,16 @@ body[data-contrast="high"][data-theme="dark"] {
   box-shadow: 0 0 0 2px var(--accent-glow);
 }
 
+.ai-preview-box:focus-visible,
+#modal-ai-writing-preview button:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+#modal-ai-writing-preview {
+  z-index: 1100;
+}
+
 /* AI Actionable Tasks Cards */
 .ai-task-card {
   transition: all var(--transition-fast);

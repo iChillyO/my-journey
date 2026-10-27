@@ -149,15 +149,73 @@ window.App = (function() {
     }
   }
 
+  function getFocusableElements(root) {
+    const selector = [
+      'a[href]',
+      'button:not([disabled])',
+      'textarea:not([disabled])',
+      'input:not([disabled]):not([type="hidden"])',
+      'select:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])'
+    ].join(', ');
+    return Array.from(root.querySelectorAll(selector)).filter((el) => {
+      if (el.disabled || el.getAttribute('aria-hidden') === 'true' || el.tabIndex < 0) return false;
+      let node = el;
+      while (node && node !== document.body) {
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        node = node.parentElement;
+      }
+      return true;
+    });
+  }
+
+  function topActiveModal() {
+    const activeModals = Array.from(document.querySelectorAll('.modal-overlay.active'));
+    if (activeModals.length === 0) return null;
+    return activeModals.sort((a, b) => {
+      const za = parseInt(window.getComputedStyle(a).zIndex, 10) || 0;
+      const zb = parseInt(window.getComputedStyle(b).zIndex, 10) || 0;
+      return za - zb;
+    })[activeModals.length - 1];
+  }
+
+  function trapReviewFocus(e) {
+    const topModal = topActiveModal();
+    if (!topModal || topModal.id !== 'modal-ai-writing-preview') return;
+
+    const focusable = getFocusableElements(topModal);
+    if (focusable.length === 0) {
+      e.preventDefault();
+      topModal.focus();
+      return;
+    }
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const current = document.activeElement;
+    const outside = !topModal.contains(current);
+    if (e.shiftKey) {
+      if (current === first || outside) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (current === last || outside) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
   function setupModals() {
-    // Close modal when pressing Escape
+    // Escape discards the top dialog. Tab stays inside Review AI changes.
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        trapReviewFocus(e);
+        return;
+      }
       if (e.key === 'Escape') {
-        const activeModals = document.querySelectorAll('.modal-overlay.active');
-        if (activeModals.length > 0) {
-          const topModal = activeModals[activeModals.length - 1];
-          closeModal(topModal.id || topModal);
-        }
+        const topModal = topActiveModal();
+        if (topModal) closeModal(topModal.id || topModal);
       }
     });
 
@@ -375,39 +433,46 @@ window.App = (function() {
     }, 3000);
   }
 
-  let lastFocusedElement = null;
+  const focusStack = [];
 
   function openModal(modalId) {
     const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
-    if (modal) {
-      lastFocusedElement = document.activeElement;
-      modal.classList.add('active');
-      modal.setAttribute('aria-hidden', 'false');
-      
-      const focusable = modal.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-      if (focusable) {
-        setTimeout(() => focusable.focus(), 60);
-      }
+    if (!modal || modal.classList.contains('active')) return;
+
+    const active = document.activeElement;
+    focusStack.push(active && active !== document.body && active !== document.documentElement ? active : null);
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+
+    const preferred = modal.querySelector('[data-initial-focus]');
+    const focusable = (preferred && !preferred.disabled) ? preferred : getFocusableElements(modal)[0];
+    if (focusable) {
+      setTimeout(() => {
+        if (modal.classList.contains('active')) focusable.focus();
+      }, 60);
     }
   }
 
   function closeModal(modalId) {
     const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
-    if (modal) {
-      modal.classList.remove('active');
-      modal.setAttribute('aria-hidden', 'true');
-      const id = typeof modalId === 'string' ? modalId : (modal.id || '');
-      if (id === 'modal-confirm') {
-        confirmCallback = null; // Reset on close/cancel
-      }
-      if (id === 'modal-settings' && window.Settings && window.Settings.onModalClosed) {
-        window.Settings.onModalClosed();
-      }
-      if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
-        lastFocusedElement.focus();
-        lastFocusedElement = null;
-      }
+    if (!modal || !modal.classList.contains('active')) return;
+
+    modal.classList.remove('active');
+    const id = typeof modalId === 'string' ? modalId : (modal.id || '');
+    if (id === 'modal-confirm') {
+      confirmCallback = null; // Reset on close/cancel
     }
+    if (id === 'modal-ai-writing-preview' && window.AIAssistant && window.AIAssistant.discardReview) {
+      window.AIAssistant.discardReview();
+    }
+    if (id === 'modal-settings' && window.Settings && window.Settings.onModalClosed) {
+      window.Settings.onModalClosed();
+    }
+    const returnTo = focusStack.pop();
+    if (returnTo && document.contains(returnTo) && typeof returnTo.focus === 'function') {
+      returnTo.focus();
+    }
+    modal.setAttribute('aria-hidden', 'true');
   }
 
   function confirmDelete(callback) {

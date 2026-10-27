@@ -309,34 +309,50 @@ window.BrainDump = (function() {
     }
   }
 
-  async function handleAIAssist(e) {
-    if (!quillInstance) return;
-    e.preventDefault();
-    
-    // Get selected text
-    const range = quillInstance.getSelection();
+  async function replaceSelectionWithReview(quill, triggerEl) {
+    if (!quill) return;
+    const range = quill.getSelection();
     if (!range || range.length === 0) {
       window.App.showToast('Highlight some text first to use AI assist.', 'warning');
       return;
     }
-    
-    const textToImprove = quillInstance.getText(range.index, range.length);
+
+    const textToImprove = quill.getText(range.index, range.length);
     if (!textToImprove.trim()) return;
+    const index = range.index;
+    const length = range.length;
+
+    if (!window.AIProvider || typeof window.AIProvider.improve !== 'function') {
+      window.App.showToast('AI is unavailable. The text was not changed.', 'error');
+      return;
+    }
 
     window.App.showToast('AI is improving text...', 'success');
-    
+
     try {
       const improvedText = await window.AIProvider.improve(textToImprove);
-      const aiSettings = window.AIProvider ? window.AIProvider.getSettings() : null;
-      if (aiSettings && aiSettings.confirmApply) {
-        const ok = confirm(`Apply AI suggestion?\n\n"${improvedText}"\n\nClick OK to apply or Cancel to keep original.`);
-        if (!ok) return;
+      if (!window.AIAssistant || typeof window.AIAssistant.reviewTextChange !== 'function') {
+        window.App.showToast('Could not open review. The text was not changed.', 'error');
+        return;
       }
-      quillInstance.deleteText(range.index, range.length);
-      quillInstance.insertText(range.index, improvedText, { 'background': '#FFF9C4' });
+      if (triggerEl && typeof triggerEl.focus === 'function') triggerEl.focus();
+      window.AIAssistant.reviewTextChange({
+        before: textToImprove,
+        after: improvedText,
+        subtitle: 'Highlighted text stays as it is until you choose Apply.',
+        onApply(finalText) {
+          quill.deleteText(index, length);
+          quill.insertText(index, finalText, { 'background': '#FFF9C4' });
+        }
+      });
     } catch (err) {
       window.App.showToast(err.message, 'error');
     }
+  }
+
+  async function handleAIAssist(e) {
+    e.preventDefault();
+    await replaceSelectionWithReview(quillInstance, e.currentTarget);
   }
 
   function populateFolderDropdownMenu(menuEl, activeFolder) {
@@ -401,28 +417,9 @@ window.BrainDump = (function() {
          aiBtn.style.alignItems = 'center';
          aiBtn.style.justifyContent = 'center';
          aiBtn.title = 'AI Assist: Highlight text and click to improve';
-         aiBtn.addEventListener('click', async (evt) => {
+         aiBtn.addEventListener('click', (evt) => {
            evt.preventDefault();
-           const range = window.modalQuillInstance.getSelection();
-           if (!range || range.length === 0) {
-             window.App.showToast('Highlight some text first to use AI assist.', 'warning');
-             return;
-           }
-           const textToImprove = window.modalQuillInstance.getText(range.index, range.length);
-           if (!textToImprove.trim()) return;
-           window.App.showToast('AI is improving text...', 'success');
-           try {
-             const improvedText = await window.AIProvider.improve(textToImprove);
-             const aiSettings = window.AIProvider ? window.AIProvider.getSettings() : null;
-             if (aiSettings && aiSettings.confirmApply) {
-               const ok = confirm(`Apply AI suggestion?\n\n"${improvedText}"\n\nClick OK to apply or Cancel to keep original.`);
-               if (!ok) return;
-             }
-             window.modalQuillInstance.deleteText(range.index, range.length);
-             window.modalQuillInstance.insertText(range.index, improvedText, { 'background': '#FFF9C4' });
-           } catch (err) {
-             window.App.showToast(err.message, 'error');
-           }
+           replaceSelectionWithReview(window.modalQuillInstance, aiBtn);
          });
       }
 
