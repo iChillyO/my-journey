@@ -341,8 +341,8 @@ Managed by `js/entitlements.js`. The **server is the authority** for plan verifi
 | Plan | Price | AI Credits/Month | Features |
 |------|-------|-------------------|----------|
 | Free | $0 forever | 5 | All core features, local storage, basic themes, export/import, no ads |
-| Plus Monthly | $4.99/mo (provisional) | 100 | AI Writing Assistant, Brain Dump Organizer, Goal Planner, Trend Insights, advanced themes |
-| Plus Annual | $29.99/yr (provisional) | 100/month | Same as Plus Monthly (credits are monthly, not annual lump sum) |
+| Plus Monthly | Price returned by Google Play | 100 | AI Writing Assistant, Brain Dump Organizer, Goal Planner, Trend Insights, advanced themes |
+| Plus Annual | Price returned by Google Play | 100/month | Same as Plus Monthly (credits are monthly, not annual lump sum) |
 
 ### Business Rules
 - Core features (notes, habits, goals, backup, export) are **never paywalled**.
@@ -378,16 +378,15 @@ Managed by `js/billing.js` and two Edge Functions.
     id: 'plus_monthly',
     basePlanId: 'monthly-autorenew',
     type: 'SUBSCRIPTION',
-    priceText: '$4.99',          // provisional, loaded from Play at runtime
+    priceText: '',               // empty until Google Play returns a localized price
     period: 'P1M'
   },
   plus_annual: {
     id: 'plus_annual',
     basePlanId: 'annual-autorenew',
     type: 'SUBSCRIPTION',
-    priceText: '$29.99',         // provisional
-    period: 'P1Y',
-    monthlyEquivalent: '$2.50/mo'
+    priceText: '',               // empty until Google Play returns a localized price
+    period: 'P1Y'
   }
 }
 ```
