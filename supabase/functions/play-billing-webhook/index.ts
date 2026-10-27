@@ -4,9 +4,14 @@
 // Purpose: Handles Google Cloud Pub/Sub Real-Time Developer Notifications (RTDN)
 //          for subscription lifecycle events (renewals, cancellations, grace
 //          periods, revocations, and expirations).
+// Auth: Google Pub/Sub push OIDC is mandatory. Deploy with gateway
+//       verify_jwt disabled so the Google bearer token reaches this function.
+//       Required env: PLAY_BILLING_PUBSUB_AUDIENCE,
+//       PLAY_BILLING_PUBSUB_SERVICE_ACCOUNT_EMAIL. Missing config fails closed.
 // ====================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
+import { authorizePubSubPush, resolvePurchaseTokenClaim } from "../_shared/billing-security.mjs";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -64,15 +69,24 @@ Deno.serve(async (req: Request) => {
     return new Response(JSON.stringify({ error: "method_not_allowed" }), { status: 405, headers: CORS_HEADERS });
   }
 
-  // 1. Optional Shared Secret Verification
-  const expectedSecret = Deno.env.get("RTDN_WEBHOOK_SECRET");
-  if (expectedSecret) {
-    const url = new URL(req.url);
-    const providedSecret = url.searchParams.get("secret") || req.headers.get("x-webhook-secret");
-    if (providedSecret !== expectedSecret) {
-      console.warn("RTDN Webhook unauthorized attempt");
-      return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: CORS_HEADERS });
+  // 1. Mandatory Google Pub/Sub push OIDC. Fail closed when config is absent.
+  const audience = Deno.env.get("PLAY_BILLING_PUBSUB_AUDIENCE");
+  const serviceAccountEmail = Deno.env.get("PLAY_BILLING_PUBSUB_SERVICE_ACCOUNT_EMAIL");
+  const authResult = await authorizePubSubPush({
+    authorizationHeader: req.headers.get("Authorization"),
+    audience,
+    serviceAccountEmail,
+  });
+  if (!authResult.ok) {
+    if (authResult.reason === "config_missing") {
+      console.error("Play billing webhook auth is not configured");
+    } else {
+      console.warn("Play billing webhook unauthorized");
     }
+    return new Response(JSON.stringify({ error: "unauthorized" }), {
+      status: 401,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
   }
 
   // 2. Parse Pub/Sub Request Payload
@@ -94,8 +108,8 @@ Deno.serve(async (req: Request) => {
   try {
     const decodedStr = atob(payload.message.data);
     notification = JSON.parse(decodedStr);
-  } catch (err) {
-    console.error("Failed to decode RTDN notification data:", err);
+  } catch {
+    console.error("Failed to decode RTDN notification data");
     return new Response(JSON.stringify({ received: true, error: "decode_failed" }), { status: 200, headers: CORS_HEADERS });
   }
 
@@ -139,12 +153,24 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   if (findError || !purchaseRecord) {
-    console.warn(`[RTDN Webhook] Purchase token hash ${tokenHash.slice(0, 10)}... not found in billing_purchases.`);
+    console.warn("RTDN webhook purchase token was not found");
     // Acknowledge Pub/Sub so it stops retrying for unlinked tokens
     return new Response(JSON.stringify({ received: true, status: "token_not_found" }), { status: 200, headers: CORS_HEADERS });
   }
 
   const userId = purchaseRecord.user_id;
+
+  // This webhook cannot bind a token. A missing owner is a conflict, and the
+  // update below is filtered by that owner and never writes user_id.
+  // Cross-account replay is rejected by verify-play-purchase.
+  const claim = resolvePurchaseTokenClaim(userId, userId);
+  if (claim.action !== "reverify") {
+    console.warn("RTDN webhook refused to bind purchase token");
+    return new Response(JSON.stringify({ error: "purchase_token_conflict" }), {
+      status: 409,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
+  }
 
   // 6. Map Google Play Notification Type to Entitlement Action
   let newPlan = "plus";
@@ -199,14 +225,31 @@ Deno.serve(async (req: Request) => {
       break;
   }
 
-  // 7. Update billing_purchases record
-  await supabaseAdmin
+  // 7. Update billing_purchases record. user_id is not writable here.
+  const { data: updatedPurchases, error: purchaseUpdateError } = await supabaseAdmin
     .from("billing_purchases")
     .update({
       purchase_state: updatePurchaseState,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", purchaseRecord.id);
+    .eq("id", purchaseRecord.id)
+    .eq("user_id", userId)
+    .select("id");
+
+  if (purchaseUpdateError) {
+    console.error("RTDN webhook failed to update purchase state");
+    return new Response(JSON.stringify({ error: "purchase_update_failed" }), {
+      status: 500,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
+  }
+  if (!updatedPurchases || updatedPurchases.length === 0) {
+    console.warn("RTDN webhook refused to bind purchase token");
+    return new Response(JSON.stringify({ error: "purchase_token_conflict" }), {
+      status: 409,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
+  }
 
   // 8. Update user_entitlements record
   const updateFields: Record<string, unknown> = {

@@ -7,6 +7,7 @@
 // ====================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
+import { resolvePurchaseTokenClaim } from "../_shared/billing-security.mjs";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -104,10 +105,9 @@ Deno.serve(async (req: Request) => {
         productId,
         purchaseToken: purchaseToken.trim(),
       });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Google Play verification failed";
-      console.error("Google Play Developer API error:", msg);
-      return jsonResponse({ error: "verification_failed", message: msg }, 402);
+    } catch {
+      console.error("Google Play Developer API verification failed");
+      return jsonResponse({ error: "verification_failed", message: "Google Play verification failed" }, 402);
     }
   } else {
     // Sandbox / Test Mode verification
@@ -126,31 +126,30 @@ Deno.serve(async (req: Request) => {
   const startsAt = new Date(parseInt(verificationDetails.startTimeMillis, 10)).toISOString();
   const expiresAt = new Date(parseInt(verificationDetails.expiryTimeMillis, 10)).toISOString();
 
-  // 7. Record Purchase Record in billing_purchases Table
-  const { error: purchaseError } = await supabaseAdmin
-    .from("billing_purchases")
-    .upsert({
-      user_id: user.id,
-      store: "google_play",
-      purchase_token_hash: tokenHash,
-      order_id: verificationDetails.orderId,
-      product_id: productId,
-      base_plan_id: basePlanId || null,
-      purchase_state: "active",
-      payload_json: {
-        autoRenewing: verificationDetails.autoRenewing,
-        acknowledged: verificationDetails.acknowledged,
-        packageName,
-        verifiedAt: new Date().toISOString(),
-      },
-      verified_at: new Date().toISOString(),
-    }, {
-      onConflict: "purchase_token_hash",
-    });
+  // 7. Bind the purchase token hash to this account. A hash already owned by
+  // another account is a replay and must not grant Plus.
+  const purchaseWrite = await recordVerifiedPurchase(supabaseAdmin, user.id, tokenHash, {
+    store: "google_play",
+    purchase_token_hash: tokenHash,
+    order_id: verificationDetails.orderId,
+    product_id: productId,
+    base_plan_id: basePlanId || null,
+    purchase_state: "active",
+    payload_json: {
+      autoRenewing: verificationDetails.autoRenewing,
+      acknowledged: verificationDetails.acknowledged,
+      packageName,
+      verifiedAt: new Date().toISOString(),
+    },
+    verified_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  });
 
-  if (purchaseError) {
-    console.error("Failed to record billing purchase:", purchaseError);
-    // Continue despite purchase record error if entitlement can be updated
+  if (!purchaseWrite.ok) {
+    const message = purchaseWrite.status === 409
+      ? "This purchase is already linked to another account"
+      : "Failed to record purchase";
+    return jsonResponse({ error: purchaseWrite.error, message }, purchaseWrite.status);
   }
 
   // 8. Elevate User Entitlement to Plus
@@ -205,6 +204,107 @@ function jsonResponse(data: Record<string, unknown>, status = 200) {
   });
 }
 
+interface PurchaseWriteRow {
+  store: string;
+  purchase_token_hash: string;
+  order_id: string;
+  product_id: string;
+  base_plan_id: string | null;
+  purchase_state: string;
+  payload_json: Record<string, unknown>;
+  verified_at: string;
+  updated_at: string;
+}
+
+type PurchaseWriteResult =
+  | { ok: true }
+  | { ok: false; status: number; error: string };
+
+// Insert a new token hash, or refresh the row when the same account re-verifies.
+// Never updates user_id. A unique violation from a concurrent insert is re-read
+// so the loser cannot take the winner's token.
+async function recordVerifiedPurchase(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  userId: string,
+  tokenHash: string,
+  purchaseRow: PurchaseWriteRow,
+): Promise<PurchaseWriteResult> {
+  const existing = await supabaseAdmin
+    .from("billing_purchases")
+    .select("id, user_id")
+    .eq("purchase_token_hash", tokenHash)
+    .maybeSingle();
+
+  if (existing.error) {
+    console.error("Failed to look up purchase ownership");
+    return { ok: false, status: 500, error: "purchase_lookup_failed" };
+  }
+
+  const claim = resolvePurchaseTokenClaim(existing.data?.user_id ?? null, userId);
+  if (claim.action === "conflict") {
+    return { ok: false, status: 409, error: "purchase_token_conflict" };
+  }
+
+  if (claim.action === "reverify") {
+    return updateOwnedPurchase(supabaseAdmin, existing.data?.id, userId, purchaseRow);
+  }
+
+  const inserted = await supabaseAdmin
+    .from("billing_purchases")
+    .insert({ ...purchaseRow, user_id: userId });
+
+  if (!inserted.error) {
+    return { ok: true };
+  }
+  if (inserted.error.code !== "23505") {
+    console.error("Failed to record billing purchase");
+    return { ok: false, status: 500, error: "purchase_record_failed" };
+  }
+
+  const raced = await supabaseAdmin
+    .from("billing_purchases")
+    .select("id, user_id")
+    .eq("purchase_token_hash", tokenHash)
+    .maybeSingle();
+
+  if (raced.error || !raced.data) {
+    console.error("Failed to look up purchase ownership");
+    return { ok: false, status: 500, error: "purchase_lookup_failed" };
+  }
+
+  const raceClaim = resolvePurchaseTokenClaim(raced.data.user_id, userId);
+  if (raceClaim.action !== "reverify") {
+    return { ok: false, status: 409, error: "purchase_token_conflict" };
+  }
+  return updateOwnedPurchase(supabaseAdmin, raced.data.id, userId, purchaseRow);
+}
+
+async function updateOwnedPurchase(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  purchaseId: string | undefined,
+  userId: string,
+  purchaseRow: PurchaseWriteRow,
+): Promise<PurchaseWriteResult> {
+  if (!purchaseId) {
+    return { ok: false, status: 500, error: "purchase_lookup_failed" };
+  }
+  const updated = await supabaseAdmin
+    .from("billing_purchases")
+    .update(purchaseRow)
+    .eq("id", purchaseId)
+    .eq("user_id", userId)
+    .select("id");
+
+  if (updated.error) {
+    console.error("Failed to record billing purchase");
+    return { ok: false, status: 500, error: "purchase_record_failed" };
+  }
+  if (!updated.data || updated.data.length === 0) {
+    return { ok: false, status: 409, error: "purchase_token_conflict" };
+  }
+  return { ok: true };
+}
+
 // Helper: SHA-256 Hex Hash
 async function sha256(str: string): Promise<string> {
   const buf = new TextEncoder().encode(str);
@@ -236,10 +336,9 @@ async function verifyWithGooglePlay(params: {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
-  if (!getRes.ok) {
-    const errText = await getRes.text();
-    throw new Error(`Google Play verification returned HTTP ${getRes.status}: ${errText}`);
-  }
+    if (!getRes.ok) {
+      throw new Error("google_play_verification_failed");
+    }
 
   const subData = await getRes.json();
 
@@ -299,8 +398,7 @@ async function getGoogleOAuthToken(sa: { client_email: string; private_key: stri
   });
 
   if (!tokenRes.ok) {
-    const errText = await tokenRes.text();
-    throw new Error(`Google OAuth token retrieval failed: ${errText}`);
+    throw new Error("google_oauth_token_failed");
   }
 
   const tokenData = await tokenRes.json();
