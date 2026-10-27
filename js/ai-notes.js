@@ -160,7 +160,7 @@ window.AINotes = (function() {
 
       // Add user message with safe textContent
       const userBubble = document.createElement('div');
-      userBubble.style.cssText = 'background: var(--accent-primary); color: white; padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-right-radius: 4px; align-self: flex-end; max-width: 85%; font-size: 0.95rem; line-height: 1.5; box-shadow: 0 2px 4px rgba(0,0,0,0.05); word-break: break-word;';
+      userBubble.style.cssText = 'background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast, #FFFFFF); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-right-radius: 4px; align-self: flex-end; max-width: 85%; font-size: 0.95rem; line-height: 1.5; box-shadow: 0 2px 4px rgba(0,0,0,0.05); word-break: break-word;';
       userBubble.textContent = question;
       chat.appendChild(userBubble);
       input.value = '';

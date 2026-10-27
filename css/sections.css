@@ -417,8 +417,8 @@
   border-radius: 50%;
 }
 .calendar-day.today .calendar-day-num {
-  background-color: var(--accent-primary);
-  color: white;
+  background-color: var(--accent-solid, var(--accent-primary));
+  color: var(--accent-contrast);
 }
 .event-dot {
   width: 8px;
@@ -667,7 +667,7 @@
   font-weight: 500;
   cursor: pointer;
   background: var(--bg-primary);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong, var(--border));
   color: var(--text-secondary);
   transition: all var(--transition-fast);
   white-space: nowrap;
@@ -681,16 +681,16 @@
 }
 
 .folder-tab-pill.active {
-  background: var(--accent-primary);
-  color: #FFFFFF !important;
-  border-color: var(--accent-primary);
+  background: var(--accent-solid, var(--accent-primary));
+  color: var(--accent-contrast) !important;
+  border-color: var(--accent-solid, var(--accent-primary));
   font-weight: 600;
   box-shadow: 0 2px 8px var(--accent-glow);
 }
 
 .folder-tab-pill.active .folder-count {
-  background: rgba(255, 255, 255, 0.25);
-  color: #FFFFFF;
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--accent-contrast);
 }
 
 .folder-count {
@@ -863,7 +863,7 @@
   width: 100%;
   padding: 12px 14px 12px 42px;
   border-radius: 12px;
-  border: 1.5px solid var(--border);
+  border: 1.5px solid var(--border-strong, var(--border));
   background: var(--bg-secondary);
   color: var(--text-primary);
   font-family: var(--font-body);
@@ -910,16 +910,16 @@
   font-weight: 500;
   background: var(--bg-tertiary);
   color: var(--text-secondary);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong, var(--border));
   cursor: pointer;
   transition: all var(--transition-fast);
   font-family: var(--font-body);
 }
 
 .folder-chip:hover {
-  background: var(--accent-primary);
-  color: #FFFFFF;
-  border-color: var(--accent-primary);
+  background: var(--accent-solid, var(--accent-primary));
+  color: var(--accent-contrast);
+  border-color: var(--accent-solid, var(--accent-primary));
   transform: translateY(-1px);
 }
 
@@ -975,7 +975,7 @@
   padding: 6px 12px;
   border-radius: 20px;
   background: var(--bg-tertiary);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong, var(--border));
   color: var(--text-primary);
   font-family: var(--font-body);
   font-size: 0.82rem;
@@ -1318,7 +1318,7 @@
   flex: 1 1 auto;
   min-height: 200px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong, var(--border));
   background: var(--bg-primary);
   overflow: hidden;
 }
