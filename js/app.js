@@ -278,6 +278,34 @@ window.App = (function() {
     }
   }
 
+  function sectionModule(section) {
+    const sectionModules = {
+      'dashboard': window.Dashboard,
+      'braindump': window.BrainDump,
+      'goals': window.Goals,
+      'tasks': window.Tasks,
+      'calendar': window.Calendar,
+      'progress': window.Progress,
+      'journal': window.Journal
+    };
+    return sectionModules[section] || null;
+  }
+
+  function renderSection(section) {
+    const module = sectionModule(section);
+    if (module && typeof module.render === 'function') {
+      module.render();
+    }
+  }
+
+  function refreshActive() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    const activeSection = document.querySelector('.section.active');
+    if (!activeSection || !activeSection.id) return;
+    const section = String(activeSection.id).replace(/^section-/, '');
+    renderSection(section);
+  }
+
   function navigate(section) {
     // Hide all sections
     const sections = document.querySelectorAll('.section');
@@ -312,21 +340,7 @@ window.App = (function() {
       document.title = `My Journey - ${titleMap[section]}`;
     }
 
-    // Call render on the corresponding module
-    const sectionModules = {
-      'dashboard': window.Dashboard,
-      'braindump': window.BrainDump,
-      'goals': window.Goals,
-      'tasks': window.Tasks,
-      'calendar': window.Calendar,
-      'progress': window.Progress,
-      'journal': window.Journal
-    };
-
-    const module = sectionModules[section];
-    if (module && module.render) {
-      module.render();
-    }
+    renderSection(section);
 
     if (section === 'braindump' && window.BrainDump && window.BrainDump.openForm) {
       window.BrainDump.openForm();
@@ -404,6 +418,7 @@ window.App = (function() {
   return {
     init,
     navigate,
+    refreshActive,
     showToast,
     openModal,
     closeModal,

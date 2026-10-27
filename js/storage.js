@@ -388,11 +388,13 @@ window.Storage = (function() {
     }
   }
 
-  function setData(key, data) {
+  // Memory cache + IndexedDB + localStorage mirror. Does not upload to the cloud.
+  // Bidirectional sync uses this so a merged collection is not echoed back
+  // through syncSetData, which would upsert and delete remote rows.
+  function setLocalData(key, data) {
     const list = Array.isArray(data) ? data : [];
     cache[key] = list;
 
-    // 1. Asynchronously persist to IndexedDB primary store
     if (dbInstance) {
       idbPut('collections', {
         key: key,
@@ -401,14 +403,18 @@ window.Storage = (function() {
       }).catch(err => console.error('IndexedDB write error for ' + key, err));
     }
 
-    // 2. Mirror to localStorage as fallback
     try {
       localStorage.setItem(key, JSON.stringify(list));
     } catch (e) {
       // Absorb QuotaExceededError in localStorage; IndexedDB has unlimited capacity
     }
 
-    // 3. Sync to Supabase cloud if user is signed in
+    return list;
+  }
+
+  function setData(key, data) {
+    const list = setLocalData(key, data);
+
     if (window.Auth && window.Auth.getUser()) {
       window.Auth.syncSetData(key, list);
     }
@@ -693,6 +699,7 @@ window.Storage = (function() {
     getStorageInfo,
     getData,
     setData,
+    setLocalData,
     addItem,
     updateItem,
     deleteItem,

@@ -521,6 +521,48 @@ window.Auth = (function() {
     }
   }
 
+  function readLocalCollection(localKey) {
+    try {
+      if (window.Storage && typeof window.Storage.getData === 'function') {
+        const data = window.Storage.getData(localKey);
+        if (Array.isArray(data)) return data;
+      }
+    } catch (e) {}
+    try {
+      const parsed = JSON.parse(localStorage.getItem(localKey) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function applyMergedLocal(localKey, merged) {
+    if (window.Storage && typeof window.Storage.setLocalData === 'function') {
+      window.Storage.setLocalData(localKey, merged);
+      return;
+    }
+    try {
+      localStorage.setItem(localKey, JSON.stringify(merged));
+    } catch (e) {}
+  }
+
+  function collectionChanged(beforeItems, merged) {
+    try {
+      return JSON.stringify(beforeItems) !== JSON.stringify(merged);
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function refreshActiveModule() {
+    if (!window.App || typeof window.App.refreshActive !== 'function') return;
+    try {
+      window.App.refreshActive();
+    } catch {
+      console.error('Active module refresh failed after sync');
+    }
+  }
+
   // ---- Cloud Sync (Bidirectional with Deletion Tombstones & Last-Write-Wins) ----
   async function syncBidirectional() {
     if (!currentUser) return { success: false, error: 'User not signed in' };
@@ -532,6 +574,7 @@ window.Auth = (function() {
     updateSyncStatus('syncing', 'Syncing...');
     await processPendingOfflineQueue();
 
+    let localChanged = false;
     const client = window.SupabaseClient.client;
     const tombstones = window.Storage.getTombstones ? window.Storage.getTombstones() : {};
 
@@ -560,8 +603,8 @@ window.Auth = (function() {
           cloudMap.set(item.id, item);
         });
 
-        // 3. Local items
-        const localItems = JSON.parse(localStorage.getItem(localKey) || '[]');
+        // 3. Local items (in-memory cache is the source of truth for the next save)
+        const localItems = readLocalCollection(localKey);
         const localMap = new Map();
         localItems.forEach(item => localMap.set(item.id, item));
 
@@ -617,12 +660,14 @@ window.Auth = (function() {
           }
         }
 
-        // 5. Update local storage with merged state
-        localStorage.setItem(localKey, JSON.stringify(merged));
+        // 5. Persist merged state through Storage so cache and IndexedDB match localStorage
+        if (collectionChanged(localItems, merged)) localChanged = true;
+        applyMergedLocal(localKey, merged);
       } catch (err) {
         console.error(`Unexpected sync error on ${table}:`, err);
       }
     }
+    if (localChanged) refreshActiveModule();
     updateSyncStatus('online', 'Online • Synced');
     return { success: true };
   }
