@@ -361,6 +361,40 @@
       </div>
     </div>
 
+    <!-- Log out: keep or remove data stored on this device -->
+    <div class="modal-overlay" id="modal-logout" role="dialog" aria-modal="true" aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-desc" aria-hidden="true" tabindex="-1">
+      <div class="modal-content modal-sm">
+        <div class="modal-header">
+          <h3 id="logout-dialog-title">Log out</h3>
+          <button type="button" class="modal-close" id="logout-cancel-btn" aria-label="Cancel log out"><i data-lucide="x" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body">
+          <p id="logout-dialog-desc">Choose whether content stored on this device stays here. Removing it does not delete your account on the server.</p>
+        </div>
+        <div class="modal-footer logout-dialog-actions">
+          <button type="button" class="btn btn-secondary" id="logout-keep-btn">Keep data on this device</button>
+          <button type="button" class="btn btn-danger" id="logout-remove-btn">Remove data from this device</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log out: unsynced changes warning -->
+    <div class="modal-overlay" id="modal-logout-unsynced" role="dialog" aria-modal="true" aria-labelledby="logout-unsynced-title" aria-describedby="logout-unsynced-desc" aria-hidden="true" tabindex="-1">
+      <div class="modal-content modal-sm">
+        <div class="modal-header">
+          <h3 id="logout-unsynced-title">Unsynced changes</h3>
+          <button type="button" class="modal-close" id="logout-unsynced-cancel-btn" aria-label="Cancel log out"><i data-lucide="x" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body">
+          <p id="logout-unsynced-desc">Changes have not synced yet. If you log out now they stay on this device but will not reach your account.</p>
+        </div>
+        <div class="modal-footer logout-dialog-actions">
+          <button type="button" class="btn btn-primary" id="logout-stay-btn">Stay signed in</button>
+          <button type="button" class="btn btn-secondary" id="logout-anyway-btn">Log out anyway</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Settings Modal -->
     <div class="modal-overlay" id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
       <div class="modal-content modal-settings-dialog">

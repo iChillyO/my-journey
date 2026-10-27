@@ -3,6 +3,16 @@
  * Handles login, signup, logout, session management
  * ============================================ */
 window.Auth = (function() {
+  function isDeviceOnline() {
+    if (typeof window !== 'undefined' && window.navigator && typeof window.navigator.onLine === 'boolean') {
+      return window.navigator.onLine;
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+      return navigator.onLine;
+    }
+    return true;
+  }
+
   let currentUser = null;
   let appInitialized = false;
 
@@ -70,6 +80,7 @@ window.Auth = (function() {
   }
 
   // ---- Table Mapping ----
+  const OFFLINE_QUEUE_KEY = 'mj_pending_offline_sync';
   const KEY_TO_TABLE = {
     mj_braindump: 'braindump',
     mj_goals: 'goals',
@@ -86,6 +97,7 @@ window.Auth = (function() {
   // ---- Initialization ----
   async function init() {
     setupAuthListeners();
+    setupLogoutDialog();
     setupNetworkSyncListeners();
     subscribeToAuthChanges();
 
@@ -414,12 +426,6 @@ window.Auth = (function() {
       });
     });
 
-    const logoutBtn = document.getElementById('logout-btn');
-    if (logoutBtn) {
-      logoutBtn.addEventListener('click', function() {
-        signOut();
-      });
-    }
   }
 
   function toggleFocus(id) {
@@ -579,22 +585,510 @@ window.Auth = (function() {
     }
   }
 
-  async function signOut() {
-    const client = getSupabaseClient();
+  let logoutWired = false;
+  let logoutInProgress = false;
+  let releaseLogoutTrap = null;
+  let logoutReturnFocus = null;
+
+  function signOut(options) {
+    if (options && options.keepData === false) {
+      applyLogoutChoice('remove');
+      return;
+    }
+    const modal = document.getElementById('modal-logout');
+    if (modal && !options?.force) {
+      openLogoutDialog();
+      return;
+    }
+    finishKeepLogout();
+  }
+
+  function setupLogoutDialog() {
+    if (logoutWired) return;
+    const modal = document.getElementById('modal-logout');
+    const logoutBtn = document.getElementById('logout-btn');
+    const keepBtn = document.getElementById('logout-keep-btn');
+    const removeBtn = document.getElementById('logout-remove-btn');
+    const cancelBtn = document.getElementById('logout-cancel-btn');
+    if (!modal || !logoutBtn || !keepBtn || !removeBtn) return;
+
+    logoutWired = true;
+
+    logoutBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      openLogoutDialog();
+    });
+
+    keepBtn.addEventListener('click', function() {
+      applyLogoutChoice('keep');
+    });
+
+    removeBtn.addEventListener('click', function() {
+      applyLogoutChoice('remove');
+    });
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!logoutInProgress) closeLogoutDialog();
+      });
+    }
+
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal && !logoutInProgress) {
+        e.stopPropagation();
+        closeLogoutDialog();
+      }
+    });
+
+    setupUnsyncedWarningListeners();
+  }
+
+  function getFocusable(container) {
+    if (!container || typeof container.querySelectorAll !== 'function') return [];
+    const nodes = container.querySelectorAll('button, [href], input, select, textarea, [tabindex]');
+    return Array.prototype.filter.call(nodes, function(el) {
+      if (!el || el.disabled) return false;
+      const tab = el.getAttribute && el.getAttribute('tabindex');
+      if (tab === '-1') return false;
+      if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') return false;
+      return true;
+    });
+  }
+
+  function installFocusTrap(modal) {
+    function onKeyDown(e) {
+      if (!modal.classList.contains('active')) {
+        release();
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!logoutInProgress) {
+          if (modal.id === 'modal-logout-unsynced') {
+            closeUnsyncedWarningDialog();
+          } else {
+            closeLogoutDialog();
+          }
+        }
+        return;
+      }
+      if (e.key !== 'Tab') return;
+
+      const focusable = getFocusable(modal);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        if (typeof modal.focus === 'function') modal.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !modal.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !modal.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    function onFocusIn(e) {
+      if (!modal.classList.contains('active')) {
+        release();
+        return;
+      }
+      if (!modal.contains(e.target)) {
+        const focusable = getFocusable(modal);
+        if (focusable.length && typeof focusable[0].focus === 'function') {
+          focusable[0].focus();
+        }
+      }
+    }
+
+    function release() {
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('focusin', onFocusIn, true);
+      if (releaseLogoutTrap === release) releaseLogoutTrap = null;
+    }
+
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('focusin', onFocusIn, true);
+    return release;
+  }
+
+  function openLogoutDialog() {
+    const modal = document.getElementById('modal-logout');
+    if (!modal || modal.classList.contains('active') || logoutInProgress) return;
+    const logoutBtn = document.getElementById('logout-btn');
+    logoutReturnFocus = (document.activeElement && document.activeElement !== document.body)
+      ? document.activeElement
+      : logoutBtn;
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+    if (releaseLogoutTrap) releaseLogoutTrap();
+    releaseLogoutTrap = installFocusTrap(modal);
+    const keepBtn = document.getElementById('logout-keep-btn');
+    if (keepBtn && typeof keepBtn.focus === 'function') {
+      keepBtn.focus();
+    } else if (typeof modal.focus === 'function') {
+      modal.focus();
+    }
+  }
+
+  function closeLogoutDialog() {
+    if (releaseLogoutTrap) {
+      const release = releaseLogoutTrap;
+      releaseLogoutTrap = null;
+      release();
+    }
+    const modal = document.getElementById('modal-logout');
+    if (modal) {
+      modal.classList.remove('active');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+    const returnFocus = logoutReturnFocus;
+    logoutReturnFocus = null;
+    if (returnFocus && typeof returnFocus.focus === 'function') {
+      returnFocus.focus();
+    }
+  }
+
+  function setLogoutButtonsDisabled(disabled) {
+    ['logout-keep-btn', 'logout-remove-btn'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.disabled = disabled;
+      if (disabled) btn.setAttribute('disabled', '');
+      else btn.removeAttribute('disabled');
+    });
+  }
+
+  function resetLogoutDialogText() {
+    const desc = document.getElementById('logout-dialog-desc');
+    if (desc) {
+      desc.textContent = 'Choose whether content stored on this device stays here. Removing it does not delete your account on the server.';
+    }
+    const keepBtn = document.getElementById('logout-keep-btn');
+    if (keepBtn) {
+      keepBtn.textContent = 'Keep data on this device';
+    }
+  }
+
+  function showSyncingChangesState() {
+    const desc = document.getElementById('logout-dialog-desc');
+    if (desc) desc.textContent = 'Syncing your changes...';
+    const keepBtn = document.getElementById('logout-keep-btn');
+    if (keepBtn) keepBtn.textContent = 'Syncing your changes...';
+    setLogoutButtonsDisabled(true);
+    updateSyncStatus('syncing', 'Syncing your changes...');
+    if (window.App && typeof window.App.showToast === 'function') {
+      window.App.showToast('Syncing your changes...', 'info');
+    }
+  }
+
+  async function runFinalSyncWithTimeout() {
+    let timer = null;
+    const syncPromise = (async () => {
+      try {
+        if (typeof processPendingOfflineQueue === 'function') {
+          await processPendingOfflineQueue();
+        }
+        if (typeof syncBidirectional === 'function') {
+          await syncBidirectional();
+        }
+        return true;
+      } catch (err) {
+        return false;
+      }
+    })();
+
+    const timeoutPromise = new Promise(resolve => {
+      timer = setTimeout(() => resolve(false), 10000);
+    });
+
+    const result = await Promise.race([syncPromise, timeoutPromise]);
+    if (timer) clearTimeout(timer);
+    return !!result;
+  }
+
+  function ensureUnsyncedModal() {
+    let modal = document.getElementById('modal-logout-unsynced');
+    if (!modal && typeof document.createElement === 'function') {
+      modal = document.createElement('div');
+      modal.id = 'modal-logout-unsynced';
+      modal.className = 'modal-overlay';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-hidden', 'true');
+      modal.setAttribute('tabindex', '-1');
+
+      const desc = document.createElement('p');
+      desc.id = 'logout-unsynced-desc';
+      modal.appendChild(desc);
+
+      const stayBtn = document.createElement('button');
+      stayBtn.id = 'logout-stay-btn';
+      stayBtn.className = 'btn btn-primary';
+      stayBtn.textContent = 'Stay signed in';
+      modal.appendChild(stayBtn);
+
+      const anywayBtn = document.createElement('button');
+      anywayBtn.id = 'logout-anyway-btn';
+      anywayBtn.className = 'btn btn-secondary';
+      anywayBtn.textContent = 'Log out anyway';
+      modal.appendChild(anywayBtn);
+
+      if (document.body && typeof document.body.appendChild === 'function') {
+        document.body.appendChild(modal);
+      }
+    }
+    setupUnsyncedWarningListeners();
+    return modal;
+  }
+
+  function setupUnsyncedWarningListeners() {
+    const modal = document.getElementById('modal-logout-unsynced');
+    const stayBtn = document.getElementById('logout-stay-btn');
+    const anywayBtn = document.getElementById('logout-anyway-btn');
+    const cancelBtn = document.getElementById('logout-unsynced-cancel-btn');
+
+    if (stayBtn && !stayBtn._wired) {
+      stayBtn._wired = true;
+      stayBtn.addEventListener('click', function(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        closeUnsyncedWarningDialog();
+        logoutInProgress = false;
+        setLogoutButtonsDisabled(false);
+        resetLogoutDialogText();
+      });
+    }
+
+    if (anywayBtn && !anywayBtn._wired) {
+      anywayBtn._wired = true;
+      anywayBtn.addEventListener('click', function(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        closeUnsyncedWarningDialog();
+        finishKeepLogout();
+      });
+    }
+
+    if (cancelBtn && !cancelBtn._wired) {
+      cancelBtn._wired = true;
+      cancelBtn.addEventListener('click', function(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        closeUnsyncedWarningDialog();
+        logoutInProgress = false;
+        setLogoutButtonsDisabled(false);
+        resetLogoutDialogText();
+      });
+    }
+
+    if (modal && !modal._wired) {
+      modal._wired = true;
+      modal.addEventListener('click', function(e) {
+        if (e.target === modal && !logoutInProgress) {
+          if (e.stopPropagation) e.stopPropagation();
+          closeUnsyncedWarningDialog();
+          logoutInProgress = false;
+          setLogoutButtonsDisabled(false);
+          resetLogoutDialogText();
+        }
+      });
+    }
+  }
+
+  function showUnsyncedWarningDialog(count) {
+    closeLogoutDialog();
+    const modal = ensureUnsyncedModal();
+    if (!modal) return;
+
+    const desc = document.getElementById('logout-unsynced-desc') || document.getElementById('logout-dialog-desc');
+    const changeWord = count === 1 ? 'change has' : 'changes have';
+    const msg = count + ' ' + changeWord + ' not synced yet. If you log out now they stay on this device but will not reach your account.';
+    if (desc) desc.textContent = msg;
+
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+
+    if (releaseLogoutTrap) releaseLogoutTrap();
+    releaseLogoutTrap = installFocusTrap(modal);
+
+    const stayBtn = document.getElementById('logout-stay-btn');
+    if (stayBtn && typeof stayBtn.focus === 'function') {
+      stayBtn.focus();
+    } else if (typeof modal.focus === 'function') {
+      modal.focus();
+    }
+  }
+
+  function closeUnsyncedWarningDialog() {
+    if (releaseLogoutTrap) {
+      const release = releaseLogoutTrap;
+      releaseLogoutTrap = null;
+      release();
+    }
+    const modal = document.getElementById('modal-logout-unsynced');
+    if (modal) {
+      modal.classList.remove('active');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+    const returnFocus = logoutReturnFocus;
+    logoutReturnFocus = null;
+    if (returnFocus && typeof returnFocus.focus === 'function') {
+      returnFocus.focus();
+    }
+  }
+
+  async function clearAuthSession() {
     try {
-      if (client && client.auth && client.auth.signOut) await client.auth.signOut();
-    } catch (err) {
+      const client = window.SupabaseClient && window.SupabaseClient.client;
+      if (client && client.auth && typeof client.auth.signOut === 'function') {
+        await client.auth.signOut({ scope: 'local' });
+      }
+    } catch (e) {
       console.error('Sign out failed');
     }
-    currentUser = null;
-    applyGuestEntitlements();
-    updateAccountChrome();
-    updateSyncStatus('local', 'Saved on this device');
-    notifyAuthChanged();
-    if (window.Settings && window.Settings.updateSyncStatusDisplay) window.Settings.updateSyncStatusDisplay();
-    if (window.Dashboard && window.Dashboard.render) window.Dashboard.render();
-    if (window.App && window.App.showToast) {
-      window.App.showToast('Signed out. Your notes stay on this device.', 'info');
+    removeSupabaseAuthTokens();
+  }
+
+  function removeSupabaseAuthTokens() {
+    const keys = [];
+    try {
+      const total = localStorage.length || 0;
+      for (let i = 0; i < total; i++) {
+        const key = localStorage.key(i);
+        if (key && key.indexOf('sb-') === 0 && key.indexOf('auth-token') !== -1) {
+          keys.push(key);
+        }
+      }
+    } catch (e) {}
+    keys.forEach(key => {
+      try { localStorage.removeItem(key); } catch (e) {}
+    });
+  }
+
+  function reloadToFirstRun() {
+    const loc = window.location;
+    if (loc && typeof loc.reload === 'function') {
+      loc.reload();
+    }
+  }
+
+  function getPendingSyncQueue() {
+    try {
+      const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function getPendingSyncCount(userId) {
+    const queue = getPendingSyncQueue();
+    if (!queue.length) return 0;
+    if (!userId) return queue.length;
+    return queue.filter(op => !op || !op.userId || op.userId === userId).length;
+  }
+
+  async function finishKeepLogout() {
+    logoutInProgress = true;
+    setLogoutButtonsDisabled(true);
+    try {
+      await clearAuthSession();
+      currentUser = null;
+      appInitialized = false;
+      applyGuestEntitlements();
+      updateAccountChrome();
+      updateSyncStatus('local', 'Saved on this device');
+      notifyAuthChanged();
+      if (window.Settings && window.Settings.updateSyncStatusDisplay) window.Settings.updateSyncStatusDisplay();
+      if (window.Dashboard && window.Dashboard.render) window.Dashboard.render();
+      if (window.App && window.App.showToast) {
+        window.App.showToast('Signed out. Your notes stay on this device.', 'info');
+      }
+      closeLogoutDialog();
+      closeUnsyncedWarningDialog();
+      const authScreen = document.getElementById('auth-screen');
+      if (authScreen && !authScreen.classList.contains('is-open')) {
+        showAuthScreen();
+      }
+    } catch (e) {
+      console.error('Log out could not be completed');
+      closeLogoutDialog();
+      closeUnsyncedWarningDialog();
+    } finally {
+      logoutInProgress = false;
+      setLogoutButtonsDisabled(false);
+      resetLogoutDialogText();
+    }
+  }
+
+  async function applyLogoutChoice(choice) {
+    if (logoutInProgress) return;
+    if (choice !== 'keep' && choice !== 'remove') return;
+    logoutInProgress = true;
+    setLogoutButtonsDisabled(true);
+    const userId = currentUser && currentUser.id ? String(currentUser.id) : '';
+    let reloading = false;
+    try {
+      if (choice === 'remove') {
+        if (window.Entitlements && typeof window.Entitlements.clearLocalCache === 'function') {
+          window.Entitlements.clearLocalCache();
+        }
+        await clearAuthSession();
+        currentUser = null;
+        appInitialized = false;
+        try { localStorage.removeItem(OFFLINE_QUEUE_KEY); } catch (e) {}
+        if (window.Storage && typeof window.Storage.wipeDeviceData === 'function') {
+          await window.Storage.wipeDeviceData();
+        }
+        if (window.Entitlements && typeof window.Entitlements.clearLocalCache === 'function') {
+          window.Entitlements.clearLocalCache();
+        }
+        reloading = true;
+        reloadToFirstRun();
+        return;
+      }
+
+      // Keep choice
+      const pendingCount = getPendingSyncCount(userId);
+      const isOnline = isDeviceOnline();
+
+      if (pendingCount > 0) {
+        if (isOnline) {
+          showSyncingChangesState();
+          const ok = await runFinalSyncWithTimeout();
+          const remaining = getPendingSyncCount(userId);
+          if (ok && remaining === 0) {
+            await finishKeepLogout();
+            return;
+          }
+        }
+
+        const remaining = getPendingSyncCount(userId) || pendingCount;
+        showUnsyncedWarningDialog(remaining);
+        return;
+      }
+
+      await finishKeepLogout();
+    } catch (e) {
+      console.error('Log out could not be completed');
+      closeLogoutDialog();
+    } finally {
+      const unsyncedModal = document.getElementById('modal-logout-unsynced');
+      const isWarningActive = unsyncedModal && unsyncedModal.classList && unsyncedModal.classList.contains('active');
+      if (!reloading && !isWarningActive) {
+        logoutInProgress = false;
+        setLogoutButtonsDisabled(false);
+        resetLogoutDialogText();
+      }
     }
   }
 
@@ -662,7 +1156,10 @@ window.Auth = (function() {
     authScreen.setAttribute('aria-hidden', 'true');
   }
 
+  const showAuthScreen = showAuthOverlay;
   function showAuthOverlay() {
+
+
     const authScreen = document.getElementById('auth-screen');
     if (!authScreen) return;
     authScreen.hidden = false;
@@ -684,7 +1181,7 @@ window.Auth = (function() {
     hideAuthScreen();
     showApp();
     updateAccountChrome();
-    const offline = typeof navigator !== 'undefined' && navigator && navigator.onLine === false;
+    const offline = !isDeviceOnline();
     updateSyncStatus(offline ? 'offline' : 'local', offline ? 'Offline • Saved on this device' : 'Saved on this device');
     if (!appInitialized && window.App && window.App.init) {
       window.App.init();
@@ -742,15 +1239,14 @@ window.Auth = (function() {
     if (logoutBtn) logoutBtn.hidden = !signedIn;
     const userEmail = document.getElementById('user-email');
     if (userEmail) {
-      if (signedIn) userEmail.textContent = currentUser.email || '';
-      else userEmail.textContent = getDisplayName() || 'On this device';
+      userEmail.textContent = signedIn ? (currentUser.email || '') : '';
     }
   }
 
   // ---- Offline Queue & Network State Management ----
   function getPendingOfflineQueue() {
     try {
-      return JSON.parse(localStorage.getItem('mj_pending_offline_sync') || '[]');
+      return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
     } catch (e) {
       return [];
     }
@@ -763,15 +1259,16 @@ window.Auth = (function() {
       action,
       key: localKey,
       id,
+      userId: currentUser ? currentUser.id : null,
       data,
       timestamp: Date.now()
     });
-    localStorage.setItem('mj_pending_offline_sync', JSON.stringify(filtered));
+    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(filtered));
     updateSyncStatus('offline', 'Offline Mode • Saved locally');
   }
 
   async function processPendingOfflineQueue() {
-    if (!currentUser || !navigator.onLine) return;
+    if (!currentUser || !isDeviceOnline()) return;
     const queue = getPendingOfflineQueue();
     if (queue.length === 0) return;
 
@@ -818,10 +1315,30 @@ window.Auth = (function() {
     }
 
     if (remaining.length > 0) {
-      localStorage.setItem('mj_pending_offline_sync', JSON.stringify(remaining));
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
     } else {
-      localStorage.removeItem('mj_pending_offline_sync');
+      localStorage.removeItem(OFFLINE_QUEUE_KEY);
     }
+  }
+
+  function clearPendingSyncForAccount(userId) {
+    let queue = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
+      if (Array.isArray(parsed)) queue = parsed;
+    } catch (e) {
+      queue = [];
+    }
+    const remaining = userId
+      ? queue.filter(op => op && op.userId && op.userId !== userId)
+      : [];
+    try {
+      if (remaining.length > 0) {
+        localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
+      } else {
+        localStorage.removeItem(OFFLINE_QUEUE_KEY);
+      }
+    } catch (e) {}
   }
 
   function updateSyncStatus(state, message) {
@@ -1042,7 +1559,7 @@ window.Auth = (function() {
   // ---- Cloud Sync (Bidirectional with Deletion Tombstones & Last-Write-Wins) ----
   async function syncBidirectional() {
     if (!currentUser) return { success: false, error: 'User not signed in' };
-    if (!navigator.onLine) {
+    if (!isDeviceOnline()) {
       updateSyncStatus('offline', 'Offline • Saved on this device');
       return { success: false, error: 'Offline' };
     }
@@ -1132,7 +1649,7 @@ window.Auth = (function() {
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
-    if (!navigator.onLine) {
+    if (!isDeviceOnline()) {
       queueOfflineOperation('add', localKey, item.id, item);
       return;
     }
@@ -1155,7 +1672,7 @@ window.Auth = (function() {
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
-    if (!navigator.onLine) {
+    if (!isDeviceOnline()) {
       queueOfflineOperation('update', localKey, id, updates);
       return;
     }
@@ -1179,7 +1696,7 @@ window.Auth = (function() {
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
-    if (!navigator.onLine) {
+    if (!isDeviceOnline()) {
       queueOfflineOperation('delete', localKey, id, null);
       return;
     }

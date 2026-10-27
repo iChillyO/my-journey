@@ -59,6 +59,7 @@ window.Storage = (function() {
     'mj_plugins_config'
   ];
   const DELETED_KEY = 'mj_deleted_ids';
+  const APP_STORAGE_PREFIXES = ['mj_', 'app_pin_'];
 
   // In-memory cache for synchronous, zero-latency reads
   const cache = {};
@@ -670,27 +671,97 @@ window.Storage = (function() {
     }
   }
 
-  async function clearDatabase() {
-    KEYS.forEach(k => {
-      cache[k] = [];
-      try { localStorage.removeItem(k); } catch (e) {}
-    });
-    SETTINGS_KEYS.forEach(k => {
-      try { localStorage.removeItem(k); } catch (e) {}
-    });
-    try { localStorage.removeItem(DELETED_KEY); } catch (e) {}
+  function isAppStorageKey(key) {
+    if (!key) return false;
+    return APP_STORAGE_PREFIXES.some(prefix => key.indexOf(prefix) === 0);
+  }
 
-    if (dbInstance) {
-      try {
-        const tx = dbInstance.transaction(['collections', 'settings', 'snapshots', 'meta'], 'readwrite');
-        tx.objectStore('collections').clear();
-        tx.objectStore('settings').clear();
-        tx.objectStore('snapshots').clear();
-        tx.objectStore('meta').clear();
-      } catch (e) {
-        console.warn('Error clearing IndexedDB:', e);
+  function listLocalStorageKeys() {
+    const keys = [];
+    try {
+      const total = localStorage.length || 0;
+      for (let i = 0; i < total; i++) {
+        const key = localStorage.key(i);
+        if (key) keys.push(key);
       }
+    } catch (e) {}
+    return keys;
+  }
+
+  function removeAppLocalStorageKeys() {
+    listLocalStorageKeys().filter(isAppStorageKey).forEach(key => {
+      try { localStorage.removeItem(key); } catch (e) {}
+    });
+  }
+
+  function resetMemoryCache() {
+    Object.keys(cache).forEach(key => {
+      delete cache[key];
+    });
+    KEYS.forEach(key => {
+      cache[key] = [];
+    });
+  }
+
+  function listObjectStoreNames(db) {
+    const names = [];
+    const list = db && db.objectStoreNames;
+    if (!list || typeof list.length !== 'number') return names;
+    for (let i = 0; i < list.length; i++) {
+      const name = typeof list.item === 'function' ? list.item(i) : list[i];
+      if (name) names.push(name);
     }
+    return names;
+  }
+
+  function clearIndexedDbStores(db) {
+    return new Promise(resolve => {
+      if (!db) {
+        resolve();
+        return;
+      }
+      const names = listObjectStoreNames(db);
+      if (!names.length) {
+        resolve();
+        return;
+      }
+      try {
+        const tx = db.transaction(names, 'readwrite');
+        names.forEach(name => {
+          tx.objectStore(name).clear();
+        });
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        tx.oncomplete = finish;
+        tx.onerror = finish;
+        tx.onabort = finish;
+      } catch (e) {
+        console.warn('Error clearing IndexedDB');
+        resolve();
+      }
+    });
+  }
+
+  async function wipeDeviceData() {
+    resetMemoryCache();
+    removeAppLocalStorageKeys();
+    try {
+      if (!isDbReady) await readyPromise;
+    } catch (e) {}
+    if (!dbInstance) {
+      try { dbInstance = await openDB(); } catch (e) {}
+    }
+    await clearIndexedDbStores(dbInstance);
+    resetMemoryCache();
+    removeAppLocalStorageKeys();
+  }
+
+  async function clearDatabase() {
+    await wipeDeviceData();
   }
 
   // Auto-run init immediately
@@ -722,6 +793,7 @@ window.Storage = (function() {
     listSnapshots,
     restoreSnapshot,
     deleteSnapshot,
-    clearDatabase
+    clearDatabase,
+    wipeDeviceData
   };
 })();
