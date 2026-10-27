@@ -629,17 +629,6 @@
 
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Review Before Applying</span>
-                      <span class="settings-toggle-desc">Ask for confirmation before replacing highlighted text</span>
-                    </div>
-                    <label class="switch">
-                      <input type="checkbox" id="ai-confirm-apply">
-                      <span class="switch-slider"></span>
-                    </label>
-                  </div>
-
-                  <div class="settings-toggle-row">
-                    <div class="settings-toggle-info">
                       <span class="settings-toggle-title">Auto-Generate Titles &amp; Tags</span>
                       <span class="settings-toggle-desc">Generate relevant tags and titles for new braindump thoughts</span>
                     </div>
@@ -2044,7 +2033,7 @@
     </div>
 
     <!-- AI Writing Assistant Preview & Diff Modal -->
-    <div class="modal-overlay" id="modal-ai-writing-preview" role="dialog" aria-modal="true" aria-labelledby="ai-preview-title">
+    <div class="modal-overlay" id="modal-ai-writing-preview" role="dialog" aria-modal="true" aria-labelledby="ai-preview-title" aria-describedby="ai-preview-subtitle" aria-hidden="true" tabindex="-1">
       <div class="modal-content" style="max-width: 800px; width: 94%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
         <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
           <div style="display: flex; align-items: center; gap: 0.6rem;">
@@ -2052,27 +2041,27 @@
               <i data-lucide="sparkles" style="width: 18px; height: 18px;"></i>
             </div>
             <div>
-              <h3 id="ai-preview-title" style="margin: 0; font-size: 1.15rem;">AI Writing Assistant</h3>
-              <div id="ai-preview-subtitle" style="font-size: 0.775rem; color: var(--text-secondary); margin-top: 2px;">Review changes and apply them with one click.</div>
+              <h3 id="ai-preview-title" style="margin: 0; font-size: 1.15rem;">Review AI changes</h3>
+              <div id="ai-preview-subtitle" style="font-size: 0.775rem; color: var(--text-secondary); margin-top: 2px;">Compare before and after. Nothing changes until you choose Apply.</div>
             </div>
           </div>
-          <button class="modal-close" data-close-modal="modal-ai-writing-preview" aria-label="Close dialog"><i data-lucide="x"></i></button>
+          <button type="button" class="modal-close" data-close-modal="modal-ai-writing-preview" aria-label="Discard"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary);">
           <div class="ai-preview-container">
             <div class="ai-preview-pane">
               <div class="ai-preview-header">
-                <span>Original</span>
+                <span id="ai-review-before-label">Before</span>
                 <span id="ai-preview-original-count" style="font-weight: normal; opacity: 0.75;"></span>
               </div>
-              <div id="ai-preview-original" class="ai-preview-box"></div>
+              <div id="ai-preview-original" class="ai-preview-box" tabindex="0" role="region" aria-labelledby="ai-review-before-label"></div>
             </div>
             <div class="ai-preview-pane">
               <div class="ai-preview-header">
-                <span style="color: var(--accent-primary); font-weight: 700;">AI Suggestion (Editable)</span>
+                <span id="ai-review-after-label" style="color: var(--accent-primary); font-weight: 700;">After</span>
                 <span id="ai-preview-refined-count" style="font-weight: normal; opacity: 0.75;"></span>
               </div>
-              <textarea id="ai-preview-refined" class="ai-preview-box editable" dir="auto" placeholder="Refined text will appear here..."></textarea>
+              <textarea id="ai-preview-refined" class="ai-preview-box editable" dir="auto" aria-labelledby="ai-review-after-label" placeholder="Suggested text will appear here..."></textarea>
             </div>
           </div>
         </div>
@@ -2081,12 +2070,12 @@
             <i data-lucide="copy" style="width: 14px; height: 14px;"></i> <span>Copy to Clipboard</span>
           </button>
           <div style="display: flex; gap: 0.5rem;">
-            <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-ai-writing-preview">Cancel</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ai-review-discard" data-initial-focus data-close-modal="modal-ai-writing-preview">Discard</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-ai-preview-append" style="display: none; align-items: center; gap: 4px;">
               <i data-lucide="plus" style="width: 14px; height: 14px;"></i> <span>Append to Note</span>
             </button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-ai-preview-apply" style="display: inline-flex; align-items: center; gap: 4px;">
-              <i data-lucide="check" style="width: 14px; height: 14px;"></i> <span>Apply to Note</span>
+              <i data-lucide="check" style="width: 14px; height: 14px;"></i> <span>Apply</span>
             </button>
           </div>
         </div>

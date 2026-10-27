@@ -294,69 +294,116 @@ window.Goals = (function() {
         const updatedTitle = titleInput ? titleInput.value.trim() : (activePlan.goalTitle || '');
         const updatedPitfalls = pitfallsInput ? pitfallsInput.value.trim() : '';
 
-        // 1. Update Goal Form
-        const formTitle = container.querySelector('#goal-title');
-        const formPitfalls = container.querySelector('#goal-pitfalls');
-        const msContainer = container.querySelector('#milestones-container');
-
-        if (formTitle && updatedTitle) formTitle.value = updatedTitle;
-        if (formPitfalls && updatedPitfalls) formPitfalls.value = updatedPitfalls;
-
-        // 2. Insert Selected Milestones into Form
         const selectedMsIndices = Array.from(document.querySelectorAll('.ai-goal-ms-check:checked'))
           .map(el => parseInt(el.dataset.msIdx, 10));
+        const selectedTaskInputs = Array.from(document.querySelectorAll('.ai-goal-task-check:checked'));
 
-        if (msContainer) {
-          msContainer.innerHTML = '';
-          selectedMsIndices.forEach(idx => {
-            const ms = activePlan.milestones[idx];
-            if (!ms) return;
-            const id = window.Storage.generateId();
-            const div = document.createElement('div');
-            div.style.display = 'flex';
-            div.style.gap = '0.5rem';
-            div.style.marginBottom = '0.5rem';
-            div.innerHTML = `<input type="text" class="input milestone-input" dir="auto" data-id="${window.escapeHTML(id)}" value="${window.escapeHTML(ms.title)}" style="flex:1;"><button class="btn btn-icon remove-ms-btn" type="button"><i data-lucide="x"></i></button>`;
-            msContainer.appendChild(div);
+        const formTitle = container.querySelector('#goal-title');
+        const formPitfalls = container.querySelector('#goal-pitfalls');
+        const currentMilestones = Array.from(container.querySelectorAll('.milestone-input'))
+          .map(el => el.value.trim())
+          .filter(Boolean);
+        const nextMilestones = selectedMsIndices
+          .map(idx => (activePlan.milestones[idx] && activePlan.milestones[idx].title) || '')
+          .map(title => title.trim())
+          .filter(Boolean);
+
+        const beforeText = [
+          `Title: ${formTitle ? formTitle.value.trim() : ''}`,
+          `Pitfalls: ${formPitfalls ? formPitfalls.value.trim() : ''}`,
+          'Milestones:',
+          ...(currentMilestones.length ? currentMilestones.map(item => `- ${item}`) : ['- (none)'])
+        ].join('\n');
+        const afterText = [
+          `Title: ${updatedTitle}`,
+          `Pitfalls: ${updatedPitfalls}`,
+          'Milestones:',
+          ...(nextMilestones.length ? nextMilestones.map(item => `- ${item}`) : ['- (none)'])
+        ].join('\n');
+
+        const commitGoalPlan = () => {
+          if (formTitle && updatedTitle) formTitle.value = updatedTitle;
+          if (formPitfalls && updatedPitfalls) formPitfalls.value = updatedPitfalls;
+
+          const msContainer = container.querySelector('#milestones-container');
+          if (msContainer) {
+            msContainer.innerHTML = '';
+            selectedMsIndices.forEach(idx => {
+              const ms = activePlan.milestones[idx];
+              if (!ms) return;
+              const id = window.Storage.generateId();
+              const div = document.createElement('div');
+              div.style.display = 'flex';
+              div.style.gap = '0.5rem';
+              div.style.marginBottom = '0.5rem';
+              div.innerHTML = `<input type="text" class="input milestone-input" dir="auto" data-id="${window.escapeHTML(id)}" value="${window.escapeHTML(ms.title)}" style="flex:1;"><button class="btn btn-icon remove-ms-btn" type="button"><i data-lucide="x"></i></button>`;
+              msContainer.appendChild(div);
+            });
+          }
+
+          const existingTasks = window.Storage.getData('mj_tasks');
+          const existingTaskTitles = new Set(existingTasks.map(t => (t.title || '').trim().toLowerCase()));
+
+          let tasksCreated = 0;
+          selectedTaskInputs.forEach(el => {
+            const msIdx = parseInt(el.dataset.msIdx, 10);
+            const tIdx = parseInt(el.dataset.tIdx, 10);
+            const taskText = activePlan.milestones?.[msIdx]?.tasks?.[tIdx];
+            if (!taskText || !taskText.trim()) return;
+
+            const cleanTaskText = taskText.trim();
+            if (!existingTaskTitles.has(cleanTaskText.toLowerCase())) {
+              window.Storage.addItem('mj_tasks', {
+                title: cleanTaskText,
+                description: `Generated for goal: ${updatedTitle}`,
+                category: 'Personal',
+                dueDate: null,
+                priority: 'medium',
+                status: 'todo',
+                tags: ['goal-task']
+              });
+              existingTaskTitles.add(cleanTaskText.toLowerCase());
+              tasksCreated++;
+            }
           });
+
+          if (window.Tasks && document.getElementById('section-tasks')?.classList.contains('active')) {
+            window.Tasks.render();
+          }
+
+          window.App.showToast(`Plan applied with ${selectedMsIndices.length} milestones and ${tasksCreated} new tasks.`, 'success');
+          if (window.lucide) window.lucide.createIcons();
+        };
+
+        const closePlanner = () => {
+          if (window.App && window.App.closeModal) window.App.closeModal('modal-ai-goal-planner');
+        };
+
+        if (beforeText === afterText) {
+          commitGoalPlan();
+          closePlanner();
+          return;
         }
 
-        // 3. Deduplicate and create selected actionable tasks in mj_tasks
-        const existingTasks = window.Storage.getData('mj_tasks');
-        const existingTaskTitles = new Set(existingTasks.map(t => (t.title || '').trim().toLowerCase()));
+        if (!window.AIAssistant || typeof window.AIAssistant.reviewTextChange !== 'function') {
+          window.App.showToast('Could not open review. The goal was not changed.', 'error');
+          return;
+        }
 
-        let tasksCreated = 0;
-        const selectedTaskInputs = Array.from(document.querySelectorAll('.ai-goal-task-check:checked'));
-        selectedTaskInputs.forEach(el => {
-          const msIdx = parseInt(el.dataset.msIdx, 10);
-          const tIdx = parseInt(el.dataset.tIdx, 10);
-          const taskText = activePlan.milestones?.[msIdx]?.tasks?.[tIdx];
-          if (!taskText || !taskText.trim()) return;
-
-          const cleanTaskText = taskText.trim();
-          // Deduplication check
-          if (!existingTaskTitles.has(cleanTaskText.toLowerCase())) {
-            window.Storage.addItem('mj_tasks', {
-              title: cleanTaskText,
-              description: `Generated for goal: ${updatedTitle}`,
-              category: 'Personal',
-              dueDate: null,
-              priority: 'medium',
-              status: 'todo',
-              tags: ['goal-task']
-            });
-            existingTaskTitles.add(cleanTaskText.toLowerCase());
-            tasksCreated++;
+        if (typeof applyBtn.focus === 'function') applyBtn.focus();
+        const opened = window.AIAssistant.reviewTextChange({
+          before: beforeText,
+          after: afterText,
+          subtitle: 'The goal form stays as it is until you choose Apply.',
+          onApply() {
+            commitGoalPlan();
+            setTimeout(closePlanner, 0);
           }
         });
-
-        if (window.Tasks && document.getElementById('section-tasks')?.classList.contains('active')) {
-          window.Tasks.render();
+        if (!opened) {
+          commitGoalPlan();
+          closePlanner();
         }
-
-        window.App.closeModal('modal-ai-goal-planner');
-        window.App.showToast(`Plan applied with ${selectedMsIndices.length} milestones and ${tasksCreated} new tasks.`, 'success');
-        if (window.lucide) window.lucide.createIcons();
       });
     }
   }

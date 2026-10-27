@@ -189,12 +189,49 @@ window.AIAssistant = (function() {
   }
 
   /**
+   * Opens the shared review dialog. Existing text is not changed here.
+   * Returns false when there is nothing to apply.
+   */
+  function reviewTextChange(opts) {
+    const before = opts && opts.before != null ? String(opts.before) : '';
+    const after = opts && opts.after != null ? String(opts.after) : '';
+    if (before === after) {
+      if (window.App && window.App.showToast) {
+        window.App.showToast('No changes to review.', 'info');
+      }
+      return false;
+    }
+    showPreviewModal({
+      action: 'review',
+      subtitle: (opts && opts.subtitle) || 'Compare before and after. Nothing changes until you choose Apply.',
+      originalText: before,
+      refinedText: after,
+      context: {
+        onApply: (finalText) => {
+          if (opts && typeof opts.onApply === 'function') opts.onApply(finalText);
+        }
+      },
+      allowAppend: false
+    });
+    return true;
+  }
+
+  /**
    * Displays the Comparison/Diff Preview Modal.
    */
   function showPreviewModal(opts) {
-    activePreview = opts;
+    const before = opts.originalText == null ? '' : String(opts.originalText);
+    const after = opts.refinedText == null ? '' : String(opts.refinedText);
+    if (before === after) {
+      if (window.App && window.App.showToast) {
+        window.App.showToast('No changes to review.', 'info');
+      }
+      return;
+    }
+
     const modal = document.getElementById('modal-ai-writing-preview');
     if (!modal) return;
+    activePreview = opts;
 
     const titleEl = document.getElementById('ai-preview-title');
     const subEl = document.getElementById('ai-preview-subtitle');
@@ -205,13 +242,13 @@ window.AIAssistant = (function() {
     const btnAppend = document.getElementById('btn-ai-preview-append');
     const btnApply = document.getElementById('btn-ai-preview-apply');
 
-    if (titleEl) titleEl.textContent = opts.title;
-    if (subEl) subEl.textContent = opts.subtitle;
-    if (origBox) origBox.textContent = opts.originalText;
-    if (origCount) origCount.textContent = `${countWords(opts.originalText)} words, ${opts.originalText.length} chars`;
+    if (titleEl) titleEl.textContent = 'Review AI changes';
+    if (subEl) subEl.textContent = opts.subtitle || 'Compare before and after. Nothing changes until you choose Apply.';
+    if (origBox) origBox.textContent = before;
+    if (origCount) origCount.textContent = `${countWords(before)} words, ${before.length} chars`;
 
     if (refBox) {
-      refBox.value = opts.refinedText;
+      refBox.value = after;
       updateRefinedCount();
     }
 
@@ -220,11 +257,13 @@ window.AIAssistant = (function() {
     }
 
     if (btnApply) {
-      const isSelection = opts.context.selection !== null;
-      btnApply.innerHTML = `<i data-lucide="check" style="width: 14px; height: 14px;"></i> <span>${isSelection ? 'Replace Selection' : 'Apply to Note'}</span>`;
+      const label = btnApply.querySelector('span');
+      if (label) label.textContent = 'Apply';
     }
 
-    window.App.openModal('modal-ai-writing-preview');
+    if (window.App && window.App.openModal) {
+      window.App.openModal('modal-ai-writing-preview');
+    }
     if (window.lucide) window.lucide.createIcons();
   }
 
@@ -241,6 +280,8 @@ window.AIAssistant = (function() {
    * Applies the preview changes to the editor.
    */
   function applyPreview(mode) {
+    const modal = document.getElementById('modal-ai-writing-preview');
+    if (!modal || !modal.classList.contains('active')) return;
     if (!activePreview || !activePreview.context) return;
     const refBox = document.getElementById('ai-preview-refined');
     const newText = refBox ? refBox.value.trim() : '';
@@ -303,8 +344,13 @@ window.AIAssistant = (function() {
       }
     }
 
+    activePreview = null;
     window.App.closeModal('modal-ai-writing-preview');
     window.App.showToast('Changes applied successfully.', 'success');
+  }
+
+  function discardReview() {
+    activePreview = null;
   }
 
   /**
@@ -817,6 +863,8 @@ window.AIAssistant = (function() {
   return {
     init,
     runAction,
+    reviewTextChange,
+    discardReview,
     getTargetContext,
     correctGrammar: (text, onApply) => {
       if (typeof text === 'string') {

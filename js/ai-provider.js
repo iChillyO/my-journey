@@ -12,7 +12,7 @@ window.AIProvider = (function() {
     apiKey: '',
     wordingMode: 'clearer', // 'clearer', 'grammar_only'
     preserveStyle: true,
-    confirmApply: false,
+    confirmApply: true, // approval is mandatory; stored prefs cannot turn it off
     autoMetadata: true,
     allowRemote: true
   };
@@ -21,8 +21,9 @@ window.AIProvider = (function() {
     try {
       const saved = localStorage.getItem(SETTINGS_KEY);
       if (saved) {
-        settings = { ...settings, ...JSON.parse(saved) };
+        settings = { ...settings, ...JSON.parse(saved), confirmApply: true };
       }
+      settings.confirmApply = true;
     } catch (e) {
       console.error('Failed to load AI settings', e);
     }
@@ -51,9 +52,6 @@ window.AIProvider = (function() {
     const styleEl = document.getElementById('ai-preserve-style');
     if (styleEl) styleEl.checked = settings.preserveStyle !== false;
 
-    const confirmEl = document.getElementById('ai-confirm-apply');
-    if (confirmEl) confirmEl.checked = settings.confirmApply === true;
-
     const metaEl = document.getElementById('ai-auto-metadata');
     if (metaEl) metaEl.checked = settings.autoMetadata !== false;
 
@@ -79,8 +77,7 @@ window.AIProvider = (function() {
     const styleEl = document.getElementById('ai-preserve-style');
     if (styleEl) settings.preserveStyle = styleEl.checked;
 
-    const confirmEl = document.getElementById('ai-confirm-apply');
-    if (confirmEl) settings.confirmApply = confirmEl.checked;
+    settings.confirmApply = true;
 
     const metaEl = document.getElementById('ai-auto-metadata');
     if (metaEl) settings.autoMetadata = metaEl.checked;
@@ -128,14 +125,6 @@ window.AIProvider = (function() {
     if (styleToggle) {
       styleToggle.addEventListener('change', (e) => {
         settings.preserveStyle = e.target.checked;
-        saveSettings();
-      });
-    }
-
-    const confirmToggle = document.getElementById('ai-confirm-apply');
-    if (confirmToggle) {
-      confirmToggle.addEventListener('change', (e) => {
-        settings.confirmApply = e.target.checked;
         saveSettings();
       });
     }
@@ -255,7 +244,7 @@ window.AIProvider = (function() {
             writing_style_prefs: {
               wordingMode: settings.wordingMode || 'clearer',
               preserveStyle: settings.preserveStyle !== false,
-              confirmApply: settings.confirmApply === true
+              confirmApply: true
             }
           });
       }
