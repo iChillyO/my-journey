@@ -177,6 +177,15 @@ window.Entitlements = (function() {
     dispatchEntitlementsChanged();
   }
 
+  /**
+   * Guest / signed-out devices stay on the Free plan locally.
+   * This does not call the network.
+   */
+  function applyGuestPlan() {
+    clearServerSnapshot();
+    return getState();
+  }
+
   function rememberServerSnapshot(entData, periodData) {
     const plan = entData && entData.plan === PLANS.PLUS ? PLANS.PLUS : PLANS.FREE;
     const status = entData && typeof entData.status === 'string' ? entData.status : 'active';
@@ -239,7 +248,6 @@ window.Entitlements = (function() {
       clearServerSnapshot();
       return getState();
     }
-
     const client = window.SupabaseClient.client;
 
     try {
@@ -424,6 +432,8 @@ window.Entitlements = (function() {
         fetchServerEntitlements();
       });
       window.addEventListener('online', () => {
+        const user = currentUser();
+        if (!user || !user.id) return;
         fetchServerEntitlements();
       });
     }
@@ -446,6 +456,7 @@ window.Entitlements = (function() {
     formatResetDate,
     explainQuotaStatus,
     refresh: fetchServerEntitlements,
-    beforePlusAction
+    beforePlusAction,
+    applyGuestPlan
   };
 })();

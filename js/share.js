@@ -131,6 +131,10 @@ window.Share = (function() {
       }
       seed = savedSeed;
       userName = 'My';
+      try {
+        const localName = (localStorage.getItem('mj_display_name') || '').trim();
+        if (localName) userName = localName;
+      } catch (err) {}
     }
 
     let hash = 0;
