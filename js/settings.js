@@ -12,21 +12,27 @@ window.Settings = (function() {
   const ACCENT_PRESETS = {
     default: {
       light: {
-        primary: '#5B7FFF',
-        hover: '#4A6BE0',
-        active: '#3D5DC9',
-        subtle: 'rgba(91, 127, 255, 0.12)',
-        subtleBorder: 'rgba(91, 127, 255, 0.25)',
-        glow: 'rgba(91, 127, 255, 0.25)',
+        primary: '#2A59FF',
+        hover: '#1F4AE6',
+        active: '#183DC9',
+        solid: '#2A59FF',
+        solidHover: '#1F4AE6',
+        solidActive: '#183DC9',
+        subtle: 'rgba(42, 89, 255, 0.06)',
+        subtleBorder: 'rgba(42, 89, 255, 0.22)',
+        glow: 'rgba(42, 89, 255, 0.25)',
         contrast: '#FFFFFF'
       },
       dark: {
         primary: '#6B8AFF',
         hover: '#829DFF',
         active: '#5B7FFF',
-        subtle: 'rgba(107, 138, 255, 0.18)',
-        subtleBorder: 'rgba(107, 138, 255, 0.32)',
-        glow: 'rgba(107, 138, 255, 0.35)',
+        solid: '#3D63F0',
+        solidHover: '#3456D6',
+        solidActive: '#2F4CC4',
+        subtle: 'rgba(107, 138, 255, 0.16)',
+        subtleBorder: 'rgba(107, 138, 255, 0.28)',
+        glow: 'rgba(107, 138, 255, 0.3)',
         contrast: '#FFFFFF'
       }
     },
@@ -257,6 +263,9 @@ window.Settings = (function() {
         el.style.setProperty('--accent-primary', accent.primary);
         el.style.setProperty('--accent-hover', accent.hover);
         el.style.setProperty('--accent-active', accent.active);
+        el.style.setProperty('--accent-solid', accent.solid || accent.primary);
+        el.style.setProperty('--accent-solid-hover', accent.solidHover || accent.hover);
+        el.style.setProperty('--accent-solid-active', accent.solidActive || accent.active);
         el.style.setProperty('--accent-subtle', accent.subtle);
         el.style.setProperty('--accent-subtle-border', accent.subtleBorder);
         el.style.setProperty('--accent-glow', accent.glow);
@@ -268,6 +277,9 @@ window.Settings = (function() {
         el.style.removeProperty('--accent-primary');
         el.style.removeProperty('--accent-hover');
         el.style.removeProperty('--accent-active');
+        el.style.removeProperty('--accent-solid');
+        el.style.removeProperty('--accent-solid-hover');
+        el.style.removeProperty('--accent-solid-active');
         el.style.removeProperty('--accent-subtle');
         el.style.removeProperty('--accent-subtle-border');
         el.style.removeProperty('--accent-glow');
@@ -783,8 +795,8 @@ window.Settings = (function() {
     if (!indicator || !text) return;
 
     if (hasUnsavedChanges) {
-      indicator.style.background = 'var(--accent-primary, #5B7FFF)';
-      indicator.style.boxShadow = '0 0 6px var(--accent-glow, rgba(91, 127, 255, 0.4))';
+      indicator.style.background = 'var(--accent-primary, #2A59FF)';
+      indicator.style.boxShadow = '0 0 6px var(--accent-glow, rgba(42, 89, 255, 0.4))';
       text.textContent = 'Unsaved changes';
       text.style.color = 'var(--text-primary)';
       if (saveBtn) {
@@ -1930,7 +1942,7 @@ window.Settings = (function() {
     if (creditsBar) {
       const pct = credits.allocated > 0 ? Math.round((credits.available / credits.allocated) * 100) : 0;
       creditsBar.style.width = `${Math.min(100, Math.max(0, pct))}%`;
-      creditsBar.style.background = credits.available <= 1 ? 'var(--accent-warning, #FF9800)' : 'var(--accent-primary, #5B7FFF)';
+      creditsBar.style.background = credits.available <= 1 ? 'var(--accent-warning, #926200)' : 'var(--accent-primary, #2A59FF)';
     }
 
     if (resetDate) {
@@ -1959,7 +1971,7 @@ window.Settings = (function() {
     if (aiQuotaBar) {
       const pct = credits.allocated > 0 ? Math.round((credits.available / credits.allocated) * 100) : 0;
       aiQuotaBar.style.width = `${Math.min(100, Math.max(0, pct))}%`;
-      aiQuotaBar.style.background = credits.available <= 1 ? 'var(--accent-warning, #FF9800)' : 'var(--accent-primary, #5B7FFF)';
+      aiQuotaBar.style.background = credits.available <= 1 ? 'var(--accent-warning, #926200)' : 'var(--accent-primary, #2A59FF)';
     }
     if (aiQuotaReset) {
       aiQuotaReset.textContent = `Resets ${resetDateStr} (UTC)`;

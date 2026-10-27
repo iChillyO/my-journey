@@ -8,6 +8,48 @@ window.BrainDump = (function() {
 
   const colors = ['#FFF9C4', '#B3E5FC', '#C8E6C9', '#F8BBD0', '#E1BEE7', '#FFE0B2'];
 
+  // Single source for Quill toolbar names so they can be translated (Arabic later).
+  const QUILL_TOOLBAR_LABELS = {
+    bold: 'Bold',
+    italic: 'Italic',
+    underline: 'Underline',
+    strike: 'Strikethrough',
+    background: 'Background color',
+    bullet: 'Bullet list',
+    clean: 'Clear formatting',
+    aiAssist: 'AI assist, improve selection',
+    voiceDictate: 'Voice dictation'
+  };
+
+  function labelQuillToolbar(toolbar) {
+    if (!toolbar) return;
+    const labels = QUILL_TOOLBAR_LABELS;
+    const named = [
+      ['.ql-bold', labels.bold],
+      ['.ql-italic', labels.italic],
+      ['.ql-underline', labels.underline],
+      ['.ql-strike', labels.strike],
+      ['.ql-list[value="bullet"], .ql-list[data-value="bullet"]', labels.bullet],
+      ['.ql-clean', labels.clean],
+      ['.ql-ai-assist', labels.aiAssist],
+      ['.ql-voice-dictate', labels.voiceDictate]
+    ];
+    named.forEach(([selector, label]) => {
+      toolbar.querySelectorAll(selector).forEach((el) => {
+        el.setAttribute('aria-label', label);
+        el.setAttribute('title', label);
+      });
+    });
+    toolbar.querySelectorAll('.ql-background > .ql-picker-label').forEach((el) => {
+      el.setAttribute('aria-label', labels.background);
+      el.setAttribute('title', labels.background);
+    });
+    toolbar.querySelectorAll('svg').forEach((svg) => {
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
+    });
+  }
+
   function init() {
     function update(actionFn) {
       if (actionFn) actionFn();
@@ -416,7 +458,6 @@ window.BrainDump = (function() {
          aiBtn.style.display = 'flex';
          aiBtn.style.alignItems = 'center';
          aiBtn.style.justifyContent = 'center';
-         aiBtn.title = 'AI Assist: Highlight text and click to improve';
          aiBtn.addEventListener('click', (evt) => {
            evt.preventDefault();
            replaceSelectionWithReview(window.modalQuillInstance, aiBtn);
@@ -429,7 +470,6 @@ window.BrainDump = (function() {
          voiceBtn.style.display = 'flex';
          voiceBtn.style.alignItems = 'center';
          voiceBtn.style.justifyContent = 'center';
-         voiceBtn.title = 'Voice Dictation';
          voiceBtn.addEventListener('click', (evt) => {
            evt.preventDefault();
            if (window.Voice.isRecording) {
@@ -454,6 +494,7 @@ window.BrainDump = (function() {
       }
 
       if (window.lucide) window.lucide.createIcons({ root: toolbar });
+      labelQuillToolbar(toolbar);
     }
     
     if (window.modalQuillInstance) {
@@ -781,7 +822,6 @@ window.BrainDump = (function() {
            aiBtn.style.display = 'flex';
            aiBtn.style.alignItems = 'center';
            aiBtn.style.justifyContent = 'center';
-           aiBtn.title = 'AI Assist: Highlight text and click to improve';
            aiBtn.addEventListener('click', handleAIAssist);
         }
 
@@ -792,7 +832,6 @@ window.BrainDump = (function() {
            voiceBtn.style.display = 'flex';
            voiceBtn.style.alignItems = 'center';
            voiceBtn.style.justifyContent = 'center';
-           voiceBtn.title = 'Voice Dictation';
            voiceBtn.addEventListener('click', (evt) => {
              evt.preventDefault();
              if (window.Voice.isRecording) {
@@ -818,7 +857,8 @@ window.BrainDump = (function() {
            });
         }
         
-        if (window.lucide) window.lucide.createIcons({ root: document.querySelector('.ql-toolbar') });
+        if (window.lucide) window.lucide.createIcons({ root: qlToolbar || document.querySelector('.ql-toolbar') });
+        labelQuillToolbar(qlToolbar);
       }
     } else {
       quillInstance = null;

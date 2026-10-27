@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Journey</title>
-    <meta name="theme-color" content="#5B7FFF">
+    <meta name="theme-color" content="#2A59FF">
     <link rel="manifest" href="manifest.json">
     
     <!-- Google Fonts -->
@@ -153,7 +153,7 @@
 
         <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" aria-label="Today's reminders and alerts" style="position: relative;">
           <i data-lucide="bell"></i><span>Reminders</span>
-          <span id="reminders-badge-count" style="display: none; position: absolute; right: 12px; top: 10px; background: var(--accent-primary); color: white; font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 10px; min-width: 18px; text-align: center;">0</span>
+          <span id="reminders-badge-count" style="display: none; position: absolute; right: 12px; top: 10px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 10px; min-width: 18px; text-align: center;">0</span>
         </button>
         <button class="nav-item" id="search-btn" title="Search Everything" aria-label="Open universal search (Ctrl+K)">
           <i data-lucide="search"></i><span>Search</span>
@@ -180,7 +180,7 @@
       <div style="display: flex; align-items: center; gap: 0.5rem;">
         <button class="mobile-menu-btn" id="mobile-reminders-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer; position: relative;" title="Today's Reminders" aria-label="Today's reminders and alerts">
           <i data-lucide="bell"></i>
-          <span id="mobile-reminders-badge" style="display: none; position: absolute; right: 2px; top: 2px; background: var(--accent-primary); color: white; font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 8px;">0</span>
+          <span id="mobile-reminders-badge" style="display: none; position: absolute; right: 2px; top: 2px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 8px;">0</span>
         </button>
         <button class="mobile-menu-btn" id="mobile-search-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer;" aria-label="Open search">
           <i data-lucide="search"></i>
@@ -250,8 +250,8 @@
       </div>
       <div class="chat-input-area" style="padding: 1rem 1.25rem; background: var(--bg-primary); border-top: 1px solid rgba(0,0,0,0.05);">
         <form id="ask-notes-form" style="display: flex; gap: 0.5rem; align-items: center; margin: 0;">
-          <input type="text" id="ask-notes-input" placeholder="Message..." style="flex: 1; border-radius: 24px; padding: 0.75rem 1.25rem; border: 1px solid rgba(0,0,0,0.1); background: var(--bg-secondary); color: var(--text-primary); outline: none; font-family: var(--font-body); font-size: 0.95rem;" autocomplete="off" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='rgba(0,0,0,0.1)'">
-          <button type="submit" style="background: var(--accent-primary); color: white; border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; box-shadow: 0 2px 6px rgba(var(--accent-primary-rgb, 0,0,0), 0.2);"><i data-lucide="send" style="width: 18px; height: 18px; margin-right: 2px;"></i></button>
+          <input type="text" id="ask-notes-input" placeholder="Message..." style="flex: 1; border-radius: 24px; padding: 0.75rem 1.25rem; border: 1px solid var(--border-strong); background: var(--bg-secondary); color: var(--text-primary); outline: none; font-family: var(--font-body); font-size: 0.95rem;" autocomplete="off" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-strong)'">
+          <button type="submit" style="background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; box-shadow: 0 2px 6px rgba(var(--accent-primary-rgb, 0,0,0), 0.2);"><i data-lucide="send" style="width: 18px; height: 18px; margin-right: 2px;"></i></button>
         </form>
       </div>
     </div>
@@ -425,7 +425,7 @@
               <div class="settings-section">
                 <label class="settings-label">Accent Color</label>
                 <div class="accent-swatches-grid" id="accent-swatches">
-                  <button type="button" class="accent-swatch-btn active" data-accent="default" title="Journey Indigo" style="background: #5B7FFF;"></button>
+                  <button type="button" class="accent-swatch-btn active" data-accent="default" title="Journey Indigo" style="background: #2A59FF;"></button>
                   <button type="button" class="accent-swatch-btn" data-accent="terracotta" title="Terracotta Warm" style="background: #E07A5F;"></button>
                   <button type="button" class="accent-swatch-btn" data-accent="emerald" title="Forest Sage" style="background: #10B981;"></button>
                   <button type="button" class="accent-swatch-btn" data-accent="ocean" title="Ocean Blue" style="background: #0284C7;"></button>
@@ -1787,7 +1787,7 @@
     <!-- Accept Challenge Invite Modal -->
     <div class="modal-overlay" id="modal-accept-challenge" role="dialog" aria-modal="true" aria-labelledby="challenge-modal-title">
       <div class="modal-content" style="max-width: 440px; width: 90%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
-        <div style="background: linear-gradient(135deg, var(--accent-primary), #8B5CF6); padding: 2rem 1.5rem; text-align: center; color: white;">
+        <div style="background: linear-gradient(135deg, var(--accent-solid, var(--accent-primary)), #8B5CF6); padding: 2rem 1.5rem; text-align: center; color: white;">
           <div style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
             <i data-lucide="flame" style="width: 28px; height: 28px; color: white;"></i>
           </div>
