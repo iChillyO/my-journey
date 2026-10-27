@@ -7,6 +7,7 @@
 
 const assert = require('assert');
 const crypto = require('crypto');
+const { test } = require('node:test');
 
 // Mock browser global environment for Node.js test runner
 global.window = {
@@ -155,3 +156,208 @@ if (passed === total) {
 } else {
   process.exitCode = 1;
 }
+
+const VERIFY_URL = 'https://nikgaqbtuahtncbujgsn.supabase.co/functions/v1/verify-play-purchase';
+const PURCHASE_TOKEN = 'tok_restore/do+not_log_9f3a';
+const REJECTED_TOKEN = 'tok_lifetime_do_not_send_77c1';
+
+function queryResult(data) {
+  const builder = {
+    select() { return builder; },
+    eq() { return builder; },
+    maybeSingle: async () => ({ data, error: null })
+  };
+  return builder;
+}
+
+test('restorePurchases verifies allowed Play purchases on the server, then refreshes the Plan pane', async () => {
+  const Entitlements = global.window.Entitlements;
+  assert.strictEqual(typeof Entitlements.getState, 'function', 'Entitlements.getState must be exported');
+
+  const consoleLines = [];
+  const consoleLevels = ['log', 'info', 'warn', 'error', 'debug'];
+  const originalConsole = {};
+  for (const level of consoleLevels) {
+    originalConsole[level] = console[level];
+    console[level] = (...args) => {
+      consoleLines.push(args.map((value) => {
+        if (typeof value === 'string') return value;
+        try { return JSON.stringify(value); } catch (e) { return String(value); }
+      }).join(' '));
+    };
+  }
+
+  const originalFetch = global.fetch;
+  const realRefresh = Entitlements.refresh.bind(Entitlements);
+  const realGetState = Entitlements.getState.bind(Entitlements);
+  let order = [];
+  let serverEntitlement = { plan: 'plus', status: 'active' };
+  const fetchBodies = [];
+
+  Entitlements.refresh = async () => {
+    order.push('refresh');
+    const result = await realRefresh();
+    order.push(`refresh-done:${result.plan}:${result.status}`);
+    return result;
+  };
+  Entitlements.getState = () => {
+    order.push('getState');
+    return realGetState();
+  };
+
+  global.window.App.showToast = (message, level) => {
+    order.push(`toast:${level}:${message}`);
+  };
+  global.window.Settings = {
+    updatePlanDisplay() {
+      const snapshot = Entitlements.getState();
+      order.push('plan-pane');
+      order.push(`plan-pane-saw:${snapshot.plan}:${snapshot.status}`);
+    }
+  };
+  global.window.Auth = {
+    getUser() { return { id: 'user_restore_1' }; }
+  };
+  global.window.SupabaseClient = {
+    client: {
+      auth: {
+        getSession: async () => ({
+          data: {
+            session: {
+              access_token: 'test-session-token',
+              user: { id: 'user_restore_1' }
+            }
+          }
+        })
+      },
+      from(table) {
+        if (table === 'user_entitlements') return queryResult(serverEntitlement);
+        return queryResult(null);
+      }
+    }
+  };
+
+  global.fetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    fetchBodies.push(body);
+    assert.strictEqual(url, VERIFY_URL);
+    assert.strictEqual(options.method, 'POST');
+    assert.strictEqual(options.headers.Authorization, 'Bearer test-session-token');
+    assert.notStrictEqual(body.productId, 'plus_lifetime');
+    assert.notStrictEqual(body.purchaseToken, REJECTED_TOKEN);
+    order.push(`verify:${body.productId}`);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, entitlement: { plan: 'plus', status: 'active' } })
+    };
+  };
+
+  try {
+    global.window.Capacitor = {
+      isNativePlatform() { return true; },
+      Plugins: {
+        GooglePlayBilling: {
+          queryPurchases: async () => ({
+            purchases: [
+              { productId: 'plus_lifetime', purchaseToken: REJECTED_TOKEN, orderId: 'GPA.NO' },
+              { productId: 'plus_annual', purchaseToken: PURCHASE_TOKEN, orderId: 'GPA.YES-1' }
+            ]
+          })
+        }
+      }
+    };
+
+    await Billing.restorePurchases();
+
+    assert.strictEqual(fetchBodies.length, 1, 'only the allowed product is sent for verification');
+    assert.strictEqual(fetchBodies[0].productId, 'plus_annual');
+    assert.strictEqual(fetchBodies[0].purchaseToken, PURCHASE_TOKEN);
+    assert.strictEqual(fetchBodies[0].basePlanId, 'annual');
+    assert.strictEqual(fetchBodies[0].orderId, 'GPA.YES-1');
+
+    const verifyAt = order.indexOf('verify:plus_annual');
+    const refreshDoneAt = order.indexOf('refresh-done:plus:active');
+    const getStateAt = order.findIndex((entry, index) => entry === 'getState' && index > refreshDoneAt);
+    const successAt = order.findIndex((entry) => entry.indexOf('Your Plus subscription is active') !== -1);
+    const planAt = order.indexOf('plan-pane');
+
+    assert.ok(verifyAt !== -1, 'restore must call verify-play-purchase');
+    assert.ok(refreshDoneAt > verifyAt, 'entitlements refresh runs after server verification');
+    assert.ok(getStateAt > refreshDoneAt && getStateAt < planAt, 'Plan pane reads server state');
+    assert.ok(successAt > getStateAt && planAt > successAt, 'Plan pane refreshes after the server state is known');
+    assert.ok(order.some((entry) => entry === 'plan-pane-saw:plus:active'));
+    assert.strictEqual(Entitlements.getState().plan, 'plus');
+
+    const stored = JSON.stringify(global.localStorage._store || {});
+    assert.ok(!stored.includes(PURCHASE_TOKEN), 'purchase token must not be cached locally');
+    assert.ok(!stored.includes(REJECTED_TOKEN), 'rejected purchase token must not be cached locally');
+
+    // No Play purchase: still read the server row and refresh the Plan pane.
+    order = [];
+    fetchBodies.length = 0;
+    serverEntitlement = { plan: 'free', status: 'active' };
+    delete global.window.Capacitor;
+    delete global.window.getDigitalGoodsService;
+
+    await Billing.restorePurchases();
+
+    assert.strictEqual(fetchBodies.length, 0, 'without a Play purchase, do not invent a verification call');
+    assert.ok(order.some((entry) => entry === 'refresh-done:free:active'));
+    assert.ok(order.indexOf('plan-pane') > order.indexOf('refresh-done:free:active'));
+    assert.ok(order.some((entry) => entry === 'plan-pane-saw:free:active'));
+    assert.ok(order.some((entry) => entry.indexOf('No active Google Play subscription') !== -1));
+    assert.strictEqual(realGetState().plan, 'free');
+
+    // Verification errors must not echo the purchase token into logs or toasts.
+    order = [];
+    serverEntitlement = { plan: 'plus', status: 'active' };
+    global.window.Capacitor = {
+      isNativePlatform() { return true; },
+      Plugins: {
+        GooglePlayBilling: {
+          queryPurchases: async () => ({
+            purchases: [
+              { productId: 'plus_monthly', purchaseToken: PURCHASE_TOKEN, orderId: 'GPA.ERR-1' }
+            ]
+          })
+        }
+      }
+    };
+    const realFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      await realFetch(url, options);
+      return {
+        ok: false,
+        status: 402,
+        json: async () => ({
+          message: `Google API failed for ${PURCHASE_TOKEN} encoded ${encodeURIComponent(PURCHASE_TOKEN)}`
+        })
+      };
+    };
+
+    await Billing.restorePurchases();
+
+    const errorToast = order.find((entry) => entry.startsWith('toast:error:'));
+    assert.ok(errorToast, 'failed verification surfaces an error toast');
+    assert.ok(errorToast.includes('[redacted]'), 'token is stripped from the toast');
+    assert.ok(!errorToast.includes(PURCHASE_TOKEN), 'toast must not include the purchase token');
+    assert.ok(!errorToast.includes(encodeURIComponent(PURCHASE_TOKEN)), 'toast must not include the encoded purchase token');
+    assert.ok(order.includes('verify:plus_monthly'), 'failed restore still attempted server verification');
+    assert.strictEqual(order.filter((entry) => entry === 'plan-pane').length, 0);
+    assert.ok(!order.some((entry) => entry.includes(PURCHASE_TOKEN)));
+  } finally {
+    for (const level of consoleLevels) console[level] = originalConsole[level];
+    global.fetch = originalFetch;
+    Entitlements.refresh = realRefresh;
+    Entitlements.getState = realGetState;
+    delete global.window.Capacitor;
+    delete global.window.getDigitalGoodsService;
+  }
+
+  const leaked = consoleLines.filter((line) =>
+    line.includes(PURCHASE_TOKEN) || line.includes(REJECTED_TOKEN) || line.includes(encodeURIComponent(PURCHASE_TOKEN))
+  );
+  assert.deepStrictEqual(leaked, [], 'restore must not log purchase tokens');
+  assert.ok(consoleLines.some((line) => line === 'Failed to restore purchases'));
+});

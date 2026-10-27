@@ -33,6 +33,9 @@ window.Billing = (function() {
     }
   };
 
+  // Must match verify-play-purchase. The server rejects anything else.
+  const ALLOWED_PRODUCTS = new Set(['plus_monthly', 'plus_annual']);
+
   let selectedProductId = 'plus_annual';
   let isProcessing = false;
 
@@ -167,6 +170,9 @@ window.Billing = (function() {
 
   /**
    * Restores existing purchases for the signed-in user.
+   * Allowed Play tokens are sent to verify-play-purchase. The server stays
+   * the authority: entitlements are read back after verification, then the
+   * Plan pane is refreshed from that state.
    */
   async function restorePurchases() {
     const session = await getAuthSession();
@@ -177,32 +183,63 @@ window.Billing = (function() {
 
     window.App.showToast('Checking Google Play for active subscriptions...', 'info');
 
+    let activeToken = '';
+
     try {
       if (isNativeBillingSupported() && window.Capacitor?.Plugins?.GooglePlayBilling?.queryPurchases) {
         const result = await window.Capacitor.Plugins.GooglePlayBilling.queryPurchases();
-        const activePurchase = (result.purchases || []).find(p => ALLOWED_PRODUCTS.has(p.productId));
-        if (activePurchase && activePurchase.purchaseToken) {
-          await verifyPurchaseWithBackend(activePurchase.purchaseToken, activePurchase.productId, null, activePurchase.orderId, session.access_token);
-          window.App.showToast('Purchases successfully restored. Your Plus plan is active.', 'success');
-          if (window.Entitlements?.refresh) await window.Entitlements.refresh();
-          return;
+        const activePurchase = (result.purchases || []).find(p =>
+          p && ALLOWED_PRODUCTS.has(p.productId) && p.purchaseToken
+        );
+        if (activePurchase) {
+          activeToken = activePurchase.purchaseToken;
+          const product = PRODUCTS[activePurchase.productId];
+          await verifyPurchaseWithBackend(
+            activePurchase.purchaseToken,
+            activePurchase.productId,
+            product ? product.basePlanId : null,
+            activePurchase.orderId,
+            session.access_token
+          );
         }
       }
 
-      // Check backend for existing active entitlement
+      // Server remains the authority. Do not grant Plus from the Play payload.
       if (window.Entitlements && window.Entitlements.refresh) {
         await window.Entitlements.refresh();
-        const state = window.Entitlements.getState();
-        if (state.plan === 'plus' && state.status === 'active') {
-          window.App.showToast('Purchases restored. Your Plus subscription is active.', 'success');
-        } else {
-          window.App.showToast('No active Google Play subscription found for this account.', 'info');
-        }
       }
+
+      const state = window.Entitlements.getState();
+      if (state.plan === 'plus' && state.status === 'active') {
+        window.App.showToast('Purchases restored. Your Plus subscription is active.', 'success');
+      } else {
+        window.App.showToast('No active Google Play subscription found for this account.', 'info');
+      }
+
+      refreshPlanPane();
     } catch (err) {
-      console.error('Failed to restore purchases:', err);
-      window.App.showToast(err.message || 'Could not restore purchases.', 'error');
+      // Never log the purchase token. Server and Play errors can echo it.
+      console.error('Failed to restore purchases');
+      const safeMessage = redactPurchaseToken(err && err.message, activeToken);
+      window.App.showToast(safeMessage || 'Could not restore purchases.', 'error');
     }
+  }
+
+  function refreshPlanPane() {
+    if (window.Settings && typeof window.Settings.updatePlanDisplay === 'function') {
+      window.Settings.updatePlanDisplay();
+    }
+  }
+
+  function redactPurchaseToken(message, purchaseToken) {
+    let text = message ? String(message) : '';
+    if (!purchaseToken || !text) return text;
+    const encoded = encodeURIComponent(purchaseToken);
+    text = text.split(purchaseToken).join('[redacted]');
+    if (encoded !== purchaseToken) {
+      text = text.split(encoded).join('[redacted]');
+    }
+    return text;
   }
 
   /**

@@ -160,6 +160,14 @@ window.Entitlements = (function() {
     return state.plan;
   }
 
+  /**
+   * Read-only snapshot. Call refresh() to replace this with the server row.
+   * Callers must not treat the snapshot as permission to grant a plan.
+   */
+  function getState() {
+    return { ...state };
+  }
+
   function isPlus() {
     return state.isPlus;
   }
@@ -297,6 +305,7 @@ window.Entitlements = (function() {
     hasFeature,
     formatResetDate,
     explainQuotaStatus,
+    getState,
     refresh: fetchServerEntitlements
   };
 })();
