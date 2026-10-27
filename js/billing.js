@@ -378,6 +378,7 @@ window.Billing = (function() {
       }
 
       // Server remains the authority. Do not grant Plus from the Play payload.
+      // refresh() re-reads the entitlements endpoint into the in-memory snapshot.
       if (window.Entitlements && window.Entitlements.refresh) {
         await window.Entitlements.refresh();
       }
