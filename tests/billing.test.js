@@ -7,7 +7,9 @@
 
 const assert = require('assert');
 const crypto = require('crypto');
-const { test } = require('node:test');
+const fs = require('fs');
+const path = require('path');
+const { describe, test } = require('node:test');
 
 // Mock browser global environment for Node.js test runner
 global.window = {
@@ -53,19 +55,41 @@ function it(name, fn) {
 
 console.log('--- Running Phase 4: Billing & Subscriptions Test Suite ---');
 
-it('Product catalog defines plus_monthly and plus_annual with correct parameters', () => {
+it('Product catalog defines plus_monthly and plus_annual without store prices', () => {
   const products = Billing.getProducts();
 
   assert.ok(products.plus_monthly, 'plus_monthly must exist');
   assert.strictEqual(products.plus_monthly.basePlanId, 'monthly');
   assert.strictEqual(products.plus_monthly.credits, 100, 'Monthly subscribers receive 100 AI credits');
-  assert.strictEqual(products.plus_monthly.priceText, '$4.99');
+  assert.strictEqual(products.plus_monthly.priceText, '');
+  assert.strictEqual(products.plus_monthly.monthlyEquivalent, '');
 
   assert.ok(products.plus_annual, 'plus_annual must exist');
   assert.strictEqual(products.plus_annual.basePlanId, 'annual');
   assert.strictEqual(products.plus_annual.credits, 100, 'Annual subscribers receive 100 monthly AI credits (not 1200 upfront)');
-  assert.strictEqual(products.plus_annual.priceText, '$29.99');
-  assert.strictEqual(products.plus_annual.savingsBadge, 'Save 50%');
+  assert.strictEqual(products.plus_annual.priceText, '');
+  assert.strictEqual(products.plus_annual.monthlyEquivalent, '');
+  assert.strictEqual(products.plus_annual.savingsBadge, '');
+
+  const view = Billing.getPricePresentation();
+  assert.strictEqual(view.status, 'loading');
+  assert.strictEqual(view.showSkeleton, true);
+  assert.strictEqual(view.subscribeEnabled, false);
+  assert.strictEqual(view.message, '');
+  assert.strictEqual(view.annualPriceText, '');
+  assert.strictEqual(view.monthlyPriceText, '');
+  assert.strictEqual(view.savingsBadge, '');
+  assert.strictEqual(view.settingsLine, '');
+});
+
+it('UI must not render catalog fallback prices', () => {
+  const billingSrc = fs.readFileSync(path.join(__dirname, '../js/billing.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const forbidden = ['4.99', '29.99', '2.50', 'Save 50%', 'Provisional $'];
+  forbidden.forEach((needle) => {
+    assert.ok(!billingSrc.includes(needle), 'billing.js must not contain ' + needle);
+    assert.ok(!html.includes(needle), 'index.html must not contain ' + needle);
+  });
 });
 
 it('Prohibits lifetime AI purchases in accordance with policy', () => {
@@ -157,6 +181,7 @@ if (passed === total) {
   process.exitCode = 1;
 }
 
+describe('billing store prices and purchase restore', { concurrency: false }, () => {
 const VERIFY_URL = 'https://nikgaqbtuahtncbujgsn.supabase.co/functions/v1/verify-play-purchase';
 const PURCHASE_TOKEN = 'tok_restore/do+not_log_9f3a';
 const REJECTED_TOKEN = 'tok_lifetime_do_not_send_77c1';
@@ -360,4 +385,269 @@ test('restorePurchases verifies allowed Play purchases on the server, then refre
   );
   assert.deepStrictEqual(leaked, [], 'restore must not log purchase tokens');
   assert.ok(consoleLines.some((line) => line === 'Failed to restore purchases'));
+});
+
+function makeEl() {
+  const classNames = new Set();
+  return {
+    textContent: '',
+    hidden: false,
+    disabled: false,
+    attributes: {},
+    classList: {
+      add(name) { classNames.add(name); },
+      remove(name) { classNames.delete(name); },
+      contains(name) { return classNames.has(name); }
+    },
+    setAttribute(key, value) { this.attributes[key] = String(value); },
+    removeAttribute(key) { delete this.attributes[key]; }
+  };
+}
+
+function money(amount, currency) {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency }).format(amount);
+}
+
+test('store price loading, ready, and failure states', async () => {
+  const ids = [
+    'paywall-annual-price',
+    'paywall-annual-period',
+    'paywall-annual-equivalent',
+    'paywall-monthly-price',
+    'paywall-monthly-period',
+    'paywall-savings-badge',
+    'paywall-price-status',
+    'btn-paywall-retry-prices',
+    'btn-paywall-subscribe',
+    'plan-price-skeleton',
+    'plan-price-text',
+    'btn-plan-retry-prices'
+  ];
+  const elements = {};
+  ids.forEach((id) => { elements[id] = makeEl(); });
+  global.document = {
+    getElementById(id) { return elements[id] || null; }
+  };
+
+  const toasts = [];
+  global.window.App.showToast = (message) => { toasts.push(message); };
+  global.window.confirm = () => {
+    throw new Error('confirm must not run before a store price is ready');
+  };
+
+  let skuHandler = async () => {
+    throw new Error('store unavailable');
+  };
+  global.window.Capacitor = {
+    Plugins: {
+      GooglePlayBilling: {
+        querySkuDetails: (req) => skuHandler(req)
+      }
+    }
+  };
+  delete global.window.getDigitalGoodsService;
+
+  let releaseQuery;
+  const pendingQuery = new Promise((resolve) => { releaseQuery = resolve; });
+  skuHandler = () => pendingQuery;
+
+  const loadingPromise = Billing.loadStorePrices();
+  assert.strictEqual(Billing.getPricesStatus(), 'loading');
+  const loadingView = Billing.getPricePresentation();
+  assert.strictEqual(loadingView.showSkeleton, true);
+  assert.strictEqual(loadingView.subscribeEnabled, false);
+  assert.strictEqual(loadingView.annualPriceText, '');
+  assert.strictEqual(loadingView.monthlyPriceText, '');
+  assert.strictEqual(loadingView.savingsBadge, '');
+  assert.strictEqual(loadingView.message, '');
+  assert.strictEqual(elements['paywall-annual-price'].textContent, '');
+  assert.ok(elements['paywall-annual-price'].classList.contains('price-skeleton'));
+  assert.strictEqual(elements['paywall-annual-price'].attributes['aria-busy'], 'true');
+  assert.strictEqual(elements['plan-price-skeleton'].hidden, false);
+  assert.strictEqual(elements['btn-paywall-subscribe'].disabled, true);
+  assert.strictEqual(elements['btn-paywall-subscribe'].textContent, 'Subscribe');
+  assert.strictEqual(elements['paywall-price-status'].hidden, true);
+  assert.strictEqual(elements['paywall-savings-badge'].hidden, true);
+
+  releaseQuery({
+    products: [
+      {
+        productId: 'plus_monthly',
+        price: 'AED 10.00',
+        priceAmountMicros: 10000000,
+        priceCurrencyCode: 'AED'
+      },
+      {
+        productId: 'plus_annual',
+        price: 'AED 96.00',
+        priceAmountMicros: 96000000,
+        priceCurrencyCode: 'AED'
+      }
+    ]
+  });
+  await loadingPromise;
+
+  const readyView = Billing.getPricePresentation();
+  const products = Billing.getProducts();
+  assert.strictEqual(readyView.status, 'ready');
+  assert.strictEqual(readyView.subscribeEnabled, true);
+  assert.strictEqual(readyView.showSkeleton, false);
+  assert.strictEqual(readyView.monthlyPriceText, 'AED 10.00');
+  assert.strictEqual(readyView.annualPriceText, 'AED 96.00');
+  assert.strictEqual(readyView.savingsBadge, 'Save 20%');
+  assert.strictEqual(products.plus_annual.monthlyEquivalent, money(8, 'AED') + ' / mo');
+  assert.strictEqual(readyView.annualEquivalent, money(8, 'AED') + ' / mo');
+  assert.strictEqual(readyView.settingsLine, 'AED 10.00 / month · AED 96.00 / year');
+  assert.strictEqual(elements['paywall-monthly-price'].textContent, 'AED 10.00');
+  assert.strictEqual(elements['paywall-annual-price'].textContent, 'AED 96.00');
+  assert.ok(!elements['paywall-annual-price'].classList.contains('price-skeleton'));
+  assert.strictEqual(elements['paywall-annual-period'].hidden, false);
+  assert.strictEqual(elements['paywall-monthly-period'].hidden, false);
+  assert.strictEqual(elements['paywall-savings-badge'].textContent, 'Save 20%');
+  assert.strictEqual(elements['paywall-savings-badge'].hidden, false);
+  assert.strictEqual(elements['plan-price-text'].textContent, readyView.settingsLine);
+  assert.strictEqual(elements['plan-price-skeleton'].hidden, true);
+  assert.strictEqual(elements['btn-paywall-subscribe'].disabled, false);
+  assert.strictEqual(elements['btn-paywall-subscribe'].textContent, 'Subscribe for AED 96.00 / year');
+  assert.strictEqual(elements['paywall-price-status'].hidden, true);
+
+  skuHandler = async () => ({
+    products: [
+      { productId: 'plus_monthly', price: '¥500', priceCurrencyCode: 'JPY' },
+      { productId: 'plus_annual', price: '¥4800', priceCurrencyCode: 'JPY' }
+    ]
+  });
+  await Billing.loadStorePrices();
+  const noMicros = Billing.getPricePresentation();
+  assert.strictEqual(noMicros.status, 'ready');
+  assert.strictEqual(noMicros.monthlyPriceText, '¥500');
+  assert.strictEqual(noMicros.annualPriceText, '¥4800');
+  assert.strictEqual(noMicros.savingsBadge, '');
+  assert.strictEqual(noMicros.annualEquivalent, '');
+  assert.strictEqual(elements['paywall-savings-badge'].hidden, true);
+  assert.strictEqual(elements['paywall-annual-equivalent'].hidden, true);
+  assert.strictEqual(elements['btn-paywall-subscribe'].disabled, false);
+
+  skuHandler = async () => ({
+    products: [
+      {
+        productId: 'plus_monthly',
+        price: 'AED 10.00',
+        priceAmountMicros: 10000000,
+        priceCurrencyCode: 'AED'
+      },
+      {
+        productId: 'plus_annual',
+        price: '€96.00',
+        priceAmountMicros: 96000000,
+        priceCurrencyCode: 'EUR'
+      }
+    ]
+  });
+  await Billing.loadStorePrices();
+  const mixedCurrency = Billing.getPricePresentation();
+  assert.strictEqual(mixedCurrency.status, 'ready');
+  assert.strictEqual(mixedCurrency.monthlyPriceText, 'AED 10.00');
+  assert.strictEqual(mixedCurrency.annualPriceText, '€96.00');
+  assert.strictEqual(mixedCurrency.savingsBadge, '');
+  assert.strictEqual(mixedCurrency.annualEquivalent, '');
+
+  skuHandler = async () => ({ products: null });
+  await Billing.loadStorePrices();
+  assert.strictEqual(Billing.getPricesStatus(), 'failed');
+
+  skuHandler = async () => ({
+    products: [
+      { productId: 'plus_monthly', price: 'AED 10.00', priceCurrencyCode: 'AED' }
+    ]
+  });
+  await Billing.loadStorePrices();
+  const partial = Billing.getPricePresentation();
+  assert.strictEqual(partial.status, 'failed');
+  assert.strictEqual(partial.monthlyPriceText, '');
+  assert.strictEqual(partial.annualPriceText, '');
+  assert.strictEqual(Billing.getProducts().plus_monthly.priceText, '');
+  assert.strictEqual(Billing.getProducts().plus_annual.priceText, '');
+
+  skuHandler = async () => {
+    throw new Error('network down');
+  };
+  await Billing.loadStorePrices();
+  const failed = Billing.getPricePresentation();
+  assert.strictEqual(failed.status, 'failed');
+  assert.strictEqual(failed.showSkeleton, false);
+  assert.strictEqual(failed.subscribeEnabled, false);
+  assert.strictEqual(failed.message, 'Prices unavailable right now. Try again');
+  assert.strictEqual(failed.settingsLine, '');
+  assert.strictEqual(elements['paywall-price-status'].hidden, false);
+  assert.strictEqual(elements['btn-paywall-retry-prices'].textContent, 'Prices unavailable right now. Try again');
+  assert.strictEqual(elements['btn-plan-retry-prices'].hidden, false);
+  assert.strictEqual(elements['btn-plan-retry-prices'].textContent, 'Prices unavailable right now. Try again');
+  assert.strictEqual(elements['paywall-annual-price'].textContent, '');
+  assert.strictEqual(elements['paywall-monthly-price'].textContent, '');
+  assert.ok(!elements['paywall-annual-price'].classList.contains('price-skeleton'));
+  assert.strictEqual(elements['btn-paywall-subscribe'].disabled, true);
+  assert.strictEqual(elements['btn-paywall-subscribe'].textContent, 'Subscribe');
+  assert.strictEqual(elements['plan-price-text'].textContent, '');
+
+  const rendered = ids.map((id) => elements[id].textContent).join('\n');
+  ['4.99', '29.99', '2.50', 'Save 50%'].forEach((needle) => {
+    assert.ok(!rendered.includes(needle), 'rendered prices must not contain ' + needle);
+  });
+
+  toasts.length = 0;
+  await Billing.purchase('plus_monthly');
+  assert.deepStrictEqual(toasts, ['Prices unavailable right now. Try again']);
+
+  delete global.window.Capacitor;
+  delete global.window.getDigitalGoodsService;
+  await Billing.loadStorePrices();
+  assert.strictEqual(Billing.getPricesStatus(), 'failed');
+  assert.strictEqual(Billing.getPricePresentation().message, 'Prices unavailable right now. Try again');
+  assert.strictEqual(Billing.getProducts().plus_monthly.priceText, '');
+  assert.strictEqual(Billing.getProducts().plus_annual.priceText, '');
+
+  const calls = [];
+  global.window.getDigitalGoodsService = async (url) => {
+    calls.push(url);
+    return {
+      getDetails: async () => ([
+        { itemId: 'plus_monthly', price: { currency: 'EUR', value: '5.00' } },
+        { itemId: 'plus_annual', price: { currency: 'EUR', value: '48.00' } }
+      ])
+    };
+  };
+  await Billing.loadStorePrices();
+  const digital = Billing.getPricePresentation();
+  assert.deepStrictEqual(calls, ['https://play.google.com/billing']);
+  assert.strictEqual(digital.status, 'ready');
+  assert.strictEqual(digital.monthlyPriceText, money(5, 'EUR'));
+  assert.strictEqual(digital.annualPriceText, money(48, 'EUR'));
+  assert.strictEqual(digital.savingsBadge, 'Save 20%');
+  assert.strictEqual(digital.annualEquivalent, money(4, 'EUR') + ' / mo');
+  assert.strictEqual(elements['btn-paywall-subscribe'].disabled, false);
+  assert.strictEqual(Billing.getPricesStatus(), 'ready');
+
+  let confirmed = '';
+  global.window.confirm = (message) => {
+    confirmed = message;
+    return false;
+  };
+  delete global.window.getDigitalGoodsService;
+  global.window.SupabaseClient = {
+    client: {
+      auth: {
+        getSession: async () => ({
+          data: { session: { user: { id: 'user-1' }, access_token: 'token' } }
+        })
+      }
+    }
+  };
+  await Billing.purchase('plus_annual');
+  assert.ok(confirmed.includes(money(48, 'EUR')), confirmed);
+  assert.ok(confirmed.includes(' / year'), confirmed);
+  ['4.99', '29.99', '2.50'].forEach((needle) => {
+    assert.ok(!confirmed.includes(needle), confirmed);
+  });
+});
 });

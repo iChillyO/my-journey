@@ -6,16 +6,20 @@
 window.Billing = (function() {
   const GATEWAY_VERIFY_URL = 'https://nikgaqbtuahtncbujgsn.supabase.co/functions/v1/verify-play-purchase';
 
-  // Standard Product Catalog (Provisional USD defaults; overwritten dynamically by store)
+  const PRICES_UNAVAILABLE = 'Prices unavailable right now. Try again';
+
+  // Product catalog. Price strings stay empty until a store response fills them.
   const PRODUCTS = {
     plus_monthly: {
       id: 'plus_monthly',
       basePlanId: 'monthly',
       period: 'monthly',
       name: 'My Journey Plus Monthly',
-      priceText: '$4.99',
-      billingText: '/ month',
-      monthlyEquivalent: '$4.99 / mo',
+      priceText: '',
+      billingText: ' / month',
+      monthlyEquivalent: '',
+      currency: '',
+      priceAmountMicros: null,
       credits: 100,
       description: '100 AI credits every month, Writing Assistant, Brain Dump Organizer, and Goal Planner.'
     },
@@ -24,10 +28,12 @@ window.Billing = (function() {
       basePlanId: 'annual',
       period: 'annual',
       name: 'My Journey Plus Annual',
-      priceText: '$29.99',
-      billingText: '/ year',
-      monthlyEquivalent: '$2.50 / mo',
-      savingsBadge: 'Save 50%',
+      priceText: '',
+      billingText: ' / year',
+      monthlyEquivalent: '',
+      savingsBadge: '',
+      currency: '',
+      priceAmountMicros: null,
       credits: 100,
       description: 'Best value. 100 AI credits delivered each calendar month, billed annually.'
     }
@@ -38,6 +44,8 @@ window.Billing = (function() {
 
   let selectedProductId = 'plus_annual';
   let isProcessing = false;
+  let pricesStatus = 'loading';
+  let loadGeneration = 0;
 
   function init() {
     loadStorePrices();
@@ -60,43 +68,203 @@ window.Billing = (function() {
     );
   }
 
+  function clearStorePrices() {
+    Object.keys(PRODUCTS).forEach((id) => {
+      PRODUCTS[id].priceText = '';
+      PRODUCTS[id].monthlyEquivalent = '';
+      PRODUCTS[id].savingsBadge = '';
+      PRODUCTS[id].currency = '';
+      PRODUCTS[id].priceAmountMicros = null;
+    });
+  }
+
+  function decimalToMicros(value) {
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value) || value < 0) return null;
+      return Math.round(value * 1e6);
+    }
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    if (!/^\d+(\.\d+)?$/.test(trimmed)) return null;
+    const parts = trimmed.split('.');
+    const whole = parts[0];
+    const frac = parts[1] || '';
+    return (Number(whole) * 1e6) + Number((frac + '000000').slice(0, 6));
+  }
+
+  function formatFromMicros(micros, currency) {
+    if (micros == null || !currency) return '';
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency: currency
+      }).format(micros / 1e6);
+    } catch {
+      // Keep the equivalent line empty. Do not log the store amount.
+      return '';
+    }
+  }
+
+  function readAmount(raw) {
+    let micros = null;
+    let currency = '';
+
+    if (typeof raw.priceCurrencyCode === 'string' && raw.priceCurrencyCode) {
+      currency = raw.priceCurrencyCode;
+    } else if (typeof raw.currency === 'string' && raw.currency) {
+      currency = raw.currency;
+    }
+
+    if (raw.priceAmountMicros != null && raw.priceAmountMicros !== '') {
+      const parsed = Number(raw.priceAmountMicros);
+      if (Number.isFinite(parsed) && parsed >= 0) micros = Math.round(parsed);
+    }
+
+    const priceObject = raw.price && typeof raw.price === 'object' ? raw.price : null;
+    if (priceObject) {
+      if (!currency && typeof priceObject.currency === 'string') currency = priceObject.currency;
+      if (micros == null && priceObject.value != null) micros = decimalToMicros(priceObject.value);
+    }
+
+    if (micros == null && raw.value != null) micros = decimalToMicros(raw.value);
+    if (micros == null && typeof raw.price === 'number') micros = decimalToMicros(raw.price);
+
+    return { micros: micros, currency: currency };
+  }
+
+  function readFormattedPrice(raw, amount) {
+    if (typeof raw.price === 'string' && raw.price.trim()) return raw.price.trim();
+    if (typeof raw.formattedPrice === 'string' && raw.formattedPrice.trim()) return raw.formattedPrice.trim();
+    if (typeof raw.priceText === 'string' && raw.priceText.trim()) return raw.priceText.trim();
+    if (amount.micros != null && amount.currency) return formatFromMicros(amount.micros, amount.currency);
+    return '';
+  }
+
+  function parseStoreProduct(raw) {
+    if (!raw) return null;
+    const id = raw.productId || raw.itemId || raw.sku;
+    if (!PRODUCTS[id]) return null;
+
+    const amount = readAmount(raw);
+    const formatted = readFormattedPrice(raw, amount);
+    if (!formatted) return null;
+
+    return {
+      id: id,
+      priceText: formatted,
+      currency: amount.currency || '',
+      priceAmountMicros: amount.micros
+    };
+  }
+
+  function stageStorePrices(details) {
+    const staged = {};
+    details.forEach((raw) => {
+      const parsed = parseStoreProduct(raw);
+      if (parsed) staged[parsed.id] = parsed;
+    });
+    const complete = Object.keys(PRODUCTS).every((id) => staged[id] && staged[id].priceText);
+    return complete ? staged : null;
+  }
+
+  function commitStagedPrices(staged) {
+    Object.keys(staged).forEach((id) => {
+      PRODUCTS[id].priceText = staged[id].priceText;
+      PRODUCTS[id].currency = staged[id].currency;
+      PRODUCTS[id].priceAmountMicros = staged[id].priceAmountMicros;
+      PRODUCTS[id].monthlyEquivalent = '';
+      PRODUCTS[id].savingsBadge = '';
+    });
+  }
+
+  function applyDerivedFigures() {
+    const monthly = PRODUCTS.plus_monthly;
+    const annual = PRODUCTS.plus_annual;
+    monthly.monthlyEquivalent = '';
+    annual.monthlyEquivalent = '';
+    annual.savingsBadge = '';
+
+    if (monthly.priceAmountMicros == null || annual.priceAmountMicros == null) return;
+    if (!monthly.currency || monthly.currency !== annual.currency) return;
+
+    const yearAtMonthlyRate = monthly.priceAmountMicros * 12;
+    if (yearAtMonthlyRate > annual.priceAmountMicros) {
+      const percent = Math.round((1 - (annual.priceAmountMicros / yearAtMonthlyRate)) * 100);
+      if (percent > 0) annual.savingsBadge = 'Save ' + percent + '%';
+    }
+
+    const perMonthMicros = Math.round(annual.priceAmountMicros / 12);
+    const formatted = formatFromMicros(perMonthMicros, annual.currency);
+    if (formatted) annual.monthlyEquivalent = formatted + ' / mo';
+  }
+
   /**
-   * Loads localized prices dynamically from the store if available.
-   * Never hardcodes price strings in UI templates.
+   * Loads localized prices from the store.
+   * A failed or incomplete query never keeps a previous or invented price.
    */
   async function loadStorePrices() {
+    const generation = ++loadGeneration;
+    pricesStatus = 'loading';
+    clearStorePrices();
+    renderPriceState();
+
+    let staged = null;
     try {
-      // 1. Check for Capacitor Google Play Billing Plugin
+      const productIds = Object.keys(PRODUCTS);
+      let details = null;
+
       if (window.Capacitor?.Plugins?.GooglePlayBilling?.querySkuDetails) {
         const skuResult = await window.Capacitor.Plugins.GooglePlayBilling.querySkuDetails({
-          productIds: Object.keys(PRODUCTS)
+          productIds: productIds
         });
-        if (skuResult && Array.isArray(skuResult.products)) {
-          skuResult.products.forEach(p => {
-            if (PRODUCTS[p.productId]) {
-              PRODUCTS[p.productId].priceText = p.price || PRODUCTS[p.productId].priceText;
-              PRODUCTS[p.productId].currency = p.priceCurrencyCode;
-            }
-          });
-        }
-      } 
-      // 2. Check for Digital Goods API (Trusted Web Activity)
-      else if (window.getDigitalGoodsService) {
+        if (skuResult && Array.isArray(skuResult.products)) details = skuResult.products;
+      } else if (typeof window.getDigitalGoodsService === 'function') {
         const service = await window.getDigitalGoodsService('https://play.google.com/billing');
-        if (service) {
-          const itemDetails = await service.getDetails(Object.keys(PRODUCTS));
-          if (Array.isArray(itemDetails)) {
-            itemDetails.forEach(item => {
-              if (PRODUCTS[item.itemId]) {
-                PRODUCTS[item.itemId].priceText = item.value + ' ' + item.currency;
-              }
-            });
-          }
+        if (service && typeof service.getDetails === 'function') {
+          const itemDetails = await service.getDetails(productIds);
+          if (Array.isArray(itemDetails)) details = itemDetails;
         }
       }
-    } catch (err) {
-      console.warn('Store price query fallback to configured defaults:', err);
+
+      if (Array.isArray(details)) staged = stageStorePrices(details);
+    } catch {
+      // Store errors can carry price payloads. Do not log them.
+      staged = null;
     }
+
+    if (generation !== loadGeneration) return;
+
+    clearStorePrices();
+    if (!staged) {
+      pricesStatus = 'failed';
+    } else {
+      commitStagedPrices(staged);
+      applyDerivedFigures();
+      pricesStatus = 'ready';
+    }
+    renderPriceState();
+  }
+
+  function getPricesStatus() {
+    return pricesStatus;
+  }
+
+  function getPricePresentation() {
+    const ready = pricesStatus === 'ready';
+    const monthly = PRODUCTS.plus_monthly;
+    const annual = PRODUCTS.plus_annual;
+    return {
+      status: pricesStatus,
+      showSkeleton: pricesStatus === 'loading',
+      failed: pricesStatus === 'failed',
+      subscribeEnabled: ready && !isProcessing,
+      message: pricesStatus === 'failed' ? PRICES_UNAVAILABLE : '',
+      annualPriceText: ready ? annual.priceText : '',
+      annualEquivalent: ready ? (annual.monthlyEquivalent || '') : '',
+      monthlyPriceText: ready ? monthly.priceText : '',
+      savingsBadge: ready ? (annual.savingsBadge || '') : '',
+      settingsLine: ready ? (monthly.priceText + ' / month · ' + annual.priceText + ' / year') : ''
+    };
   }
 
   /**
@@ -108,6 +276,11 @@ window.Billing = (function() {
     const product = PRODUCTS[productId];
     if (!product) {
       window.App.showToast('Invalid product selected.', 'error');
+      return;
+    }
+
+    if (pricesStatus !== 'ready' || !product.priceText) {
+      window.App.showToast(PRICES_UNAVAILABLE, 'warning');
       return;
     }
 
@@ -309,15 +482,6 @@ window.Billing = (function() {
     const annualCard = document.getElementById('paywall-card-annual');
     const monthlyCard = document.getElementById('paywall-card-monthly');
 
-    const annualPriceEl = document.getElementById('paywall-annual-price');
-    const annualEqEl = document.getElementById('paywall-annual-equivalent');
-    const monthlyPriceEl = document.getElementById('paywall-monthly-price');
-    const subscribeBtn = document.getElementById('btn-paywall-subscribe');
-
-    if (annualPriceEl) annualPriceEl.textContent = PRODUCTS.plus_annual.priceText;
-    if (annualEqEl) annualEqEl.textContent = PRODUCTS.plus_annual.monthlyEquivalent;
-    if (monthlyPriceEl) monthlyPriceEl.textContent = `${PRODUCTS.plus_monthly.priceText} / mo`;
-
     if (annualCard && monthlyCard) {
       if (selectedProductId === 'plus_annual') {
         annualCard.classList.add('selected');
@@ -328,23 +492,98 @@ window.Billing = (function() {
       }
     }
 
-    if (subscribeBtn) {
-      const activeProd = getSelectedProduct();
-      subscribeBtn.innerHTML = `<span>Subscribe for ${activeProd.priceText}${activeProd.billingText}</span>`;
+    renderPriceState();
+  }
+
+  function setPriceSlot(el, skeleton, text) {
+    if (!el) return;
+    if (skeleton) {
+      el.textContent = '';
+      if (el.classList) el.classList.add('price-skeleton');
+      if (el.setAttribute) {
+        el.setAttribute('aria-busy', 'true');
+        el.setAttribute('aria-label', 'Loading price');
+      }
+      return;
     }
+    if (el.classList) el.classList.remove('price-skeleton');
+    if (el.removeAttribute) {
+      el.removeAttribute('aria-busy');
+      el.removeAttribute('aria-label');
+    }
+    el.textContent = text || '';
+  }
+
+  function setOptionalText(el, text) {
+    if (!el) return;
+    const value = text || '';
+    el.textContent = value;
+    el.hidden = value.length === 0;
+  }
+
+  function setShown(el, shown) {
+    if (!el) return;
+    el.hidden = !shown;
+  }
+
+  function renderPriceState() {
+    const view = getPricePresentation();
+    if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') {
+      return view;
+    }
+
+    setPriceSlot(document.getElementById('paywall-annual-price'), view.showSkeleton, view.annualPriceText);
+    setShown(document.getElementById('paywall-annual-period'), view.status === 'ready');
+    setOptionalText(document.getElementById('paywall-annual-equivalent'), view.annualEquivalent);
+    setPriceSlot(document.getElementById('paywall-monthly-price'), view.showSkeleton, view.monthlyPriceText);
+    setShown(document.getElementById('paywall-monthly-period'), view.status === 'ready');
+    setOptionalText(document.getElementById('paywall-savings-badge'), view.savingsBadge);
+
+    const status = document.getElementById('paywall-price-status');
+    const retry = document.getElementById('btn-paywall-retry-prices');
+    if (status) status.hidden = !view.failed;
+    if (retry && view.failed) retry.textContent = view.message;
+
+    const settingsSkeleton = document.getElementById('plan-price-skeleton');
+    const settingsText = document.getElementById('plan-price-text');
+    const settingsRetry = document.getElementById('btn-plan-retry-prices');
+    if (settingsSkeleton) {
+      settingsSkeleton.hidden = !view.showSkeleton;
+      if (view.showSkeleton && settingsSkeleton.setAttribute) {
+        settingsSkeleton.setAttribute('aria-busy', 'true');
+      } else if (settingsSkeleton.removeAttribute) {
+        settingsSkeleton.removeAttribute('aria-busy');
+      }
+    }
+    if (settingsText) settingsText.textContent = view.settingsLine;
+    if (settingsRetry) {
+      settingsRetry.hidden = !view.failed;
+      if (view.failed) settingsRetry.textContent = view.message;
+    }
+
+    const subscribeBtn = document.getElementById('btn-paywall-subscribe');
+    if (subscribeBtn && !isProcessing) {
+      subscribeBtn.disabled = !view.subscribeEnabled;
+      if (view.subscribeEnabled) {
+        const activeProd = getSelectedProduct();
+        subscribeBtn.textContent = 'Subscribe for ' + activeProd.priceText + activeProd.billingText;
+      } else {
+        subscribeBtn.textContent = 'Subscribe';
+      }
+    }
+
+    return view;
   }
 
   function updatePaywallUIState(busy) {
     const subscribeBtn = document.getElementById('btn-paywall-subscribe');
-    if (subscribeBtn) {
-      subscribeBtn.disabled = busy;
-      if (busy) {
-        subscribeBtn.innerHTML = '<span>Processing with Google Play...</span>';
-      } else {
-        const activeProd = getSelectedProduct();
-        subscribeBtn.innerHTML = `<span>Subscribe for ${activeProd.priceText}${activeProd.billingText}</span>`;
-      }
+    if (!subscribeBtn) return;
+    if (busy) {
+      subscribeBtn.disabled = true;
+      subscribeBtn.textContent = 'Processing with Google Play...';
+      return;
     }
+    renderPriceState();
   }
 
   function setupEventListeners() {
@@ -374,6 +613,11 @@ window.Billing = (function() {
         restorePurchases();
       }
 
+      if (e.target.closest('#btn-paywall-retry-prices') || e.target.closest('#btn-plan-retry-prices')) {
+        e.preventDefault();
+        loadStorePrices();
+      }
+
       // Subscribe button
       if (e.target.closest('#btn-paywall-subscribe')) {
         e.preventDefault();
@@ -386,6 +630,9 @@ window.Billing = (function() {
     init,
     getProducts,
     getSelectedProduct,
+    getPricesStatus,
+    getPricePresentation,
+    loadStorePrices,
     isNativeBillingSupported,
     purchase,
     restorePurchases,
