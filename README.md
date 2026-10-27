@@ -396,11 +396,11 @@ Managed by `js/billing.js` and two Edge Functions.
 1. User completes purchase in Google Play.
 2. Client sends purchase token to `verify-play-purchase` Edge Function.
 3. Edge Function validates token against Google Play Developer API v3.
-4. Edge Function acknowledges purchase, records token hash in `billing_purchases` table.
-5. Edge Function elevates `user_entitlements.plan` to `'plus'`.
+4. Edge Function acknowledges purchase and records the token hash in `billing_purchases` for the authenticated account. A hash already owned by a different account is rejected.
+5. Edge Function elevates `user_entitlements.plan` to `'plus'` only after that ownership check succeeds. Re-verification by the same account is idempotent.
 
 ### Subscription Lifecycle (RTDN Webhook)
-`play-billing-webhook` Edge Function receives Google Cloud Pub/Sub notifications for:
+`play-billing-webhook` Edge Function receives Google Cloud Pub/Sub notifications. Push authentication is mandatory: the request must carry a Google-signed OIDC JWT whose audience and service-account email match `PLAY_BILLING_PUBSUB_AUDIENCE` and `PLAY_BILLING_PUBSUB_SERVICE_ACCOUNT_EMAIL`. If either value is unset, the function rejects the request. Lifecycle updates apply only to the account that already owns the purchase token. Events:
 - `SUBSCRIPTION_RENEWED` -> keep Plus active
 - `SUBSCRIPTION_CANCELED` -> mark cancelled (access continues until period end)
 - `SUBSCRIPTION_IN_GRACE_PERIOD` -> set grace period status
@@ -579,7 +579,8 @@ npm test
 |--------|---------|-------------|
 | `OPENAI_API_KEY` | `ai-gateway` | Server-side OpenAI API key for managed AI mode |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | `verify-play-purchase` | Google Cloud service account credentials (JSON) for Play Developer API |
-| `PLAY_BILLING_WEBHOOK_SECRET` | `play-billing-webhook` | Shared secret for verifying Pub/Sub push authenticity |
+| `PLAY_BILLING_PUBSUB_AUDIENCE` | `play-billing-webhook` | Required. Expected `aud` of the Google Pub/Sub push OIDC token (the push endpoint URL). The webhook rejects requests when this is unset. |
+| `PLAY_BILLING_PUBSUB_SERVICE_ACCOUNT_EMAIL` | `play-billing-webhook` | Required. Expected `email` claim of the Pub/Sub push service account. The webhook rejects requests when this is unset. |
 
 ### Client-Side (Hardcoded)
 - Supabase anon key is in `js/supabase-client.js`. This is the **public** anon key (safe to expose). The service role key is **never** in client code.
@@ -587,7 +588,7 @@ npm test
 
 ### Not Yet Configured
 - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is not yet set up (requires Google Cloud Console configuration).
-- `PLAY_BILLING_WEBHOOK_SECRET` is not yet set up.
+- `PLAY_BILLING_PUBSUB_AUDIENCE` and `PLAY_BILLING_PUBSUB_SERVICE_ACCOUNT_EMAIL` are not yet set up. The billing webhook stays closed until both are set.
 - No `.env` files exist in the project. All secrets are managed through Supabase dashboard or CLI.
 
 ---
@@ -646,7 +647,7 @@ The service worker caches all static assets for offline use. The cache version m
 ### High Priority
 - [ ] **Android SDK setup**: The dev machine lacks the Android SDK. `gradlew assembleDebug` fails with "SDK location not found". Need to install Android SDK and set `ANDROID_HOME` or create `android/local.properties` with `sdk.dir=...`.
 - [ ] **Google Play Console setup**: Create the app listing, configure in-app products (`plus_monthly`, `plus_annual`), set up a Google Cloud service account for server-side purchase verification, and configure Pub/Sub for RTDN webhooks.
-- [ ] **Set Supabase Edge Function secrets**: `OPENAI_API_KEY`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `PLAY_BILLING_WEBHOOK_SECRET`.
+- [ ] **Set Supabase Edge Function secrets**: `OPENAI_API_KEY`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `PLAY_BILLING_PUBSUB_AUDIENCE`, `PLAY_BILLING_PUBSUB_SERVICE_ACCOUNT_EMAIL`. Do not commit secret values. Deploy `play-billing-webhook` with gateway JWT verification disabled so Google's bearer token reaches the function.
 - [ ] **Content table creation in Supabase**: The migration only creates entitlement/billing tables. The user content tables (braindump, goals, tasks, events, journal, habits) need their own migration with proper schema, RLS policies, indexes, and foreign keys. They may already exist in the Supabase project from manual setup, but there is no migration file for them.
 - [ ] **CI/CD pipeline**: No GitHub Actions or automated deployment. Tests run locally only.
 

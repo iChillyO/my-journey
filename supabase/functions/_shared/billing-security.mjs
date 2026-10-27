@@ -1,0 +1,244 @@
+// Purchase-token ownership and Google Pub/Sub push authentication.
+// This module must not log tokens, authorization headers, purchase tokens,
+// or claim payloads.
+
+export const PLAY_BILLING_PUBSUB_AUDIENCE_ENV = "PLAY_BILLING_PUBSUB_AUDIENCE";
+export const PLAY_BILLING_PUBSUB_SERVICE_ACCOUNT_EMAIL_ENV = "PLAY_BILLING_PUBSUB_SERVICE_ACCOUNT_EMAIL";
+
+const GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
+const MAX_TOKEN_LENGTH = 16384;
+const CLOCK_SKEW_SECONDS = 60;
+
+// Google documents both forms. Push tokens use the https issuer.
+const ALLOWED_ISSUERS = new Set([
+  "accounts.google.com",
+  "https://accounts.google.com",
+]);
+
+let jwksCache = null;
+
+export function clearGoogleJwksCache() {
+  jwksCache = null;
+}
+
+export function resolvePurchaseTokenClaim(existingUserId, requestingUserId) {
+  if (typeof requestingUserId !== "string" || requestingUserId.length === 0) {
+    return { action: "conflict", status: 409, error: "purchase_token_conflict" };
+  }
+  if (existingUserId == null || existingUserId === "") {
+    return { action: "insert" };
+  }
+  if (existingUserId === requestingUserId) {
+    return { action: "reverify" };
+  }
+  return { action: "conflict", status: 409, error: "purchase_token_conflict" };
+}
+
+export async function authorizePubSubPush(input) {
+  const audience = configuredValue(input.audience);
+  const serviceAccountEmail = configuredValue(input.serviceAccountEmail);
+  if (!audience || !serviceAccountEmail) {
+    return { ok: false, status: 401, error: "unauthorized", reason: "config_missing" };
+  }
+
+  const token = extractBearer(input.authorizationHeader);
+  if (!token) {
+    return { ok: false, status: 401, error: "unauthorized", reason: "missing_token" };
+  }
+
+  try {
+    const verified = await verifyPubSubJwt(token, {
+      audience,
+      serviceAccountEmail,
+      nowMs: input.nowMs ?? Date.now(),
+      keys: input.keys,
+      fetchImpl: input.fetchImpl,
+    });
+    if (!verified) {
+      return { ok: false, status: 401, error: "unauthorized", reason: "invalid_token" };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, status: 401, error: "unauthorized", reason: "invalid_token" };
+  }
+}
+
+async function verifyPubSubJwt(token, options) {
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts.some((part) => part.length === 0)) {
+    return false;
+  }
+
+  const header = decodeJsonPart(parts[0]);
+  if (!header || header.alg !== "RS256" || typeof header.kid !== "string" || header.kid.length === 0) {
+    return false;
+  }
+
+  const keys = options.keys ?? await loadGoogleJwks(options.fetchImpl ?? fetch);
+  const signature = decodeBase64Url(parts[2]);
+  const signingInput = `${parts[0]}.${parts[1]}`;
+  let signatureOk = false;
+  for (const jwk of keys) {
+    if (jwk.kid !== header.kid || jwk.kty !== "RSA" || !jwk.n || !jwk.e) {
+      continue;
+    }
+    if (await verifyRs256(signingInput, signature, jwk)) {
+      signatureOk = true;
+      break;
+    }
+  }
+  if (!signatureOk) {
+    return false;
+  }
+
+  const payload = decodeJsonPart(parts[1]);
+  if (!payload) {
+    return false;
+  }
+  return claimsAreTrusted(payload, options.audience, options.serviceAccountEmail, options.nowMs);
+}
+
+function claimsAreTrusted(payload, audience, serviceAccountEmail, nowMs) {
+  if (typeof payload.iss !== "string" || !ALLOWED_ISSUERS.has(payload.iss)) {
+    return false;
+  }
+  if (!audienceMatches(payload.aud, audience)) {
+    return false;
+  }
+  if (payload.email !== serviceAccountEmail || payload.email_verified !== true) {
+    return false;
+  }
+  if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp)) {
+    return false;
+  }
+  if (typeof payload.iat !== "number" || !Number.isFinite(payload.iat)) {
+    return false;
+  }
+  if (payload.exp <= payload.iat) {
+    return false;
+  }
+
+  const nowSeconds = Math.floor(nowMs / 1000);
+  if (nowSeconds > payload.exp + CLOCK_SKEW_SECONDS) {
+    return false;
+  }
+  if (payload.iat > nowSeconds + CLOCK_SKEW_SECONDS) {
+    return false;
+  }
+  if (payload.nbf !== undefined) {
+    if (typeof payload.nbf !== "number" || !Number.isFinite(payload.nbf)) {
+      return false;
+    }
+    if (nowSeconds + CLOCK_SKEW_SECONDS < payload.nbf) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function audienceMatches(aud, expected) {
+  if (typeof aud === "string") {
+    return aud === expected;
+  }
+  if (Array.isArray(aud)) {
+    return aud.some((value) => value === expected);
+  }
+  return false;
+}
+
+async function loadGoogleJwks(fetchImpl) {
+  const now = Date.now();
+  if (jwksCache && jwksCache.expiresAtMs > now) {
+    return jwksCache.keys;
+  }
+
+  const response = await fetchImpl(GOOGLE_JWKS_URL, { method: "GET" });
+  if (!response.ok) {
+    throw new Error("jwks_unavailable");
+  }
+  const body = await response.json();
+  if (!body || !Array.isArray(body.keys)) {
+    throw new Error("jwks_unavailable");
+  }
+
+  let ttlMs = 60 * 60 * 1000;
+  const cacheControl = response.headers.get("cache-control") || "";
+  const match = /max-age=(\d+)/i.exec(cacheControl);
+  if (match) {
+    const seconds = Number(match[1]);
+    if (Number.isFinite(seconds) && seconds >= 0 && seconds < 24 * 60 * 60) {
+      ttlMs = seconds * 1000;
+    }
+  }
+  jwksCache = { keys: body.keys, expiresAtMs: now + ttlMs };
+  return body.keys;
+}
+
+async function verifyRs256(signingInput, signature, jwk) {
+  try {
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true },
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    return crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      key,
+      signature,
+      new TextEncoder().encode(signingInput),
+    );
+  } catch {
+    return false;
+  }
+}
+
+function extractBearer(header) {
+  if (typeof header !== "string") {
+    return null;
+  }
+  const trimmed = header.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_TOKEN_LENGTH + 64) {
+    return null;
+  }
+  const match = /^Bearer\s+(\S+)$/i.exec(trimmed);
+  if (!match || match[1].length > MAX_TOKEN_LENGTH) {
+    return null;
+  }
+  return match[1];
+}
+
+function configuredValue(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function decodeJsonPart(segment) {
+  try {
+    const text = new TextDecoder().decode(decodeBase64Url(segment));
+    const parsed = JSON.parse(text);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function decodeBase64Url(segment) {
+  if (!/^[A-Za-z0-9_-]+$/.test(segment)) {
+    throw new Error("bad_segment");
+  }
+  const padded = segment + "=".repeat((4 - (segment.length % 4)) % 4);
+  const binary = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
