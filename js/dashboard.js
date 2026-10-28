@@ -33,6 +33,26 @@ window.Dashboard = (function() {
         return;
       }
       
+      if (e.target.closest('#dismiss-getting-started')) {
+        e.preventDefault();
+        try { localStorage.setItem('mj_getting_started_dismissed', '1'); } catch (err) {}
+        render();
+        return;
+      }
+
+      if (e.target.closest('#dismiss-backup-sync')) {
+        e.preventDefault();
+        try { localStorage.setItem('mj_backup_card_dismissed', '1'); } catch (err) {}
+        render();
+        return;
+      }
+
+      if (e.target.closest('#backup-sync-sign-in')) {
+        e.preventDefault();
+        if (window.Auth && window.Auth.openSignIn) window.Auth.openSignIn();
+        return;
+      }
+
       const navTarget = e.target.closest('[data-navigate]');
       if (navTarget) {
         window.App.navigate(navTarget.dataset.navigate);
@@ -40,11 +60,60 @@ window.Dashboard = (function() {
     });
   }
 
+  function gettingStartedHtml() {
+    if (!window.Auth || !window.Auth.shouldShowGettingStarted || !window.Auth.shouldShowGettingStarted()) return '';
+    const order = window.Auth.resolveFocusOrder ? window.Auth.resolveFocusOrder() : ['tasks', 'habits', 'goals', 'journal', 'braindump'];
+    const meta = {
+      tasks: { label: 'Tasks', section: 'tasks', action: 'Add a task', key: 'mj_tasks' },
+      habits: { label: 'Habits', section: 'progress', action: 'Add a habit', key: 'mj_habits' },
+      goals: { label: 'Goals', section: 'goals', action: 'Add a goal', key: 'mj_goals' },
+      journal: { label: 'Journal', section: 'journal', action: 'Write an entry', key: 'mj_journal' },
+      braindump: { label: 'Brain Dump', section: 'braindump', action: 'Capture a thought', key: 'mj_braindump' }
+    };
+    const items = order.map(id => {
+      const item = meta[id];
+      if (!item) return '';
+      const list = window.Storage.getData(item.key) || [];
+      const done = list.length > 0;
+      return `
+        <li>
+          <button type="button" class="getting-started-item${done ? ' is-done' : ''}" data-navigate="${item.section}">
+            <span class="getting-started-mark" aria-hidden="true"></span>
+            <span class="getting-started-label">${window.escapeHTML(item.label)}</span>
+            <span class="getting-started-action">${window.escapeHTML(done ? 'Done' : item.action)}</span>
+          </button>
+        </li>`;
+    }).join('');
+    return `
+      <section class="card getting-started-card" aria-labelledby="getting-started-title">
+        <div class="getting-started-header">
+          <h3 id="getting-started-title">Getting started</h3>
+          <button type="button" class="btn btn-secondary btn-sm card-dismiss" id="dismiss-getting-started">Dismiss</button>
+        </div>
+        <ol class="getting-started-list">${items}</ol>
+      </section>`;
+  }
+
+  function backupCardHtml() {
+    if (!window.Auth || !window.Auth.shouldShowBackupCard || !window.Auth.shouldShowBackupCard()) return '';
+    return `
+      <section class="card backup-sync-card" aria-labelledby="backup-sync-title">
+        <div class="getting-started-header">
+          <h3 id="backup-sync-title">Back up and sync across devices</h3>
+          <button type="button" class="btn btn-secondary btn-sm card-dismiss" id="dismiss-backup-sync">Dismiss</button>
+        </div>
+        <p>You have notes saved on this device. An account is optional and only backs them up. My Journey stays free and works offline.</p>
+        <button type="button" class="btn btn-primary" id="backup-sync-sign-in">Sign in</button>
+      </section>`;
+  }
+
   function getGreeting() {
     const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
+    let hello = 'Good evening';
+    if (hour < 12) hello = 'Good morning';
+    else if (hour < 18) hello = 'Good afternoon';
+    const name = window.Auth && window.Auth.getDisplayName ? window.Auth.getDisplayName() : '';
+    return name ? (hello + ', ' + name) : hello;
   }
 
   function render() {
@@ -179,9 +248,12 @@ window.Dashboard = (function() {
 
     let html = `
       <div class="section-header">
-        <h2 class="section-title">${getGreeting()}!</h2>
+        <h2 class="section-title">${window.escapeHTML(getGreeting())}</h2>
         <p>${todayStr}</p>
       </div>
+
+      ${gettingStartedHtml()}
+      ${backupCardHtml()}
 
       <div class="card-grid" style="margin-bottom: 2rem;">
         <div class="card stat-card" data-navigate="goals" style="cursor:pointer; display:flex; align-items:center; gap: 1rem; padding: 1.5rem;">

@@ -48,8 +48,17 @@ window.Billing = (function() {
   let loadGeneration = 0;
 
   function init() {
-    loadStorePrices();
     setupEventListeners();
+  }
+
+  /**
+   * Store price lookup hits Google Play. Guests keep the local catalog
+   * and never call billing endpoints.
+   */
+  async function refreshStorePrices() {
+    const session = await getAuthSession();
+    if (!session || !session.user) return;
+    await loadStorePrices();
   }
 
   function getProducts() {
@@ -287,7 +296,7 @@ window.Billing = (function() {
     // Require an authenticated account so purchases are tied permanently to user
     const session = await getAuthSession();
     if (!session || !session.user) {
-      window.App.showToast('Please sign in or link your account in the top-right before subscribing.', 'warning');
+      window.App.showToast('Sign in from Settings, then Sync, before subscribing. Core features stay free on this device.', 'warning');
       return;
     }
 
@@ -350,7 +359,7 @@ window.Billing = (function() {
   async function restorePurchases() {
     const session = await getAuthSession();
     if (!session || !session.user) {
-      window.App.showToast('Please sign in to restore purchases associated with your account.', 'warning');
+      window.App.showToast('Sign in from Settings, then Sync, to restore purchases. Core features stay free on this device.', 'warning');
       return;
     }
 
@@ -469,6 +478,9 @@ window.Billing = (function() {
   function openPaywall(source = 'general') {
     const modal = document.getElementById('modal-subscription-paywall');
     if (!modal) return;
+
+    const user = window.Auth && window.Auth.getUser ? window.Auth.getUser() : null;
+    if (user) refreshStorePrices();
 
     renderPaywallOptions();
     window.App.openModal('modal-subscription-paywall');
@@ -637,6 +649,7 @@ window.Billing = (function() {
     isNativeBillingSupported,
     purchase,
     restorePurchases,
+    refreshStorePrices,
     openPaywall,
     closePaywall
   };

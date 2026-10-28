@@ -420,6 +420,12 @@ window.Storage = (function() {
     }
   }
 
+  // Same local-only write as setLocalData. Sign-in merge uses this name so
+  // the combined set is stored once and is not uploaded again.
+  function replaceLocal(key, data) {
+    return setLocalData(key, data);
+  }
+
   function getItem(key, id) {
     const data = getData(key);
     return data.find(item => item.id === id) || null;
@@ -700,6 +706,7 @@ window.Storage = (function() {
     getData,
     setData,
     setLocalData,
+    replaceLocal,
     addItem,
     updateItem,
     deleteItem,

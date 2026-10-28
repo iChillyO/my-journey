@@ -1,6 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+      (function () {
+        try {
+          var done = localStorage.getItem('mj_onboarding_complete') === '1'
+            || localStorage.getItem('mj_onboarding_done') === 'true'
+            || localStorage.getItem('mj_onboarding_done') === '1';
+          var hasData = false;
+          var keys = ['mj_tasks', 'mj_habits', 'mj_goals', 'mj_journal', 'mj_braindump', 'mj_events'];
+          for (var i = 0; i < keys.length; i++) {
+            var raw = localStorage.getItem(keys[i]);
+            if (raw && raw !== '[]') { hasData = true; break; }
+          }
+          if (done || hasData) document.documentElement.classList.add('mj-local-app');
+        } catch (err) {}
+      })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Journey</title>
@@ -33,68 +49,90 @@
 <body data-theme="light">
     <a href="#main-content" class="skip-link">Skip to main content</a>
 
-    <!-- ========== AUTH SCREEN ========== -->
-    <div class="auth-screen" id="auth-screen" style="display: flex;">
-      <div class="auth-card" id="auth-card" style="transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); min-height: 400px; display: flex; flex-direction: column; justify-content: center;">
-        
-        <div id="auth-step-login" style="transition: opacity 0.3s ease, transform 0.3s ease; width: 100%;">
-          <div class="auth-logo">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-primary);">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
-            </svg>
-            <h1>My Journey</h1>
-            <p>Your personal space to organize life</p>
-          </div>
-          <h2 id="auth-title">Welcome Back</h2>
-          <div class="auth-form">
-            <input type="email" id="auth-email" class="input" placeholder="Email address" autocomplete="email" aria-label="Email address">
-            <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password" aria-label="Password">
-            <p class="auth-error" id="auth-error"></p>
-            <button class="btn btn-primary auth-btn" id="auth-submit" data-mode="login">Log In</button>
-          </div>
-          <p class="auth-toggle" id="auth-toggle">Don't have an account? <a href="#" id="show-signup">Sign up</a></p>
+    <!-- ========== WELCOME / OPTIONAL SIGN-IN ========== -->
+    <div class="auth-screen" id="auth-screen" role="dialog" aria-modal="true" aria-labelledby="onboard-welcome-title">
+      <div class="auth-card" id="auth-card">
+
+        <div id="auth-step-welcome" class="auth-step">
+          <h1 id="onboard-welcome-title" class="onboard-title">My Journey</h1>
+          <p class="onboard-lead">Notes, tasks, habits and goals in one private place. Works offline, no account needed.</p>
+          <button type="button" class="btn btn-primary auth-btn" id="onboard-get-started">Get started</button>
+          <p class="auth-toggle"><a href="#auth-step-login" id="onboard-have-account">I already have an account</a></p>
         </div>
 
-        <!-- Onboarding Step 1 -->
-        <div id="auth-step-1" style="display: none; opacity: 0; transform: translateX(20px); transition: opacity 0.4s ease, transform 0.4s ease; width: 100%; text-align: center;">
-          <h2 style="font-size: 1.8rem; margin-bottom: 0.5rem; font-family: 'Playfair Display', serif;">Let's get started</h2>
-          <p style="color: var(--text-secondary); margin-bottom: 2rem;">What should we call you?</p>
-          <input type="text" id="onboard-name" class="input" aria-label="Your preferred name" placeholder="Your name" style="font-size: 1.2rem; padding: 1rem; text-align: center; margin-bottom: 1rem;">
-          <button class="btn btn-primary auth-btn" id="onboard-next-1">Continue</button>
-          <p style="margin-top: 1.5rem; font-size: 0.85rem;"><a href="#" class="back-to-login" style="color: var(--text-tertiary);">Back to Login</a></p>
+        <div id="auth-step-login" class="auth-step" hidden>
+          <h2 id="auth-title" class="onboard-heading">Sign in</h2>
+          <p class="onboard-lead">Back up and sync across devices. Notes already on this device stay here.</p>
+          <form class="auth-form" id="auth-login-form">
+            <label class="sr-only" for="auth-email">Email address</label>
+            <input type="email" id="auth-email" class="input" placeholder="Email address" autocomplete="email">
+            <label class="sr-only" for="auth-password">Password</label>
+            <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password">
+            <p class="auth-error" id="auth-error" role="alert"></p>
+            <button type="submit" class="btn btn-primary auth-btn" id="auth-submit">Sign in</button>
+          </form>
+          <p class="auth-toggle"><a href="#auth-step-signup" id="show-signup">Create an account</a></p>
+          <button type="button" class="onboard-skip" id="auth-back">Back</button>
         </div>
 
-        <!-- Onboarding Step 2 -->
-        <div id="auth-step-2" style="display: none; opacity: 0; transform: translateX(20px); transition: opacity 0.4s ease, transform 0.4s ease; width: 100%; text-align: center;">
-          <h2 style="font-size: 1.8rem; margin-bottom: 0.5rem; font-family: 'Playfair Display', serif;">Nice to meet you, <span id="display-name"></span></h2>
-          <p style="color: var(--text-secondary); margin-bottom: 2rem;">What is your primary focus right now?</p>
-          <div style="display: flex; flex-direction: column; gap: 0.8rem; margin-bottom: 1.5rem;">
-            <button class="btn focus-btn" data-focus="career" style="background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); padding: 1rem; border-radius: var(--radius-md); text-align: left; font-size: 1rem; display: flex; align-items: center; gap: 1rem; cursor: pointer; transition: all 0.2s;">
-              <i data-lucide="briefcase" style="color: var(--accent-primary);"></i> Advancing my career
-            </button>
-            <button class="btn focus-btn" data-focus="studies" style="background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); padding: 1rem; border-radius: var(--radius-md); text-align: left; font-size: 1rem; display: flex; align-items: center; gap: 1rem; cursor: pointer; transition: all 0.2s;">
-              <i data-lucide="graduation-cap" style="color: var(--accent-primary);"></i> Managing my studies
-            </button>
-            <button class="btn focus-btn" data-focus="growth" style="background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); padding: 1rem; border-radius: var(--radius-md); text-align: left; font-size: 1rem; display: flex; align-items: center; gap: 1rem; cursor: pointer; transition: all 0.2s;">
-              <i data-lucide="sprout" style="color: var(--accent-primary);"></i> Personal growth
-            </button>
-          </div>
-          <button class="btn btn-primary auth-btn" id="onboard-next-2" disabled style="opacity: 0.5;">Continue</button>
-          <p style="margin-top: 1.5rem; font-size: 0.85rem;"><a href="#" class="back-to-login" style="color: var(--text-tertiary);">Back to Login</a></p>
+        <div id="auth-step-signup" class="auth-step" hidden>
+          <h2 class="onboard-heading">Create an account</h2>
+          <p class="onboard-lead">Optional. An account is only used to back up and sync. Your name stays on this device.</p>
+          <form class="auth-form" id="auth-signup-form">
+            <label class="sr-only" for="signup-email">Email address</label>
+            <input type="email" id="signup-email" class="input" placeholder="Email address" autocomplete="email">
+            <label class="sr-only" for="signup-password">Password</label>
+            <input type="password" id="signup-password" class="input" placeholder="Create a password" autocomplete="new-password">
+            <p class="auth-error" id="signup-error" role="alert"></p>
+            <button type="submit" class="btn btn-primary auth-btn" id="signup-submit">Create account</button>
+          </form>
+          <button type="button" class="onboard-skip" id="auth-continue-local">Continue on this device</button>
+          <button type="button" class="onboard-skip" id="signup-back">Back to sign in</button>
         </div>
 
-        <!-- Onboarding Step 3 -->
-        <div id="auth-step-3" style="display: none; opacity: 0; transform: translateX(20px); transition: opacity 0.4s ease, transform 0.4s ease; width: 100%; text-align: center;">
-          <h2 style="font-size: 1.8rem; margin-bottom: 0.5rem; font-family: 'Playfair Display', serif;">Save your progress</h2>
-          <p style="color: var(--text-secondary); margin-bottom: 2rem;">Create an account to sync your journey.</p>
-          <div class="auth-form" style="text-align: left;">
-            <input type="email" id="onboard-email" class="input" placeholder="Email address" autocomplete="email" aria-label="Account email address">
-            <input type="password" id="onboard-password" class="input" placeholder="Create a password" autocomplete="new-password" aria-label="Create account password">
-            <p class="auth-error" id="onboard-error"></p>
-            <button class="btn btn-primary auth-btn" id="onboard-submit">Create Account</button>
+        <div id="auth-step-name" class="auth-step" hidden>
+          <h2 id="onboard-name-heading" class="onboard-heading">What should we call you?</h2>
+          <p class="onboard-lead">Stored on this device only. You can skip this.</p>
+          <label class="sr-only" for="onboard-name">What should we call you?</label>
+          <input type="text" id="onboard-name" class="input onboard-name-input" autocomplete="nickname" dir="auto" placeholder="Name">
+          <button type="button" class="btn btn-primary auth-btn" id="onboard-name-continue">Continue</button>
+          <button type="button" class="onboard-skip" id="onboard-name-skip">Skip</button>
+        </div>
+
+        <div id="auth-step-focus" class="auth-step" hidden>
+          <h2 class="onboard-heading">What do you want to focus on?</h2>
+          <p class="onboard-lead">Choose up to three. This only orders a checklist on your dashboard.</p>
+          <div class="onboard-choice-list" role="group" aria-label="Focus areas">
+            <button type="button" class="onboard-choice" id="focus-tasks" data-focus="tasks" aria-pressed="false">
+              <span>Tasks</span><span class="onboard-choice-state"></span>
+            </button>
+            <button type="button" class="onboard-choice" id="focus-habits" data-focus="habits" aria-pressed="false">
+              <span>Habits</span><span class="onboard-choice-state"></span>
+            </button>
+            <button type="button" class="onboard-choice" id="focus-goals" data-focus="goals" aria-pressed="false">
+              <span>Goals</span><span class="onboard-choice-state"></span>
+            </button>
+            <button type="button" class="onboard-choice" id="focus-journal" data-focus="journal" aria-pressed="false">
+              <span>Journal</span><span class="onboard-choice-state"></span>
+            </button>
+            <button type="button" class="onboard-choice" id="focus-braindump" data-focus="braindump" aria-pressed="false">
+              <span>Brain Dump</span><span class="onboard-choice-state"></span>
+            </button>
           </div>
-          <p style="margin-top: 1.5rem; font-size: 0.85rem;"><a href="#" class="back-to-login" style="color: var(--text-tertiary);">Back to Login</a></p>
+          <p id="focus-limit-note" class="onboard-note" aria-live="polite"></p>
+          <button type="button" class="btn btn-primary auth-btn" id="onboard-focus-continue">Continue</button>
+          <button type="button" class="onboard-skip" id="onboard-focus-skip">Skip</button>
+        </div>
+
+        <div id="auth-step-theme" class="auth-step" hidden>
+          <h2 class="onboard-heading">Choose a theme</h2>
+          <p class="onboard-lead">System follows this device. You can change it later in Settings.</p>
+          <div class="onboard-choice-list" id="onboard-theme-group" role="radiogroup" aria-label="Theme">
+            <button type="button" class="onboard-choice" id="theme-light" role="radio" data-theme-choice="light" aria-checked="false">Light</button>
+            <button type="button" class="onboard-choice" id="theme-dark" role="radio" data-theme-choice="dark" aria-checked="false">Dark</button>
+            <button type="button" class="onboard-choice is-selected" id="theme-system" role="radio" data-theme-choice="system" aria-checked="true">System</button>
+          </div>
+          <button type="button" class="btn btn-primary auth-btn" id="onboard-theme-continue">Continue</button>
         </div>
 
       </div>
@@ -148,7 +186,7 @@
             <i data-lucide="refresh-cw" id="sync-status-icon" style="display: none;"></i>
             <span class="sync-status-dot online" id="sync-status-dot"></span>
           </div>
-          <span class="sync-status-text" id="sync-status-text">Online &bull; Synced</span>
+          <span class="sync-status-text" id="sync-status-text">Saved on this device</span>
         </button>
 
         <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" aria-label="Today's reminders and alerts" style="position: relative;">
@@ -161,7 +199,7 @@
         <button class="nav-item" id="settings-btn" title="App Settings" aria-label="Open application settings">
           <i data-lucide="settings"></i><span>Settings</span>
         </button>
-        <button class="nav-item" id="logout-btn" title="Log Out" aria-label="Log out of account" style="color: var(--accent-secondary);">
+        <button class="nav-item" id="logout-btn" title="Log Out" aria-label="Log out of account" style="color: var(--accent-secondary);" hidden>
           <i data-lucide="log-out"></i><span>Log Out</span>
         </button>
       </div>
@@ -360,6 +398,10 @@
             <button type="button" class="settings-nav-item" data-settings-tab="privacy">
               <i data-lucide="shield-check"></i>
               <span>Privacy &amp; Security</span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-tab="sync">
+              <i data-lucide="cloud"></i>
+              <span>Sync</span>
             </button>
             <button type="button" class="settings-nav-item" data-settings-tab="backup">
               <i data-lucide="database"></i>
@@ -1112,6 +1154,25 @@
                     <i data-lucide="x-circle" style="width: 13px; height: 13px;"></i>
                     <span>Revoke Remote AI Processing Consent</span>
                   </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sync: optional account, never required for core features -->
+            <div class="settings-pane" id="settings-pane-sync">
+              <div class="settings-pane-header">
+                <h4>Sync</h4>
+                <p>Notes, tasks, habits, and goals stay on this device. An account is optional and is only used to back up and sync across devices.</p>
+              </div>
+              <div class="settings-section" id="sync-account-signed-out">
+                <p class="onboard-lead" style="text-align: start;">You are on the Free plan on this device. Every core feature works offline with no account.</p>
+                <button type="button" class="btn btn-primary" id="settings-open-sign-in">Sign in</button>
+              </div>
+              <div class="settings-section" id="sync-account-signed-in" hidden>
+                <p id="settings-sync-account-email" style="margin-top: 0;"></p>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="settings-sync-now">Sync now</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="settings-sign-out">Sign out</button>
                 </div>
               </div>
             </div>
@@ -2384,7 +2445,8 @@
         if (window.Share) window.Share.init();
         if (window.Backup) window.Backup.init();
         if (window.Reminders) window.Reminders.init();
-        // Auth handles everything: session check → show app → App.init()
+        // Local-first boot: welcome on a fresh install, otherwise the dashboard.
+        // Sign-in is optional and never blocks core features.
         window.Auth.init();
 
         const planLink = document.getElementById('link-view-all-plans');

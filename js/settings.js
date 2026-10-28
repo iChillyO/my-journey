@@ -750,11 +750,14 @@ window.Settings = (function() {
       cachedContentEl.scrollTop = 0;
     }
 
-    if (tabId === 'backup') {
+    if (tabId === 'backup' || tabId === 'sync') {
       updateSyncStatusDisplay();
-      requestAnimationFrame(() => {
-        updateStorageDisplay();
-      });
+      if (window.Auth && window.Auth.updateAccountChrome) window.Auth.updateAccountChrome();
+      if (tabId === 'backup') {
+        requestAnimationFrame(() => {
+          updateStorageDisplay();
+        });
+      }
     }
 
     if (tabId === 'plan' || tabId === 'ai') {
@@ -1360,6 +1363,25 @@ window.Settings = (function() {
     const syncNowBtn = document.getElementById('btn-sync-now');
     if (syncNowBtn) {
       syncNowBtn.addEventListener('click', triggerSyncNow);
+    }
+
+    const settingsSyncNow = document.getElementById('settings-sync-now');
+    if (settingsSyncNow) {
+      settingsSyncNow.addEventListener('click', triggerSyncNow);
+    }
+
+    const settingsSignIn = document.getElementById('settings-open-sign-in');
+    if (settingsSignIn) {
+      settingsSignIn.addEventListener('click', () => {
+        if (window.Auth && window.Auth.openSignIn) window.Auth.openSignIn();
+      });
+    }
+
+    const settingsSignOut = document.getElementById('settings-sign-out');
+    if (settingsSignOut) {
+      settingsSignOut.addEventListener('click', () => {
+        if (window.Auth && window.Auth.signOut) window.Auth.signOut();
+      });
     }
 
     const deleteCloudDataBtn = document.getElementById('btn-delete-cloud-data');
@@ -1989,7 +2011,7 @@ window.Settings = (function() {
 
     if (!user) {
       if (window.App && window.App.showToast) {
-        window.App.showToast('Please sign in or link a Supabase account to sync', 'info');
+        window.App.showToast('Saved on this device. Open Settings, then Sync, to back up across devices.', 'info');
       }
       return;
     }

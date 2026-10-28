@@ -80,110 +80,340 @@ window.Auth = (function() {
   };
 
   function notifyAuthChanged() {
-    window.dispatchEvent(new CustomEvent('myjourney:auth-changed'));
+    dispatchAuthChanged();
   }
 
   // ---- Initialization ----
   async function init() {
     setupAuthListeners();
     setupNetworkSyncListeners();
+    subscribeToAuthChanges();
 
+    const session = await readSession();
+    if (currentUser || (session && session.user)) {
+      if (session && session.user) currentUser = session.user;
+      await onAuthenticated();
+      return;
+    }
+
+    if (needsOnboarding()) {
+      showOnboarding();
+      return;
+    }
+
+    markOnboardingComplete();
+    enterLocalApp();
+  }
+
+  function getSupabaseClient() {
+    return window.SupabaseClient && window.SupabaseClient.client ? window.SupabaseClient.client : null;
+  }
+
+  async function readSession() {
+    const client = getSupabaseClient();
+    if (!client || !client.auth || !client.auth.getSession) return null;
     try {
-      const { data: { session } } = await window.SupabaseClient.client.auth.getSession();
-      if (session) {
-        currentUser = session.user;
-        notifyAuthChanged();
-        await onAuthenticated();
-      } else {
-        currentUser = null;
-        notifyAuthChanged();
-        showAuthScreen();
-      }
-    } catch {
+      const result = await Promise.race([
+        client.auth.getSession(),
+        new Promise(resolve => setTimeout(() => resolve(null), 2500))
+      ]);
+      if (!result || !result.data) return null;
+      return result.data.session || null;
+    } catch (err) {
       console.error('Auth init error');
-      currentUser = null;
-      notifyAuthChanged();
-      showAuthScreen();
+      return null;
     }
   }
 
-  let onboardData = { name: '', focus: '' };
+  function subscribeToAuthChanges() {
+    const client = getSupabaseClient();
+    if (!client || !client.auth || !client.auth.onAuthStateChange) return;
+    client.auth.onAuthStateChange((event, session) => {
+      if (session && session.user) {
+        if (!currentUser || currentUser.id !== session.user.id) {
+          currentUser = session.user;
+          onAuthenticated();
+        }
+        return;
+      }
+      if (event === 'SIGNED_OUT' && currentUser) {
+        currentUser = null;
+        applyGuestEntitlements();
+        updateAccountChrome();
+        updateSyncStatus('local', 'Saved on this device');
+        dispatchAuthChanged();
+      }
+    });
+  }
+
+  const ONBOARDING_KEY = 'mj_onboarding_complete';
+  const DISPLAY_NAME_KEY = 'mj_display_name';
+  const FOCUS_MODE_KEY = 'mj_onboarding_focus_mode';
+  const FOCUS_KEY = 'mj_onboarding_focus';
+  const GETTING_STARTED_FLAG = 'mj_show_getting_started';
+  const GETTING_STARTED_DISMISS_KEY = 'mj_getting_started_dismissed';
+  const BACKUP_CARD_DISMISS_KEY = 'mj_backup_card_dismissed';
+  const FOCUS_ORDER_ALL = ['tasks', 'habits', 'goals', 'journal', 'braindump'];
+  const STEP_IDS = [
+    'auth-step-welcome',
+    'auth-step-login',
+    'auth-step-signup',
+    'auth-step-name',
+    'auth-step-focus',
+    'auth-step-theme'
+  ];
+  const SAVED_ITEM_KEYS = ['mj_tasks', 'mj_habits', 'mj_goals', 'mj_journal', 'mj_braindump', 'mj_events'];
+
+  let currentStep = 'auth-step-welcome';
+  let selectedFocus = [];
+  let selectedTheme = 'system';
+  let authenticating = false;
+
+  function needsOnboarding() {
+    try {
+      if (localStorage.getItem(ONBOARDING_KEY) === '1') return false;
+      const legacy = localStorage.getItem('mj_onboarding_done');
+      if (legacy === 'true' || legacy === '1') return false;
+      for (const key of SAVED_ITEM_KEYS) {
+        const raw = localStorage.getItem(key);
+        if (!raw || raw === '[]') continue;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return false;
+      }
+    } catch (err) {
+      return false;
+    }
+    return true;
+  }
+
+  function markOnboardingComplete() {
+    try { localStorage.setItem(ONBOARDING_KEY, '1'); } catch (err) {}
+  }
+
+  function resolveFocusOrder() {
+    try {
+      if (localStorage.getItem(FOCUS_MODE_KEY) === 'custom') {
+        const parsed = JSON.parse(localStorage.getItem(FOCUS_KEY) || '[]');
+        if (Array.isArray(parsed)) {
+          const picked = [];
+          parsed.forEach(id => {
+            if (FOCUS_ORDER_ALL.indexOf(id) !== -1 && picked.indexOf(id) === -1) picked.push(id);
+          });
+          if (picked.length) return picked.slice(0, 3);
+        }
+      }
+    } catch (err) {}
+    return FOCUS_ORDER_ALL.slice();
+  }
+
+  function countSavedItems() {
+    let total = 0;
+    SAVED_ITEM_KEYS.forEach(key => {
+      try {
+        if (window.Storage && window.Storage.getData) {
+          const list = window.Storage.getData(key);
+          if (Array.isArray(list)) {
+            total += list.length;
+            return;
+          }
+        }
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) total += parsed.length;
+      } catch (err) {}
+    });
+    return total;
+  }
+
+  function armGettingStarted() {
+    try {
+      const legacy = localStorage.getItem('mj_onboarding_done');
+      if (legacy === 'true' || legacy === '1') return;
+      if (countSavedItems() > 0) return;
+      localStorage.setItem(GETTING_STARTED_FLAG, '1');
+    } catch (err) {}
+  }
+
+  function shouldShowGettingStarted() {
+    try {
+      if (localStorage.getItem(GETTING_STARTED_FLAG) !== '1') return false;
+      if (localStorage.getItem(GETTING_STARTED_DISMISS_KEY) === '1') return false;
+    } catch (err) {
+      return false;
+    }
+    return true;
+  }
+
+  function shouldShowBackupCard() {
+    if (currentUser) return false;
+    try {
+      if (localStorage.getItem(BACKUP_CARD_DISMISS_KEY) === '1') return false;
+    } catch (err) {
+      return false;
+    }
+    return countSavedItems() >= 3;
+  }
+
+  function saveDisplayName(name) {
+    const trimmed = (name || '').trim();
+    try {
+      if (!trimmed) localStorage.removeItem(DISPLAY_NAME_KEY);
+      else localStorage.setItem(DISPLAY_NAME_KEY, trimmed);
+    } catch (err) {}
+  }
+
+  function getDisplayName() {
+    try {
+      return (localStorage.getItem(DISPLAY_NAME_KEY) || '').trim();
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function saveFocus(skipped) {
+    try {
+      if (skipped || selectedFocus.length === 0) {
+        localStorage.setItem(FOCUS_MODE_KEY, 'all');
+        localStorage.removeItem(FOCUS_KEY);
+        return;
+      }
+      localStorage.setItem(FOCUS_MODE_KEY, 'custom');
+      localStorage.setItem(FOCUS_KEY, JSON.stringify(selectedFocus.slice(0, 3)));
+    } catch (err) {}
+  }
+
+  function dispatchAuthChanged() {
+    try {
+      window.dispatchEvent(new CustomEvent('myjourney:auth-changed'));
+    } catch (err) {}
+  }
+
+  function applyGuestEntitlements() {
+    if (window.Entitlements && window.Entitlements.applyGuestPlan) {
+      window.Entitlements.applyGuestPlan();
+    }
+  }
 
   function setupAuthListeners() {
     const authScreen = document.getElementById('auth-screen');
-    if (!authScreen) return;
+    if (authScreen) {
+      authScreen.addEventListener('click', function(e) {
+        const target = e.target;
+        if (!target || !target.closest) return;
 
-    authScreen.addEventListener('click', function(e) {
-      if (e.target.closest('#show-signup')) {
-        e.preventDefault();
-        showStep('auth-step-1');
-      }
-      if (e.target.closest('.back-to-login') || e.target.closest('#show-login')) {
-        e.preventDefault();
-        showStep('auth-step-login');
-      }
-      if (e.target.closest('#auth-submit')) {
-        e.preventDefault();
-        handleAuthSubmit('login');
-      }
-      
-      // Onboarding Step 1 -> 2
-      if (e.target.closest('#onboard-next-1')) {
-        const name = document.getElementById('onboard-name').value.trim();
-        if (name) {
-          onboardData.name = name;
-          document.getElementById('display-name').textContent = name;
-          showStep('auth-step-2');
-        } else {
-          document.getElementById('onboard-name').focus();
+        if (target.closest('#onboard-get-started')) {
+          e.preventDefault();
+          showStep('auth-step-name');
+          return;
         }
-      }
-
-      // Onboarding Step 2 Select Focus
-      if (e.target.closest('.focus-btn')) {
-        const btn = e.target.closest('.focus-btn');
-        document.querySelectorAll('.focus-btn').forEach(b => {
-          b.style.borderColor = 'var(--border)';
-          b.style.background = 'var(--bg-tertiary)';
-        });
-        btn.style.borderColor = 'var(--accent-primary)';
-        btn.style.background = 'var(--accent-primary)';
-        btn.style.color = '#fff';
-        onboardData.focus = btn.dataset.focus;
-        
-        const nextBtn = document.getElementById('onboard-next-2');
-        nextBtn.disabled = false;
-        nextBtn.style.opacity = '1';
-      }
-
-      // Onboarding Step 2 -> 3
-      if (e.target.closest('#onboard-next-2')) {
-        showStep('auth-step-3');
-      }
-
-      // Onboarding Step 3 Submit
-      if (e.target.closest('#onboard-submit')) {
-        handleAuthSubmit('signup');
-      }
-    });
-
-    // Enter key submits
-    authScreen.addEventListener('keydown', function(e) {
-      if (e.key === 'Enter') {
-        if (document.getElementById('auth-step-login').style.display !== 'none') {
+        if (target.closest('#onboard-have-account') || target.closest('#show-login')) {
+          e.preventDefault();
+          openSignIn();
+          return;
+        }
+        if (target.closest('#show-signup')) {
+          e.preventDefault();
+          showStep('auth-step-signup');
+          return;
+        }
+        if (target.closest('#auth-back') || target.closest('#signup-back')) {
+          e.preventDefault();
+          closeSignIn();
+          return;
+        }
+        if (target.closest('#auth-continue-local')) {
+          e.preventDefault();
+          continueWithoutAccount();
+          return;
+        }
+        if (target.closest('#auth-submit')) {
           e.preventDefault();
           handleAuthSubmit('login');
-        } else if (document.getElementById('auth-step-1').style.display !== 'none') {
-          e.preventDefault();
-          document.getElementById('onboard-next-1').click();
-        } else if (document.getElementById('auth-step-3').style.display !== 'none') {
+          return;
+        }
+        if (target.closest('#signup-submit')) {
           e.preventDefault();
           handleAuthSubmit('signup');
+          return;
         }
-      }
+        if (target.closest('#onboard-name-continue')) {
+          e.preventDefault();
+          const input = document.getElementById('onboard-name');
+          saveDisplayName(input ? input.value : '');
+          showStep('auth-step-focus');
+          return;
+        }
+        if (target.closest('#onboard-name-skip')) {
+          e.preventDefault();
+          saveDisplayName('');
+          showStep('auth-step-focus');
+          return;
+        }
+        const focusBtn = target.closest('[data-focus]');
+        if (focusBtn && focusBtn.closest('#auth-step-focus')) {
+          e.preventDefault();
+          toggleFocus(focusBtn.dataset.focus);
+          return;
+        }
+        if (target.closest('#onboard-focus-continue')) {
+          e.preventDefault();
+          saveFocus(false);
+          showStep('auth-step-theme');
+          return;
+        }
+        if (target.closest('#onboard-focus-skip')) {
+          e.preventDefault();
+          selectedFocus = [];
+          saveFocus(true);
+          showStep('auth-step-theme');
+          return;
+        }
+        const themeBtn = target.closest('[data-theme-choice]');
+        if (themeBtn && themeBtn.closest('#auth-step-theme')) {
+          e.preventDefault();
+          setSelectedTheme(themeBtn.dataset.themeChoice);
+          return;
+        }
+        if (target.closest('#onboard-theme-continue')) {
+          e.preventDefault();
+          finishOnboarding();
+        }
+      });
+
+      authScreen.addEventListener('keydown', function(e) {
+        if (e.key !== 'Enter' && e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        const themeGroup = document.getElementById('auth-step-theme');
+        if (themeGroup && !themeGroup.hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+          e.preventDefault();
+          const order = ['light', 'dark', 'system'];
+          const index = order.indexOf(selectedTheme);
+          const delta = (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 1;
+          const next = order[(index + delta + order.length) % order.length];
+          setSelectedTheme(next);
+          const nextBtn = document.querySelector('#auth-step-theme [data-theme-choice="' + next + '"]');
+          if (nextBtn && nextBtn.focus) nextBtn.focus();
+          return;
+        }
+        if (e.key === 'Enter') {
+          const nameStep = document.getElementById('auth-step-name');
+          if (nameStep && !nameStep.hidden && e.target && e.target.id === 'onboard-name') {
+            e.preventDefault();
+            const continueBtn = document.getElementById('onboard-name-continue');
+            if (continueBtn) continueBtn.click();
+          }
+        }
+      });
+    }
+
+    ['auth-login-form', 'auth-signup-form'].forEach(id => {
+      const form = document.getElementById(id);
+      if (!form || !form.addEventListener) return;
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        handleAuthSubmit(id === 'auth-signup-form' ? 'signup' : 'login');
+      });
     });
 
-    // Logout button
     const logoutBtn = document.getElementById('logout-btn');
     if (logoutBtn) {
       logoutBtn.addEventListener('click', function() {
@@ -192,171 +422,329 @@ window.Auth = (function() {
     }
   }
 
+  function toggleFocus(id) {
+    if (FOCUS_ORDER_ALL.indexOf(id) === -1) return;
+    const index = selectedFocus.indexOf(id);
+    const note = document.getElementById('focus-limit-note');
+    if (index !== -1) {
+      selectedFocus.splice(index, 1);
+      if (note) note.textContent = '';
+    } else if (selectedFocus.length >= 3) {
+      if (note) note.textContent = 'You can choose up to three. Deselect one to choose another.';
+    } else {
+      selectedFocus.push(id);
+      if (note) note.textContent = '';
+    }
+    paintFocusChoices();
+  }
+
+  function paintFocusChoices() {
+    document.querySelectorAll('#auth-step-focus [data-focus]').forEach(btn => {
+      const on = selectedFocus.indexOf(btn.dataset.focus) !== -1;
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.classList.toggle('is-selected', on);
+      const state = btn.querySelector('.onboard-choice-state');
+      if (state) state.textContent = on ? 'Selected' : '';
+    });
+  }
+
+  function setSelectedTheme(mode) {
+    if (mode !== 'light' && mode !== 'dark' && mode !== 'system') mode = 'system';
+    selectedTheme = mode;
+    document.querySelectorAll('#auth-step-theme [data-theme-choice]').forEach(btn => {
+      const on = btn.dataset.themeChoice === selectedTheme;
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+      btn.classList.toggle('is-selected', on);
+      btn.tabIndex = 0;
+    });
+    if (window.Theme && window.Theme.setMode) window.Theme.setMode(selectedTheme);
+  }
+
   function showStep(stepId) {
-    const steps = ['auth-step-login', 'auth-step-1', 'auth-step-2', 'auth-step-3'];
-    const card = document.getElementById('auth-card');
-    
-    // Quick fade out active step
-    steps.forEach(id => {
+    currentStep = stepId;
+    STEP_IDS.forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
-      if (id !== stepId && el.style.display !== 'none') {
-        el.style.opacity = '0';
-        el.style.transform = 'translateX(-10px)';
-        setTimeout(() => {
-          el.style.display = 'none';
-        }, 200);
-      }
+      const active = id === stepId;
+      el.hidden = !active;
+      el.style.display = active ? 'block' : 'none';
     });
+    if (stepId === 'auth-step-focus') paintFocusChoices();
+    if (stepId === 'auth-step-theme') {
+      selectedTheme = 'system';
+      setSelectedTheme('system');
+    }
+    focusStep(stepId);
+  }
 
-    // Fade in new step
-    setTimeout(() => {
-      const activeEl = document.getElementById(stepId);
-      if (activeEl) {
-        activeEl.style.display = 'block';
-        // Force reflow
-        void activeEl.offsetWidth;
-        activeEl.style.opacity = '1';
-        activeEl.style.transform = 'translateX(0)';
-      }
-    }, 200);
+  function focusStep(stepId) {
+    const map = {
+      'auth-step-welcome': 'onboard-get-started',
+      'auth-step-login': 'auth-email',
+      'auth-step-signup': 'signup-email',
+      'auth-step-name': 'onboard-name',
+      'auth-step-focus': 'focus-tasks',
+      'auth-step-theme': 'theme-system'
+    };
+    const el = document.getElementById(map[stepId]);
+    if (el && el.focus) {
+      setTimeout(() => {
+        try { el.focus(); } catch (err) {}
+      }, 0);
+    }
+  }
+
+  let authSubmitInFlight = false;
+
+  function resetAuthButton(submitBtn, mode) {
+    if (!submitBtn) return;
+    submitBtn.disabled = false;
+    submitBtn.textContent = mode === 'signup' ? 'Create account' : 'Sign in';
   }
 
   async function handleAuthSubmit(mode) {
-    let email, password, submitBtn, errorEl;
-    
-    if (mode === 'signup') {
-      email = document.getElementById('onboard-email').value.trim();
-      password = document.getElementById('onboard-password').value;
-      submitBtn = document.getElementById('onboard-submit');
-      errorEl = document.getElementById('onboard-error');
-    } else {
-      email = document.getElementById('auth-email').value.trim();
-      password = document.getElementById('auth-password').value;
-      submitBtn = document.getElementById('auth-submit');
-      errorEl = document.getElementById('auth-error');
-    }
+    if (authSubmitInFlight) return;
+    authSubmitInFlight = true;
+    const isSignup = mode === 'signup';
+    const emailEl = document.getElementById(isSignup ? 'signup-email' : 'auth-email');
+    const passEl = document.getElementById(isSignup ? 'signup-password' : 'auth-password');
+    const submitBtn = document.getElementById(isSignup ? 'signup-submit' : 'auth-submit');
+    const errorEl = document.getElementById(isSignup ? 'signup-error' : 'auth-error');
+    const email = emailEl ? emailEl.value.trim() : '';
+    const password = passEl ? passEl.value : '';
 
+    if (errorEl) {
+      errorEl.style.color = '';
+      errorEl.textContent = '';
+    }
     if (!email || !password) {
-      errorEl.textContent = 'Please enter email and password.';
+      if (errorEl) errorEl.textContent = 'Please enter email and password.';
+      authSubmitInFlight = false;
       return;
     }
     if (password.length < 6) {
-      errorEl.textContent = 'Password must be at least 6 characters.';
+      if (errorEl) errorEl.textContent = 'Password must be at least 6 characters.';
+      authSubmitInFlight = false;
       return;
     }
 
-    submitBtn.disabled = true;
-    submitBtn.textContent = mode === 'signup' ? 'Creating account...' : 'Logging in...';
-    errorEl.textContent = '';
+    const client = getSupabaseClient();
+    if (!client || !client.auth) {
+      if (errorEl) errorEl.textContent = 'Sign-in needs a connection. Your notes stay on this device.';
+      authSubmitInFlight = false;
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = isSignup ? 'Creating account...' : 'Signing in...';
+    }
 
     try {
-      let result;
-      if (mode === 'signup') {
-        result = await window.SupabaseClient.client.auth.signUp({ 
-          email, 
-          password,
-          options: {
-            data: { name: onboardData.name, focus: onboardData.focus }
-          }
-        });
-      } else {
-        result = await window.SupabaseClient.client.auth.signInWithPassword({ email, password });
-      }
+      const result = isSignup
+        ? await client.auth.signUp({ email, password })
+        : await client.auth.signInWithPassword({ email, password });
 
-      if (result.error) {
-        errorEl.textContent = result.error.message;
-        submitBtn.disabled = false;
-        submitBtn.textContent = mode === 'signup' ? 'Create Account' : 'Log In';
+      if (result && result.error) {
+        if (errorEl) errorEl.textContent = 'Could not sign in. Check the email and password, or try again when you are online.';
+        resetAuthButton(submitBtn, mode);
+        authSubmitInFlight = false;
         return;
       }
 
-      if (mode === 'signup' && result.data.user && !result.data.session) {
-        // Email confirmation required
-        errorEl.style.color = 'var(--accent-success)';
-        errorEl.textContent = 'Check your email to confirm your account, then log in!';
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Create Account';
-        
-        // Show login after 3 seconds
-        setTimeout(() => {
-          showStep('auth-step-login');
-        }, 3000);
+      if (isSignup && result && result.data && result.data.user && !result.data.session) {
+        if (errorEl) {
+          errorEl.style.color = 'var(--accent-success)';
+          errorEl.textContent = 'Check your email to confirm your account, then sign in. You can keep using My Journey on this device.';
+        }
+        resetAuthButton(submitBtn, mode);
+        authSubmitInFlight = false;
         return;
       }
 
-      currentUser = result.data.user;
+      currentUser = result && result.data ? result.data.user : null;
+      if (!currentUser) {
+        if (errorEl) errorEl.textContent = 'Could not sign in. Your notes stay on this device.';
+        resetAuthButton(submitBtn, mode);
+        authSubmitInFlight = false;
+        return;
+      }
       notifyAuthChanged();
       await onAuthenticated();
-
     } catch (err) {
-      errorEl.textContent = 'Something went wrong. Please try again.';
-      submitBtn.disabled = false;
-      submitBtn.textContent = mode === 'signup' ? 'Sign Up' : 'Log In';
+      if (errorEl) errorEl.textContent = 'Sign-in needs a connection. Your notes stay on this device.';
+      resetAuthButton(submitBtn, mode);
+    } finally {
+      authSubmitInFlight = false;
     }
   }
 
   async function signOut() {
-    await window.SupabaseClient.client.auth.signOut();
+    const client = getSupabaseClient();
+    try {
+      if (client && client.auth && client.auth.signOut) await client.auth.signOut();
+    } catch (err) {
+      console.error('Sign out failed');
+    }
     currentUser = null;
-    appInitialized = false;
+    applyGuestEntitlements();
+    updateAccountChrome();
+    updateSyncStatus('local', 'Saved on this device');
     notifyAuthChanged();
-    // Clear local data
-    ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits'].forEach(key => {
-      localStorage.removeItem(key);
-    });
-    showAuthScreen();
+    if (window.Settings && window.Settings.updateSyncStatusDisplay) window.Settings.updateSyncStatusDisplay();
+    if (window.Dashboard && window.Dashboard.render) window.Dashboard.render();
+    if (window.App && window.App.showToast) {
+      window.App.showToast('Signed out. Your notes stay on this device.', 'info');
+    }
   }
 
-  // ---- Show/Hide Screens ----
   async function onAuthenticated() {
-    showApp();
-    await syncFromCloud();
-
-    if (!appInitialized) {
-      window.App.init();
-      appInitialized = true;
-    } else {
-      // Re-render current section
-      const activeNav = document.querySelector('.nav-item.active');
-      if (activeNav && activeNav.dataset.section) {
-        window.App.navigate(activeNav.dataset.section);
+    if (authenticating) return;
+    authenticating = true;
+    try {
+      markOnboardingComplete();
+      if (!localStorage.getItem(FOCUS_MODE_KEY)) {
+        try { localStorage.setItem(FOCUS_MODE_KEY, 'all'); } catch (err) {}
       }
+      if (!appInitialized) armGettingStarted();
+      hideAuthScreen();
+      showApp();
+      updateAccountChrome();
+      try {
+        await syncFromCloud();
+      } catch (err) {
+        console.error('Sync after sign-in failed');
+      }
+      if (!appInitialized && window.App && window.App.init) {
+        window.App.init();
+        appInitialized = true;
+      } else if (window.App && window.App.navigate) {
+        const activeNav = document.querySelector('.nav-item.active');
+        if (activeNav && activeNav.dataset.section) window.App.navigate(activeNav.dataset.section);
+        else window.App.navigate('dashboard');
+      }
+      dispatchAuthChanged();
+      if (window.Billing && window.Billing.refreshStorePrices) {
+        window.Billing.refreshStorePrices();
+      }
+      if (window.Settings && window.Settings.updateSyncStatusDisplay) window.Settings.updateSyncStatusDisplay();
+    } finally {
+      authenticating = false;
     }
   }
 
   function showApp() {
-    const authScreen = document.getElementById('auth-screen');
+    if (document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.add('mj-local-app');
+    }
     const sidebar = document.getElementById('sidebar');
     const mainContent = document.getElementById('main-content');
-
-    if (authScreen) authScreen.style.display = 'none';
     if (sidebar) sidebar.style.display = 'flex';
     if (mainContent) mainContent.style.display = 'block';
-
-    // Update user display
-    const userEmail = document.getElementById('user-email');
-    if (userEmail && currentUser) {
-      userEmail.textContent = currentUser.email;
-    }
   }
 
-  function showAuthScreen() {
-    const authScreen = document.getElementById('auth-screen');
+  function hideAppShell() {
+    if (document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.remove('mj-local-app');
+    }
     const sidebar = document.getElementById('sidebar');
     const mainContent = document.getElementById('main-content');
-
-    if (authScreen) authScreen.style.display = 'flex';
     if (sidebar) sidebar.style.display = 'none';
     if (mainContent) mainContent.style.display = 'none';
+  }
 
-    // Reset form
-    const emailInput = document.getElementById('auth-email');
-    const passInput = document.getElementById('auth-password');
-    if (emailInput) emailInput.value = '';
-    if (passInput) passInput.value = '';
+  function hideAuthScreen() {
+    const authScreen = document.getElementById('auth-screen');
+    if (!authScreen) return;
+    authScreen.classList.remove('is-open');
+    authScreen.style.display = 'none';
+    authScreen.hidden = true;
+    authScreen.setAttribute('aria-hidden', 'true');
+  }
 
-    toggleAuthMode('login');
+  function showAuthOverlay() {
+    const authScreen = document.getElementById('auth-screen');
+    if (!authScreen) return;
+    authScreen.hidden = false;
+    authScreen.classList.add('is-open');
+    authScreen.style.display = 'flex';
+    authScreen.setAttribute('aria-hidden', 'false');
+  }
+
+  function showOnboarding() {
+    hideAppShell();
+    showAuthOverlay();
+    showStep('auth-step-welcome');
+    updateSyncStatus('local', 'Saved on this device');
+  }
+
+  function enterLocalApp() {
+    if (currentUser) return;
+    applyGuestEntitlements();
+    hideAuthScreen();
+    showApp();
+    updateAccountChrome();
+    const offline = typeof navigator !== 'undefined' && navigator && navigator.onLine === false;
+    updateSyncStatus(offline ? 'offline' : 'local', offline ? 'Offline • Saved on this device' : 'Saved on this device');
+    if (!appInitialized && window.App && window.App.init) {
+      window.App.init();
+      appInitialized = true;
+    } else if (window.Dashboard && window.Dashboard.render) {
+      window.Dashboard.render();
+    }
+    if (window.Settings && window.Settings.updateSyncStatusDisplay) window.Settings.updateSyncStatusDisplay();
+  }
+
+  function finishOnboarding() {
+    if (window.Theme && window.Theme.setMode) window.Theme.setMode(selectedTheme || 'system');
+    markOnboardingComplete();
+    armGettingStarted();
+    enterLocalApp();
+  }
+
+  function openSignIn() {
+    showAuthOverlay();
+    showStep('auth-step-login');
+  }
+
+  function closeSignIn() {
+    if (currentStep === 'auth-step-signup') {
+      showStep('auth-step-login');
+      return;
+    }
+    if (appInitialized || !needsOnboarding()) {
+      hideAuthScreen();
+      showApp();
+      return;
+    }
+    showStep('auth-step-welcome');
+  }
+
+  function continueWithoutAccount() {
+    if (!appInitialized && needsOnboarding()) {
+      showStep('auth-step-name');
+      return;
+    }
+    hideAuthScreen();
+    if (!appInitialized) enterLocalApp();
+    else showApp();
+  }
+
+  function updateAccountChrome() {
+    const signedIn = !!(currentUser && currentUser.id);
+    const outPane = document.getElementById('sync-account-signed-out');
+    const inPane = document.getElementById('sync-account-signed-in');
+    if (outPane) outPane.hidden = signedIn;
+    if (inPane) inPane.hidden = !signedIn;
+    const emailEl = document.getElementById('settings-sync-account-email');
+    if (emailEl) emailEl.textContent = signedIn ? (currentUser.email || '') : '';
+    const logoutBtn = document.getElementById('logout-btn');
+    if (logoutBtn) logoutBtn.hidden = !signedIn;
+    const userEmail = document.getElementById('user-email');
+    if (userEmail) {
+      if (signedIn) userEmail.textContent = currentUser.email || '';
+      else userEmail.textContent = getDisplayName() || 'On this device';
+    }
   }
 
   // ---- Offline Queue & Network State Management ----
@@ -387,7 +775,8 @@ window.Auth = (function() {
     const queue = getPendingOfflineQueue();
     if (queue.length === 0) return;
 
-    const client = window.SupabaseClient.client;
+    const client = getSupabaseClient();
+    if (!client) return;
     const remaining = [];
 
     for (const op of queue) {
@@ -444,7 +833,7 @@ window.Auth = (function() {
 
     if (!indicator || !dot || !text) return;
 
-    dot.className = 'sync-status-dot ' + state;
+    dot.className = 'sync-status-dot ' + (state === 'local' ? 'offline' : state);
 
     if (state === 'online') {
       text.textContent = message || 'Online • Synced';
@@ -455,10 +844,19 @@ window.Auth = (function() {
         icon.style.display = 'none';
         icon.classList.remove('spin');
       }
+    } else if (state === 'local') {
+      text.textContent = message || 'Saved on this device';
+      indicator.title = 'Saved on this device. An account is optional.';
+      indicator.setAttribute('aria-label', 'Sync status: Saved on this device.');
+      if (mainIcon) mainIcon.style.display = 'inline-block';
+      if (icon) {
+        icon.style.display = 'none';
+        icon.classList.remove('spin');
+      }
     } else if (state === 'offline') {
-      text.textContent = message || 'Offline Mode • Saved locally';
-      indicator.title = 'Working offline. Your notes are saved locally on this device and will sync when reconnected.';
-      indicator.setAttribute('aria-label', 'Sync status: Working offline. Notes saved locally. Click to attempt sync.');
+      text.textContent = message || 'Offline • Saved on this device';
+      indicator.title = 'Working offline. Your notes are saved on this device.';
+      indicator.setAttribute('aria-label', 'Sync status: Working offline. Notes saved on this device.');
       if (mainIcon) mainIcon.style.display = 'inline-block';
       if (icon) {
         icon.style.display = 'none';
@@ -487,6 +885,10 @@ window.Auth = (function() {
 
   function setupNetworkSyncListeners() {
     window.addEventListener('online', async () => {
+      if (!currentUser) {
+        updateSyncStatus('local', 'Saved on this device');
+        return;
+      }
       updateSyncStatus('syncing', 'Network restored • Syncing...');
       window.App?.showToast('Network restored. Synchronizing offline notes with cloud...', 'info');
       try {
@@ -500,16 +902,22 @@ window.Auth = (function() {
     });
 
     window.addEventListener('offline', () => {
-      updateSyncStatus('offline', 'Offline Mode • Saved locally');
-      window.App?.showToast('You are offline. Notes are safely saved on this device.', 'info');
+      updateSyncStatus('offline', 'Offline • Saved on this device');
+      if (currentUser) {
+        window.App?.showToast('You are offline. Notes are safely saved on this device.', 'info');
+      }
     });
 
     // Wire click on status indicator
     const indicator = document.getElementById('sync-status-indicator');
     if (indicator) {
       indicator.addEventListener('click', async () => {
+        if (!currentUser) {
+          window.App?.showToast('Saved on this device.', 'info');
+          return;
+        }
         if (!navigator.onLine) {
-          window.App?.showToast('You are currently offline. Notes are saved locally and will sync when you reconnect.', 'info');
+          window.App?.showToast('You are currently offline. Notes are saved on this device and will sync when you reconnect.', 'info');
           return;
         }
         updateSyncStatus('syncing', 'Syncing now...');
@@ -525,10 +933,12 @@ window.Auth = (function() {
       });
     }
 
-    if (navigator.onLine) {
-      updateSyncStatus('online', 'Online • Synced');
+    if (!navigator.onLine) {
+      updateSyncStatus('offline', 'Offline • Saved on this device');
+    } else if (!currentUser) {
+      updateSyncStatus('local', 'Saved on this device');
     } else {
-      updateSyncStatus('offline', 'Offline Mode • Saved locally');
+      updateSyncStatus('online', 'Online • Synced');
     }
   }
 
@@ -550,6 +960,10 @@ window.Auth = (function() {
   function applyMergedLocal(localKey, merged) {
     if (window.Storage && typeof window.Storage.setLocalData === 'function') {
       window.Storage.setLocalData(localKey, merged);
+      return;
+    }
+    if (window.Storage && typeof window.Storage.replaceLocal === 'function') {
+      window.Storage.replaceLocal(localKey, merged);
       return;
     }
     try {
@@ -574,19 +988,71 @@ window.Auth = (function() {
     }
   }
 
+  /**
+   * Merge local and account copies by id.
+   * Same id is kept once (newer updatedAt wins). Local-only and account-only
+   * rows are both kept. Tombstoned ids are removed from both sides.
+   */
+  function mergeCollections(localItems, cloudItems, tombstones) {
+    const tableTombstones = tombstones || {};
+    const cloudMap = new Map();
+    (cloudItems || []).forEach(item => {
+      if (item && item.id != null) cloudMap.set(item.id, item);
+    });
+    const localMap = new Map();
+    (localItems || []).forEach(item => {
+      if (item && item.id != null) localMap.set(item.id, item);
+    });
+
+    const merged = [];
+    const toUpload = [];
+    const toDelete = [];
+    const allIds = new Set([...cloudMap.keys(), ...localMap.keys()]);
+
+    for (const id of allIds) {
+      const inCloud = cloudMap.get(id);
+      const inLocal = localMap.get(id);
+      const wasDeletedLocally = tableTombstones[id] !== undefined;
+
+      if (wasDeletedLocally) {
+        if (inCloud) toDelete.push(id);
+        continue;
+      }
+
+      if (inLocal && !inCloud) {
+        merged.push(inLocal);
+        toUpload.push(inLocal);
+      } else if (!inLocal && inCloud) {
+        merged.push(inCloud);
+      } else if (inLocal && inCloud) {
+        const localTime = new Date(inLocal.updatedAt || inLocal.createdAt || 0).getTime();
+        const cloudTime = new Date(inCloud.updatedAt || inCloud.createdAt || 0).getTime();
+        if (localTime >= cloudTime) {
+          merged.push(inLocal);
+          if (localTime > cloudTime) toUpload.push(inLocal);
+        } else {
+          merged.push(inCloud);
+        }
+      }
+    }
+
+    return { merged, toUpload, toDelete };
+  }
+
   // ---- Cloud Sync (Bidirectional with Deletion Tombstones & Last-Write-Wins) ----
   async function syncBidirectional() {
     if (!currentUser) return { success: false, error: 'User not signed in' };
     if (!navigator.onLine) {
-      updateSyncStatus('offline', 'Offline Mode • Saved locally');
+      updateSyncStatus('offline', 'Offline • Saved on this device');
       return { success: false, error: 'Offline' };
     }
+    const client = getSupabaseClient();
+    if (!client) return { success: false, error: 'Offline' };
 
     updateSyncStatus('syncing', 'Syncing...');
     await processPendingOfflineQueue();
 
     let localChanged = false;
-    const client = window.SupabaseClient.client;
     const tombstones = window.Storage.getTombstones ? window.Storage.getTombstones() : {};
 
     for (const [localKey, table] of Object.entries(KEY_TO_TABLE)) {
@@ -614,48 +1080,16 @@ window.Auth = (function() {
           cloudMap.set(item.id, item);
         });
 
-        // 3. Local items (in-memory cache is the source of truth for the next save)
+        // 3. Local cache is the source of truth. Merge by id so a later sign-in
+        // keeps every local row and every account row once.
         const localItems = readLocalCollection(localKey);
-        const localMap = new Map();
-        localItems.forEach(item => localMap.set(item.id, item));
+        const mergedResult = mergeCollections(localItems, Array.from(cloudMap.values()), tableTombstones);
+        const merged = mergedResult.merged;
+        const toUpload = mergedResult.toUpload;
 
-        const merged = [];
-        const toUpload = [];
-        const allIds = new Set([...cloudMap.keys(), ...localMap.keys()]);
-
-        for (const id of allIds) {
-          const inCloud = cloudMap.get(id);
-          const inLocal = localMap.get(id);
-          const wasDeletedLocally = tableTombstones[id] !== undefined;
-
-          if (wasDeletedLocally) {
-            // Local deletion wins, delete from cloud
-            await client.from(table).delete().eq('id', id).eq('user_id', currentUser.id);
-            if (window.Storage.clearTombstone) window.Storage.clearTombstone(localKey, id);
-            continue;
-          }
-
-          if (inLocal && !inCloud) {
-            // New local item -> keep locally and upload to cloud
-            merged.push(inLocal);
-            toUpload.push(inLocal);
-          } else if (!inLocal && inCloud) {
-            // Cloud item created elsewhere -> keep locally
-            merged.push(inCloud);
-          } else if (inLocal && inCloud) {
-            // Conflict resolution: Last-Write-Wins based on timestamps
-            const localTime = new Date(inLocal.updatedAt || inLocal.createdAt || 0).getTime();
-            const cloudTime = new Date(inCloud.updatedAt || inCloud.createdAt || 0).getTime();
-
-            if (localTime >= cloudTime) {
-              merged.push(inLocal);
-              if (localTime > cloudTime) {
-                toUpload.push(inLocal);
-              }
-            } else {
-              merged.push(inCloud);
-            }
-          }
+        for (const id of mergedResult.toDelete) {
+          await client.from(table).delete().eq('id', id).eq('user_id', currentUser.id);
+          if (window.Storage.clearTombstone) window.Storage.clearTombstone(localKey, id);
         }
 
         // 4. Upsert newer local items to cloud
@@ -671,7 +1105,8 @@ window.Auth = (function() {
           }
         }
 
-        // 5. Persist merged state through Storage so cache and IndexedDB match localStorage
+        // 5. Persist the merged set through Storage so cache and IndexedDB match
+        // localStorage, without uploading the same rows a second time.
         if (collectionChanged(localItems, merged)) localChanged = true;
         applyMergedLocal(localKey, merged);
       } catch (err) {
@@ -819,12 +1254,14 @@ window.Auth = (function() {
       // Sign out without wiping local-first device storage
       await client.auth.signOut();
       currentUser = null;
+      applyGuestEntitlements();
+      updateAccountChrome();
+      updateSyncStatus('local', 'Saved on this device');
       notifyAuthChanged();
 
       if (window.App?.showToast) {
         window.App.showToast('Your cloud data has been deleted. Local records on this device remain safe.', 'success');
       }
-      updateSyncStatus();
     } catch (err) {
       console.error('Error deleting cloud data:', err);
       if (window.App?.showToast) {
@@ -838,8 +1275,17 @@ window.Auth = (function() {
   return {
     init,
     signOut,
+    openSignIn,
     deleteCloudAccountAndData,
     getUser,
+    getDisplayName,
+    needsOnboarding,
+    resolveFocusOrder,
+    countSavedItems,
+    shouldShowGettingStarted,
+    shouldShowBackupCard,
+    mergeCollections,
+    updateAccountChrome,
     syncAdd,
     syncUpdate,
     syncDelete,

@@ -263,7 +263,7 @@ window.AIProvider = (function() {
       if (settings.apiKey) {
         return await callBYOK(operation, text, context);
       }
-      throw new Error('Please sign in or link a free account in the top-right to use your monthly cloud AI credits, or switch to Local Heuristics in Settings.');
+      throw new Error('Sign in from Settings, then Sync, to use monthly cloud AI credits, or switch to Local Heuristics in Settings. Your notes stay available offline.');
     }
 
     await ensureCloudConsent();
