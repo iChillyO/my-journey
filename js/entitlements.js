@@ -39,20 +39,25 @@ window.Entitlements = (function() {
     unlimited_byok: true
   };
 
+  function createDefaultState() {
+    return {
+      plan: PLANS.FREE,
+      status: 'active',
+      isPlus: false,
+      allocatedCredits: 5,
+      usedCredits: 0,
+      reservedCredits: 0,
+      availableCredits: 5,
+      periodStart: getUTCMonthStart().toISOString(),
+      periodEnd: getUTCMonthEnd().toISOString(),
+      lastFetched: 0,
+      isAuthenticated: false
+    };
+  }
+
   // Display and quota estimate. Never the source of Plus access.
-  let state = {
-    plan: PLANS.FREE,
-    status: 'active',
-    isPlus: false,
-    allocatedCredits: 5,
-    usedCredits: 0,
-    reservedCredits: 0,
-    availableCredits: 5,
-    periodStart: getUTCMonthStart().toISOString(),
-    periodEnd: getUTCMonthEnd().toISOString(),
-    lastFetched: 0,
-    isAuthenticated: false
-  };
+  let state = createDefaultState();
+  let suppressLocalCache = false;
 
   // In-memory snapshot from the entitlements endpoint. Null until a
   // successful server read in this session. Never restored from localStorage.
@@ -140,6 +145,7 @@ window.Entitlements = (function() {
   }
 
   function saveCachedState() {
+    if (suppressLocalCache) return;
     try {
       const display = {
         plan: snapshotGrantsPlus(serverSnapshot) ? state.plan : PLANS.FREE,
@@ -177,6 +183,15 @@ window.Entitlements = (function() {
     dispatchEntitlementsChanged();
   }
 
+  function clearLocalCache() {
+    suppressLocalCache = true;
+    serverSnapshot = null;
+    state = createDefaultState();
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {}
+  }
+
   /**
    * Guest / signed-out devices stay on the Free plan locally.
    * This does not call the network.
@@ -187,6 +202,7 @@ window.Entitlements = (function() {
   }
 
   function rememberServerSnapshot(entData, periodData) {
+    suppressLocalCache = false;
     const plan = entData && entData.plan === PLANS.PLUS ? PLANS.PLUS : PLANS.FREE;
     const status = entData && typeof entData.status === 'string' ? entData.status : 'active';
     const expiresAt = entData && entData.expires_at ? entData.expires_at : null;
@@ -457,6 +473,7 @@ window.Entitlements = (function() {
     explainQuotaStatus,
     refresh: fetchServerEntitlements,
     beforePlusAction,
-    applyGuestPlan
+    applyGuestPlan,
+    clearLocalCache
   };
 })();
