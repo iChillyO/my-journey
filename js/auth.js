@@ -79,6 +79,10 @@ window.Auth = (function() {
     mj_habits: 'habits'
   };
 
+  function notifyAuthChanged() {
+    window.dispatchEvent(new CustomEvent('myjourney:auth-changed'));
+  }
+
   // ---- Initialization ----
   async function init() {
     setupAuthListeners();
@@ -88,12 +92,17 @@ window.Auth = (function() {
       const { data: { session } } = await window.SupabaseClient.client.auth.getSession();
       if (session) {
         currentUser = session.user;
+        notifyAuthChanged();
         await onAuthenticated();
       } else {
+        currentUser = null;
+        notifyAuthChanged();
         showAuthScreen();
       }
-    } catch (err) {
-      console.error('Auth init error:', err);
+    } catch {
+      console.error('Auth init error');
+      currentUser = null;
+      notifyAuthChanged();
       showAuthScreen();
     }
   }
@@ -277,6 +286,7 @@ window.Auth = (function() {
       }
 
       currentUser = result.data.user;
+      notifyAuthChanged();
       await onAuthenticated();
 
     } catch (err) {
@@ -290,6 +300,7 @@ window.Auth = (function() {
     await window.SupabaseClient.client.auth.signOut();
     currentUser = null;
     appInitialized = false;
+    notifyAuthChanged();
     // Clear local data
     ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits'].forEach(key => {
       localStorage.removeItem(key);
@@ -808,6 +819,7 @@ window.Auth = (function() {
       // Sign out without wiping local-first device storage
       await client.auth.signOut();
       currentUser = null;
+      notifyAuthChanged();
 
       if (window.App?.showToast) {
         window.App.showToast('Your cloud data has been deleted. Local records on this device remain safe.', 'success');

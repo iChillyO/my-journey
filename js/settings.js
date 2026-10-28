@@ -1331,6 +1331,9 @@ window.Settings = (function() {
         syncControlsWithState();
         captureSettingsSnapshot();
         updatePlanDisplay();
+        if (window.Entitlements && window.Entitlements.refresh) {
+          window.Entitlements.refresh();
+        }
         if (window.App && window.App.openModal) {
           window.App.openModal('modal-settings');
         }

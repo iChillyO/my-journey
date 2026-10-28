@@ -155,7 +155,7 @@ it('Quill assist does not replace text outside the review callback', () => {
 
 it('Grammar, refine, summarize, expand, and goal plans use the review dialog', () => {
   const assistant = fs.readFileSync('js/ai-assistant.js', 'utf8');
-  const goals = fs.readFileSync('js/goals.js', 'utf8');
+  const goals = fs.readFileSync('js/goals.js', 'utf8').replace(/\r\n/g, '\n');
   assert.ok(assistant.includes("titleEl.textContent = 'Review AI changes'"));
   assert.ok(assistant.includes('reviewTextChange'));
   assert.ok(goals.includes('reviewTextChange'), 'goal plan writes go through review');
@@ -216,7 +216,7 @@ it('New migration turns confirmApply on without editing the original migration',
 
 it('Service worker cache version was bumped for the changed assets', () => {
   const sw = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v40'"));
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v41'"));
 });
 
 it('Review dialog traps focus and restores it when closed', () => {

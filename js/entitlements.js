@@ -5,7 +5,9 @@
  *
  * Core Principle: Core notes, habits, goals, local backup,
  * and data export are 100% free forever without payment.
- * UI is NEVER the authority: server verifies all operations.
+ * The server is the authority for Plus. mj_user_entitlement
+ * in localStorage is a display cache only and is never
+ * consulted when deciding Plus access.
  * ============================================ */
 
 window.Entitlements = (function() {
@@ -31,7 +33,13 @@ window.Entitlements = (function() {
     insights: 1
   };
 
-  // Default state for unauthenticated or local-only user
+  const PLUS_FEATURES = {
+    advanced_themes: true,
+    formatted_reports: true,
+    unlimited_byok: true
+  };
+
+  // Display and quota estimate. Never the source of Plus access.
   let state = {
     plan: PLANS.FREE,
     status: 'active',
@@ -46,6 +54,12 @@ window.Entitlements = (function() {
     isAuthenticated: false
   };
 
+  // In-memory snapshot from the entitlements endpoint. Null until a
+  // successful server read in this session. Never restored from localStorage.
+  let serverSnapshot = null;
+  let fetchGeneration = 0;
+  let listening = false;
+
   function getUTCMonthStart() {
     const d = new Date();
     return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1, 0, 0, 0, 0));
@@ -56,127 +70,243 @@ window.Entitlements = (function() {
     return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 0, 0, 0, 0));
   }
 
+  function snapshotGrantsPlus(snapshot) {
+    if (!snapshot || snapshot.source !== 'server' || !snapshot.isAuthenticated) return false;
+    if (snapshot.plan !== PLANS.PLUS) return false;
+    if (snapshot.status !== 'active' && snapshot.status !== 'grace_period') return false;
+    if (snapshot.expiresAt) {
+      const expiresAt = Date.parse(snapshot.expiresAt);
+      if (!Number.isNaN(expiresAt) && Date.now() >= expiresAt && snapshot.status !== 'grace_period') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function nonNegativeNumber(value, fallback) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0) return fallback;
+    return n;
+  }
+
+  function syncDerivedCredits() {
+    state.availableCredits = Math.max(0, state.allocatedCredits - (state.usedCredits + state.reservedCredits));
+    state.isPlus = snapshotGrantsPlus(serverSnapshot);
+  }
+
   function loadCachedState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const cached = JSON.parse(raw);
-        // Ensure period has not expired locally
-        const cachedEnd = new Date(cached.periodEnd).getTime();
-        if (Date.now() < cachedEnd) {
-          state = { ...state, ...cached };
-        } else {
-          // New UTC month rolled over: reset local quota baseline
-          state.usedCredits = 0;
-          state.reservedCredits = 0;
-          state.periodStart = getUTCMonthStart().toISOString();
-          state.periodEnd = getUTCMonthEnd().toISOString();
-          state.allocatedCredits = state.plan === PLANS.PLUS ? DEFAULT_QUOTAS.plus : DEFAULT_QUOTAS.free;
-          state.availableCredits = state.allocatedCredits;
-          saveCachedState();
-        }
-      } else {
+      if (!raw) {
         saveCachedState();
+        return;
       }
+
+      const cached = JSON.parse(raw);
+      if (!cached || typeof cached !== 'object') {
+        saveCachedState();
+        return;
+      }
+
+      // Plan, status, isPlus, and isAuthenticated from this blob are ignored.
+      const cachedEnd = Date.parse(cached.periodEnd);
+      const periodValid = !Number.isNaN(cachedEnd) && Date.now() < cachedEnd;
+
+      if (periodValid) {
+        state.usedCredits = nonNegativeNumber(cached.usedCredits, 0);
+        state.reservedCredits = nonNegativeNumber(cached.reservedCredits, 0);
+        if (typeof cached.periodStart === 'string') state.periodStart = cached.periodStart;
+        if (typeof cached.periodEnd === 'string') state.periodEnd = cached.periodEnd;
+      } else {
+        state.usedCredits = 0;
+        state.reservedCredits = 0;
+        state.periodStart = getUTCMonthStart().toISOString();
+        state.periodEnd = getUTCMonthEnd().toISOString();
+      }
+
+      // Without a live server snapshot the visible quota is the Free allowance.
+      if (!snapshotGrantsPlus(serverSnapshot)) {
+        state.plan = PLANS.FREE;
+        state.status = 'active';
+        state.isAuthenticated = false;
+        state.allocatedCredits = DEFAULT_QUOTAS.free;
+      }
+
+      syncDerivedCredits();
+      saveCachedState();
     } catch (e) {
-      console.warn('Failed to load cached entitlements:', e);
+      console.warn('Failed to load cached entitlements');
     }
   }
 
   function saveCachedState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const display = {
+        plan: snapshotGrantsPlus(serverSnapshot) ? state.plan : PLANS.FREE,
+        status: serverSnapshot ? state.status : 'active',
+        isPlus: false,
+        allocatedCredits: state.allocatedCredits,
+        usedCredits: state.usedCredits,
+        reservedCredits: state.reservedCredits,
+        availableCredits: state.availableCredits,
+        periodStart: state.periodStart,
+        periodEnd: state.periodEnd,
+        lastFetched: serverSnapshot ? state.lastFetched : 0,
+        isAuthenticated: false,
+        displayCacheOnly: true
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(display));
     } catch (e) {
-      console.warn('Failed to save entitlements cache:', e);
+      console.warn('Failed to save entitlements cache');
     }
   }
 
-  async function fetchServerEntitlements() {
-    if (!window.SupabaseClient || !window.SupabaseClient.client) return state;
+  function dispatchEntitlementsChanged() {
+    window.dispatchEvent(new CustomEvent('myjourney:entitlements-changed', { detail: getState() }));
+  }
 
-    const user = window.Auth ? window.Auth.getUser() : null;
-    if (!user) {
-      state.isAuthenticated = false;
-      state.plan = PLANS.FREE;
-      state.isPlus = false;
-      saveCachedState();
-      return state;
+  function clearServerSnapshot() {
+    serverSnapshot = null;
+    state.plan = PLANS.FREE;
+    state.status = 'active';
+    state.isAuthenticated = false;
+    state.lastFetched = 0;
+    state.allocatedCredits = DEFAULT_QUOTAS.free;
+    syncDerivedCredits();
+    saveCachedState();
+    dispatchEntitlementsChanged();
+  }
+
+  function rememberServerSnapshot(entData, periodData) {
+    const plan = entData && entData.plan === PLANS.PLUS ? PLANS.PLUS : PLANS.FREE;
+    const status = entData && typeof entData.status === 'string' ? entData.status : 'active';
+    const expiresAt = entData && entData.expires_at ? entData.expires_at : null;
+
+    serverSnapshot = {
+      source: 'server',
+      isAuthenticated: true,
+      plan: plan,
+      status: status,
+      expiresAt: expiresAt,
+      fetchedAt: Date.now()
+    };
+
+    state.plan = plan;
+    state.status = status;
+    state.isAuthenticated = true;
+    state.lastFetched = serverSnapshot.fetchedAt;
+    state.isPlus = snapshotGrantsPlus(serverSnapshot);
+
+    if (periodData) {
+      state.allocatedCredits = nonNegativeNumber(periodData.allocated_credits, state.isPlus ? DEFAULT_QUOTAS.plus : DEFAULT_QUOTAS.free);
+      state.usedCredits = nonNegativeNumber(periodData.used_credits, 0);
+      state.reservedCredits = nonNegativeNumber(periodData.reserved_credits, 0);
+      if (periodData.period_start) state.periodStart = periodData.period_start;
+      if (periodData.period_end) state.periodEnd = periodData.period_end;
+    } else {
+      state.allocatedCredits = state.isPlus ? DEFAULT_QUOTAS.plus : DEFAULT_QUOTAS.free;
     }
 
-    state.isAuthenticated = true;
+    syncDerivedCredits();
+    saveCachedState();
+    dispatchEntitlementsChanged();
+  }
+
+  function currentUser() {
+    if (!window.Auth || typeof window.Auth.getUser !== 'function') return null;
+    try {
+      return window.Auth.getUser() || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * Reads the existing user_entitlements and ai_usage_periods endpoint.
+   * A successful response replaces the in-memory snapshot. Failures leave
+   * the previous snapshot untouched. Signed-out sessions drop it.
+   */
+  async function fetchServerEntitlements() {
+    const generation = ++fetchGeneration;
+
+    if (!window.SupabaseClient || !window.SupabaseClient.client) {
+      return getState();
+    }
+
+    const user = currentUser();
+    if (!user || !user.id) {
+      if (generation !== fetchGeneration) return getState();
+      clearServerSnapshot();
+      return getState();
+    }
+
     const client = window.SupabaseClient.client;
 
     try {
-      // 1. Fetch authoritative plan entitlement
       const { data: entData, error: entErr } = await client
         .from('user_entitlements')
-        .select('*')
+        .select('plan, status, expires_at')
         .eq('user_id', user.id)
         .maybeSingle();
 
-      if (!entErr && entData) {
-        state.plan = entData.plan || PLANS.FREE;
-        state.status = entData.status || 'active';
-        state.isPlus = state.plan === PLANS.PLUS && (state.status === 'active' || state.status === 'grace_period');
-      }
+      if (generation !== fetchGeneration) return getState();
+      if (entErr) return getState();
 
-      // 2. Fetch current month's usage period
+      let periodData = null;
       const monthStart = getUTCMonthStart().toISOString();
-      const { data: periodData, error: periodErr } = await client
+      const { data: periodRow, error: periodErr } = await client
         .from('ai_usage_periods')
-        .select('*')
+        .select('allocated_credits, used_credits, reserved_credits, period_start, period_end')
         .eq('user_id', user.id)
         .eq('period_start', monthStart)
         .maybeSingle();
 
-      if (!periodErr && periodData) {
-        state.allocatedCredits = periodData.allocated_credits;
-        state.usedCredits = periodData.used_credits;
-        state.reservedCredits = periodData.reserved_credits;
-        state.periodStart = periodData.period_start;
-        state.periodEnd = periodData.period_end;
-        state.availableCredits = Math.max(0, state.allocatedCredits - (state.usedCredits + state.reservedCredits));
-      } else {
-        // Fallback default for period
-        state.allocatedCredits = state.isPlus ? DEFAULT_QUOTAS.plus : DEFAULT_QUOTAS.free;
-        state.availableCredits = Math.max(0, state.allocatedCredits - state.usedCredits);
-      }
+      if (generation !== fetchGeneration) return getState();
+      if (!periodErr && periodRow) periodData = periodRow;
 
-      state.lastFetched = Date.now();
-      saveCachedState();
-      dispatchEntitlementsChanged();
+      rememberServerSnapshot(entData, periodData);
     } catch (err) {
-      console.warn('Error fetching server entitlements:', err);
+      console.warn('Error fetching server entitlements');
     }
 
-    return state;
-  }
-
-  function dispatchEntitlementsChanged() {
-    window.dispatchEvent(new CustomEvent('myjourney:entitlements-changed', { detail: state }));
+    return getState();
   }
 
   function getPlan() {
-    return state.plan;
-  }
-
-  /**
-   * Read-only snapshot. Call refresh() to replace this with the server row.
-   * Callers must not treat the snapshot as permission to grant a plan.
-   */
-  function getState() {
-    return { ...state };
+    return isPlus() ? PLANS.PLUS : PLANS.FREE;
   }
 
   function isPlus() {
-    return state.isPlus;
+    return snapshotGrantsPlus(serverSnapshot);
+  }
+
+  /**
+   * Read-only view of the in-memory server snapshot.
+   * Call refresh() to replace it from the entitlements endpoint.
+   * Callers must not treat localStorage as permission to grant a plan.
+   */
+  function getState() {
+    const credits = getCredits();
+    return {
+      plan: getPlan(),
+      status: serverSnapshot ? serverSnapshot.status : 'active',
+      isPlus: isPlus(),
+      isAuthenticated: !!(serverSnapshot && serverSnapshot.isAuthenticated),
+      hasServerSnapshot: !!serverSnapshot,
+      allocatedCredits: credits.allocated,
+      usedCredits: credits.used,
+      reservedCredits: credits.reserved,
+      availableCredits: credits.available,
+      periodStart: credits.periodStart,
+      periodEnd: credits.periodEnd
+    };
   }
 
   function getCredits() {
     const available = Math.max(0, state.allocatedCredits - (state.usedCredits + state.reservedCredits));
     return {
-      plan: state.plan,
-      isPlus: state.isPlus,
+      plan: getPlan(),
+      isPlus: isPlus(),
       allocated: state.allocatedCredits,
       used: state.usedCredits,
       reserved: state.reservedCredits,
@@ -211,12 +341,12 @@ window.Entitlements = (function() {
   }
 
   /**
-   * Centralized Feature Gating Check.
-   * Core productivity features return TRUE unconditionally.
+   * Centralized feature gating.
+   * Core productivity features stay available offline and after expiry.
+   * Plus features require the in-memory server snapshot.
    */
   function hasFeature(featureKey) {
     switch (featureKey) {
-      // Core product: Always free forever
       case 'notes':
       case 'braindump':
       case 'habits':
@@ -230,11 +360,9 @@ window.Entitlements = (function() {
       case 'privacy_controls':
         return true;
 
-      // AI Writing Assistant: available to all within quota
       case 'ai_writing_assistant':
         return canAfford('grammar');
 
-      // AI capabilities (quota based, higher limits for Plus)
       case 'ai_organize_dump':
         return canAfford('organize_dump');
 
@@ -244,15 +372,24 @@ window.Entitlements = (function() {
       case 'ai_insights':
         return canAfford('insights');
 
-      // Plus-exclusive benefits
       case 'advanced_themes':
       case 'formatted_reports':
       case 'unlimited_byok':
-        return state.isPlus;
+        return !!PLUS_FEATURES[featureKey] && isPlus();
 
       default:
         return false;
     }
+  }
+
+  /**
+   * Re-reads the server snapshot, then reports whether a Plus action is allowed.
+   * Call this before any Plus-only action. Core feature keys stay allowed.
+   */
+  async function beforePlusAction(featureKey) {
+    await fetchServerEntitlements();
+    if (typeof featureKey === 'string' && featureKey) return hasFeature(featureKey);
+    return isPlus();
   }
 
   function explainQuotaStatus(op) {
@@ -281,15 +418,17 @@ window.Entitlements = (function() {
   function init() {
     loadCachedState();
 
-    // Listen for auth state changes
-    window.addEventListener('myjourney:auth-changed', () => {
-      fetchServerEntitlements();
-    });
+    if (!listening) {
+      listening = true;
+      window.addEventListener('myjourney:auth-changed', () => {
+        fetchServerEntitlements();
+      });
+      window.addEventListener('online', () => {
+        fetchServerEntitlements();
+      });
+    }
 
-    // Auto-refresh when coming online
-    window.addEventListener('online', () => {
-      fetchServerEntitlements();
-    });
+    fetchServerEntitlements();
   }
 
   return {
@@ -299,13 +438,14 @@ window.Entitlements = (function() {
     DEFAULT_QUOTAS,
     getPlan,
     isPlus,
+    getState,
     getCredits,
     getOperationCost,
     canAfford,
     hasFeature,
     formatResetDate,
     explainQuotaStatus,
-    getState,
-    refresh: fetchServerEntitlements
+    refresh: fetchServerEntitlements,
+    beforePlusAction
   };
 })();
