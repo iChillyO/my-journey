@@ -411,6 +411,104 @@
     </div>
 
     <!-- Settings Modal -->
+    <div class="modal-overlay" <div class="modal-overlay" id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-desc">
+      <div class="modal-content modal-sm">
+        <div class="modal-header">
+          <h3 id="confirm-modal-title" data-i18n="common.confirm_title">Are you sure?</h3>
+          <button class="modal-close" data-close-modal="modal-confirm" aria-label="Close dialog"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body"><p data-i18n="common.confirm_desc">This action cannot be undone.</p></div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-close-modal="modal-confirm" data-i18n="common.cancel">Cancel</button>
+          <button class="btn btn-danger" id="confirm-delete-btn" data-i18n="common.delete">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log out: keep or remove data stored on this device -->
+    <div class="modal-overlay" id="modal-logout" role="dialog" aria-modal="true" aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-desc" aria-hidden="true" tabindex="-1">
+      <div class="modal-content modal-sm">
+        <div class="modal-header">
+          <h3 id="logout-dialog-title" data-i18n="logout.title">Log out</h3>
+          <button type="button" class="modal-close" id="logout-cancel-btn" aria-label="Cancel log out" data-i18n-aria-label="logout.cancel_label"><i data-lucide="x" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body">
+          <p id="logout-dialog-desc" data-i18n="logout.desc">Choose whether content stored on this device stays here. Removing it does not delete your account on the server.</p>
+        </div>
+        <div class="modal-footer logout-dialog-actions">
+          <button type="button" class="btn btn-secondary" id="logout-keep-btn" data-i18n="logout.keep_btn">Keep data on this device</button>
+          <button type="button" class="btn btn-danger" id="logout-remove-btn" data-i18n="logout.remove_btn">Remove data from this device</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log out: unsynced changes warning -->
+    <div class="modal-overlay" id="modal-logout-unsynced" role="dialog" aria-modal="true" aria-labelledby="logout-unsynced-title" aria-describedby="logout-unsynced-desc" aria-hidden="true" tabindex="-1">
+      <div class="modal-content modal-sm">
+        <div class="modal-header">
+          <h3 id="logout-unsynced-title" data-i18n="logout.unsynced_title">Unsynced changes</h3>
+          <button type="button" class="modal-close" id="logout-unsynced-cancel-btn" aria-label="Cancel log out" data-i18n-aria-label="logout.cancel_label"><i data-lucide="x" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body">
+          <p id="logout-unsynced-desc" data-i18n="logout.unsynced_desc">Changes have not synced yet. If you log out now they stay on this device but will not reach your account.</p>
+        </div>
+        <div class="modal-footer logout-dialog-actions">
+          <button type="button" class="btn btn-primary" id="logout-stay-btn" data-i18n="logout.stay_signed_in">Stay signed in</button>
+          <button type="button" class="btn btn-secondary" id="logout-anyway-btn" data-i18n="logout.logout_anyway">Log out anyway</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" <div class="modal-overlay" id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-desc">
+      <div class="modal-content modal-sm">
+        <div class="modal-header">
+          <h3 id="confirm-modal-title" data-i18n="common.confirm_title">Are you sure?</h3>
+          <button class="modal-close" data-close-modal="modal-confirm" aria-label="Close dialog"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body"><p data-i18n="common.confirm_desc">This action cannot be undone.</p></div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-close-modal="modal-confirm" data-i18n="common.cancel">Cancel</button>
+          <button class="btn btn-danger" id="confirm-delete-btn" data-i18n="common.delete">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log out: keep or remove data stored on this device -->
+    <div class="modal-overlay" id="modal-logout" role="dialog" aria-modal="true" aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-desc" aria-hidden="true" tabindex="-1">
+      <div class="modal-content modal-sm">
+        <div class="modal-header">
+          <h3 id="logout-dialog-title" data-i18n="logout.title">Log out</h3>
+          <button type="button" class="modal-close" id="logout-cancel-btn" aria-label="Cancel log out" data-i18n-aria-label="logout.cancel_label"><i data-lucide="x" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body">
+          <p id="logout-dialog-desc" data-i18n="logout.desc">Choose whether content stored on this device stays here. Removing it does not delete your account on the server.</p>
+        </div>
+        <div class="modal-footer logout-dialog-actions">
+          <button type="button" class="btn btn-secondary" id="logout-keep-btn" data-i18n="logout.keep_btn">Keep data on this device</button>
+          <button type="button" class="btn btn-danger" id="logout-remove-btn" data-i18n="logout.remove_btn">Remove data from this device</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log out: unsynced changes warning -->
+    <div class="modal-overlay" id="modal-logout-unsynced" role="dialog" aria-modal="true" aria-labelledby="logout-unsynced-title" aria-describedby="logout-unsynced-desc" aria-hidden="true" tabindex="-1">
+      <div class="modal-content modal-sm">
+        <div class="modal-header">
+          <h3 id="logout-unsynced-title" data-i18n="logout.unsynced_title">Unsynced changes</h3>
+          <button type="button" class="modal-close" id="logout-unsynced-cancel-btn" aria-label="Cancel log out" data-i18n-aria-label="logout.cancel_label"><i data-lucide="x" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body">
+          <p id="logout-unsynced-desc" data-i18n="logout.unsynced_desc">Changes have not synced yet. If you log out now they stay on this device but will not reach your account.</p>
+        </div>
+        <div class="modal-footer logout-dialog-actions">
+          <button type="button" class="btn btn-primary" id="logout-stay-btn" data-i18n="logout.stay_signed_in">Stay signed in</button>
+          <button type="button" class="btn btn-secondary" id="logout-anyway-btn" data-i18n="logout.logout_anyway">Log out anyway</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
     <div class="modal-overlay" id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
       <div class="modal-content modal-settings-dialog">
         <div class="modal-header">
@@ -477,7 +575,7 @@
 
               <!-- Theme Mode Selection -->
               <div class="settings-section">
-                <label class="settings-label">Theme</label>
+                <label class="settings-label" data-i18n="settings.theme_label">Theme</label>
                 <div class="theme-choice-grid">
                   <button type="button" class="theme-choice-card" data-theme-choice="light">
                     <div class="theme-card-preview theme-preview-light">
@@ -486,7 +584,7 @@
                     </div>
                     <div class="theme-card-info">
                       <i data-lucide="sun" style="width: 15px; height: 15px;"></i>
-                      <span>Light</span>
+                      <span data-i18n="settings.theme_light">Light</span>
                     </div>
                   </button>
                   <button type="button" class="theme-choice-card" data-theme-choice="dark">
@@ -496,7 +594,7 @@
                     </div>
                     <div class="theme-card-info">
                       <i data-lucide="moon" style="width: 15px; height: 15px;"></i>
-                      <span>Dark</span>
+                      <span data-i18n="settings.theme_dark">Dark</span>
                     </div>
                   </button>
                   <button type="button" class="theme-choice-card" data-theme-choice="system">
@@ -506,7 +604,7 @@
                     </div>
                     <div class="theme-card-info">
                       <i data-lucide="laptop" style="width: 15px; height: 15px;"></i>
-                      <span>System Default</span>
+                      <span data-i18n="settings.theme_system">System Default</span>
                     </div>
                   </button>
                 </div>
@@ -514,7 +612,7 @@
 
               <!-- Accent Color Selection -->
               <div class="settings-section">
-                <label class="settings-label">Accent Color</label>
+                <label class="settings-label" data-i18n="settings.accent_label">Accent Color</label>
                 <div class="accent-swatches-grid" id="accent-swatches">
                   <button type="button" class="accent-swatch-btn active" data-accent="default" title="Journey Indigo" style="background: #2A59FF;"></button>
                   <button type="button" class="accent-swatch-btn" data-accent="terracotta" title="Terracotta Warm" style="background: #E07A5F;"></button>
@@ -530,20 +628,20 @@
               <div class="settings-section">
                 <div class="settings-grid-2col">
                   <div>
-                    <label class="settings-label" for="ui-font-family">Typography</label>
+                    <label class="settings-label" for="ui-font-family" data-i18n="settings.typography_label">Typography</label>
                     <select id="ui-font-family" class="select">
-                      <option value="'Inter', sans-serif">Modern (Inter)</option>
-                      <option value="'Lora', serif">Classic (Lora)</option>
-                      <option value="'JetBrains Mono', monospace">Technical (Mono)</option>
+                      <option value="'Inter', sans-serif" data-i18n="settings.font_modern">Modern (Inter)</option>
+                      <option value="'Lora', serif" data-i18n="settings.font_classic">Classic (Lora)</option>
+                      <option value="'JetBrains Mono', monospace" data-i18n="settings.font_technical">Technical (Mono)</option>
                     </select>
                   </div>
                   <div>
-                    <label class="settings-label" for="ui-font-size">Font Size</label>
+                    <label class="settings-label" for="ui-font-size" data-i18n="settings.font_size_label">Font Size</label>
                     <select id="ui-font-size" class="select">
-                      <option value="14px">Small (14px)</option>
-                      <option value="16px">Normal (16px)</option>
-                      <option value="18px">Large (18px)</option>
-                      <option value="20px">Extra Large (20px)</option>
+                      <option value="14px" data-i18n="settings.font_size_small">Small (14px)</option>
+                      <option value="16px" data-i18n="settings.font_size_normal">Normal (16px)</option>
+                      <option value="18px" data-i18n="settings.font_size_large">Large (18px)</option>
+                      <option value="20px" data-i18n="settings.font_size_xlarge">Extra Large (20px)</option>
                     </select>
                   </div>
                 </div>
@@ -551,15 +649,15 @@
 
               <!-- Layout Density -->
               <div class="settings-section">
-                <label class="settings-label">Layout Density</label>
+                <label class="settings-label" data-i18n="settings.layout_density_label">Layout Density</label>
                 <div class="density-segmented-control">
                   <button type="button" class="density-btn active" data-density="comfortable">
                     <i data-lucide="layout-grid" style="width: 15px; height: 15px;"></i>
-                    <span>Comfortable</span>
+                    <span data-i18n="settings.density_comfortable">Comfortable</span>
                   </button>
                   <button type="button" class="density-btn" data-density="compact">
                     <i data-lucide="align-justify" style="width: 15px; height: 15px;"></i>
-                    <span>Compact</span>
+                    <span data-i18n="settings.density_compact">Compact</span>
                   </button>
                 </div>
               </div>
@@ -577,13 +675,13 @@
             <!-- 2. Notes Pane -->
             <div class="settings-pane" id="settings-pane-notes">
               <div class="settings-pane-header">
-                <h4>Note-taking Preferences</h4>
-                <p>Configure defaults for creating, sorting, and organizing your notes.</p>
+                <h4 data-i18n="settings.notes_title">Note-taking Preferences</h4>
+                <p data-i18n="settings.notes_desc">Configure defaults for creating, sorting, and organizing your notes.</p>
               </div>
 
               <!-- General View & Sorting -->
               <div class="settings-section">
-                <label class="settings-label">Default Note View</label>
+                <label class="settings-label" data-i18n="settings.notes_default_view_label">Default Note View</label>
                 <div class="view-choice-grid" id="notes-view-choice-grid" style="margin-bottom: 1.25rem;">
                   <button type="button" class="view-choice-card active" data-view-choice="grid" title="Multi-column masonry sticky cards">
                     <div class="view-card-preview view-preview-grid">
@@ -593,7 +691,7 @@
                     </div>
                     <div class="view-card-info">
                       <i data-lucide="layout-grid" style="width: 15px; height: 15px;"></i>
-                      <span>Grid View</span>
+                      <span data-i18n="settings.notes_view_grid">Grid View</span>
                     </div>
                   </button>
                   <button type="button" class="view-choice-card" data-view-choice="list" title="Full-width vertical list of notes">
@@ -604,25 +702,25 @@
                     </div>
                     <div class="view-card-info">
                       <i data-lucide="list" style="width: 15px; height: 15px;"></i>
-                      <span>List View</span>
+                      <span data-i18n="settings.notes_view_list">List View</span>
                     </div>
                   </button>
                 </div>
                 <input type="hidden" id="notes-default-view" value="grid">
 
                 <div style="margin-top: 1rem;">
-                  <label class="settings-label" for="notes-default-sort">Default Sorting</label>
+                  <label class="settings-label" for="notes-default-sort" data-i18n="settings.notes_default_sort_label">Default Sorting</label>
                   <select id="notes-default-sort" class="select">
-                    <option value="created_desc">Created Date (Newest first)</option>
-                    <option value="edited_desc">Recently Edited</option>
-                    <option value="alpha_asc">Alphabetical (A - Z)</option>
+                    <option value="created_desc" data-i18n="settings.notes_sort_created">Created Date (Newest first)</option>
+                    <option value="edited_desc" data-i18n="settings.notes_sort_edited">Recently Edited</option>
+                    <option value="alpha_asc" data-i18n="settings.notes_sort_alpha">Alphabetical (A - Z)</option>
                   </select>
                 </div>
               </div>
 
               <!-- Brain Dump Default Card Color -->
               <div class="settings-section">
-                <label class="settings-label">Default Note Color</label>
+                <label class="settings-label" data-i18n="settings.notes_default_color_label">Default Note Color</label>
                 <div class="accent-swatches-grid" id="notes-default-color-swatches">
                   <button type="button" class="accent-swatch-btn active" data-color="#FFF9C4" title="Warm Butter" style="background: #FFF9C4; border: 1px solid rgba(0,0,0,0.15);"></button>
                   <button type="button" class="accent-swatch-btn" data-color="#B3E5FC" title="Sky Blue" style="background: #B3E5FC; border: 1px solid rgba(0,0,0,0.15);"></button>
@@ -637,8 +735,8 @@
               <div class="settings-section" style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                 <div class="settings-toggle-row">
                   <div class="settings-toggle-info">
-                    <span class="settings-toggle-title">Show Content Previews</span>
-                    <span class="settings-toggle-desc">Display text snippets directly on note cards in the grid</span>
+                    <span class="settings-toggle-title" data-i18n="settings.notes_show_preview_title">Show Content Previews</span>
+                    <span class="settings-toggle-desc" data-i18n="settings.notes_show_preview_desc">Display text snippets directly on note cards in the grid</span>
                   </div>
                   <label class="switch">
                     <input type="checkbox" id="notes-show-preview" checked>
@@ -648,8 +746,8 @@
 
                 <div class="settings-toggle-row">
                   <div class="settings-toggle-info">
-                    <span class="settings-toggle-title">Card Timestamps</span>
-                    <span class="settings-toggle-desc">Show creation date on individual notes</span>
+                    <span class="settings-toggle-title" data-i18n="settings.notes_show_timestamps_title">Card Timestamps</span>
+                    <span class="settings-toggle-desc" data-i18n="settings.notes_show_timestamps_desc">Show creation date on individual notes</span>
                   </div>
                   <label class="switch">
                     <input type="checkbox" id="notes-show-timestamps" checked>
@@ -659,8 +757,8 @@
 
                 <div class="settings-toggle-row">
                   <div class="settings-toggle-info">
-                    <span class="settings-toggle-title">Confirm Before Deleting</span>
-                    <span class="settings-toggle-desc">Ask for confirmation before permanently deleting notes</span>
+                    <span class="settings-toggle-title" data-i18n="settings.notes_confirm_delete_title">Confirm Before Deleting</span>
+                    <span class="settings-toggle-desc" data-i18n="settings.notes_confirm_delete_desc">Ask for confirmation before permanently deleting notes</span>
                   </div>
                   <label class="switch">
                     <input type="checkbox" id="notes-confirm-delete" checked>
@@ -673,8 +771,8 @@
             <!-- 3. AI & Writing Pane -->
             <div class="settings-pane" id="settings-pane-ai">
               <div class="settings-pane-header">
-                <h4>AI Writing Assistant</h4>
-                <p>Configure AI providers, privacy preferences, and assisted editing behavior.</p>
+                <h4 data-i18n="settings.ai_title">AI Writing Assistant</h4>
+                <p data-i18n="settings.ai_desc">Configure AI providers, privacy preferences, and assisted editing behavior.</p>
               </div>
 
               <!-- Monthly AI Quota Status Card -->
@@ -682,8 +780,8 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
                   <div style="display: flex; align-items: center; gap: 0.5rem;">
                     <i data-lucide="sparkles" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Monthly AI Allowance</span>
-                    <span id="ai-settings-plan-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);">Free</span>
+                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.ai_allowance_title">
+                    <span id="ai-settings-plan-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);" data-i18n="settings.ai_plan_free">Free</span>
                   </div>
                   <span id="ai-settings-quota-count" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">5 / 5 credits</span>
                 </div>
@@ -691,8 +789,8 @@
                   <div id="ai-settings-quota-bar" style="height: 100%; width: 100%; background: var(--accent-primary); border-radius: 3px; transition: width 0.4s ease;"></div>
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.725rem; color: var(--text-tertiary); flex-wrap: wrap; gap: 0.5rem;">
-                  <span id="ai-settings-quota-reset">Resets on the 1st of each calendar month (UTC)</span>
-                  <button type="button" class="btn-text-link" id="link-view-all-plans" style="background:none;border:none;padding:0;color:var(--accent-primary);cursor:pointer;font-size:0.725rem;font-weight:600;">View Plan Details</button>
+                  <span id="ai-settings-quota-reset" data-i18n="settings.ai_resets_desc">
+                  <button type="button" class="btn-text-link" id="link-view-all-plans" style="background:none;border:none;padding:0;color:var(--accent-primary);cursor:pointer;font-size:0.725rem;font-weight:600;" data-i18n="settings.ai_view_plan_btn">
                 </div>
               </div>
 
@@ -700,7 +798,7 @@
               <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.25rem;">
                 <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--accent-primary); font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">
                   <i data-lucide="shield-alert" style="width: 16px; height: 16px;"></i>
-                  <span>Storage &amp; Privacy Notice</span>
+                  <span data-i18n="settings.ai_notice_title">Storage &amp; Privacy Notice</span>
                 </div>
                 <p style="margin: 0; font-size: 0.775rem; color: var(--text-secondary); line-height: 1.5;">
                   API keys are stored directly in your browser's local storage (not encrypted server storage). When cloud AI providers (OpenAI, Groq, Anthropic) are enabled, your note text and prompts are transmitted to their respective servers. To keep all data strictly on your machine, turn off remote processing below.
@@ -709,17 +807,17 @@
 
               <!-- Writing Preferences -->
               <div class="settings-section">
-                <label class="settings-label" for="ai-wording-mode">Correction &amp; Suggestion Style</label>
+                <label class="settings-label" for="ai-wording-mode" data-i18n="settings.ai_style_label">
                 <select id="ai-wording-mode" class="select" style="margin-bottom: 1.25rem;">
-                  <option value="clearer">Suggest clearer wording &amp; fluency</option>
+                  <option value="clearer" data-i18n="settings.ai_style_clearer">
                   <option value="grammar_only">Strict grammar and spelling only</option>
                 </select>
 
                 <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Preserve Original Voice</span>
-                      <span class="settings-toggle-desc">Maintain personal slang, idioms, and natural rhythm</span>
+                      <span class="settings-toggle-title" data-i18n="settings.ai_preserve_voice_title">Preserve Original Voice</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.ai_preserve_voice_desc">Maintain personal slang, idioms, and natural rhythm</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="ai-preserve-style" checked>
@@ -729,8 +827,8 @@
 
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Auto-Generate Titles &amp; Tags</span>
-                      <span class="settings-toggle-desc">Generate relevant tags and titles for new braindump thoughts</span>
+                      <span class="settings-toggle-title" data-i18n="settings.ai_auto_metadata_title">Auto-Generate Titles &amp; Tags</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.ai_auto_metadata_desc">Generate relevant tags and titles for new braindump thoughts</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="ai-auto-metadata" checked>
@@ -745,8 +843,8 @@
                 <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.25rem;">
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Allow Remote AI Processing</span>
-                      <span class="settings-toggle-desc">Enable sending text snippets to configured LLM providers</span>
+                      <span class="settings-toggle-title" data-i18n="settings.ai_remote_processing_title">Allow Remote AI Processing</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.ai_remote_processing_desc">Enable sending text snippets to configured LLM providers</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="ai-allow-remote" checked>
@@ -755,43 +853,43 @@
                   </div>
                 </div>
 
-                <label class="settings-label" for="ai-mode-select">AI Provider Mode</label>
+                <label class="settings-label" for="ai-mode-select" data-i18n="settings.ai_provider_mode_label">AI Provider Mode</label>
                 <select id="ai-mode-select" class="select" style="margin-bottom: 0.5rem;">
-                  <option value="cloud">Smart Cloud (Vercel Edge - Coming Soon)</option>
-                  <option value="local">Local Only (Basic Grammar - Offline)</option>
-                  <option value="byok">Bring Your Own Key (BYOK)</option>
+                  <option value="cloud" data-i18n="settings.ai_mode_cloud">Smart Cloud (Vercel Edge - Coming Soon)</option>
+                  <option value="local" data-i18n="settings.ai_mode_local">Local Only (Basic Grammar - Offline)</option>
+                  <option value="byok" data-i18n="settings.ai_mode_byok">Bring Your Own Key (BYOK)</option>
                 </select>
-                <p class="settings-hint">Choose how AI features are processed. BYOK allows you to use your own API key for maximum privacy.</p>
+                <p class="settings-hint" data-i18n="settings.ai_mode_hint">Choose how AI features are processed. BYOK allows you to use your own API key for maximum privacy.</p>
               </div>
 
               <div id="byok-settings-panel" style="display: none; background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.5rem;">
-                <label class="settings-label" for="ai-provider-select">API Provider</label>
+                <label class="settings-label" for="ai-provider-select" data-i18n="settings.ai_byok_provider_label">API Provider</label>
                 <select id="ai-provider-select" class="select" style="margin-bottom: 1rem;">
-                  <option value="openai">OpenAI</option>
-                  <option value="groq">Groq (Ultra-fast)</option>
-                  <option value="anthropic">Anthropic</option>
+                  <option value="openai" data-i18n="settings.ai_provider_openai">OpenAI</option>
+                  <option value="groq" data-i18n="settings.ai_provider_groq">Groq (Ultra-fast)</option>
+                  <option value="anthropic" data-i18n="settings.ai_provider_anthropic">Anthropic</option>
                 </select>
                 
-                <label class="settings-label" for="ai-api-key">API Key</label>
+                <label class="settings-label" for="ai-api-key" data-i18n="settings.ai_byok_key_label">API Key</label>
                 <input type="password" id="ai-api-key" class="input" placeholder="sk-..." autocomplete="off">
-                <p class="settings-hint">Your key is stored locally in your browser. It never touches our servers.</p>
+                <p class="settings-hint" data-i18n="settings.ai_byok_hint">Your key is stored locally in your browser. It never touches our servers.</p>
               </div>
 
               <div style="background: rgba(16, 185, 129, 0.08); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2); margin-bottom: 1.25rem;">
                 <div style="color: var(--accent-success); font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
-                  <i data-lucide="shield-check" style="width:18px;height:18px;"></i> Privacy &amp; Data Control Guarantee
+                  <i data-lucide="shield-check" style="width:18px;height:18px;"></i> <span data-i18n="settings.ai_guarantee_title">Privacy &amp; Data Control Guarantee</span>
                 </div>
                 <ul style="margin: 0 0 1rem 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.35rem;">
-                  <li><strong>Local Heuristic Engine:</strong> By default, writing tools run entirely in your browser with zero network calls and zero telemetry.</li>
-                  <li><strong>BYOK Cloud Processing:</strong> When enabled, text is sent directly from your browser to your selected provider (OpenAI, Groq, Anthropic) under your own API key. No intermediate proxy or log retention.</li>
-                  <li><strong>Zero Training:</strong> Your notes and journal entries are never collected, logged, or used for model training.</li>
+                  <li><strong data-i18n="settings.ai_heuristic_label">Local Heuristic Engine:</strong> By default, writing tools run entirely in your browser with zero network calls and zero telemetry.</li>
+                  <li><strong data-i18n="settings.ai_byok_label">BYOK Cloud Processing:</strong> When enabled, text is sent directly from your browser to your selected provider (OpenAI, Groq, Anthropic) under your own API key. No intermediate proxy or log retention.</li>
+                  <li><strong data-i18n="settings.ai_notraining_label">Zero Training:</strong> Your notes and journal entries are never collected, logged, or used for model training.</li>
                 </ul>
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-ai-keys" style="color: var(--priority-high); display: inline-flex; align-items: center; gap: 4px;">
-                    <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i> <span>Purge Saved AI Keys</span>
+                    <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i> <span data-i18n="settings.ai_purge_keys_btn">Purge Saved AI Keys</span>
                   </button>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-privacy-audit" style="display: inline-flex; align-items: center; gap: 4px;">
-                    <i data-lucide="download" style="width: 14px; height: 14px;"></i> <span>Download Privacy Audit</span>
+                    <i data-lucide="download" style="width: 14px; height: 14px;"></i> <span data-i18n="settings.ai_download_audit_btn">Download Privacy Audit</span>
                   </button>
                 </div>
               </div>
@@ -800,15 +898,15 @@
             <!-- Plan & Credits Pane -->
             <div class="settings-pane" id="settings-pane-plan">
               <div class="settings-pane-header">
-                <h4>Plan &amp; AI Credits</h4>
-                <p>Manage your account entitlement, monthly AI allowances, and subscription benefits.</p>
+                <h4 data-i18n="settings.plan_title">Plan &amp; AI Credits</h4>
+                <p data-i18n="settings.plan_desc">Manage your account entitlement, monthly AI allowances, and subscription benefits.</p>
               </div>
 
               <!-- Core Guarantee Banner -->
               <div style="background: rgba(16, 185, 129, 0.08); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2); margin-bottom: 1.5rem;">
                 <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--accent-success); font-weight: 600; font-size: 0.9rem; margin-bottom: 0.4rem;">
                   <i data-lucide="shield-check" style="width: 18px; height: 18px;"></i>
-                  <span>Zero Paywalls on Core Productivity</span>
+                  <span data-i18n="settings.plan_zero_paywall_title">
                 </div>
                 <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0; line-height: 1.5;">
                   Your notes, brain dumps, habits, goals, reminders, encrypted backups, and data exports remain completely free forever on your device without ads or data collection.
@@ -817,12 +915,12 @@
 
               <!-- Current Plan Card -->
               <div class="settings-section">
-                <label class="settings-label">Current Workspace Plan</label>
+                <label class="settings-label" data-i18n="settings.plan_current_label">
                 <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.5rem;">
                   <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
                     <div>
                       <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
-                        <span id="plan-status-title" style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">Free Workspace Plan</span>
+                        <span id="plan-status-title" style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);" data-i18n="settings.plan_free_name">
                         <span id="plan-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);">Free Plan</span>
                       </div>
                       <p id="plan-status-desc" style="font-size: 0.8rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
@@ -834,7 +932,7 @@
                   <!-- Monthly AI Credit Meter -->
                   <div style="padding-top: 1rem; border-top: 1px solid var(--border);">
                     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem;">
-                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Monthly AI Allowance</span>
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.ai_allowance_title">
                       <span id="plan-credits-count" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">5 of 5 credits available</span>
                     </div>
 
@@ -844,7 +942,7 @@
 
                     <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-tertiary); flex-wrap: wrap; gap: 0.5rem;">
                       <span id="plan-reset-date">Credits reset automatically on the 1st of each calendar month (UTC).</span>
-                      <span>Never blocked: local AI fallbacks remain available</span>
+                      <span data-i18n="settings.plan_never_blocked">
                     </div>
                   </div>
                 </div>
@@ -852,91 +950,91 @@
 
               <!-- Operation Cost Reference -->
               <div class="settings-section">
-                <label class="settings-label">AI Operation Credits Reference</label>
+                <label class="settings-label" data-i18n="settings.plan_ref_title">
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem;">
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="check" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;">Grammar &amp; Spelling</span>
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_grammar">
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">1 credit</span>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">
                   </div>
 
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="sparkles" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;">Voice Refinement</span>
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_voice">
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">1 credit</span>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">
                   </div>
 
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="file-text" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;">Summarize Content</span>
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_summarize">
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">1 credit</span>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">
                   </div>
 
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="layers" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;">Brain Dump Organizer</span>
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_organize">
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">2 credits</span>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_2_credits">
                   </div>
 
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="target" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;">Goal Action Planner</span>
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_goal">
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">2 credits</span>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_2_credits">
                   </div>
 
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="trending-up" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;">Trend Insights</span>
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_insights">
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">1 credit</span>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">
                   </div>
                 </div>
               </div>
 
               <!-- My Journey Plus Preview Card -->
               <div id="plan-upgrade-box" class="settings-section">
-                <label class="settings-label">Upgrade to My Journey Plus</label>
+                <label class="settings-label" data-i18n="settings.plan_upgrade_label">
                 <div style="background: linear-gradient(135deg, rgba(91, 127, 255, 0.08) 0%, rgba(139, 92, 246, 0.08) 100%); padding: 1.5rem; border-radius: var(--radius-md); border: 1px solid rgba(139, 92, 246, 0.25);">
                   <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
                     <div>
-                      <h5 style="margin: 0 0 0.25rem 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">My Journey Plus</h5>
+                      <h5 style="margin: 0 0 0.25rem 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary);" data-i18n="settings.plan_plus_name">
                       <p id="plan-price-line" style="margin: 0; font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.5rem; min-height: 1.25rem;" aria-live="polite">
                         <span id="plan-price-skeleton" class="price-skeleton" aria-busy="true" aria-label="Loading price"></span>
                         <span id="plan-price-text" dir="ltr" style="unicode-bidi: isolate;"></span>
                         <button type="button" id="btn-plan-retry-prices" class="paywall-retry-prices" hidden>Prices unavailable right now. Try again</button>
                       </p>
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 12px; background: rgba(139, 92, 246, 0.15); color: #8B5CF6;">100 Credits / mo</span>
+                    <span style="font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 12px; background: rgba(139, 92, 246, 0.15); color: #8B5CF6;" data-i18n="settings.plan_plus_quota">
                   </div>
 
                   <ul style="margin: 0 0 1.25rem 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.4rem; line-height: 1.4;">
-                    <li>100 monthly AI credits for Writing Assistant, Brain Dump Organizer, and Goal Planner.</li>
-                    <li>Advanced themes, custom visual palettes, and formatted progress reports.</li>
-                    <li>Annual subscribers receive a monthly AI allowance (100 credits/mo), not an entire year upfront.</li>
-                    <li>Subscription expiration never deletes or locks notes; basic export and recovery remain free forever.</li>
+                    <li data-i18n="settings.plan_plus_feat1">100 monthly AI credits for Writing Assistant, Brain Dump Organizer, and Goal Planner.</li>
+                    <li data-i18n="settings.plan_plus_feat2">Advanced themes, custom visual palettes, and formatted progress reports.</li>
+                    <li data-i18n="settings.plan_plus_feat3">Annual subscribers receive a monthly AI allowance (100 credits/mo), not an entire year upfront.</li>
+                    <li data-i18n="settings.plan_plus_feat4">Subscription expiration never deletes or locks notes; basic export and recovery remain free forever.</li>
                   </ul>
 
                   <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
                     <button type="button" class="btn btn-primary btn-sm" id="btn-upgrade-plan" style="background: #8B5CF6; border-color: #8B5CF6;">
                       <i data-lucide="sparkles" style="width: 14px; height: 14px;"></i>
-                      <span>Learn More About Plus</span>
+                      <span data-i18n="settings.plan_learn_more">Learn More About Plus</span>
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-restore-purchases-settings" style="display: inline-flex; align-items: center; gap: 4px;">
                       <i data-lucide="refresh-cw" style="width: 13px; height: 13px;"></i>
-                      <span>Restore Purchases</span>
+                      <span data-i18n="settings.plan_restore_btn">
                     </button>
-                    <span style="font-size: 0.725rem; color: var(--text-tertiary);">Billing managed securely via Google Play / Supabase.</span>
+                    <span style="font-size: 0.725rem; color: var(--text-tertiary);" data-i18n="settings.plan_billing_footer">
                   </div>
                 </div>
               </div>
@@ -945,8 +1043,8 @@
             <!-- 4. Notifications Pane -->
             <div class="settings-pane" id="settings-pane-notifications">
               <div class="settings-pane-header">
-                <h4>Notifications &amp; Reminders</h4>
-                <p>Manage reminder alerts, daily digests, and productivity summaries.</p>
+                <h4 data-i18n="settings.notifications_title">Notifications &amp; Reminders</h4>
+                <p data-i18n="settings.notifications_desc">Manage reminder alerts, daily digests, and productivity summaries.</p>
               </div>
 
               <!-- Desktop Permission Banner -->
@@ -954,19 +1052,19 @@
                 <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                   <div>
                     <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
-                      <span class="settings-toggle-title">Browser Desktop Notifications</span>
-                      <span id="notification-permission-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,0.06); color: var(--text-secondary);">Checking...</span>
+                      <span class="settings-toggle-title" data-i18n="settings.notif_desktop_title">Browser Desktop Notifications</span>
+                      <span id="notification-permission-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,0.06); color: var(--text-secondary);" data-i18n="settings.about_checking_updates">
                     </div>
-                    <span class="settings-toggle-desc">Receive reminder popups even when My Journey is in a background tab</span>
+                    <span class="settings-toggle-desc" data-i18n="settings.notif_desktop_desc">Receive reminder popups even when My Journey is in a background tab</span>
                   </div>
                   <div style="display: flex; gap: 0.5rem;">
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-test-notification" title="Send a test reminder to verify notifications">
                       <i data-lucide="bell-ring" style="width: 14px; height: 14px;"></i>
-                      <span>Send Test Reminder</span>
+                      <span data-i18n="settings.notif_test_btn">Send Test Reminder</span>
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-request-notification-perm" style="flex-shrink: 0;">
                       <i data-lucide="bell" style="width: 14px; height: 14px;"></i>
-                      <span id="btn-notification-perm-text">Enable</span>
+                      <span id="btn-notification-perm-text" data-i18n="settings.notif_enable_btn">
                     </button>
                   </div>
                 </div>
@@ -974,12 +1072,12 @@
 
               <!-- Habit & Goal Reminders -->
               <div class="settings-section">
-                <label class="settings-label">Habit &amp; Goal Reminders</label>
+                <label class="settings-label" data-i18n="settings.notif_habits_goals_label">Habit &amp; Goal Reminders</label>
                 <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Daily Reflection &amp; Habit Reminder</span>
-                      <span class="settings-toggle-desc">Gentle prompt to record your journal and check off habits</span>
+                      <span class="settings-toggle-title" data-i18n="settings.notif_daily_reflection_title">Daily Reflection &amp; Habit Reminder</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.notif_daily_reflection_desc">Gentle prompt to record your journal and check off habits</span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 0.75rem;">
                       <input type="time" id="notif-daily-time" class="input" style="padding: 4px 8px; font-size: 0.85rem; width: auto;" value="20:00">
@@ -992,8 +1090,8 @@
 
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Task &amp; Goal Due Dates</span>
-                      <span class="settings-toggle-desc">Notify when tasks or milestones reach their scheduled date</span>
+                      <span class="settings-toggle-title" data-i18n="settings.notif_due_dates_title">Task &amp; Goal Due Dates</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.notif_due_dates_desc">Notify when tasks or milestones reach their scheduled date</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="notif-due-toggle" checked>
@@ -1003,8 +1101,8 @@
 
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Streak Preservation Alert</span>
-                      <span class="settings-toggle-desc">Alert in the evening if your current habit streak hasn't been completed</span>
+                      <span class="settings-toggle-title" data-i18n="settings.notif_streak_title">Streak Preservation Alert</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.notif_streak_desc">Alert in the evening if your current habit streak hasn't been completed</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="notif-streak-toggle" checked>
@@ -1018,26 +1116,26 @@
               <div class="settings-section">
                 <div class="settings-grid-2col">
                   <div>
-                    <label class="settings-label" for="notif-start-of-week">Start of the Week</label>
+                    <label class="settings-label" for="notif-start-of-week" data-i18n="settings.notif_week_start_label">
                     <select id="notif-start-of-week" class="select">
-                      <option value="monday">Monday (Standard)</option>
-                      <option value="sunday">Sunday</option>
+                      <option value="monday" data-i18n="settings.notif_monday">
+                      <option value="sunday" data-i18n="settings.notif_sunday">Sunday</option>
                     </select>
-                    <p class="settings-hint">Sets the first column in the calendar and habit tracking charts.</p>
+                    <p class="settings-hint" data-i18n="settings.notif_week_start_desc">Sets the first column in the calendar and habit tracking charts.</p>
                   </div>
                   <div>
-                    <label class="settings-label" for="notif-sound-select">Reminder Sound</label>
+                    <label class="settings-label" for="notif-sound-select" data-i18n="settings.notif_sound_label">
                     <div style="display: flex; gap: 0.5rem;">
                       <select id="notif-sound-select" class="select" style="flex: 1;">
-                        <option value="chime">Soft Chime</option>
-                        <option value="gentle">Gentle Tap</option>
+                        <option value="chime" data-i18n="settings.notif_sound_chime">Soft Chime</option>
+                        <option value="gentle" data-i18n="settings.notif_sound_tap">
                         <option value="mute">Mute (Silent)</option>
                       </select>
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-test-sound" title="Test reminder sound" style="padding: 0 10px;">
                         <i data-lucide="volume-2" style="width: 14px; height: 14px;"></i>
                       </button>
                     </div>
-                    <p class="settings-hint">Audio tone played when reminders trigger.</p>
+                    <p class="settings-hint" data-i18n="settings.notif_sound_desc">Audio tone played when reminders trigger.</p>
                   </div>
                 </div>
               </div>
@@ -1047,8 +1145,8 @@
                 <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Weekly Progress Digest</span>
-                      <span class="settings-toggle-desc">Show productivity recap with habit completion percentages each week</span>
+                      <span class="settings-toggle-title" data-i18n="settings.notif_digest_title">Weekly Progress Digest</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.notif_digest_desc">Show productivity recap with habit completion percentages each week</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="notif-weekly-digest" checked>
@@ -1060,13 +1158,13 @@
 
               <!-- Mobile Push Notifications (PWA / Mobile Readiness) -->
               <div class="settings-section">
-                <label class="settings-label">Mobile Push Notifications (PWA &amp; App Readiness)</label>
+                <label class="settings-label" data-i18n="settings.notif_mobile_push_label">Mobile Push Notifications (PWA &amp; App Readiness)</label>
                 <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
                     <div>
                       <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
                         <i data-lucide="smartphone" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                        <span class="settings-toggle-title">Web Push &amp; Mobile PWA Support</span>
+                        <span class="settings-toggle-title" data-i18n="settings.notif_pwa_title">
                         <span id="push-readiness-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--accent-subtle); color: var(--accent-primary);">Browser-First Active</span>
                       </div>
                       <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
@@ -1075,7 +1173,7 @@
                     </div>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-test-mobile-push">
                       <i data-lucide="radio" style="width: 14px; height: 14px;"></i>
-                      <span>Check Push Readiness</span>
+                      <span data-i18n="settings.notif_check_readiness_btn">Check Push Readiness</span>
                     </button>
                   </div>
                 </div>
@@ -1085,18 +1183,18 @@
             <!-- 5. Privacy & Security Pane -->
             <div class="settings-pane" id="settings-pane-privacy">
               <div class="settings-pane-header">
-                <h4>Privacy &amp; Security</h4>
-                <p>Protect your private journals, thoughts, and local data footprint.</p>
+                <h4 data-i18n="settings.privacy_title">Privacy &amp; Security</h4>
+                <p data-i18n="settings.privacy_desc">Protect your private journals, thoughts, and local data footprint.</p>
               </div>
 
               <!-- App Lock with PIN -->
               <div class="settings-section">
-                <label class="settings-label">Screen Privacy Lock</label>
+                <label class="settings-label" data-i18n="settings.privacy_lock_label">Screen Privacy Lock</label>
                 <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Passcode Screen Lock</span>
-                      <span class="settings-toggle-desc">Require a 4-digit PIN to unmask your workspace (with attempt rate-limiting)</span>
+                      <span class="settings-toggle-title" data-i18n="settings.privacy_passcode_title">Passcode Screen Lock</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.privacy_passcode_desc">Require a 4-digit PIN to unmask your workspace (with attempt rate-limiting)</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="security-pin-toggle">
@@ -1108,21 +1206,21 @@
                   <div id="security-pin-config" style="display: none; padding: 1rem 0 0.5rem; border-top: 1px solid var(--border); margin-top: 0.5rem;">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
                       <div>
-                        <span style="font-size: 0.85rem; font-weight: 500; color: var(--text-primary); display: block;">4-Digit Passcode</span>
+                        <span style="font-size: 0.85rem; font-weight: 500; color: var(--text-primary); display: block;" data-i18n="settings.privacy_pin_title">
                         <span style="font-size: 0.75rem; color: var(--text-secondary);" id="security-pin-status-text">Enter new 4-digit code</span>
                       </div>
                       <div style="display: flex; gap: 0.5rem; align-items: center;">
                         <input type="password" id="security-pin-input" class="input" maxlength="4" placeholder="••••" style="width: 100px; text-align: center; letter-spacing: 0.3em; font-size: 1.1rem; padding: 6px;" autocomplete="off">
-                        <button type="button" class="btn btn-secondary btn-sm" id="btn-save-pin">Set PIN</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-save-pin" data-i18n="settings.privacy_set_pin_btn">Set PIN</button>
                       </div>
                     </div>
-                    <p class="settings-hint" style="margin-top: 0.6rem;">Screen lock prevents casual viewing when stepping away. It is not cryptographic disk encryption.</p>
+                    <p class="settings-hint" style="margin-top: 0.6rem;" data-i18n="settings.privacy_lock_caveat">
                   </div>
 
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Privacy Blur on Inactivity</span>
-                      <span class="settings-toggle-desc">Blur notes and thoughts when you switch tabs or leave window</span>
+                      <span class="settings-toggle-title" data-i18n="settings.privacy_blur_title">Privacy Blur on Inactivity</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.privacy_blur_desc">Blur notes and thoughts when you switch tabs or leave window</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="security-privacy-blur">
@@ -1134,40 +1232,40 @@
 
               <!-- Auto-Lock Timeout -->
               <div class="settings-section">
-                <label class="settings-label" for="security-autolock-select">Auto-Lock Inactivity Timer</label>
+                <label class="settings-label" for="security-autolock-select" data-i18n="settings.privacy_autolock_label">
                 <select id="security-autolock-select" class="select">
-                  <option value="never">Never (Manual lock only)</option>
+                  <option value="never" data-i18n="settings.privacy_lock_never">
                   <option value="blur">Immediately when tab loses focus</option>
-                  <option value="1">After 1 minute of inactivity</option>
-                  <option value="5">After 5 minutes of inactivity</option>
-                  <option value="15">After 15 minutes of inactivity</option>
+                  <option value="1" data-i18n="settings.privacy_lock_1min">After 1 minute of inactivity</option>
+                  <option value="5" data-i18n="settings.privacy_lock_5min">After 5 minutes of inactivity</option>
+                  <option value="15" data-i18n="settings.privacy_lock_15min">After 15 minutes of inactivity</option>
                 </select>
-                <p class="settings-hint">Automatically locks the app when you step away from your device.</p>
+                <p class="settings-hint" data-i18n="settings.privacy_autolock_desc">Automatically locks the app when you step away from your device.</p>
               </div>
 
               <!-- Search History & Cache Purge -->
               <div class="settings-section">
-                <label class="settings-label">Local Data &amp; Search Cache</label>
+                <label class="settings-label" data-i18n="settings.privacy_cache_label">Local Data &amp; Search Cache</label>
                 <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                   <div>
-                    <span class="settings-toggle-title" style="display: block; margin-bottom: 0.2rem;">Clear Search &amp; AI Cache</span>
-                    <span class="settings-toggle-desc">Purge locally cached semantic search queries and temporary index data</span>
+                    <span class="settings-toggle-title" style="display: block; margin-bottom: 0.2rem;" data-i18n="settings.privacy_clear_cache_title">
+                    <span class="settings-toggle-desc" data-i18n="settings.privacy_clear_cache_desc">Purge locally cached semantic search queries and temporary index data</span>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-search-cache">
                     <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
-                    <span>Clear Cache</span>
+                    <span data-i18n="settings.privacy_clear_cache_btn">
                   </button>
                 </div>
               </div>
 
               <!-- Three-Layer Storage & Backup Architecture -->
               <div class="settings-section">
-                <label class="settings-label">Three-Layer Storage &amp; Privacy Architecture</label>
+                <label class="settings-label" data-i18n="settings.privacy_layers_title">
                 <div style="display: flex; flex-direction: column; gap: 0.85rem;">
                   <!-- Layer 1 -->
                   <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border-left: 4px solid #10B981; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
                     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem;">
-                      <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Layer 1: Local-First Storage (Active)</span>
+                      <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);" data-i18n="settings.privacy_layer1_title">Layer 1: Local-First Storage (Active)</span>
                       <span class="tag" style="background: rgba(16, 185, 129, 0.15); color: #10B981; font-size: 0.7rem; font-weight: 600;">100% Free Forever</span>
                     </div>
                     <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
@@ -1178,7 +1276,7 @@
                   <!-- Layer 2 -->
                   <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border-left: 4px solid var(--accent-primary); border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
                     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem;">
-                      <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Layer 2: Encrypted Personal Backup (Active)</span>
+                      <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);" data-i18n="settings.privacy_layer2_title">Layer 2: Encrypted Personal Backup (Active)</span>
                       <span class="tag" style="background: var(--accent-subtle); color: var(--accent-primary); font-size: 0.7rem; font-weight: 600;">AES-256-GCM</span>
                     </div>
                     <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
@@ -1189,7 +1287,7 @@
                   <!-- Layer 3 -->
                   <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border-left: 4px solid #8B5CF6; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
                     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem;">
-                      <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Layer 3: Optional Cloud Sync (In Progress)</span>
+                      <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);" data-i18n="settings.privacy_layer3_title">Layer 3: Optional Cloud Sync (In Progress)</span>
                       <span class="tag" style="background: rgba(139, 92, 246, 0.15); color: #8B5CF6; font-size: 0.7rem; font-weight: 600;">Server Encrypted</span>
                     </div>
                     <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
@@ -1210,7 +1308,7 @@
                 <div style="display: flex; justify-content: flex-end; margin-top: 0.5rem;">
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-revoke-ai-consent" style="font-size: 0.75rem; padding: 4px 8px;">
                     <i data-lucide="x-circle" style="width: 13px; height: 13px;"></i>
-                    <span>Revoke Remote AI Processing Consent</span>
+                    <span data-i18n="settings.privacy_revoke_ai_consent_btn">
                   </button>
                 </div>
               </div>
@@ -1238,8 +1336,8 @@
             <!-- 6. Data & Backup Pane -->
             <div class="settings-pane" id="settings-pane-backup">
               <div class="settings-pane-header">
-                <h4>Data &amp; Backup</h4>
-                <p>Manage cloud sync, download backups, and restore your workspace.</p>
+                <h4 data-i18n="settings.backup_title">Data &amp; Backup</h4>
+                <p data-i18n="settings.backup_desc">Manage cloud sync, download backups, and restore your workspace.</p>
               </div>
 
               <!-- 1. Cloud Synchronization -->
@@ -1252,11 +1350,11 @@
                       </div>
                       <div>
                         <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.15rem;">
-                          <span style="font-size: 0.925rem; font-weight: 600; color: var(--text-primary);">Supabase Cloud Sync</span>
+                          <span style="font-size: 0.925rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.backup_cloud_sync_title">
                           <span id="sync-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success);">Connected</span>
                         </div>
                         <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.775rem; color: var(--text-secondary);">
-                          <span id="sync-user-info">Connected account</span>
+                          <span id="sync-user-info" data-i18n="settings.backup_connected_account">
                           <span style="color: var(--text-tertiary);">&bull;</span>
                           <span id="sync-last-time" style="color: var(--text-tertiary);">Last synced: Just now</span>
                         </div>
@@ -1266,11 +1364,11 @@
                     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-sync-now" style="display: flex; align-items: center; gap: 6px;">
                         <i data-lucide="refresh-cw" id="sync-btn-icon" style="width: 14px; height: 14px;"></i>
-                        <span id="sync-btn-text">Sync Now</span>
+                        <span id="sync-btn-text" data-i18n="settings.backup_sync_now_btn">
                       </button>
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-delete-cloud-data" title="Delete cloud copy only" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.25); display: flex; align-items: center; gap: 5px;">
                         <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
-                        <span>Delete Cloud Copy</span>
+                        <span data-i18n="settings.backup_delete_cloud_btn">
                       </button>
                     </div>
                   </div>
@@ -1285,13 +1383,13 @@
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
                   <i data-lucide="history" style="width: 20px; height: 20px; color: var(--accent-primary);"></i>
                   <div>
-                    <span style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);">Safety Snapshot Available</span>
-                    <p id="restore-undo-timestamp" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0;">A safety snapshot was saved before your last restore.</p>
+                    <span style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.backup_snapshot_title">
+                    <p id="restore-undo-timestamp" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0;" data-i18n="settings.backup_snapshot_desc">
                   </div>
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-undo-restore" style="display: flex; align-items: center; gap: 6px;">
                   <i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i>
-                  <span>Undo Last Restore</span>
+                  <span data-i18n="settings.backup_undo_restore_btn">
                 </button>
               </div>
 
@@ -1306,7 +1404,7 @@
                           <i data-lucide="download" style="width: 17px; height: 17px;"></i>
                         </div>
                         <div>
-                          <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: block;">Backup Workspace</span>
+                          <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: block;" data-i18n="settings.backup_workspace_label">
                           <span style="font-size: 0.75rem; color: var(--text-secondary);">Save a full local copy of your data</span>
                         </div>
                       </div>
@@ -1318,11 +1416,11 @@
                     <div style="display: flex; flex-direction: column; gap: 0.5rem;">
                       <button type="button" class="btn btn-primary btn-sm" id="btn-export-encrypted" style="width: 100%; justify-content: center; padding: 0.6rem 0.8rem; font-weight: 600;">
                         <i data-lucide="lock" style="width: 14px; height: 14px;"></i>
-                        <span>Download Encrypted Backup (.mjenc)</span>
+                        <span data-i18n="settings.backup_download_enc_btn">Download Encrypted Backup (.mjenc)</span>
                       </button>
                       <button type="button" class="btn btn-secondary btn-sm" id="export-btn" style="width: 100%; justify-content: center; padding: 0.5rem 0.8rem; font-size: 0.775rem;">
                         <i data-lucide="database" style="width: 13px; height: 13px;"></i>
-                        <span>Download Standard JSON (.json)</span>
+                        <span data-i18n="settings.backup_download_json_btn">Download Standard JSON (.json)</span>
                       </button>
                     </div>
                   </div>
@@ -1335,7 +1433,7 @@
                           <i data-lucide="upload-cloud" style="width: 17px; height: 17px;"></i>
                         </div>
                         <div>
-                          <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: block;">Restore Workspace</span>
+                          <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: block;" data-i18n="settings.backup_restore_label">
                           <span style="font-size: 0.75rem; color: var(--text-secondary);">Recover from a previous backup file</span>
                         </div>
                       </div>
@@ -1347,7 +1445,7 @@
                     <div>
                       <button type="button" class="btn btn-secondary btn-sm" id="import-btn" style="width: 100%; justify-content: center; padding: 0.6rem 0.8rem; font-weight: 600; background: var(--bg-secondary);">
                         <i data-lucide="upload" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
-                        <span>Select File to Restore...</span>
+                        <span data-i18n="settings.backup_select_file_btn">
                       </button>
                       <input type="file" id="import-file" accept=".json,.mjenc,.md,.txt,.csv" style="display:none">
                       <span style="display: block; font-size: 0.7rem; color: var(--text-tertiary); text-align: center; margin-top: 0.4rem;">
@@ -1364,7 +1462,7 @@
                   <summary class="faq-accordion-summary" style="padding: 0.85rem 1.15rem; font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">
                     <div style="display: flex; align-items: center; gap: 0.6rem;">
                       <i data-lucide="folder-output" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                      <span>Individual File &amp; Spreadsheet Exports</span>
+                      <span data-i18n="settings.backup_exports_label">
                       <span style="font-size: 0.75rem; font-weight: 400; color: var(--text-secondary);">(Markdown, Obsidian Vault, CSVs)</span>
                     </div>
                     <i data-lucide="chevron-down" style="width: 16px; height: 16px; color: var(--text-tertiary);"></i>
@@ -1373,42 +1471,42 @@
                   <div class="faq-accordion-content" style="padding: 0.9rem 1.15rem 1.15rem 1.15rem;">
                     <!-- Markdown Formats -->
                     <div style="margin-bottom: 1rem;">
-                      <span style="display: block; font-size: 0.775rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;">Notes &amp; Journal (Markdown)</span>
+                      <span style="display: block; font-size: 0.775rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="settings.backup_export_md_title">
                       <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-export-vault-zip" style="flex: 1; min-width: 170px; justify-content: center;">
                           <i data-lucide="folder-archive" style="width: 13px; height: 13px;"></i>
-                          <span>Obsidian Vault (.zip)</span>
+                          <span data-i18n="settings.backup_obsidian_btn">Obsidian Vault (.zip)</span>
                         </button>
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-export-markdown" style="flex: 1; min-width: 170px; justify-content: center;">
                           <i data-lucide="file-text" style="width: 13px; height: 13px;"></i>
-                          <span>Unified Markdown (.md)</span>
+                          <span data-i18n="settings.backup_unified_md_btn">Unified Markdown (.md)</span>
                         </button>
                       </div>
                     </div>
 
                     <!-- CSV Formats -->
                     <div>
-                      <span style="display: block; font-size: 0.775rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;">Spreadsheets (CSV for Excel / Sheets)</span>
+                      <span style="display: block; font-size: 0.775rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="settings.backup_spreadsheets_title">
                       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem;">
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-export-tasks-csv" style="justify-content: center;">
                           <i data-lucide="check-square" style="width: 13px; height: 13px;"></i>
-                          <span>Tasks (.csv)</span>
+                          <span data-i18n="settings.backup_tasks_csv_btn">Tasks (.csv)</span>
                         </button>
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-export-goals-csv" style="justify-content: center;">
                           <i data-lucide="target" style="width: 13px; height: 13px;"></i>
-                          <span>Goals (.csv)</span>
+                          <span data-i18n="settings.backup_goals_csv_btn">Goals (.csv)</span>
                         </button>
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-export-habits-csv" style="justify-content: center;">
                           <i data-lucide="activity" style="width: 13px; height: 13px;"></i>
-                          <span>Habits (.csv)</span>
+                          <span data-i18n="settings.backup_habits_csv_btn">Habits (.csv)</span>
                         </button>
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-export-journal-csv" style="justify-content: center;">
                           <i data-lucide="book" style="width: 13px; height: 13px;"></i>
-                          <span>Journal (.csv)</span>
+                          <span data-i18n="settings.backup_journal_csv_btn">Journal (.csv)</span>
                         </button>
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-export-all-csv-zip" style="justify-content: center;">
                           <i data-lucide="file-spreadsheet" style="width: 13px; height: 13px;"></i>
-                          <span>All CSVs (.zip)</span>
+                          <span data-i18n="settings.backup_all_csv_btn">All CSVs (.zip)</span>
                         </button>
                       </div>
                     </div>
@@ -1421,12 +1519,12 @@
                 <div style="background: var(--bg-tertiary); padding: 1.15rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.5rem;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
-                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Device Storage</span>
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.backup_device_storage_label">
                       <span id="storage-engine-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(91, 127, 255, 0.12); color: var(--accent-primary);">IndexedDB (Local-First)</span>
                       <span id="storage-persisted-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success);">Persistent</span>
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-request-persistence" style="display: none; padding: 1px 7px; font-size: 0.7rem;">
                         <i data-lucide="shield" style="width: 11px; height: 11px;"></i>
-                        <span>Request Persistence</span>
+                        <span data-i18n="settings.backup_request_persist_btn">
                       </button>
                     </div>
                     <span id="storage-usage-text" style="font-size: 0.8rem; font-weight: 500; color: var(--text-secondary);">Calculating...</span>
@@ -1451,16 +1549,16 @@
                   <!-- Cache & Reset Actions Row -->
                   <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
-                      <span style="font-size: 0.775rem; color: var(--text-secondary);">Temporary offline &amp; search cache</span>
+                      <span style="font-size: 0.775rem; color: var(--text-secondary);" data-i18n="settings.backup_temp_cache_title">
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-app-cache" style="font-size: 0.725rem; padding: 3px 8px;">
                         <i data-lucide="refresh-cw" style="width: 12px; height: 12px;"></i>
-                        <span>Purge Cache</span>
+                        <span data-i18n="settings.backup_purge_cache_btn">
                       </button>
                     </div>
 
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-wipe-workspace" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.3); font-size: 0.725rem; padding: 3px 8px;">
                       <i data-lucide="alert-triangle" style="width: 12px; height: 12px;"></i>
-                      <span>Reset Local Data</span>
+                      <span data-i18n="settings.backup_reset_local_btn">
                     </button>
                   </div>
                 </div>
@@ -1470,28 +1568,28 @@
             <!-- 7. Accessibility Pane -->
             <div class="settings-pane" id="settings-pane-accessibility">
               <div class="settings-pane-header">
-                <h4>Accessibility &amp; Writing</h4>
-                <p>Fine-tune reading accessibility, motion reduction, and text direction.</p>
+                <h4 data-i18n="settings.access_title">Accessibility &amp; Writing</h4>
+                <p data-i18n="settings.access_desc">Fine-tune reading accessibility, motion reduction, and text direction.</p>
               </div>
 
               <!-- Text Direction & Language -->
               <div class="settings-section">
-                <label class="settings-label" for="access-direction-select">App Layout Direction</label>
+                <label class="settings-label" for="access-direction-select" data-i18n="settings.app_direction_label">App Layout Direction</label>
                 <select id="access-direction-select" class="select" style="margin-bottom: 0.5rem;">
-                  <option value="ltr">Left-to-Right (LTR - English, Spanish, European languages)</option>
-                  <option value="rtl">Right-to-Left (RTL - Arabic, Hebrew, Urdu, Persian)</option>
+                  <option value="ltr" data-i18n="settings.direction_ltr_full">Left-to-Right (LTR - English, Spanish, European languages)</option>
+                  <option value="rtl" data-i18n="settings.direction_rtl_full">Right-to-Left (RTL - Arabic, Hebrew, Urdu, Persian)</option>
                 </select>
-                <p class="settings-hint">Flips the entire application layout, sidebar navigation, and reading flow.</p>
+                <p class="settings-hint" data-i18n="settings.app_direction_desc">Flips the entire application layout, sidebar navigation, and reading flow.</p>
               </div>
 
               <!-- Writing & Input Direction -->
               <div class="settings-section">
-                <label class="settings-label">Note &amp; Editor Writing Flow</label>
+                <label class="settings-label" data-i18n="settings.access_writing_flow_label">Note &amp; Editor Writing Flow</label>
                 <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Auto-Detect Text Direction</span>
-                      <span class="settings-toggle-desc">Automatically adjusts note cards and editor text alignment based on typed language (e.g. Arabic vs English)</span>
+                      <span class="settings-toggle-title" data-i18n="settings.auto_detect_dir">Auto-Detect Text Direction</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.auto_detect_dir_desc">Automatically adjusts note cards and editor text alignment based on typed language (e.g. Arabic vs English)</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="access-auto-detect-dir" checked>
@@ -1503,12 +1601,12 @@
 
               <!-- Visual & Motion Preferences -->
               <div class="settings-section">
-                <label class="settings-label">Visual &amp; Motion Controls</label>
+                <label class="settings-label" data-i18n="settings.access_visual_controls_label">Visual &amp; Motion Controls</label>
                 <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">High Contrast Mode</span>
-                      <span class="settings-toggle-desc">Enhance element boundaries, button borders, and text contrast for improved readability</span>
+                      <span class="settings-toggle-title" data-i18n="settings.access_high_contrast_title">High Contrast Mode</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.access_high_contrast_desc">Enhance element boundaries, button borders, and text contrast for improved readability</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="access-high-contrast">
@@ -1518,8 +1616,8 @@
 
                   <div class="settings-toggle-row">
                     <div class="settings-toggle-info">
-                      <span class="settings-toggle-title">Reduce Motion</span>
-                      <span class="settings-toggle-desc">Disable smooth sliding animations, modal zoom effects, and hover transforms</span>
+                      <span class="settings-toggle-title" data-i18n="settings.access_reduce_motion_title">Reduce Motion</span>
+                      <span class="settings-toggle-desc" data-i18n="settings.access_reduce_motion_desc">Disable smooth sliding animations, modal zoom effects, and hover transforms</span>
                     </div>
                     <label class="switch">
                       <input type="checkbox" id="access-reduce-motion">
@@ -1531,23 +1629,23 @@
 
               <!-- Keyboard Shortcuts Guide -->
               <div class="settings-section">
-                <label class="settings-label">Keyboard Shortcuts</label>
+                <label class="settings-label" data-i18n="settings.access_shortcuts_label">Keyboard Shortcuts</label>
                 <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-primary); border-radius: var(--radius-sm); border: 1px solid var(--border);">
-                      <span style="font-size: 0.8rem; color: var(--text-secondary);">Global Search</span>
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);" data-i18n="settings.access_shortcut_search">
                       <kbd style="font-family: var(--font-mono, monospace); font-size: 0.75rem; padding: 2px 6px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">Ctrl + K</kbd>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-primary); border-radius: var(--radius-sm); border: 1px solid var(--border);">
-                      <span style="font-size: 0.8rem; color: var(--text-secondary);">Open Settings</span>
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);" data-i18n="settings.access_shortcut_settings">
                       <kbd style="font-family: var(--font-mono, monospace); font-size: 0.75rem; padding: 2px 6px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">Ctrl + ,</kbd>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-primary); border-radius: var(--radius-sm); border: 1px solid var(--border);">
-                      <span style="font-size: 0.8rem; color: var(--text-secondary);">Close Modal / Overlay</span>
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);" data-i18n="settings.access_shortcut_close">
                       <kbd style="font-family: var(--font-mono, monospace); font-size: 0.75rem; padding: 2px 6px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">Esc</kbd>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-primary); border-radius: var(--radius-sm); border: 1px solid var(--border);">
-                      <span style="font-size: 0.8rem; color: var(--text-secondary);">Jump to Section</span>
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);" data-i18n="settings.access_shortcut_jump">
                       <kbd style="font-family: var(--font-mono, monospace); font-size: 0.75rem; padding: 2px 6px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">Alt + 1..7</kbd>
                     </div>
                   </div>
@@ -1558,8 +1656,8 @@
             <!-- 8. About Pane -->
             <div class="settings-pane" id="settings-pane-about">
               <div class="settings-pane-header">
-                <h4>About My Journey</h4>
-                <p>App details, version information, help center, and support.</p>
+                <h4 data-i18n="settings.about_title">About My Journey</h4>
+                <p data-i18n="settings.about_desc">App details, version information, help center, and support.</p>
               </div>
 
               <!-- App Header & Version Banner -->
@@ -1571,7 +1669,7 @@
                     </div>
                     <div>
                       <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.25rem;">
-                        <h4 style="margin: 0; font-size: 1.1rem; color: var(--text-primary); font-family: var(--font-heading);">My Journey</h4>
+                        <h4 style="margin: 0; font-size: 1.1rem; color: var(--text-primary); font-family: var(--font-heading);" data-i18n="settings.about_app_name">
                         <span style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--accent-subtle); color: var(--accent-primary);">v2.4.0</span>
                       </div>
                       <p style="margin: 0; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4;">
@@ -1582,7 +1680,7 @@
                   <div>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-check-updates">
                       <i data-lucide="refresh-cw" id="check-updates-icon" style="width: 14px; height: 14px;"></i>
-                      <span id="check-updates-text">Check for Updates</span>
+                      <span id="check-updates-text" data-i18n="settings.about_check_updates_btn">
                     </button>
                   </div>
                 </div>
@@ -1590,11 +1688,11 @@
 
               <!-- Help Center & FAQ -->
               <div class="settings-section">
-                <label class="settings-label">Frequently Asked Questions</label>
+                <label class="settings-label" data-i18n="settings.about_faq_label">Frequently Asked Questions</label>
                 
                 <details class="faq-accordion-item" open>
                   <summary class="faq-accordion-summary">
-                    <span>Where is my data stored?</span>
+                    <span data-i18n="settings.about_faq_q1">
                     <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
                   </summary>
                   <div class="faq-accordion-content">
@@ -1604,7 +1702,7 @@
 
                 <details class="faq-accordion-item">
                   <summary class="faq-accordion-summary">
-                    <span>Can I use My Journey completely offline?</span>
+                    <span data-i18n="settings.about_faq_q2">
                     <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
                   </summary>
                   <div class="faq-accordion-content">
@@ -1614,7 +1712,7 @@
 
                 <details class="faq-accordion-item">
                   <summary class="faq-accordion-summary">
-                    <span>How do I backup and restore my notes?</span>
+                    <span data-i18n="settings.about_faq_q3">
                     <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
                   </summary>
                   <div class="faq-accordion-content">
@@ -1624,7 +1722,7 @@
 
                 <details class="faq-accordion-item">
                   <summary class="faq-accordion-summary">
-                    <span>How does the AI writing assistant work?</span>
+                    <span data-i18n="settings.about_faq_q4">
                     <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
                   </summary>
                   <div class="faq-accordion-content">
@@ -1635,12 +1733,12 @@
 
               <!-- Send Feedback & Support -->
               <div class="settings-section">
-                <label class="settings-label">Feedback &amp; Bug Reports</label>
+                <label class="settings-label" data-i18n="settings.about_feedback_label">Feedback &amp; Bug Reports</label>
                 <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                   <div>
                     <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
                       <i data-lucide="message-square" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                      <span class="settings-toggle-title">Help us improve My Journey</span>
+                      <span class="settings-toggle-title" data-i18n="settings.about_feedback_desc">
                     </div>
                     <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
                       Report an issue, suggest a feature, or submit questions about your workspace.
@@ -1648,19 +1746,19 @@
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-open-feedback-modal">
                     <i data-lucide="send" style="width: 14px; height: 14px;"></i>
-                    <span>Send Feedback</span>
+                    <span data-i18n="settings.about_send_feedback_btn">
                   </button>
                 </div>
               </div>
 
               <!-- Legal, Privacy & Credits -->
               <div class="settings-section">
-                <label class="settings-label">Privacy &amp; Open Source</label>
+                <label class="settings-label" data-i18n="settings.about_privacy_opensource">Privacy &amp; Open Source</label>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem;">
                   <div style="background: var(--bg-tertiary); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                     <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
                       <i data-lucide="shield" style="width: 16px; height: 16px; color: var(--accent-success);"></i>
-                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Privacy Guarantee</span>
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.about_privacy_guarantee">
                     </div>
                     <p style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
                       Zero telemetry, zero ads, zero user tracking. Your journals are strictly yours.
@@ -1670,7 +1768,7 @@
                   <div style="background: var(--bg-tertiary); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                     <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
                       <i data-lucide="code" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Open Source Stack</span>
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.about_opensource_stack">
                     </div>
                     <p style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
                       Built with Lucide Icons, Quill.js, KaTeX, Supabase JS, and standard Web APIs.
@@ -1685,7 +1783,7 @@
         <div class="modal-footer modal-settings-footer">
           <div id="settings-save-status">
             <span class="settings-status-dot" id="settings-status-indicator"></span>
-            <span id="settings-status-text">All changes saved</span>
+            <span id="settings-status-text" data-i18n="settings.all_saved">All changes saved</span>
           </div>
           <div class="modal-settings-actions">
             <button type="button" class="btn btn-secondary" id="cancel-settings-btn" data-i18n="common.cancel">Cancel</button>
@@ -1719,7 +1817,7 @@
             </select>
           </div>
           <div style="margin-bottom: 1rem;">
-            <label class="settings-label" for="feedback-message">Message</label>
+            <label class="settings-label" for="feedback-message" data-i18n="feedback.message_label">Message</label>
             <textarea id="feedback-message" class="textarea" rows="4" placeholder="Describe the issue or suggestion in detail..." style="resize: vertical;"></textarea>
           </div>
           <div style="background: var(--bg-tertiary); padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 1rem;">
@@ -1727,14 +1825,14 @@
               <span style="font-size: 0.775rem; font-weight: 600; color: var(--text-primary);">System Diagnostics</span>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-diagnostics" style="padding: 2px 8px; font-size: 0.72rem;">
                 <i data-lucide="copy" style="width: 12px; height: 12px;"></i>
-                <span>Copy Info</span>
+                <span data-i18n="feedback.copy_info_btn">Copy Info</span>
               </button>
             </div>
             <pre id="feedback-diagnostics-text" style="font-family: var(--font-mono, monospace); font-size: 0.72rem; color: var(--text-secondary); margin: 0; white-space: pre-wrap; word-break: break-all; max-height: 80px; overflow-y: auto;"></pre>
           </div>
         </div>
         <div class="modal-footer" style="padding-top: 1rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.5rem;">
-          <button type="button" class="btn btn-secondary" data-close-modal="modal-feedback">Cancel</button>
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-feedback" data-i18n="feedback.cancel_btn">Cancel</button>
           <button type="button" class="btn btn-primary" id="btn-submit-feedback">
             <i data-lucide="send" style="width: 14px; height: 14px;"></i>
             <span>Submit Feedback</span>

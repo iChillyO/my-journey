@@ -429,6 +429,7 @@ window.App = (function() {
     focusStack.push(active && active !== document.body && active !== document.documentElement ? active : null);
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
+    if (window.I18n && typeof window.I18n.translateDOM === 'function') { window.I18n.translateDOM(modal); }
 
     const preferred = modal.querySelector('[data-initial-focus]');
     const focusable = (preferred && !preferred.disabled) ? preferred : getFocusableElements(modal)[0];

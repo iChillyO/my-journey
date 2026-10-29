@@ -3,6 +3,7 @@
  * Handles Appearance, Notes, AI, Notifications, Privacy & Security
  * ============================================ */
 window.Settings = (function() {
+  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : (key || ''); }
   const UI_SETTINGS_KEY = 'mj_ui_settings';
   const NOTE_SETTINGS_KEY = 'mj_note_settings';
   const NOTIFICATION_SETTINGS_KEY = 'mj_notification_settings';
@@ -558,29 +559,29 @@ window.Settings = (function() {
     if (!badge) return;
 
     if (!('Notification' in window)) {
-      badge.textContent = 'Unsupported';
+      badge.textContent = t('settings.notif_unsupported');
       badge.style.background = 'rgba(239, 68, 68, 0.1)';
       badge.style.color = '#EF4444';
-      if (btnText) btnText.textContent = 'Unavailable';
+      if (btnText) btnText.textContent = t('settings.notif_unavailable');
       return;
     }
 
     const perm = Notification.permission;
     if (perm === 'granted') {
-      badge.textContent = 'Active';
+      badge.textContent = t('settings.notif_active');
       badge.style.background = 'rgba(16, 185, 129, 0.12)';
       badge.style.color = '#10B981';
-      if (btnText) btnText.textContent = 'Enabled';
+      if (btnText) btnText.textContent = t('settings.notif_enabled');
     } else if (perm === 'denied') {
-      badge.textContent = 'Blocked';
+      badge.textContent = t('settings.notif_blocked');
       badge.style.background = 'rgba(239, 68, 68, 0.1)';
       badge.style.color = '#EF4444';
-      if (btnText) btnText.textContent = 'Blocked in Browser';
+      if (btnText) btnText.textContent = t('settings.notif_blocked_browser');
     } else {
-      badge.textContent = 'Not Enabled';
+      badge.textContent = t('settings.notif_not_enabled');
       badge.style.background = 'rgba(0, 0, 0, 0.06)';
       badge.style.color = 'var(--text-secondary)';
-      if (btnText) btnText.textContent = 'Enable';
+      if (btnText) btnText.textContent = t('settings.notif_enable_btn');
     }
   }
 
@@ -818,7 +819,7 @@ window.Settings = (function() {
     if (hasUnsavedChanges) {
       indicator.style.background = 'var(--accent-primary, #2A59FF)';
       indicator.style.boxShadow = '0 0 6px var(--accent-glow, rgba(42, 89, 255, 0.4))';
-      text.textContent = 'Unsaved changes';
+      text.textContent = t('settings.unsaved_changes');
       text.style.color = 'var(--text-primary)';
       if (saveBtn) {
         saveBtn.classList.add('has-unsaved');
@@ -826,7 +827,7 @@ window.Settings = (function() {
     } else {
       indicator.style.background = 'var(--text-tertiary, #9CA3AF)';
       indicator.style.boxShadow = 'none';
-      text.textContent = 'All changes saved';
+      text.textContent = t('settings.all_saved');
       text.style.color = 'var(--text-secondary)';
       if (saveBtn) {
         saveBtn.classList.remove('has-unsaved');
@@ -834,7 +835,7 @@ window.Settings = (function() {
     }
 
     if (saveText) {
-      saveText.textContent = 'Save Changes';
+      saveText.textContent = t('settings.save_changes');
     }
     if (saveIcon) {
       saveIcon.style.display = 'none';
@@ -953,7 +954,7 @@ window.Settings = (function() {
       text.style.color = '#10B981';
     }
     if (saveText) {
-      saveText.textContent = 'Saved!';
+      saveText.textContent = t('settings.saved_status');
     }
     if (saveIcon) {
       saveIcon.style.display = 'inline-block';
@@ -1113,6 +1114,7 @@ window.Settings = (function() {
         if (accessDirSelect) accessDirSelect.value = accessibilitySettings.textDirection;
         saveSettings();
         applySettings();
+        populateSettingsForm();
       });
     }
     window.addEventListener('myjourney:locale-changed', (e) => {
@@ -1818,7 +1820,7 @@ window.Settings = (function() {
     // 1. Engine & Persistence Badges
     if (engineBadge) {
       const isIDB = ('indexedDB' in window);
-      engineBadge.textContent = isIDB ? 'IndexedDB (Local-First)' : 'localStorage (Fallback)';
+      engineBadge.textContent = isIDB ? t('settings.storage_engine_idb') : t('settings.storage_engine_local');
     }
 
     if (window.Storage && window.Storage.isPersisted) {
@@ -1826,11 +1828,11 @@ window.Settings = (function() {
         const persisted = await window.Storage.isPersisted();
         if (persistBadge) {
           if (persisted) {
-            persistBadge.textContent = 'Persistent Storage Active';
+            persistBadge.textContent = t('settings.storage_persist_active');
             persistBadge.style.background = 'rgba(16, 185, 129, 0.15)';
             persistBadge.style.color = 'var(--accent-success, #10B981)';
           } else {
-            persistBadge.textContent = 'Standard Storage';
+            persistBadge.textContent = t('settings.storage_persist_standard');
             persistBadge.style.background = 'rgba(245, 158, 11, 0.15)';
             persistBadge.style.color = 'var(--priority-medium, #f59e0b)';
           }
@@ -1839,7 +1841,7 @@ window.Settings = (function() {
           reqPersistBtn.style.display = persisted ? 'none' : 'inline-flex';
         }
       } catch (err) {
-        if (persistBadge) persistBadge.textContent = 'Standard Storage';
+        if (persistBadge) persistBadge.textContent = t('settings.storage_persist_standard');
       }
     }
 
@@ -1942,12 +1944,12 @@ window.Settings = (function() {
     const lastSync = localStorage.getItem('mj_last_sync');
 
     if (user && user.email) {
-      badge.textContent = 'Connected';
+      badge.textContent = t('settings.sync_connected');
       badge.style.background = 'rgba(16, 185, 129, 0.15)';
       badge.style.color = 'var(--accent-success)';
       if (userInfo) userInfo.textContent = `Synced with Supabase account (${user.email})`;
     } else {
-      badge.textContent = 'Local-Only';
+      badge.textContent = t('settings.sync_local_only');
       badge.style.background = 'rgba(107, 114, 128, 0.15)';
       badge.style.color = 'var(--text-secondary)';
       if (userInfo) userInfo.textContent = 'Local workspace mode. Connect to Supabase to enable multi-device sync.';
@@ -1984,13 +1986,13 @@ window.Settings = (function() {
     const upgradeBox = document.getElementById('plan-upgrade-box');
 
     if (badge) {
-      badge.textContent = isPlus ? 'Plus Active' : 'Free Plan';
+      badge.textContent = isPlus ? t('settings.plan_plus_badge') : t('settings.plan_free_badge');
       badge.style.background = isPlus ? 'rgba(139, 92, 246, 0.15)' : 'rgba(91, 127, 255, 0.15)';
       badge.style.color = isPlus ? '#8B5CF6' : 'var(--accent-primary)';
     }
 
     if (title) {
-      title.textContent = isPlus ? 'My Journey Plus' : 'Free Workspace Plan';
+      title.textContent = isPlus ? t('settings.plan_plus_name') : t('settings.plan_free_name');
     }
 
     if (desc) {
@@ -2000,7 +2002,7 @@ window.Settings = (function() {
     }
 
     if (creditsCount) {
-      creditsCount.textContent = `${credits.available} of ${credits.allocated} credits available`;
+      creditsCount.textContent = t('settings.plan_credits_available', { available: credits.available, allocated: credits.allocated });
     }
 
     if (creditsBar) {
@@ -2010,7 +2012,7 @@ window.Settings = (function() {
     }
 
     if (resetDate) {
-      resetDate.textContent = `Credits reset automatically on ${resetDateStr} (UTC).`;
+      resetDate.textContent = t('settings.plan_credits_reset_auto', { date: resetDateStr });
     }
 
     if (upgradeBox) {
@@ -2024,13 +2026,13 @@ window.Settings = (function() {
     const aiPlanBadge = document.getElementById('ai-settings-plan-badge');
 
     if (aiPlanBadge) {
-      aiPlanBadge.textContent = isPlus ? 'Plus' : 'Free';
+      aiPlanBadge.textContent = isPlus ? t('settings.ai_plan_plus') : t('settings.ai_plan_free');
       aiPlanBadge.style.background = isPlus ? 'rgba(139, 92, 246, 0.15)' : 'rgba(91, 127, 255, 0.15)';
       aiPlanBadge.style.color = isPlus ? '#8B5CF6' : 'var(--accent-primary)';
     }
 
     if (aiQuotaCount) {
-      aiQuotaCount.textContent = `${credits.available} / ${credits.allocated} credits`;
+      aiQuotaCount.textContent = t('settings.ai_credits_count', { available: credits.available, allocated: credits.allocated });
     }
     if (aiQuotaBar) {
       const pct = credits.allocated > 0 ? Math.round((credits.available / credits.allocated) * 100) : 0;
@@ -2038,7 +2040,7 @@ window.Settings = (function() {
       aiQuotaBar.style.background = credits.available <= 1 ? 'var(--accent-warning, #926200)' : 'var(--accent-primary, #2A59FF)';
     }
     if (aiQuotaReset) {
-      aiQuotaReset.textContent = `Resets ${resetDateStr} (UTC)`;
+      aiQuotaReset.textContent = t('settings.ai_credits_reset_short', { date: resetDateStr });
     }
   }
 
@@ -2057,7 +2059,7 @@ window.Settings = (function() {
 
     if (syncBtn) syncBtn.disabled = true;
     if (syncIcon) syncIcon.classList.add('rotating');
-    if (syncText) syncText.textContent = 'Syncing...';
+    if (syncText) syncText.textContent = t('settings.sync_syncing');
 
     try {
       if (window.Auth && window.Auth.syncBidirectional) {
@@ -2084,7 +2086,7 @@ window.Settings = (function() {
     } finally {
       if (syncBtn) syncBtn.disabled = false;
       if (syncIcon) syncIcon.classList.remove('rotating');
-      if (syncText) syncText.textContent = 'Sync Now';
+      if (syncText) syncText.textContent = t('settings.sync_sync_now');
     }
   }
 
