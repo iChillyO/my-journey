@@ -211,9 +211,9 @@ test('Intl formatting for numbers and dates conforms to current locale', () => {
   assert.ok(arDate.length > 0);
 });
 
-test('service worker cache is bumped to my-journey-v46 and precaches i18n and locales', () => {
+test('service worker cache is bumped to my-journey-v47 and precaches i18n and locales', () => {
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v46';"), 'sw.js must be v46');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v47';"), 'sw.js must be v47');
   assert.ok(sw.includes("'./js/i18n.js'"), 'sw.js must precache js/i18n.js');
   assert.ok(sw.includes("'./locales/en.json'"), 'sw.js must precache locales/en.json');
   assert.ok(sw.includes("'./locales/ar.json'"), 'sw.js must precache locales/ar.json');
@@ -330,4 +330,17 @@ test('all frontend JS modules pass syntax compilation without errors', () => {
       execSync('node -c "' + fullPath + '"', { stdio: 'pipe' });
     }, 'Syntax error found in ' + f);
   }
+});
+
+test('accessibility menu removes manual layout direction in favor of auto-detection by language', () => {
+  const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(!indexHtml.includes('id="access-direction-select"'), 'index.html must not contain access-direction-select');
+  assert.ok(!indexHtml.includes('data-i18n="settings.app_direction_label"'), 'index.html must not contain app_direction_label');
+
+  // Verify auto-detect for writing flow remains
+  assert.ok(indexHtml.includes('id="access-auto-detect-dir"'), 'index.html must retain access-auto-detect-dir for note writing flow');
+
+  // Verify js/settings.js does not reference access-direction-select
+  const settingsJs = fs.readFileSync(path.join(__dirname, '..', 'js', 'settings.js'), 'utf8');
+  assert.ok(!settingsJs.includes('access-direction-select'), 'settings.js must not reference access-direction-select');
 });

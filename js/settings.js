@@ -713,8 +713,6 @@ window.Settings = (function() {
     if (autolockSelect) autolockSelect.value = securitySettings.autoLock || 'never';
 
     // 5. Accessibility & Writing
-    const dirSelect = document.getElementById('access-direction-select');
-    if (dirSelect) dirSelect.value = accessibilitySettings.textDirection || 'ltr';
 
     const autoDirToggle = document.getElementById('access-auto-detect-dir');
     if (autoDirToggle) autoDirToggle.checked = accessibilitySettings.autoDirectionDetection !== false;
@@ -891,8 +889,6 @@ window.Settings = (function() {
     const autolockSelect = document.getElementById('security-autolock-select');
     if (autolockSelect) securitySettings.autoLock = autolockSelect.value;
 
-    const accessDirSelect = document.getElementById('access-direction-select');
-    if (accessDirSelect) accessibilitySettings.textDirection = accessDirSelect.value;
 
     const accessAutoDir = document.getElementById('access-auto-detect-dir');
     if (accessAutoDir) accessibilitySettings.autoDirectionDetection = accessAutoDir.checked;
@@ -1110,8 +1106,6 @@ window.Settings = (function() {
         const nextLang = e.target.value;
         if (window.I18n) window.I18n.setLocale(nextLang);
         accessibilitySettings.textDirection = (nextLang === 'ar') ? 'rtl' : 'ltr';
-        const accessDirSelect = document.getElementById('access-direction-select');
-        if (accessDirSelect) accessDirSelect.value = accessibilitySettings.textDirection;
         saveSettings();
         applySettings();
         populateSettingsForm();
@@ -1122,8 +1116,6 @@ window.Settings = (function() {
       const dir = (e.detail && e.detail.dir) || (loc === 'ar' ? 'rtl' : 'ltr');
       if (langSelect && loc) langSelect.value = loc;
       accessibilitySettings.textDirection = dir;
-      const accessDirSelect = document.getElementById('access-direction-select');
-      if (accessDirSelect) accessDirSelect.value = dir;
     });
 
     // 6. Notes Color Swatches
@@ -1532,14 +1524,6 @@ window.Settings = (function() {
     }
 
     // 18. Accessibility & Writing Controls
-    const accessDirSelect = document.getElementById('access-direction-select');
-    if (accessDirSelect) {
-      accessDirSelect.addEventListener('change', () => {
-        accessibilitySettings.textDirection = accessDirSelect.value;
-        applySettings();
-        markSettingsDirty();
-      });
-    }
 
     const accessAutoDir = document.getElementById('access-auto-detect-dir');
     if (accessAutoDir) {
