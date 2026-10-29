@@ -240,3 +240,80 @@ test('css includes logical properties and directional icon mirroring', () => {
   assert.ok(components.includes('.ql-editor'), 'components.css must define .ql-editor styles');
   assert.ok(components.includes('unicode-bidi: plaintext'), 'Quill and user content must support bidirectional text');
 });
+
+
+test('full app-side translation coverage for all core sections', () => {
+  const en = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', 'en.json'), 'utf8'));
+  const ar = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', 'ar.json'), 'utf8'));
+
+  const requiredSections = [
+    'dashboard.',
+    'tasks.',
+    'goals.',
+    'braindump.',
+    'calendar.',
+    'progress.',
+    'journal.',
+    'search.',
+    'reminders.'
+  ];
+
+  for (const prefix of requiredSections) {
+    const matchingEn = Object.keys(en).filter(k => k.startsWith(prefix));
+    const matchingAr = Object.keys(ar).filter(k => k.startsWith(prefix));
+    assert.ok(matchingEn.length >= 5, `Expected at least 5 keys for ${prefix} in en, got ${matchingEn.length}`);
+    assert.strictEqual(matchingEn.length, matchingAr.length, `Key count mismatch for ${prefix}`);
+  }
+});
+
+test('setLocale invokes App.refreshActive and sets RTL across document', () => {
+  let refreshCalled = false;
+  const env = createDomEnvironment();
+  const bodyEl = {
+    setAttribute(name, val) { env.attributes['body_' + name] = String(val); },
+    getAttribute(name) { return env.attributes['body_' + name] || null; },
+    classList: {
+      toggle(cls, on) { env.attributes['body_class_' + cls] = !!on; }
+    }
+  };
+  env.documentElement.classList = {
+    toggle(cls, on) { env.attributes['html_class_' + cls] = !!on; }
+  };
+  env.document.body = bodyEl;
+
+  global.localStorage = env.localStorage;
+  global.document = env.document;
+  global.navigator = env.navigator;
+  global.window = Object.assign({}, global, {
+    localStorage: env.localStorage,
+    document: env.document,
+    App: {
+      refreshActive() { refreshCalled = true; }
+    }
+  });
+
+  delete require.cache[require.resolve('../js/i18n.js')];
+  const I18n = require('../js/i18n.js');
+
+  I18n.setLocale('ar');
+  assert.strictEqual(I18n.getLocale(), 'ar');
+  assert.strictEqual(I18n.getDirection(), 'rtl');
+  assert.strictEqual(env.documentElement.getAttribute('dir'), 'rtl');
+  assert.strictEqual(bodyEl.getAttribute('dir'), 'rtl');
+  assert.strictEqual(env.attributes['html_class_rtl-layout'], true);
+  assert.strictEqual(refreshCalled, true, 'App.refreshActive must be called when locale changes');
+});
+
+test('RTL CSS rules properly align sidebar, main-content, and components', () => {
+  const base = fs.readFileSync(path.join(__dirname, '..', 'css', 'base.css'), 'utf8');
+  assert.ok(base.includes('html[dir="rtl"]') && base.includes('direction: rtl'), 'base.css must enforce direction: rtl');
+
+  const layout = fs.readFileSync(path.join(__dirname, '..', 'css', 'layout.css'), 'utf8');
+  assert.ok(layout.includes('[dir="rtl"] .sidebar'), 'layout.css must have [dir="rtl"] .sidebar');
+  assert.ok(layout.includes('[dir="rtl"] .main-content'), 'layout.css must have [dir="rtl"] .main-content');
+  assert.ok(layout.includes('margin-right: var(--sidebar-width)'), 'main content margin-right in RTL');
+
+  const comp = fs.readFileSync(path.join(__dirname, '..', 'css', 'components.css'), 'utf8');
+  assert.ok(comp.includes('[dir="rtl"] .settings-nav'), 'components.css must override settings nav for RTL');
+  assert.ok(comp.includes('[dir="rtl"] .task-item'), 'components.css must override task-item border for RTL');
+});

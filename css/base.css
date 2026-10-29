@@ -163,3 +163,17 @@ svg.lucide, i[data-lucide] {
   outline: none !important;
   box-shadow: none !important;
 }
+
+
+/* ============================================
+ * Direction & RTL Base System
+ * ============================================ */
+html[dir="rtl"], body[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+}
+
+html[dir="ltr"], body[dir="ltr"] {
+  direction: ltr;
+  text-align: left;
+}

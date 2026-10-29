@@ -258,18 +258,18 @@
         <div class="search-header" style="flex-direction: column; align-items: flex-start; gap: 0.75rem;">
           <div style="display: flex; align-items: center; width: 100%;">
             <i data-lucide="search" style="color: var(--text-secondary); width: 20px; height: 20px; margin-right: 0.75rem;"></i>
-            <input type="text" id="search-input" class="search-input" placeholder="Search notes, habits, goals, projects, tasks..." dir="auto" autofocus style="flex: 1;" aria-label="Search workspace" role="searchbox">
+            <input type="text" id="search-input" class="search-input" placeholder="Search notes, habits, goals, projects, tasks..." data-i18n-placeholder="search.placeholder" dir="auto" autofocus style="flex: 1;" aria-label="Search workspace" role="searchbox">
             <button class="search-close" id="search-close" title="Close (Esc)" aria-label="Close search (Escape)"><i data-lucide="x"></i></button>
           </div>
           <!-- Category Filter Pills -->
           <div class="search-filter-pills" id="search-filter-pills" role="tablist" aria-label="Filter search categories" style="display: flex; gap: 0.4rem; width: 100%; overflow-x: auto; padding-bottom: 2px;">
-            <button type="button" class="search-filter-pill active" data-filter="all" role="tab" aria-selected="true">All</button>
-            <button type="button" class="search-filter-pill" data-filter="braindump" role="tab" aria-selected="false">Notes</button>
-            <button type="button" class="search-filter-pill" data-filter="habits" role="tab" aria-selected="false">Habits</button>
-            <button type="button" class="search-filter-pill" data-filter="goals" role="tab" aria-selected="false">Goals</button>
+            <button type="button" class="search-filter-pill active" data-filter="all" role="tab" aria-selected="true" data-i18n="search.filter_all">All</button>
+            <button type="button" class="search-filter-pill" data-filter="braindump" role="tab" aria-selected="false" data-i18n="search.filter_notes">Notes</button>
+            <button type="button" class="search-filter-pill" data-filter="habits" role="tab" aria-selected="false" data-i18n="search.filter_habits">Habits</button>
+            <button type="button" class="search-filter-pill" data-filter="goals" role="tab" aria-selected="false" data-i18n="search.filter_goals">Goals</button>
             <button type="button" class="search-filter-pill" data-filter="projects" role="tab" aria-selected="false">Projects</button>
-            <button type="button" class="search-filter-pill" data-filter="tasks" role="tab" aria-selected="false">Tasks</button>
-            <button type="button" class="search-filter-pill" data-filter="journal" role="tab" aria-selected="false">Journal</button>
+            <button type="button" class="search-filter-pill" data-filter="tasks" role="tab" aria-selected="false" data-i18n="search.filter_tasks">Tasks</button>
+            <button type="button" class="search-filter-pill" data-filter="journal" role="tab" aria-selected="false" data-i18n="search.filter_journal">Journal</button>
           </div>
           <!-- Semantic Search Option -->
           <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; border-top: 1px solid var(--border); padding-top: 0.5rem; font-size: 0.75rem;">
@@ -365,13 +365,13 @@
     <div class="modal-overlay" id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-desc">
       <div class="modal-content modal-sm">
         <div class="modal-header">
-          <h3>Are you sure?</h3>
+          <h3 id="confirm-modal-title" data-i18n="common.confirm_title">Are you sure?</h3>
           <button class="modal-close" data-close-modal="modal-confirm" aria-label="Close dialog"><i data-lucide="x"></i></button>
         </div>
-        <div class="modal-body"><p>This action cannot be undone.</p></div>
+        <div class="modal-body"><p data-i18n="common.confirm_desc">This action cannot be undone.</p></div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" data-close-modal="modal-confirm">Cancel</button>
-          <button class="btn btn-danger" id="confirm-delete-btn">Delete</button>
+          <button class="btn btn-secondary" data-close-modal="modal-confirm" data-i18n="common.cancel">Cancel</button>
+          <button class="btn btn-danger" id="confirm-delete-btn" data-i18n="common.delete">Delete</button>
         </div>
       </div>
     </div>
@@ -1688,10 +1688,10 @@
             <span id="settings-status-text">All changes saved</span>
           </div>
           <div class="modal-settings-actions">
-            <button type="button" class="btn btn-secondary" id="cancel-settings-btn">Cancel</button>
+            <button type="button" class="btn btn-secondary" id="cancel-settings-btn" data-i18n="common.cancel">Cancel</button>
             <button type="button" class="btn btn-primary" id="save-settings-btn">
               <i data-lucide="check" id="save-settings-icon" style="width: 15px; height: 15px; display: none;"></i>
-              <span id="save-settings-text">Save Changes</span>
+              <span id="save-settings-text" data-i18n="settings.save_btn">Save Changes</span>
             </button>
           </div>
         </div>
@@ -1810,7 +1810,7 @@
             <i data-lucide="folder-plus" id="folder-form-modal-icon"></i>
           </div>
           <div>
-            <h3 id="folder-form-modal-title" class="folder-modal-title">New Folder</h3>
+            <h3 id="folder-form-modal-title" class="folder-modal-title" data-i18n="braindump.new_folder">New Folder</h3>
             <p class="folder-modal-subtitle">Organize your thoughts into aesthetic groups.</p>
           </div>
         </div>
@@ -1834,9 +1834,9 @@
           </div>
         </div>
         <div class="folder-modal-footer">
-          <button class="btn btn-secondary folder-modal-cancel-btn" data-close-modal="modal-folder-form">Cancel</button>
+          <button class="btn btn-secondary folder-modal-cancel-btn" data-close-modal="modal-folder-form" data-i18n="common.cancel">Cancel</button>
           <button class="btn btn-primary folder-modal-save-btn" id="save-folder-btn">
-            <i data-lucide="check" style="width: 15px; height: 15px;"></i> Save Folder
+            <i data-lucide="check" style="width: 15px; height: 15px;"></i> <span data-i18n="common.save">Save Folder</span>
           </button>
         </div>
       </div>
@@ -1940,7 +1940,7 @@
               <i data-lucide="bell" style="width: 18px; height: 18px;"></i>
             </div>
             <div>
-              <h3 id="reminders-modal-title" style="margin: 0; font-size: 1.15rem;">Today's Alerts &amp; Reminders</h3>
+              <h3 id="reminders-modal-title" style="margin: 0; font-size: 1.15rem;" data-i18n="reminders.modal_title">Today's Alerts &amp; Reminders</h3>
               <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">Active habits, tasks, and goal deadlines for today</div>
             </div>
           </div>
@@ -1954,7 +1954,7 @@
             <i data-lucide="bell-ring" style="width: 14px; height: 14px;"></i>
             <span>Test Alert Tone</span>
           </button>
-          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-today-reminders">Close</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-today-reminders" data-i18n="common.close">Close</button>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 window.Dashboard = (function() {
   const container = document.getElementById('section-dashboard');
+  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
 
   function init() {
     container.addEventListener('click', function(e) {
@@ -64,11 +65,11 @@ window.Dashboard = (function() {
     if (!window.Auth || !window.Auth.shouldShowGettingStarted || !window.Auth.shouldShowGettingStarted()) return '';
     const order = window.Auth.resolveFocusOrder ? window.Auth.resolveFocusOrder() : ['tasks', 'habits', 'goals', 'journal', 'braindump'];
     const meta = {
-      tasks: { label: 'Tasks', section: 'tasks', action: 'Add a task', key: 'mj_tasks' },
-      habits: { label: 'Habits', section: 'progress', action: 'Add a habit', key: 'mj_habits' },
-      goals: { label: 'Goals', section: 'goals', action: 'Add a goal', key: 'mj_goals' },
-      journal: { label: 'Journal', section: 'journal', action: 'Write an entry', key: 'mj_journal' },
-      braindump: { label: 'Brain Dump', section: 'braindump', action: 'Capture a thought', key: 'mj_braindump' }
+      tasks: { label: t('nav.tasks'), section: 'tasks', action: t('dashboard.action_add_task'), key: 'mj_tasks' },
+      habits: { label: t('onboarding.focus_habits'), section: 'progress', action: t('dashboard.action_add_habit'), key: 'mj_habits' },
+      goals: { label: t('nav.goals'), section: 'goals', action: t('dashboard.action_add_goal'), key: 'mj_goals' },
+      journal: { label: t('nav.journal'), section: 'journal', action: t('dashboard.action_write_entry'), key: 'mj_journal' },
+      braindump: { label: t('nav.braindump'), section: 'braindump', action: t('dashboard.action_capture_thought'), key: 'mj_braindump' }
     };
     const items = order.map(id => {
       const item = meta[id];
@@ -87,8 +88,8 @@ window.Dashboard = (function() {
     return `
       <section class="card getting-started-card" aria-labelledby="getting-started-title">
         <div class="getting-started-header">
-          <h3 id="getting-started-title">Getting started</h3>
-          <button type="button" class="btn btn-secondary btn-sm card-dismiss" id="dismiss-getting-started">Dismiss</button>
+          <h3 id="getting-started-title">${t('dashboard.getting_started')}</h3><!-- >Getting started</h3> -->
+          <button type="button" class="btn btn-secondary btn-sm card-dismiss" id="dismiss-getting-started">${t('common.dismiss')}</button>
         </div>
         <ol class="getting-started-list">${items}</ol>
       </section>`;
@@ -99,19 +100,19 @@ window.Dashboard = (function() {
     return `
       <section class="card backup-sync-card" aria-labelledby="backup-sync-title">
         <div class="getting-started-header">
-          <h3 id="backup-sync-title">Back up and sync across devices</h3>
-          <button type="button" class="btn btn-secondary btn-sm card-dismiss" id="dismiss-backup-sync">Dismiss</button>
+          <h3 id="backup-sync-title">${t('dashboard.backup_sync_card_title')}</h3><!-- Back up and sync across devices -->
+          <button type="button" class="btn btn-secondary btn-sm card-dismiss" id="dismiss-backup-sync">${t('common.dismiss')}</button>
         </div>
-        <p>You have notes saved on this device. An account is optional and only backs them up. My Journey stays free and works offline.</p>
-        <button type="button" class="btn btn-primary" id="backup-sync-sign-in">Sign in</button>
+        <p>${t('dashboard.backup_sync_card_desc')}</p>
+        <button type="button" class="btn btn-primary" id="backup-sync-sign-in">${t('onboarding.signin_btn')}</button>
       </section>`;
   }
 
   function getGreeting() {
     const hour = new Date().getHours();
-    let hello = 'Good evening';
-    if (hour < 12) hello = 'Good morning';
-    else if (hour < 18) hello = 'Good afternoon';
+    let hello = t('dashboard.greeting_evening');
+    if (hour < 12) hello = t('dashboard.greeting_morning');
+    else if (hour < 18) hello = t('dashboard.greeting_afternoon');
     const name = window.Auth && window.Auth.getDisplayName ? window.Auth.getDisplayName() : '';
     return name ? (hello + ', ' + name) : hello;
   }
@@ -244,7 +245,7 @@ window.Dashboard = (function() {
     const finalResurfaced = resurfacedNotes.slice(0, 3);
 
     const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    const todayStr = new Date().toLocaleDateString(undefined, dateOptions);
+    const todayStr = (window.I18n && window.I18n.formatDate) ? window.I18n.formatDate(new Date(), dateOptions) : new Date().toLocaleDateString(undefined, dateOptions);
 
     let html = `
       <div class="section-header">
@@ -258,30 +259,30 @@ window.Dashboard = (function() {
       <div class="card-grid" style="margin-bottom: 2rem;">
         <div class="card stat-card" data-navigate="goals" style="cursor:pointer; display:flex; align-items:center; gap: 1rem; padding: 1.5rem;">
           <div style="background: var(--bg-tertiary); padding: 1rem; border-radius: var(--radius-md);"><i data-lucide="target"></i></div>
-          <div><h3 style="margin:0; font-size: 1.5rem;">${totalGoals}</h3><p style="margin:0; color: var(--text-secondary);">Total Goals</p></div>
+          <div><h3 style="margin:0; font-size: 1.5rem;">${totalGoals}</h3><p style="margin:0; color: var(--text-secondary);">${t('dashboard.total_goals')}</p></div>
         </div>
         <div class="card stat-card" data-navigate="tasks" style="cursor:pointer; display:flex; align-items:center; gap: 1rem; padding: 1.5rem;">
           <div style="background: var(--bg-tertiary); padding: 1rem; border-radius: var(--radius-md);"><i data-lucide="check-square"></i></div>
-          <div><h3 style="margin:0; font-size: 1.5rem;">${pendingTasks}</h3><p style="margin:0; color: var(--text-secondary);">Pending Tasks</p></div>
+          <div><h3 style="margin:0; font-size: 1.5rem;">${pendingTasks}</h3><p style="margin:0; color: var(--text-secondary);">${t('dashboard.pending_tasks')}</p></div>
         </div>
         <div class="card stat-card" data-navigate="progress" style="cursor:pointer; display:flex; align-items:center; gap: 1rem; padding: 1.5rem;">
           <div style="background: var(--bg-tertiary); padding: 1rem; border-radius: var(--radius-md);"><i data-lucide="flame"></i></div>
-          <div><h3 style="margin:0; font-size: 1.5rem;">${streak}</h3><p style="margin:0; color: var(--text-secondary);">Current Streak</p></div>
+          <div><h3 style="margin:0; font-size: 1.5rem;">${streak}</h3><p style="margin:0; color: var(--text-secondary);">${t('dashboard.current_streak')}</p></div>
         </div>
         <div class="card stat-card" data-navigate="journal" style="cursor:pointer; display:flex; align-items:center; gap: 1rem; padding: 1.5rem;">
           <div style="background: var(--bg-tertiary); padding: 1rem; border-radius: var(--radius-md);"><i data-lucide="book-open"></i></div>
-          <div><h3 style="margin:0; font-size: 1.5rem;">${journalThisMonth}</h3><p style="margin:0; color: var(--text-secondary);">Journal Entries This Month</p></div>
+          <div><h3 style="margin:0; font-size: 1.5rem;">${journalThisMonth}</h3><p style="margin:0; color: var(--text-secondary);">${t('dashboard.journal_this_month')}</p></div>
         </div>
       </div>
 
       <div class="dashboard-split-grid">
         <div>
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h3>Upcoming Tasks</h3>
-            <button class="btn btn-sm btn-primary" data-navigate="tasks">Add Task</button>
+            <h3>${t('dashboard.upcoming_tasks')}</h3>
+            <button class="btn btn-sm btn-primary" data-navigate="tasks">${t('dashboard.add_task')}</button>
           </div>
           <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
-            ${upcomingTasks.length === 0 ? '<p class="empty-state">No upcoming tasks.</p>' : upcomingTasks.map(t => `
+            ${upcomingTasks.length === 0 ? '<p class="empty-state">${t('dashboard.no_upcoming_tasks')}</p>' : upcomingTasks.map(t => `
               <div style="display:flex; justify-content:space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--border);">
                 <span>${window.escapeHTML(t.title)}</span>
                 <span class="tag">${window.escapeHTML(t.dueDate)}</span>
@@ -292,11 +293,11 @@ window.Dashboard = (function() {
 
         <div>
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h3>Active Goals</h3>
-            <button class="btn btn-sm btn-primary" data-navigate="goals">Add Goal</button>
+            <h3>${t('dashboard.active_goals')}</h3>
+            <button class="btn btn-sm btn-primary" data-navigate="goals">${t('dashboard.add_goal')}</button>
           </div>
           <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
-            ${activeGoals.length === 0 ? '<p class="empty-state">No active goals.</p>' : activeGoals.map(g => {
+            ${activeGoals.length === 0 ? '<p class="empty-state">${t('dashboard.no_active_goals')}</p>' : activeGoals.map(g => {
               const total = g.milestones ? g.milestones.length : 0;
               const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
               const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
@@ -315,9 +316,9 @@ window.Dashboard = (function() {
         </div>
       </div>
 
-      <h3 style="margin-top: 2rem; margin-bottom: 1rem;">Recent Thoughts</h3>
+      <h3 style="margin-top: 2rem; margin-bottom: 1rem;">${t('dashboard.recent_thoughts')}</h3>
       <div class="braindump-grid">
-        ${recentThoughts.length === 0 ? '<p class="empty-state">No recent thoughts.</p>' : recentThoughts.map(b => {
+        ${recentThoughts.length === 0 ? '<p class="empty-state">${t('dashboard.no_recent_thoughts')}</p>' : recentThoughts.map(b => {
           return `
           <div class="braindump-card card" data-id="${window.escapeHTML(b.id)}" style="background-color: ${window.escapeHTML(b.color)}; cursor: pointer;">
             ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${window.escapeHTML(b.title)}</h3>` : ''}
@@ -332,16 +333,16 @@ window.Dashboard = (function() {
 
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2.5rem; margin-bottom: 1rem;">
         <h3 style="margin: 0; display: flex; align-items: center; gap: 8px;">
-          <i data-lucide="history" style="width: 20px; height: 20px; color: var(--accent-primary);"></i> From Your Past
+          <i data-lucide="history" style="width: 20px; height: 20px; color: var(--accent-primary);"></i> ${t('dashboard.from_your_past')}
         </h3>
-        <span style="font-size: 0.8rem; color: var(--text-tertiary);">Rediscover past reflections</span>
+        <span style="font-size: 0.8rem; color: var(--text-tertiary);">${t('dashboard.rediscover_reflections')}</span>
       </div>
       <div class="resurfaced-grid">
         ${finalResurfaced.length === 0 ? `
           <div class="card" style="grid-column: 1 / -1; padding: 2rem; text-align: center; color: var(--text-secondary); background: var(--bg-secondary);">
             <i data-lucide="clock" style="width: 28px; height: 28px; margin: 0 auto 0.5rem; opacity: 0.5; display: block;"></i>
-            <p style="margin: 0; font-size: 0.95rem;">No past notes to resurface yet.</p>
-            <p style="margin: 0.25rem 0 0 0; font-size: 0.8rem; color: var(--text-tertiary);">As you write notes and journal entries, memories from weeks and months ago will appear here.</p>
+            <p style="margin: 0; font-size: 0.95rem;">${t('dashboard.no_past_notes')}</p>
+            <p style="margin: 0.25rem 0 0 0; font-size: 0.8rem; color: var(--text-tertiary);">${t('dashboard.past_notes_hint')}</p>
           </div>
         ` : finalResurfaced.map(n => {
           const hasColor = !!n.color && n.color !== 'var(--bg-secondary)';
@@ -360,7 +361,7 @@ window.Dashboard = (function() {
             </div>
             <div class="resurfaced-footer">
               <span>${formattedDate}</span>
-              <span class="resurfaced-view-link">Open Note <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i></span>
+              <span class="resurfaced-view-link">${t('dashboard.open_note')} <i data-lucide="arrow-right" class="mirror-rtl" style="width: 14px; height: 14px;"></i></span>
             </div>
           </div>
         `}).join('')}

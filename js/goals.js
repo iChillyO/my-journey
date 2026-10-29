@@ -1,5 +1,6 @@
 window.Goals = (function() {
   const container = document.getElementById('section-goals');
+  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
   let currentFilter = 'all'; // all, active, completed, paused
   let editingId = null;
   let activePlan = null;
@@ -78,8 +79,8 @@ window.Goals = (function() {
         const status = container.querySelector('#goal-status').value;
         const msInputs = Array.from(container.querySelectorAll('.milestone-input'));
         
-        if (!title) return window.App.showToast('Title required', 'error');
-        if (!pitfalls) return window.App.showToast('Project Pitfalls (Guardrails) are required', 'error');
+        if (!title) return window.App.showToast(t('goals.title_required'), 'error');
+        if (!pitfalls) return window.App.showToast(t('goals.pitfalls_required'), 'error');
 
         let milestones = [];
         if (editingId) {
@@ -89,11 +90,11 @@ window.Goals = (function() {
                 return { id: input.dataset.id || window.Storage.generateId(), text: input.value.trim(), completed: ex ? ex.completed : false };
             }).filter(m => m.text);
             window.Storage.updateItem('mj_goals', editingId, { title, description, pitfalls, category, deadline, status, milestones });
-            window.App.showToast('Goal updated', 'success');
+            window.App.showToast(t('goals.goal_updated'), 'success');
         } else {
             milestones = msInputs.map(input => ({ id: window.Storage.generateId(), text: input.value.trim(), completed: false })).filter(m => m.text);
             window.Storage.addItem('mj_goals', { title, description, pitfalls, category, deadline, status, milestones, tags: [] });
-            window.App.showToast('Goal created', 'success');
+            window.App.showToast(t('goals.goal_created'), 'success');
         }
         editingId = null;
         withTransition(render);
@@ -236,9 +237,9 @@ window.Goals = (function() {
     if (!deadline) return '';
     const diff = new Date(deadline) - new Date();
     const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
-    if (days < 0) return 'Overdue';
-    if (days === 0) return 'Due today';
-    return `${days} days left`;
+    if (days < 0) return t('goals.overdue');
+    if (days === 0) return t('goals.due_today');
+    return days === 1 ? t('goals.day_left') : t('goals.days_left', { days });
   }
 
   function openGoalPlannerModal(plan) {
@@ -419,37 +420,37 @@ window.Goals = (function() {
 
     let html = `
       <div class="section-header">
-        <h2 class="section-title">${editingId ? 'Edit Goal' : 'New Goal'}</h2>
+        <h2 class="section-title">${editingId ? t('goals.edit_goal') : t('goals.new_goal')}</h2>
       </div>
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: grid; gap: 1rem;">
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
-              <label for="goal-title" style="font-weight: 500; font-size: 0.9rem;">Goal Title</label>
+              <label for="goal-title" style="font-weight: 500; font-size: 0.9rem;">${t('common.title')}</label>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-ai-goal-plan" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.775rem; padding: 3px 8px;">
-                <i data-lucide="sparkles" style="width: 13px; height: 13px; color: var(--accent-primary);"></i> AI Action Planner
+                <i data-lucide="sparkles" style="width: 13px; height: 13px; color: var(--accent-primary);"></i> ${t('goals.ai_action_planner')}
               </button>
             </div>
-            <input type="text" id="goal-title" class="input" dir="auto" placeholder="What do you want to accomplish?" aria-label="Goal title" value="${safeTitle}">
+            <input type="text" id="goal-title" class="input" dir="auto" placeholder="${t('goals.goal_title_placeholder')}" aria-label="Goal title" value="${safeTitle}">
           </div>
-          <textarea id="goal-desc" class="textarea" dir="auto" placeholder="Description" aria-label="Goal description">${safeDesc}</textarea>
+          <textarea id="goal-desc" class="textarea" dir="auto" placeholder="${t('goals.description_placeholder')}" aria-label="Goal description">${safeDesc}</textarea>
           
           <div>
-            <label style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">Project Pitfalls (What NOT to do)</label>
-            <textarea id="goal-pitfalls" class="textarea" dir="auto" placeholder="List the traps, distractions, and anti-goals you need to avoid to make this successful." style="border-left: 3px solid var(--accent-secondary);">${safePitfalls}</textarea>
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">${t('goals.pitfalls_label')}</label>
+            <textarea id="goal-pitfalls" class="textarea" dir="auto" placeholder="${t('goals.pitfalls_placeholder')}" style="border-left: 3px solid var(--accent-secondary);">${safePitfalls}</textarea>
           </div>
 
           <div class="responsive-form-grid">
-            <input type="text" id="goal-cat" class="input" dir="auto" placeholder="Category" aria-label="Goal category" value="${safeCat}">
+            <input type="text" id="goal-cat" class="input" dir="auto" placeholder="${t('goals.category_placeholder')}" aria-label="Goal category" value="${safeCat}">
             <input type="date" id="goal-deadline" class="input" aria-label="Goal target deadline" value="${safeDeadline}">
             <select id="goal-status" class="select" aria-label="Goal status">
-              <option value="active" ${goal.status === 'active' ? 'selected' : ''}>Active</option>
-              <option value="completed" ${goal.status === 'completed' ? 'selected' : ''}>Completed</option>
-              <option value="paused" ${goal.status === 'paused' ? 'selected' : ''}>Paused</option>
+              <option value="active" ${goal.status === 'active' ? 'selected' : ''}>${t('goals.status_active')}</option>
+              <option value="completed" ${goal.status === 'completed' ? 'selected' : ''}>${t('goals.status_completed')}</option>
+              <option value="paused" ${goal.status === 'paused' ? 'selected' : ''}>${t('goals.status_paused')}</option>
             </select>
           </div>
           <div>
-            <h4>Milestones</h4>
+            <h4>${t('goals.milestones')}</h4>
             <div id="milestones-container">
               ${(goal.milestones || []).map(m => `
                 <div style="display:flex; gap: 0.5rem; margin-bottom: 0.5rem;">
@@ -458,11 +459,11 @@ window.Goals = (function() {
                 </div>
               `).join('')}
             </div>
-            <button id="add-milestone-btn" class="btn btn-secondary btn-sm" type="button">Add Milestone</button>
+            <button id="add-milestone-btn" class="btn btn-secondary btn-sm" type="button">${t('goals.add_milestone')}</button>
           </div>
           <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1rem;">
-            <button id="cancel-goal" class="btn btn-secondary">Cancel</button>
-            <button id="save-goal" class="btn btn-primary">Save Goal</button>
+            <button id="cancel-goal" class="btn btn-secondary">${t('common.cancel')}</button>
+            <button id="save-goal" class="btn btn-primary">${t('goals.save_goal')}</button>
           </div>
         </div>
       </div>
@@ -499,19 +500,19 @@ window.Goals = (function() {
 
     let html = `
       <div class="section-header">
-        <h2 class="section-title">Goals</h2>
-        <button id="add-goal-btn" class="btn btn-primary">Add Goal</button>
+        <h2 class="section-title">${t('goals.title')}</h2>
+        <button id="add-goal-btn" class="btn btn-primary">${t('goals.add_goal')}</button>
       </div>
 
       <div class="filter-bar" style="margin-bottom: 1rem; display: flex; gap: 1rem;" role="tablist" aria-label="Goal status filters">
-        <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">All</button>
-        <button type="button" class="btn filter-btn ${currentFilter === 'active' ? 'btn-primary' : 'btn-secondary'}" data-filter="active" role="tab" aria-selected="${currentFilter === 'active'}">Active</button>
-        <button type="button" class="btn filter-btn ${currentFilter === 'completed' ? 'btn-primary' : 'btn-secondary'}" data-filter="completed" role="tab" aria-selected="${currentFilter === 'completed'}">Completed</button>
-        <button type="button" class="btn filter-btn ${currentFilter === 'paused' ? 'btn-primary' : 'btn-secondary'}" data-filter="paused" role="tab" aria-selected="${currentFilter === 'paused'}">Paused</button>
+        <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">${t('goals.status_active') ? t('common.all') : 'All'}</button>
+        <button type="button" class="btn filter-btn ${currentFilter === 'active' ? 'btn-primary' : 'btn-secondary'}" data-filter="active" role="tab" aria-selected="${currentFilter === 'active'}">${t('goals.status_active')}</button>
+        <button type="button" class="btn filter-btn ${currentFilter === 'completed' ? 'btn-primary' : 'btn-secondary'}" data-filter="completed" role="tab" aria-selected="${currentFilter === 'completed'}">${t('goals.status_completed')}</button>
+        <button type="button" class="btn filter-btn ${currentFilter === 'paused' ? 'btn-primary' : 'btn-secondary'}" data-filter="paused" role="tab" aria-selected="${currentFilter === 'paused'}">${t('goals.status_paused')}</button>
       </div>
 
       <div class="card-grid">
-        ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">No goals found.</p>' : filtered.map(g => {
+        ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">${t('goals.no_goals_found')}</p>' : filtered.map(g => {
           const total = g.milestones ? g.milestones.length : 0;
           const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
           const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
@@ -535,13 +536,13 @@ window.Goals = (function() {
             ${g.description ? `<p style="margin: 0; color: var(--text-secondary); line-height: 1.5;" dir="auto">${window.escapeHTML(g.description)}</p>` : ''}
             ${g.pitfalls ? `
               <div style="background: rgba(255, 82, 82, 0.05); border-left: 3px solid var(--accent-secondary); padding: 0.75rem 1rem; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
-                <div style="font-weight: 600; font-size: 0.75rem; color: var(--accent-secondary); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">Project Guardrails</div>
+                <div style="font-weight: 600; font-size: 0.75rem; color: var(--accent-secondary); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">${t('goals.guardrails')}</div>
                 <p style="margin: 0; font-size: 0.9rem; color: var(--text-primary); line-height: 1.4;" dir="auto">${window.escapeHTML(g.pitfalls)}</p>
               </div>
             ` : ''}
             <div>
               <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 0.25rem;">
-                <span style="font-weight: 500;">Progress</span>
+                <span style="font-weight: 500;">${t('goals.progress')}</span>
                 <span class="goal-percent-text" style="font-weight: 600; color: ${percent === 100 ? 'var(--accent-success)' : 'var(--text-primary)'}; transition: color 0.3s ease;">${percent}%</span>
               </div>
               <div class="progress-bar" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} progress" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden; position: relative;">

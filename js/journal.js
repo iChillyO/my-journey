@@ -1,5 +1,6 @@
 window.Journal = (function() {
   const container = document.getElementById('section-journal');
+  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
   let editingId = null;
 
   const moodIcons = {
@@ -59,7 +60,7 @@ window.Journal = (function() {
         const tagsInput = container.querySelector('#journal-tags').value.trim();
         const selectedMoodBtn = container.querySelector('.mood-select-btn.selected');
         
-        if (!title || !content) return window.App.showToast('Title and content required', 'error');
+        if (!title || !content) return window.App.showToast(t('journal.title_and_content_required'), 'error');
 
         const mood = selectedMoodBtn ? selectedMoodBtn.dataset.mood : 'okay';
         const tags = tagsInput ? tagsInput.split(',').map(t => t.trim()).filter(t => t) : [];
@@ -79,11 +80,11 @@ window.Journal = (function() {
           let savedId = editingId;
           if (editingId) {
               window.Storage.updateItem('mj_journal', editingId, { title, date, content, mood, tags });
-              window.App.showToast('Entry updated', 'success');
+              window.App.showToast(t('journal.entry_updated'), 'success');
           } else {
               const newItem = window.Storage.addItem('mj_journal', { title, date, content, mood, tags });
               savedId = newItem.id;
-              window.App.showToast('Entry saved', 'success');
+              window.App.showToast(t('journal.entry_saved'), 'success');
           }
           editingId = null;
           withTransition(render);
@@ -207,17 +208,17 @@ window.Journal = (function() {
 
     let html = `
       <div class="section-header">
-        <h2 class="section-title">${editingId ? 'Edit Entry' : 'New Journal Entry'}</h2>
+        <h2 class="section-title">${editingId ? t('journal.edit_entry') : t('journal.new_entry')}</h2>
       </div>
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: grid; gap: 1rem;">
           <div class="journal-form-row">
-            <input type="text" id="journal-title" class="input" dir="auto" placeholder="Title" aria-label="Journal entry title" value="${safeTitle}">
+            <input type="text" id="journal-title" class="input" dir="auto" placeholder="${t('journal.entry_title_placeholder')}" aria-label="Journal entry title" value="${safeTitle}">
             <input type="date" id="journal-date" class="input" aria-label="Journal entry date" value="${safeDate}">
           </div>
           
           <div>
-            <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary);">How are you feeling?</label>
+            <label style="display: block; margin-bottom: 0.5rem; color: var(--text-secondary);">${t('journal.feeling_label')}</label>
             <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;" role="radiogroup" aria-label="How are you feeling?">
               ${Object.keys(moodIcons).map(m => `
                 <button type="button" class="mood-select-btn ${entry.mood === m ? 'selected' : ''}" data-mood="${window.escapeHTML(m)}" role="radio" aria-checked="${entry.mood === m}" aria-label="Mood: ${window.escapeHTML(m)}" style="background: none; border: none; cursor: pointer; transition: transform 0.2s; color: ${moodColors[m] || 'inherit'}; ${entry.mood === m ? 'transform: scale(1.2);' : ''}">
@@ -243,12 +244,12 @@ window.Journal = (function() {
             </button>
           </div>
 
-          <textarea id="journal-content" class="textarea" dir="auto" placeholder="Write your thoughts..." aria-label="Journal entry thoughts" style="min-height: 200px;">${safeContent}</textarea>
-          <input type="text" id="journal-tags" class="input" dir="auto" placeholder="Tags (comma separated)" aria-label="Journal tags, comma separated" value="${safeTags}">
+          <textarea id="journal-content" class="textarea" dir="auto" placeholder="${t('journal.content_placeholder')}" aria-label="Journal entry thoughts" style="min-height: 200px;">${safeContent}</textarea>
+          <input type="text" id="journal-tags" class="input" dir="auto" placeholder="${t('journal.tags_placeholder')}" aria-label="Journal tags, comma separated" value="${safeTags}">
 
           <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1rem;">
-            <button id="cancel-entry" class="btn btn-secondary">Cancel</button>
-            <button id="save-entry" class="btn btn-primary">Save Entry</button>
+            <button id="cancel-entry" class="btn btn-secondary">${t('common.cancel')}</button>
+            <button id="save-entry" class="btn btn-primary">${t('journal.save_entry')}</button>
           </div>
         </div>
       </div>
@@ -286,18 +287,18 @@ window.Journal = (function() {
 
     let html = `
       <div class="section-header">
-        <h2 class="section-title">Journal</h2>
+        <h2 class="section-title">${t('journal.title')}</h2>
         <div style="display: flex; gap: 0.5rem; align-items: center;">
           <button id="export-journal-csv-btn" class="btn btn-secondary btn-sm" title="Export journal index to CSV" style="display: inline-flex; align-items: center; gap: 0.4rem;">
             <i data-lucide="download" style="width: 14px; height: 14px;"></i>
-            <span>Export CSV</span>
+            <span>${t('journal.export_csv')}</span>
           </button>
-          <button id="new-entry-btn" class="btn btn-primary">New Entry</button>
+          <button id="new-entry-btn" class="btn btn-primary">${t('journal.new_entry')}</button>
         </div>
       </div>
 
       <div class="journal-list" style="display: flex; flex-direction: column; gap: 1rem;">
-        ${entries.length === 0 ? '<p class="empty-state" style="text-align: center; padding: 2rem;">No journal entries yet.</p>' : entries.map(e => {
+        ${entries.length === 0 ? '<p class="empty-state" style="text-align: center; padding: 2rem;">${t('journal.no_entries_yet')}</p>' : entries.map(e => {
           const rawClean = (e.content || '').replace(/\\n/g, '\n');
           const previewText = rawClean.length > 150 ? rawClean.substring(0, 150) + '...' : rawClean;
           const formattedPreview = formatContent(previewText);

@@ -2093,3 +2093,29 @@ body[data-contrast="high"][data-theme="dark"] {
 [dir="rtl"] .settings-section {
   text-align: start;
 }
+
+[dir="rtl"] .settings-tab-btn,
+[dir="rtl"] .settings-nav-item,
+[dir="rtl"] .custom-folder-option,
+[dir="rtl"] .auth-error {
+  text-align: right !important;
+}
+
+[dir="rtl"] .modal-settings-actions {
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+
+[dir="rtl"] .folder-modal-content .modal-close {
+  right: auto !important;
+  left: 1.25rem !important;
+}
+
+[dir="rtl"] .task-item {
+  border-left: none !important;
+}
+
+[dir="rtl"] .task-details {
+  padding-left: 0 !important;
+  padding-right: 2.5rem !important;
+}

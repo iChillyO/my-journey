@@ -9,6 +9,7 @@ window.Reminders = (function() {
   const SETTINGS_KEY = 'mj_notification_settings';
   const NOTIFIED_KEY = 'mj_notified_reminders';
   let checkIntervalId = null;
+  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
 
   function getTodayStr() {
     return new Date().toISOString().split('T')[0];
@@ -349,8 +350,8 @@ window.Reminders = (function() {
           <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(16, 185, 129, 0.12); color: var(--accent-success); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.85rem;">
             <i data-lucide="check-circle-2" style="width: 24px; height: 24px;"></i>
           </div>
-          <h4 style="margin: 0 0 0.4rem 0; font-size: 1.1rem; color: var(--text-primary);">All Caught Up</h4>
-          <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">No pending habit reminders, overdue tasks, or urgent goal deadlines for today.</p>
+          <h4 style="margin: 0 0 0.4rem 0; font-size: 1.1rem; color: var(--text-primary);">${t('reminders.all_caught_up')}</h4>
+          <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">${t('reminders.no_reminders')}</p>
         </div>
       `;
       if (window.lucide) window.lucide.createIcons();
@@ -379,7 +380,7 @@ window.Reminders = (function() {
                     ${streakText}
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm btn-quick-check-habit" data-habit-id="${window.escapeHTML(h.id)}" style="padding: 4px 10px; font-size: 0.75rem;">
-                    <span>Log Done</span>
+                    <span>${t('reminders.log_done')}</span>
                   </button>
                 </div>
               `;
@@ -412,7 +413,7 @@ window.Reminders = (function() {
                     <div>${dueBadge}</div>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm btn-quick-check-task" data-task-id="${window.escapeHTML(t.id)}" style="padding: 4px 10px; font-size: 0.75rem;">
-                    <span>Complete</span>
+                    <span>${t('reminders.complete')}</span>
                   </button>
                 </div>
               `;
@@ -443,7 +444,7 @@ window.Reminders = (function() {
                     <div style="font-size: 0.725rem; font-weight: 600; color: ${dueColor};">${window.escapeHTML(dueText)}</div>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm btn-goto-section" data-section="goals" style="padding: 4px 10px; font-size: 0.75rem;">
-                    <span>Open Goal</span>
+                    <span>${t('reminders.open_goal')}</span>
                   </button>
                 </div>
               `;

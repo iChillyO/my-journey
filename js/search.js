@@ -320,13 +320,13 @@ window.Search = (function() {
     };
 
     const allGroups = [
-      { key: 'braindump', label: 'Notes', icon: 'file-text', badgeClass: 'badge-notes', items: noteMatches },
-      { key: 'habits', label: 'Habits', icon: 'activity', badgeClass: 'badge-habits', items: habitMatches },
-      { key: 'goals', label: 'Goals', icon: 'target', badgeClass: 'badge-goals', items: goalMatches },
+      { key: 'braindump', label: (window.I18n ? window.I18n.t('search.filter_notes') : 'Notes'), icon: 'file-text', badgeClass: 'badge-notes', items: noteMatches },
+      { key: 'habits', label: (window.I18n ? window.I18n.t('search.filter_habits') : 'Habits'), icon: 'activity', badgeClass: 'badge-habits', items: habitMatches },
+      { key: 'goals', label: (window.I18n ? window.I18n.t('search.filter_goals') : 'Goals'), icon: 'target', badgeClass: 'badge-goals', items: goalMatches },
       { key: 'projects', label: 'Projects', icon: 'briefcase', badgeClass: 'badge-projects', items: projectMatches },
-      { key: 'tasks', label: 'Tasks', icon: 'check-square', badgeClass: 'badge-tasks', items: taskMatches },
-      { key: 'journal', label: 'Journal', icon: 'book-open', badgeClass: 'badge-journal', items: journalMatches },
-      { key: 'events', label: 'Events', icon: 'calendar', badgeClass: 'badge-events', items: eventMatches }
+      { key: 'tasks', label: (window.I18n ? window.I18n.t('search.filter_tasks') : 'Tasks'), icon: 'check-square', badgeClass: 'badge-tasks', items: taskMatches },
+      { key: 'journal', label: (window.I18n ? window.I18n.t('search.filter_journal') : 'Journal'), icon: 'book-open', badgeClass: 'badge-journal', items: journalMatches },
+      { key: 'events', label: (window.I18n ? window.I18n.t('search.filter_calendar') : 'Events'), icon: 'calendar', badgeClass: 'badge-events', items: eventMatches }
     ];
 
     let filteredGroups = allGroups.filter(g => g.items.length > 0);
@@ -429,7 +429,7 @@ window.Search = (function() {
           <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--bg-tertiary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; color: var(--text-tertiary);">
             <i data-lucide="inbox" style="width: 22px; height: 22px;"></i>
           </div>
-          <p style="margin: 0; font-size: 0.95rem; font-weight: 500; color: var(--text-primary);">No matches found</p>
+          <p style="margin: 0; font-size: 0.95rem; font-weight: 500; color: var(--text-primary);">${window.I18n ? window.I18n.t('search.no_results') : 'No matches found'}</p>
           <p style="margin: 4px 0 0 0; font-size: 0.8rem;">No results found for "${escapeHTML(query)}" in ${filterLabel}.</p>
         </div>
       `;

@@ -228,6 +228,12 @@ window.Settings = (function() {
 
       const savedAccess = localStorage.getItem(ACCESSIBILITY_SETTINGS_KEY);
       if (savedAccess) accessibilitySettings = { ...accessibilitySettings, ...JSON.parse(savedAccess) };
+      if (window.I18n && window.I18n.getDirection) {
+        accessibilitySettings.textDirection = window.I18n.getDirection();
+      } else {
+        const loc = localStorage.getItem('mj_locale') || localStorage.getItem('mj_language');
+        if (loc === 'ar') accessibilitySettings.textDirection = 'rtl';
+      }
     } catch (e) {
       console.error('Failed to load settings', e);
     }
@@ -291,11 +297,20 @@ window.Settings = (function() {
     document.body.dataset.density = uiSettings.density || 'comfortable';
 
     // 4. Accessibility - Direction
-    if (accessibilitySettings.textDirection === 'rtl') {
-      document.documentElement.setAttribute('dir', 'rtl');
-    } else {
-      document.documentElement.setAttribute('dir', 'ltr');
+    const activeDir = (window.I18n && window.I18n.getDirection)
+      ? window.I18n.getDirection()
+      : (accessibilitySettings.textDirection === 'rtl' ? 'rtl' : 'ltr');
+    document.documentElement.setAttribute('dir', activeDir);
+    if (document.body) {
+      document.body.setAttribute('dir', activeDir);
+      if (document.body.classList) {
+        document.body.classList.toggle('rtl-layout', activeDir === 'rtl');
+      }
     }
+    if (document.documentElement.classList) {
+      document.documentElement.classList.toggle('rtl-layout', activeDir === 'rtl');
+    }
+    accessibilitySettings.textDirection = activeDir;
 
     // 5. Accessibility - High Contrast
     if (accessibilitySettings.highContrast) {
@@ -1091,13 +1106,22 @@ window.Settings = (function() {
     const langSelect = document.getElementById('setting-language');
     if (langSelect) {
       langSelect.addEventListener('change', (e) => {
-        if (window.I18n) window.I18n.setLocale(e.target.value);
+        const nextLang = e.target.value;
+        if (window.I18n) window.I18n.setLocale(nextLang);
+        accessibilitySettings.textDirection = (nextLang === 'ar') ? 'rtl' : 'ltr';
+        const accessDirSelect = document.getElementById('access-direction-select');
+        if (accessDirSelect) accessDirSelect.value = accessibilitySettings.textDirection;
+        saveSettings();
+        applySettings();
       });
     }
     window.addEventListener('myjourney:locale-changed', (e) => {
-      if (langSelect && e.detail && e.detail.locale) {
-        langSelect.value = e.detail.locale;
-      }
+      const loc = e.detail && e.detail.locale;
+      const dir = (e.detail && e.detail.dir) || (loc === 'ar' ? 'rtl' : 'ltr');
+      if (langSelect && loc) langSelect.value = loc;
+      accessibilitySettings.textDirection = dir;
+      const accessDirSelect = document.getElementById('access-direction-select');
+      if (accessDirSelect) accessDirSelect.value = dir;
     });
 
     // 6. Notes Color Swatches

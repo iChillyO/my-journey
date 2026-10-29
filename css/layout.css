@@ -148,7 +148,6 @@
   height: 20px;
   flex-shrink: 0;
   margin-inline-end: 12px;
-  margin-right: 12px;
 }
 
 .nav-item span {
@@ -419,10 +418,10 @@
 
 [dir="rtl"] .sidebar {
   inset-inline-start: 0;
-  left: auto;
-  right: 0;
-  border-right: none;
-  border-left: 1px solid var(--border);
+  left: auto !important;
+  right: 0 !important;
+  border-right: none !important;
+  border-left: 1px solid var(--border) !important;
   border-inline-end: 1px solid var(--border);
   border-inline-start: none;
 }
@@ -436,36 +435,54 @@
   transform: scaleX(-1);
 }
 
+[dir="rtl"] .nav-item i,
+[dir="rtl"] .nav-item svg {
+  margin-right: 0 !important;
+  margin-left: 12px !important;
+}
+
+[dir="rtl"] .sidebar.collapsed .nav-item i,
+[dir="rtl"] .sidebar.collapsed .nav-item svg {
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+}
+
 [dir="rtl"] .main-content {
-  margin-left: 0;
-  margin-right: var(--sidebar-width);
+  margin-left: 0 !important;
+  margin-right: var(--sidebar-width) !important;
   transition: margin-right var(--transition);
 }
 
 [dir="rtl"] .sidebar.collapsed ~ .main-content {
-  margin-left: 0;
-  margin-right: var(--sidebar-collapsed);
+  margin-left: 0 !important;
+  margin-right: var(--sidebar-collapsed) !important;
 }
 
 @media (max-width: 1024px) {
   [dir="rtl"] .main-content {
-    margin-right: var(--sidebar-collapsed);
-    margin-left: 0;
+    margin-right: var(--sidebar-collapsed) !important;
+    margin-left: 0 !important;
   }
 }
 
 @media (max-width: 768px) {
   [dir="rtl"] .sidebar {
-    right: 0;
-    left: auto;
-    transform: translateX(100%);
+    right: 0 !important;
+    left: auto !important;
+    transform: translateX(100%) !important;
   }
   [dir="rtl"] .sidebar.mobile-open {
-    transform: translateX(0);
+    transform: translateX(0) !important;
+    box-shadow: -2px 0 12px rgba(0,0,0,0.2) !important;
   }
   [dir="rtl"] .main-content,
   [dir="rtl"] .sidebar.collapsed ~ .main-content {
-    margin-right: 0;
-    margin-left: 0;
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+  }
+  [dir="rtl"] .sidebar .nav-item i,
+  [dir="rtl"] .sidebar .nav-item svg {
+    margin-right: 0 !important;
+    margin-left: 12px !important;
   }
 }

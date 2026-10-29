@@ -1,5 +1,6 @@
 window.Calendar = (function() {
   const container = document.getElementById('section-calendar');
+  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
   let currentDate = new Date();
   let selectedDate = new Date();
 
@@ -45,10 +46,10 @@ window.Calendar = (function() {
         const color = container.querySelector('#ev-color').value;
         const notes = container.querySelector('#ev-notes').value.trim();
 
-        if (!title) return window.App.showToast('Title required', 'error');
+        if (!title) return window.App.showToast(t('calendar.title_required'), 'error');
 
         window.Storage.addItem('mj_events', { title, date, type, color, notes });
-        window.App.showToast('Event saved', 'success');
+        window.App.showToast(t('calendar.event_saved'), 'success');
         withTransition(render);
       }
       if (e.target.closest('.delete-event-btn')) {
@@ -136,7 +137,7 @@ window.Calendar = (function() {
 
     let html = `
       <div class="section-header">
-        <h2 class="section-title">Calendar</h2>
+        <h2 class="section-title">${t('calendar.title')}</h2>
       </div>
 
       <div class="calendar-container card" style="padding: 1.5rem; margin-bottom: 2rem;">
@@ -155,29 +156,29 @@ window.Calendar = (function() {
       <div class="detail-panel card" style="padding: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
           <h3 style="margin: 0;">Events for ${window.escapeHTML(selectedDate.toLocaleDateString())}</h3>
-          <button id="add-event-btn" class="btn btn-primary btn-sm">Add Event</button>
+          <button id="add-event-btn" class="btn btn-primary btn-sm">${t('calendar.add_event')}</button>
         </div>
 
         <div id="event-form-panel" style="display: none; margin-bottom: 1rem; padding: 1rem; background: var(--bg-tertiary); border-radius: var(--radius-md);">
           <div class="responsive-form-grid-pair">
-            <input type="text" id="ev-title" class="input" placeholder="Event Title" aria-label="Event title" style="grid-column: 1 / -1;">
+            <input type="text" id="ev-title" class="input" placeholder="${t('calendar.event_title_placeholder')}" aria-label="Event title" style="grid-column: 1 / -1;">
             <input type="date" id="ev-date" class="input" aria-label="Event date" value="${window.escapeHTML(selectedDateStr)}">
             <select id="ev-type" class="select" aria-label="Event type">
-              <option value="event">Event</option>
-              <option value="deadline">Deadline</option>
-              <option value="reminder">Reminder</option>
+              <option value="event">${t('calendar.type_event')}</option>
+              <option value="deadline">${t('calendar.type_deadline')}</option>
+              <option value="reminder">${t('calendar.type_reminder')}</option>
             </select>
             <input type="color" id="ev-color" value="#5B7FFF" aria-label="Event accent color" style="width: 100%; height: 40px;">
-            <input type="text" id="ev-notes" class="input" placeholder="Notes" aria-label="Event notes" style="grid-column: 1 / -1;">
+            <input type="text" id="ev-notes" class="input" placeholder="${t('calendar.event_notes_placeholder')}" aria-label="Event notes" style="grid-column: 1 / -1;">
           </div>
           <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem;">
-            <button id="cancel-event" class="btn btn-secondary">Cancel</button>
-            <button id="save-event" class="btn btn-primary">Save Event</button>
+            <button id="cancel-event" class="btn btn-secondary">${t('calendar.cancel')}</button>
+            <button id="save-event" class="btn btn-primary">${t('calendar.save_event')}</button>
           </div>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-          ${selectedItems.length === 0 ? '<p class="empty-state">No events for this day.</p>' : selectedItems.map(item => {
+          ${selectedItems.length === 0 ? '<p class="empty-state">${t('calendar.no_events')}</p>' : selectedItems.map(item => {
             let icon = 'calendar';
             let subtitle = '';
             if (item._itemType === 'task') { icon = 'check-square'; subtitle = 'Task'; }

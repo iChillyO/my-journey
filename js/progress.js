@@ -1,5 +1,6 @@
 window.Progress = (function() {
   const container = document.getElementById('section-progress');
+  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
 
   // Pre-defined vibrant colors for the habit picker
   const vividColors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
@@ -63,10 +64,10 @@ window.Progress = (function() {
       }
       if (e.target.closest('#save-habit')) {
         const name = container.querySelector('#habit-name').value.trim();
-        if (!name) return window.App.showToast('Name required', 'error');
+        if (!name) return window.App.showToast(t('progress.name_required'), 'error');
 
         window.Storage.addItem('mj_habits', { name, color: selectedColor, entries: {} });
-        window.App.showToast('Habit added', 'success');
+        window.App.showToast(t('progress.habit_added'), 'success');
         withTransition(render);
       }
             if (e.target.classList.contains('habit-cell')) {
@@ -249,35 +250,35 @@ window.Progress = (function() {
 
     let html = `
       <div class="section-header">
-        <h2 class="section-title">Progress</h2>
-        <button id="add-habit-btn" class="btn btn-primary">Add Habit</button>
+        <h2 class="section-title">${t('progress.title')}</h2>
+        <button id="add-habit-btn" class="btn btn-primary">${t('progress.add_habit')}</button>
       </div>
 
       <div id="habit-form-panel" class="card" style="display: none; padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
-          <input type="text" id="habit-name" class="input" placeholder="Habit Name" style="flex: 1; min-width: 200px;">
+          <input type="text" id="habit-name" class="input" placeholder="${t('progress.habit_name_placeholder')}" style="flex: 1; min-width: 200px;">
           <div style="display: flex; gap: 0.5rem;">
             ${vividColors.map(c => `
               <div class="habit-color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" style="width: 28px; height: 28px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></div>
             `).join('')}
           </div>
-          <button id="cancel-habit" class="btn btn-secondary">Cancel</button>
-          <button id="save-habit" class="btn btn-primary">Save</button>
+          <button id="cancel-habit" class="btn btn-secondary">${t('common.cancel')}</button>
+          <button id="save-habit" class="btn btn-primary">${t('common.save')}</button>
         </div>
       </div>
 
       <div class="card-grid" style="margin-bottom: 1.5rem;">
         <div class="card stat-card" style="padding: 1.5rem; text-align: center;">
           <h3 style="margin:0; font-size: 2rem;">${totalHabits}</h3>
-          <p style="margin:0; color: var(--text-secondary);">Total Habits</p>
+          <p style="margin:0; color: var(--text-secondary);">${t('progress.total_habits')}</p>
         </div>
         <div class="card stat-card" style="padding: 1.5rem; text-align: center;">
           <h3 style="margin:0; font-size: 2rem;">${bestStreak}</h3>
-          <p style="margin:0; color: var(--text-secondary);">Best Streak</p>
+          <p style="margin:0; color: var(--text-secondary);">${t('progress.best_streak')}</p>
         </div>
         <div class="card stat-card" style="padding: 1.5rem; text-align: center;">
           <h3 style="margin:0; font-size: 2rem;">${completionRate}%</h3>
-          <p style="margin:0; color: var(--text-secondary);">Completion (7 days)</p>
+          <p style="margin:0; color: var(--text-secondary);">${t('progress.completion_7_days')}</p>
         </div>
       </div>
 
@@ -289,12 +290,12 @@ window.Progress = (function() {
               <i data-lucide="sparkles" style="width: 16px; height: 16px;"></i>
             </div>
             <div>
-              <h4 style="margin: 0; font-size: 1rem;">Habit & Goal Trend Insights</h4>
-              <span style="font-size: 0.75rem; color: var(--text-secondary);">Explains computed metrics with practical next steps</span>
+              <h4 style="margin: 0; font-size: 1rem;">${t('progress.trend_insights_title')}</h4>
+              <span style="font-size: 0.75rem; color: var(--text-secondary);">${t('progress.trend_insights_desc')}</span>
             </div>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-generate-trend-insights" style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; padding: 4px 10px;">
-            <i data-lucide="sparkles" style="width: 13px; height: 13px; color: var(--accent-primary);"></i> <span>Generate Insights</span>
+            <i data-lucide="sparkles" style="width: 13px; height: 13px; color: var(--accent-primary);"></i> <span>${t('progress.generate_insights')}</span>
           </button>
         </div>
         <div id="progress-insights-content" style="font-size: 0.875rem; line-height: 1.5; color: var(--text-primary); white-space: pre-line; background: var(--bg-primary); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
@@ -302,9 +303,9 @@ window.Progress = (function() {
         </div>
       </div>
 
-      <h3>Habit Tracker</h3>
+      <h3>${t('progress.habit_tracker')}</h3>
       <div class="habit-list" style="display: flex; flex-direction: column; gap: 1.5rem; margin-bottom: 2rem;">
-        ${habits.length === 0 ? '<p class="empty-state">No habits tracked.</p>' : habits.map(h => {
+        ${habits.length === 0 ? '<p class="empty-state">${t('progress.no_habits_tracked')}</p>' : habits.map(h => {
           let streak = 0;
           let d = new Date(todayObj);
           while (h.entries[getLocalDateString(d)]) {
