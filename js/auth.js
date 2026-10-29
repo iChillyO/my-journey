@@ -450,7 +450,7 @@ window.Auth = (function() {
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       btn.classList.toggle('is-selected', on);
       const state = btn.querySelector('.onboard-choice-state');
-      if (state) state.textContent = on ? 'Selected' : '';
+      if (state) state.textContent = on ? ((typeof I18n !== 'undefined' && I18n.t) ? I18n.t('onboarding.selected') : 'Selected') : '';
     });
   }
 
@@ -782,13 +782,14 @@ window.Auth = (function() {
 
   function showSyncingChangesState() {
     const desc = document.getElementById('logout-dialog-desc');
-    if (desc) desc.textContent = 'Syncing your changes...';
+    const syncMsg = (typeof I18n !== 'undefined' && I18n.t) ? I18n.t('logout.syncing_changes') : 'Syncing your changes...';
+    if (desc) desc.textContent = syncMsg;
     const keepBtn = document.getElementById('logout-keep-btn');
-    if (keepBtn) keepBtn.textContent = 'Syncing your changes...';
+    if (keepBtn) keepBtn.textContent = syncMsg;
     setLogoutButtonsDisabled(true);
-    updateSyncStatus('syncing', 'Syncing your changes...');
+    updateSyncStatus('syncing', syncMsg);
     if (window.App && typeof window.App.showToast === 'function') {
-      window.App.showToast('Syncing your changes...', 'info');
+      window.App.showToast(syncMsg, 'info');
     }
   }
 
@@ -909,8 +910,17 @@ window.Auth = (function() {
     if (!modal) return;
 
     const desc = document.getElementById('logout-unsynced-desc') || document.getElementById('logout-dialog-desc');
-    const changeWord = count === 1 ? 'change has' : 'changes have';
-    const msg = count + ' ' + changeWord + ' not synced yet. If you log out now they stay on this device but will not reach your account.';
+    let msg;
+    if (typeof I18n !== 'undefined' && I18n.t) {
+      if (count === 1) {
+        msg = I18n.t('logout.unsynced_warning_singular', { count: 1 });
+      } else {
+        msg = I18n.t('logout.unsynced_warning', { count: I18n.formatNumber(count) });
+      }
+    } else {
+      const changeWord = count === 1 ? 'change has' : 'changes have';
+      msg = count + ' ' + changeWord + ' not synced yet. If you log out now they stay on this device but will not reach your account.';
+    }
     if (desc) desc.textContent = msg;
 
     modal.classList.add('active');

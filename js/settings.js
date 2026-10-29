@@ -612,6 +612,9 @@ window.Settings = (function() {
     const sizeSelect = document.getElementById('ui-font-size');
     if (sizeSelect) sizeSelect.value = uiSettings.fontSize;
 
+    const langSelect = document.getElementById('setting-language');
+    if (langSelect && window.I18n) langSelect.value = window.I18n.getLocale();
+
     if (window.Theme && window.Theme.getMode) {
       const currentThemeMode = window.Theme.getMode();
       document.querySelectorAll('.theme-choice-card').forEach(card => {
@@ -1084,6 +1087,18 @@ window.Settings = (function() {
         markSettingsDirty();
       });
     }
+
+    const langSelect = document.getElementById('setting-language');
+    if (langSelect) {
+      langSelect.addEventListener('change', (e) => {
+        if (window.I18n) window.I18n.setLocale(e.target.value);
+      });
+    }
+    window.addEventListener('myjourney:locale-changed', (e) => {
+      if (langSelect && e.detail && e.detail.locale) {
+        langSelect.value = e.detail.locale;
+      }
+    });
 
     // 6. Notes Color Swatches
     document.querySelectorAll('#notes-default-color-swatches .accent-swatch-btn').forEach(btn => {

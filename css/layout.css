@@ -2,6 +2,7 @@
 .sidebar {
   position: fixed;
   top: 0;
+  inset-inline-start: 0;
   left: 0;
   height: 100vh;
   width: var(--sidebar-width);
@@ -135,7 +136,7 @@
   border: none;
   font-size: inherit;
   font-family: inherit;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
   overflow: hidden;
   transition: background-color var(--transition-fast), color var(--transition-fast);
@@ -146,6 +147,7 @@
   width: 20px;
   height: 20px;
   flex-shrink: 0;
+  margin-inline-end: 12px;
   margin-right: 12px;
 }
 
@@ -411,11 +413,27 @@
 /* ============================================
  * RTL (Right-to-Left) Layout Overrides
  * ============================================ */
+[dir="rtl"] {
+  direction: rtl;
+}
+
 [dir="rtl"] .sidebar {
+  inset-inline-start: 0;
   left: auto;
   right: 0;
   border-right: none;
   border-left: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
+  border-inline-start: none;
+}
+
+[dir="rtl"] [data-lucide="arrow-left"],
+[dir="rtl"] [data-lucide="arrow-right"],
+[dir="rtl"] [data-lucide="chevron-left"],
+[dir="rtl"] [data-lucide="chevron-right"],
+[dir="rtl"] .mirror-rtl,
+[dir="rtl"] .icon-directional {
+  transform: scaleX(-1);
 }
 
 [dir="rtl"] .main-content {
