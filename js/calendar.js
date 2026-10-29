@@ -178,7 +178,7 @@ window.Calendar = (function() {
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-          ${selectedItems.length === 0 ? '<p class="empty-state">${t('calendar.no_events')}</p>' : selectedItems.map(item => {
+          ${selectedItems.length === 0 ? `<p class="empty-state">${t('calendar.no_events')}</p>` : selectedItems.map(item => {
             let icon = 'calendar';
             let subtitle = '';
             if (item._itemType === 'task') { icon = 'check-square'; subtitle = 'Task'; }

@@ -282,10 +282,10 @@ window.Dashboard = (function() {
             <button class="btn btn-sm btn-primary" data-navigate="tasks">${t('dashboard.add_task')}</button>
           </div>
           <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
-            ${upcomingTasks.length === 0 ? '<p class="empty-state">${t('dashboard.no_upcoming_tasks')}</p>' : upcomingTasks.map(t => `
+            ${upcomingTasks.length === 0 ? `<p class="empty-state">${t('dashboard.no_upcoming_tasks')}</p>` : upcomingTasks.map(taskItem => `
               <div style="display:flex; justify-content:space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--border);">
-                <span>${window.escapeHTML(t.title)}</span>
-                <span class="tag">${window.escapeHTML(t.dueDate)}</span>
+                <span>${window.escapeHTML(taskItem.title)}</span>
+                <span class="tag">${window.escapeHTML(taskItem.dueDate)}</span>
               </div>
             `).join('')}
           </div>
@@ -297,7 +297,7 @@ window.Dashboard = (function() {
             <button class="btn btn-sm btn-primary" data-navigate="goals">${t('dashboard.add_goal')}</button>
           </div>
           <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
-            ${activeGoals.length === 0 ? '<p class="empty-state">${t('dashboard.no_active_goals')}</p>' : activeGoals.map(g => {
+            ${activeGoals.length === 0 ? `<p class="empty-state">${t('dashboard.no_active_goals')}</p>` : activeGoals.map(g => {
               const total = g.milestones ? g.milestones.length : 0;
               const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
               const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
@@ -318,7 +318,7 @@ window.Dashboard = (function() {
 
       <h3 style="margin-top: 2rem; margin-bottom: 1rem;">${t('dashboard.recent_thoughts')}</h3>
       <div class="braindump-grid">
-        ${recentThoughts.length === 0 ? '<p class="empty-state">${t('dashboard.no_recent_thoughts')}</p>' : recentThoughts.map(b => {
+        ${recentThoughts.length === 0 ? `<p class="empty-state">${t('dashboard.no_recent_thoughts')}</p>` : recentThoughts.map(b => {
           return `
           <div class="braindump-card card" data-id="${window.escapeHTML(b.id)}" style="background-color: ${window.escapeHTML(b.color)}; cursor: pointer;">
             ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${window.escapeHTML(b.title)}</h3>` : ''}

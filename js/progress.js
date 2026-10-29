@@ -305,7 +305,7 @@ window.Progress = (function() {
 
       <h3>${t('progress.habit_tracker')}</h3>
       <div class="habit-list" style="display: flex; flex-direction: column; gap: 1.5rem; margin-bottom: 2rem;">
-        ${habits.length === 0 ? '<p class="empty-state">${t('progress.no_habits_tracked')}</p>' : habits.map(h => {
+        ${habits.length === 0 ? `<p class="empty-state">${t('progress.no_habits_tracked')}</p>` : habits.map(h => {
           let streak = 0;
           let d = new Date(todayObj);
           while (h.entries[getLocalDateString(d)]) {

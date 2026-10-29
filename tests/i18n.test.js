@@ -211,9 +211,9 @@ test('Intl formatting for numbers and dates conforms to current locale', () => {
   assert.ok(arDate.length > 0);
 });
 
-test('service worker cache is bumped to my-journey-v44 and precaches i18n and locales', () => {
+test('service worker cache is bumped to my-journey-v45 and precaches i18n and locales', () => {
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v44';"), 'sw.js must be v44');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v45';"), 'sw.js must be v45');
   assert.ok(sw.includes("'./js/i18n.js'"), 'sw.js must precache js/i18n.js');
   assert.ok(sw.includes("'./locales/en.json'"), 'sw.js must precache locales/en.json');
   assert.ok(sw.includes("'./locales/ar.json'"), 'sw.js must precache locales/ar.json');
@@ -316,4 +316,18 @@ test('RTL CSS rules properly align sidebar, main-content, and components', () =>
   const comp = fs.readFileSync(path.join(__dirname, '..', 'css', 'components.css'), 'utf8');
   assert.ok(comp.includes('[dir="rtl"] .settings-nav'), 'components.css must override settings nav for RTL');
   assert.ok(comp.includes('[dir="rtl"] .task-item'), 'components.css must override task-item border for RTL');
+});
+
+test('all frontend JS modules pass syntax compilation without errors', () => {
+  const { execSync } = require('child_process');
+  const jsDir = path.join(__dirname, '..', 'js');
+  const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js'));
+  assert.ok(jsFiles.length >= 10, 'Expected at least 10 JS files');
+
+  for (const f of jsFiles) {
+    const fullPath = path.join(jsDir, f);
+    assert.doesNotThrow(() => {
+      execSync('node -c "' + fullPath + '"', { stdio: 'pipe' });
+    }, 'Syntax error found in ' + f);
+  }
 });

@@ -298,7 +298,7 @@ window.Journal = (function() {
       </div>
 
       <div class="journal-list" style="display: flex; flex-direction: column; gap: 1rem;">
-        ${entries.length === 0 ? '<p class="empty-state" style="text-align: center; padding: 2rem;">${t('journal.no_entries_yet')}</p>' : entries.map(e => {
+        ${entries.length === 0 ? `<p class="empty-state" style="text-align: center; padding: 2rem;">${t('journal.no_entries_yet')}</p>` : entries.map(e => {
           const rawClean = (e.content || '').replace(/\\n/g, '\n');
           const previewText = rawClean.length > 150 ? rawClean.substring(0, 150) + '...' : rawClean;
           const formattedPreview = formatContent(previewText);

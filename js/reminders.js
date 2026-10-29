@@ -399,20 +399,20 @@ window.Reminders = (function() {
             <a href="#" class="btn-goto-section" data-section="tasks" style="font-size: 0.775rem; color: var(--accent-primary); text-decoration: none;">View in Tasks &rarr;</a>
           </div>
           <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-            ${summary.dueTasks.map(t => {
-              const isOverdue = t.dueDate < todayStr;
+            ${summary.dueTasks.map(taskItem => {
+              const isOverdue = taskItem.dueDate < todayStr;
               const dueBadge = isOverdue
-                ? `<span style="font-size: 0.725rem; font-weight: 600; color: var(--priority-high);">Overdue: ${window.escapeHTML(t.dueDate)}</span>`
+                ? `<span style="font-size: 0.725rem; font-weight: 600; color: var(--priority-high);">Overdue: ${window.escapeHTML(taskItem.dueDate)}</span>`
                 : `<span style="font-size: 0.725rem; color: var(--text-secondary);">Due Today</span>`;
-              const priorityColor = t.priority === 'high' ? 'var(--priority-high)' : t.priority === 'medium' ? 'var(--priority-medium)' : 'var(--priority-low)';
+              const priorityColor = taskItem.priority === 'high' ? 'var(--priority-high)' : taskItem.priority === 'medium' ? 'var(--priority-medium)' : 'var(--priority-low)';
 
               return `
                 <div style="background: var(--bg-secondary); padding: 0.75rem 1rem; border-radius: var(--radius-sm); border-left: 3px solid ${priorityColor}; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                   <div>
-                    <div style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary); margin-bottom: 2px;">${window.escapeHTML(t.title)}</div>
+                    <div style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary); margin-bottom: 2px;">${window.escapeHTML(taskItem.title)}</div>
                     <div>${dueBadge}</div>
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm btn-quick-check-task" data-task-id="${window.escapeHTML(t.id)}" style="padding: 4px 10px; font-size: 0.75rem;">
+                  <button type="button" class="btn btn-secondary btn-sm btn-quick-check-task" data-task-id="${window.escapeHTML(taskItem.id)}" style="padding: 4px 10px; font-size: 0.75rem;">
                     <span>${t('reminders.complete')}</span>
                   </button>
                 </div>

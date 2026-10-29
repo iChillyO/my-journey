@@ -512,7 +512,7 @@ window.Goals = (function() {
       </div>
 
       <div class="card-grid">
-        ${filtered.length === 0 ? '<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">${t('goals.no_goals_found')}</p>' : filtered.map(g => {
+        ${filtered.length === 0 ? `<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">${t('goals.no_goals_found')}</p>` : filtered.map(g => {
           const total = g.milestones ? g.milestones.length : 0;
           const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
           const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
