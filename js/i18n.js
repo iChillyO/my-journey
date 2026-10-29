@@ -621,7 +621,12 @@
   "feedback.diagnostics_label": "System Diagnostics",
   "feedback.copy_info_btn": "Copy Info",
   "feedback.cancel_btn": "Cancel",
-  "feedback.send_btn": "Send Feedback"
+  "feedback.send_btn": "Send Feedback",
+  "ai.byok_confirm_title": "Use your own AI key?",
+  "ai.byok_confirm_body": "Cloud AI isn't available. Your note would be sent to your provider with the key saved on this device. Nothing is sent to our servers.",
+  "ai.byok_confirm_use_key": "Use my key",
+  "ai.byok_confirm_cancel": "Cancel",
+  "ai.cloud_unavailable_toast": "Cloud AI is unavailable."
 };
 
   const AR = {
@@ -1235,8 +1240,13 @@
   "feedback.diagnostics_label": "تشخيصات النظام",
   "feedback.copy_info_btn": "نسخ المعلومات",
   "feedback.cancel_btn": "إلغاء",
-  "feedback.send_btn": "إرسال الملاحظة"
-};
+  "feedback.send_btn": "إرسال الملاحظة",
+  "ai.byok_confirm_title": "استخدام مفتاحك الخاص؟",
+  "ai.byok_confirm_body": "خدمة الذكاء الاصطناعي السحابية غير متاحة. ستُرسل ملاحظتك إلى مزوّدك باستخدام المفتاح المحفوظ على هذا الجهاز. لا يُرسل شيء إلى خوادمنا.",
+  "ai.byok_confirm_use_key": "استخدم مفتاحي",
+  "ai.byok_confirm_cancel": "إلغاء",
+  "ai.cloud_unavailable_toast": "خدمة الذكاء الاصطناعي السحابية غير متاحة."
+};;
 
   const locales = {
     en: Object.assign({}, EN),

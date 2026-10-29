@@ -410,104 +410,22 @@
       </div>
     </div>
 
-    <!-- Settings Modal -->
-    <div class="modal-overlay" <div class="modal-overlay" id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-desc">
+    <!-- AI BYOK Fallback Confirmation Modal -->
+    <div class="modal-overlay" id="modal-ai-byok-fallback" role="dialog" aria-modal="true" aria-labelledby="ai-byok-fallback-title" aria-describedby="ai-byok-fallback-desc" aria-hidden="true" tabindex="-1">
       <div class="modal-content modal-sm">
         <div class="modal-header">
-          <h3 id="confirm-modal-title" data-i18n="common.confirm_title">Are you sure?</h3>
-          <button class="modal-close" data-close-modal="modal-confirm" aria-label="Close dialog"><i data-lucide="x"></i></button>
-        </div>
-        <div class="modal-body"><p data-i18n="common.confirm_desc">This action cannot be undone.</p></div>
-        <div class="modal-footer">
-          <button class="btn btn-secondary" data-close-modal="modal-confirm" data-i18n="common.cancel">Cancel</button>
-          <button class="btn btn-danger" id="confirm-delete-btn" data-i18n="common.delete">Delete</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Log out: keep or remove data stored on this device -->
-    <div class="modal-overlay" id="modal-logout" role="dialog" aria-modal="true" aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-desc" aria-hidden="true" tabindex="-1">
-      <div class="modal-content modal-sm">
-        <div class="modal-header">
-          <h3 id="logout-dialog-title" data-i18n="logout.title">Log out</h3>
-          <button type="button" class="modal-close" id="logout-cancel-btn" aria-label="Cancel log out" data-i18n-aria-label="logout.cancel_label"><i data-lucide="x" aria-hidden="true"></i></button>
+          <h3 id="ai-byok-fallback-title" data-i18n="ai.byok_confirm_title">Use your own AI key?</h3>
+          <button type="button" class="modal-close" id="ai-byok-fallback-close-btn" aria-label="Cancel" data-i18n-aria-label="ai.byok_confirm_cancel"><i data-lucide="x" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
-          <p id="logout-dialog-desc" data-i18n="logout.desc">Choose whether content stored on this device stays here. Removing it does not delete your account on the server.</p>
+          <p id="ai-byok-fallback-desc" data-i18n="ai.byok_confirm_body">Cloud AI isn't available. Your note would be sent to your provider with the key saved on this device. Nothing is sent to our servers.</p>
         </div>
         <div class="modal-footer logout-dialog-actions">
-          <button type="button" class="btn btn-secondary" id="logout-keep-btn" data-i18n="logout.keep_btn">Keep data on this device</button>
-          <button type="button" class="btn btn-danger" id="logout-remove-btn" data-i18n="logout.remove_btn">Remove data from this device</button>
+          <button type="button" class="btn btn-secondary" id="ai-byok-fallback-cancel-btn" data-i18n="ai.byok_confirm_cancel">Cancel</button>
+          <button type="button" class="btn btn-primary" id="ai-byok-fallback-confirm-btn" data-i18n="ai.byok_confirm_use_key">Use my key</button>
         </div>
       </div>
     </div>
-
-    <!-- Log out: unsynced changes warning -->
-    <div class="modal-overlay" id="modal-logout-unsynced" role="dialog" aria-modal="true" aria-labelledby="logout-unsynced-title" aria-describedby="logout-unsynced-desc" aria-hidden="true" tabindex="-1">
-      <div class="modal-content modal-sm">
-        <div class="modal-header">
-          <h3 id="logout-unsynced-title" data-i18n="logout.unsynced_title">Unsynced changes</h3>
-          <button type="button" class="modal-close" id="logout-unsynced-cancel-btn" aria-label="Cancel log out" data-i18n-aria-label="logout.cancel_label"><i data-lucide="x" aria-hidden="true"></i></button>
-        </div>
-        <div class="modal-body">
-          <p id="logout-unsynced-desc" data-i18n="logout.unsynced_desc">Changes have not synced yet. If you log out now they stay on this device but will not reach your account.</p>
-        </div>
-        <div class="modal-footer logout-dialog-actions">
-          <button type="button" class="btn btn-primary" id="logout-stay-btn" data-i18n="logout.stay_signed_in">Stay signed in</button>
-          <button type="button" class="btn btn-secondary" id="logout-anyway-btn" data-i18n="logout.logout_anyway">Log out anyway</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Settings Modal -->
-    <div class="modal-overlay" <div class="modal-overlay" id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-desc">
-      <div class="modal-content modal-sm">
-        <div class="modal-header">
-          <h3 id="confirm-modal-title" data-i18n="common.confirm_title">Are you sure?</h3>
-          <button class="modal-close" data-close-modal="modal-confirm" aria-label="Close dialog"><i data-lucide="x"></i></button>
-        </div>
-        <div class="modal-body"><p data-i18n="common.confirm_desc">This action cannot be undone.</p></div>
-        <div class="modal-footer">
-          <button class="btn btn-secondary" data-close-modal="modal-confirm" data-i18n="common.cancel">Cancel</button>
-          <button class="btn btn-danger" id="confirm-delete-btn" data-i18n="common.delete">Delete</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Log out: keep or remove data stored on this device -->
-    <div class="modal-overlay" id="modal-logout" role="dialog" aria-modal="true" aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-desc" aria-hidden="true" tabindex="-1">
-      <div class="modal-content modal-sm">
-        <div class="modal-header">
-          <h3 id="logout-dialog-title" data-i18n="logout.title">Log out</h3>
-          <button type="button" class="modal-close" id="logout-cancel-btn" aria-label="Cancel log out" data-i18n-aria-label="logout.cancel_label"><i data-lucide="x" aria-hidden="true"></i></button>
-        </div>
-        <div class="modal-body">
-          <p id="logout-dialog-desc" data-i18n="logout.desc">Choose whether content stored on this device stays here. Removing it does not delete your account on the server.</p>
-        </div>
-        <div class="modal-footer logout-dialog-actions">
-          <button type="button" class="btn btn-secondary" id="logout-keep-btn" data-i18n="logout.keep_btn">Keep data on this device</button>
-          <button type="button" class="btn btn-danger" id="logout-remove-btn" data-i18n="logout.remove_btn">Remove data from this device</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Log out: unsynced changes warning -->
-    <div class="modal-overlay" id="modal-logout-unsynced" role="dialog" aria-modal="true" aria-labelledby="logout-unsynced-title" aria-describedby="logout-unsynced-desc" aria-hidden="true" tabindex="-1">
-      <div class="modal-content modal-sm">
-        <div class="modal-header">
-          <h3 id="logout-unsynced-title" data-i18n="logout.unsynced_title">Unsynced changes</h3>
-          <button type="button" class="modal-close" id="logout-unsynced-cancel-btn" aria-label="Cancel log out" data-i18n-aria-label="logout.cancel_label"><i data-lucide="x" aria-hidden="true"></i></button>
-        </div>
-        <div class="modal-body">
-          <p id="logout-unsynced-desc" data-i18n="logout.unsynced_desc">Changes have not synced yet. If you log out now they stay on this device but will not reach your account.</p>
-        </div>
-        <div class="modal-footer logout-dialog-actions">
-          <button type="button" class="btn btn-primary" id="logout-stay-btn" data-i18n="logout.stay_signed_in">Stay signed in</button>
-          <button type="button" class="btn btn-secondary" id="logout-anyway-btn" data-i18n="logout.logout_anyway">Log out anyway</button>
-        </div>
-      </div>
-    </div>
-
     <!-- Settings Modal -->
     <div class="modal-overlay" id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
       <div class="modal-content modal-settings-dialog">

@@ -28,6 +28,7 @@ window.AIProvider = (function() {
       console.error('Failed to load AI settings', e);
     }
   }
+  loadSettings();
 
   function saveSettings() {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -261,7 +262,7 @@ window.AIProvider = (function() {
     const { data: { session } } = await window.SupabaseClient.client.auth.getSession();
     if (!session || !session.access_token) {
       if (settings.apiKey) {
-        return await callBYOK(operation, text, context);
+        return await fallbackToBYOKWithConfirm(operation, text, context);
       }
       throw new Error('Sign in from Settings, then Sync, to use monthly cloud AI credits, or switch to Local Heuristics in Settings. Your notes stay available offline.');
     }
@@ -674,6 +675,230 @@ window.AIProvider = (function() {
 
   // ---- Public Abstraction ----
 
+  // ---- BYOK Fallback Confirmation & Prompt ----
+
+  let customConfirmHandler = null;
+
+  function setConfirmHandler(fn) {
+    customConfirmHandler = typeof fn === 'function' ? fn : null;
+  }
+
+  function getCloudUnavailableMessage() {
+    if (typeof I18n !== 'undefined' && typeof I18n.t === 'function') {
+      return I18n.t('ai.cloud_unavailable_toast');
+    }
+    return 'Cloud AI is unavailable.';
+  }
+
+  function handleByokFallbackCancelled() {
+    if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
+      window.App.showToast(getCloudUnavailableMessage(), 'info');
+    }
+  }
+
+  function ensureByokFallbackModal() {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return null;
+    }
+    let modal = document.getElementById('modal-ai-byok-fallback');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modal-ai-byok-fallback';
+      modal.className = 'modal-overlay';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-hidden', 'true');
+      modal.setAttribute('tabindex', '-1');
+
+      const content = document.createElement('div');
+      content.className = 'modal-content modal-sm';
+
+      const header = document.createElement('div');
+      header.className = 'modal-header';
+
+      const title = document.createElement('h3');
+      title.id = 'ai-byok-fallback-title';
+      title.textContent = 'Use your own AI key?';
+      header.appendChild(title);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'modal-close';
+      closeBtn.id = 'ai-byok-fallback-close-btn';
+      closeBtn.setAttribute('aria-label', 'Cancel');
+      closeBtn.innerHTML = '<i data-lucide="x" aria-hidden="true"></i>';
+      header.appendChild(closeBtn);
+
+      content.appendChild(header);
+
+      const body = document.createElement('div');
+      body.className = 'modal-body';
+      const desc = document.createElement('p');
+      desc.id = 'ai-byok-fallback-desc';
+      desc.textContent = "Cloud AI isn't available. Your note would be sent to your provider with the key saved on this device. Nothing is sent to our servers.";
+      body.appendChild(desc);
+      content.appendChild(body);
+
+      const footer = document.createElement('div');
+      footer.className = 'modal-footer logout-dialog-actions';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary';
+      cancelBtn.id = 'ai-byok-fallback-cancel-btn';
+      cancelBtn.textContent = 'Cancel';
+      footer.appendChild(cancelBtn);
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.className = 'btn btn-primary';
+      confirmBtn.id = 'ai-byok-fallback-confirm-btn';
+      confirmBtn.textContent = 'Use my key';
+      footer.appendChild(confirmBtn);
+
+      content.appendChild(footer);
+      modal.appendChild(content);
+
+      if (document.body && typeof document.body.appendChild === 'function') {
+        document.body.appendChild(modal);
+      }
+    }
+    return modal;
+  }
+
+  function promptBYOKConfirm() {
+    if (typeof customConfirmHandler === 'function') {
+      return Promise.resolve(customConfirmHandler());
+    }
+
+    return new Promise((resolve) => {
+      if (typeof document === 'undefined' || typeof document.getElementById !== 'function') {
+        return resolve(false);
+      }
+
+      const modal = ensureByokFallbackModal();
+      if (!modal) {
+        return resolve(false);
+      }
+
+      const titleEl = document.getElementById('ai-byok-fallback-title');
+      const descEl = document.getElementById('ai-byok-fallback-desc');
+      const confirmBtn = document.getElementById('ai-byok-fallback-confirm-btn');
+      const cancelBtn = document.getElementById('ai-byok-fallback-cancel-btn');
+      const closeBtn = document.getElementById('ai-byok-fallback-close-btn');
+
+      if (typeof I18n !== 'undefined' && typeof I18n.t === 'function') {
+        if (titleEl) titleEl.textContent = I18n.t('ai.byok_confirm_title');
+        if (descEl) descEl.textContent = I18n.t('ai.byok_confirm_body');
+        if (confirmBtn) confirmBtn.textContent = I18n.t('ai.byok_confirm_use_key');
+        if (cancelBtn) cancelBtn.textContent = I18n.t('ai.byok_confirm_cancel');
+      }
+
+      let settled = false;
+
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+
+        if (modal && modal.classList) {
+          modal.classList.remove('active');
+        }
+        if (modal && typeof modal.setAttribute === 'function') {
+          modal.setAttribute('aria-hidden', 'true');
+        }
+
+        if (confirmBtn && typeof confirmBtn.removeEventListener === 'function') {
+          confirmBtn.removeEventListener('click', onConfirmClick);
+        }
+        if (cancelBtn && typeof cancelBtn.removeEventListener === 'function') {
+          cancelBtn.removeEventListener('click', onCancelClick);
+        }
+        if (closeBtn && typeof closeBtn.removeEventListener === 'function') {
+          closeBtn.removeEventListener('click', onCancelClick);
+        }
+        if (modal && typeof modal.removeEventListener === 'function') {
+          modal.removeEventListener('click', onBackdropClick);
+        }
+        if (typeof document.removeEventListener === 'function') {
+          document.removeEventListener('keydown', onKeyDown);
+        }
+
+        resolve(Boolean(result));
+      }
+
+      function onConfirmClick(e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        finish(true);
+      }
+
+      function onCancelClick(e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        finish(false);
+      }
+
+      function onBackdropClick(e) {
+        if (e && e.target === modal) {
+          if (typeof e.stopPropagation === 'function') e.stopPropagation();
+          finish(false);
+        }
+      }
+
+      function onKeyDown(e) {
+        if (e && e.key === 'Escape') {
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          finish(false);
+        }
+      }
+
+      if (confirmBtn && typeof confirmBtn.addEventListener === 'function') {
+        confirmBtn.addEventListener('click', onConfirmClick);
+      }
+      if (cancelBtn && typeof cancelBtn.addEventListener === 'function') {
+        cancelBtn.addEventListener('click', onCancelClick);
+      }
+      if (closeBtn && typeof closeBtn.addEventListener === 'function') {
+        closeBtn.addEventListener('click', onCancelClick);
+      }
+      if (modal && typeof modal.addEventListener === 'function') {
+        modal.addEventListener('click', onBackdropClick);
+      }
+      if (typeof document.addEventListener === 'function') {
+        document.addEventListener('keydown', onKeyDown);
+      }
+
+      if (modal.classList) {
+        modal.classList.add('active');
+      }
+      if (typeof modal.setAttribute === 'function') {
+        modal.setAttribute('aria-hidden', 'false');
+      }
+
+      // Default Cancel: Cancel button receives focus
+      if (cancelBtn && typeof cancelBtn.focus === 'function') {
+        cancelBtn.focus();
+      } else if (modal && typeof modal.focus === 'function') {
+        modal.focus();
+      }
+    });
+  }
+
+  async function fallbackToBYOKWithConfirm(intent, text, context, originalErr) {
+    if (!settings.apiKey) {
+      if (originalErr) throw originalErr;
+      throw new Error(getCloudUnavailableMessage());
+    }
+
+    const confirmed = await promptBYOKConfirm();
+    if (!confirmed) {
+      handleByokFallbackCancelled();
+      const cancelErr = new Error(getCloudUnavailableMessage());
+      cancelErr.cancelled = true;
+      throw cancelErr;
+    }
+
+    return await callBYOK(intent, text, context);
+  }
+
   async function callBYOK(intent, text, context) {
     const consentKey = 'mj_ai_remote_consent';
     if (!localStorage.getItem(consentKey)) {
@@ -748,10 +973,12 @@ window.AIProvider = (function() {
   }
 
   async function dispatchRequest(intent, text, context) {
+    loadSettings();
     // Fallback to local heuristic engine if offline, local mode, or no API key set
+    const isOffline = (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') ? !navigator.onLine : false;
     const isLocalMode = settings.allowRemote === false ||
                         settings.mode === 'local' ||
-                        !navigator.onLine ||
+                        isOffline ||
                         (settings.mode === 'byok' && !settings.apiKey);
 
     if (isLocalMode) {
@@ -778,9 +1005,12 @@ window.AIProvider = (function() {
       try {
         return await callGateway(intent, text, context);
       } catch (err) {
+        if (err && err.cancelled) {
+          throw err;
+        }
         // Fallback to BYOK if user has custom key configured
         if (settings.apiKey) {
-          return await callBYOK(intent, text, context);
+          return await fallbackToBYOKWithConfirm(intent, text, context, err);
         }
         throw err;
       }
@@ -816,6 +1046,9 @@ window.AIProvider = (function() {
     summarize: (text) => dispatchRequest('summarize', text),
     autoTag: (text) => dispatchRequest('autotag', text),
     askNotes: (text) => dispatchRequest('asknotes', text),
-    getSettings: () => settings
+    getSettings: () => settings,
+    setConfirmHandler,
+    promptBYOKConfirm,
+    fallbackToBYOKWithConfirm
   };
 })();

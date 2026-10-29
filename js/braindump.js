@@ -400,6 +400,9 @@ window.BrainDump = (function() {
         }
       });
     } catch (err) {
+      if (err && err.cancelled) {
+        return;
+      }
       window.App.showToast(err.message, 'error');
     }
   }

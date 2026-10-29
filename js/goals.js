@@ -39,6 +39,9 @@ window.Goals = (function() {
             openGoalPlannerModal(plan);
           })
           .catch(err => {
+            if (err && err.cancelled) {
+              return;
+            }
             console.error('Goal planning error:', err);
             window.App.showToast(err.message || 'Failed to generate plan. Using offline planner.', 'warning');
             const fallbackPlan = window.AIProvider.planGoalLocal(title, { description: desc, category: cat, deadline });
