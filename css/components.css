@@ -2063,3 +2063,33 @@ body[data-contrast="high"][data-theme="dark"] {
 
 
 
+
+/* Quill Editor & User Content Direction Automatic */
+.ql-editor,
+.ql-editor[dir="auto"],
+.ql-editor * {
+  direction: auto;
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+.user-content,
+.braindump-card,
+.braindump-card-text,
+.journal-entry-content,
+.task-title,
+.goal-card {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+[dir="rtl"] .settings-nav {
+  border-right: none;
+  border-left: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
+}
+
+[dir="rtl"] .settings-pane-header,
+[dir="rtl"] .settings-section {
+  text-align: start;
+}

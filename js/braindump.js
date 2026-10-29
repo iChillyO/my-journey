@@ -443,6 +443,8 @@ window.BrainDump = (function() {
           ]
         }
       });
+        window.modalQuillInstance.root.setAttribute('dir', 'auto');
+
       
       const toolbar = modal.querySelector('.ql-toolbar');
       if(toolbar) {
@@ -801,6 +803,8 @@ window.BrainDump = (function() {
             ]
           }
         });
+        quillInstance.root.setAttribute('dir', 'auto');
+
 
         if (draftHtml && draftHtml !== '<p><br></p>') {
           quillInstance.root.innerHTML = draftHtml;

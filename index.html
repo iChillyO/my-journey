@@ -4,6 +4,21 @@
     <script>
       (function () {
         try {
+          var savedLocale = localStorage.getItem('mj_locale') || localStorage.getItem('mj_language');
+          var lang = savedLocale;
+          if (!lang) {
+            var navLang = (navigator.language || (navigator.languages && navigator.languages[0]) || '');
+            if (navLang.toLowerCase().startsWith('ar')) lang = 'ar';
+          }
+          if (lang === 'ar') {
+            document.documentElement.setAttribute('lang', 'ar');
+            document.documentElement.setAttribute('dir', 'rtl');
+          } else {
+            document.documentElement.setAttribute('lang', 'en');
+            document.documentElement.setAttribute('dir', 'ltr');
+          }
+        } catch (e) {}
+        try {
           var done = localStorage.getItem('mj_onboarding_complete') === '1'
             || localStorage.getItem('mj_onboarding_done') === 'true'
             || localStorage.getItem('mj_onboarding_done') === '1';
@@ -54,85 +69,85 @@
       <div class="auth-card" id="auth-card">
 
         <div id="auth-step-welcome" class="auth-step">
-          <h1 id="onboard-welcome-title" class="onboard-title">My Journey</h1>
-          <p class="onboard-lead">Notes, tasks, habits and goals in one private place. Works offline, no account needed.</p>
-          <button type="button" class="btn btn-primary auth-btn" id="onboard-get-started">Get started</button>
-          <p class="auth-toggle"><a href="#auth-step-login" id="onboard-have-account">I already have an account</a></p>
+          <h1 id="onboard-welcome-title" class="onboard-title" data-i18n="onboarding.app_title">My Journey</h1>
+          <p class="onboard-lead" data-i18n="onboarding.welcome_lead">Notes, tasks, habits and goals in one private place. Works offline, no account needed.</p>
+          <button type="button" class="btn btn-primary auth-btn" id="onboard-get-started" data-i18n="onboarding.get_started">Get started</button>
+          <p class="auth-toggle"><a href="#auth-step-login" id="onboard-have-account" data-i18n="onboarding.have_account">I already have an account</a></p>
         </div>
 
         <div id="auth-step-login" class="auth-step" hidden>
-          <h2 id="auth-title" class="onboard-heading">Sign in</h2>
-          <p class="onboard-lead">Back up and sync across devices. Notes already on this device stay here.</p>
+          <h2 id="auth-title" class="onboard-heading" data-i18n="onboarding.signin_title">Sign in</h2>
+          <p class="onboard-lead" data-i18n="onboarding.signin_lead">Back up and sync across devices. Notes already on this device stay here.</p>
           <form class="auth-form" id="auth-login-form">
-            <label class="sr-only" for="auth-email">Email address</label>
-            <input type="email" id="auth-email" class="input" placeholder="Email address" autocomplete="email">
-            <label class="sr-only" for="auth-password">Password</label>
-            <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password">
+            <label class="sr-only" for="auth-email" data-i18n="onboarding.email_placeholder">Email address</label>
+            <input type="email" id="auth-email" class="input" placeholder="Email address" autocomplete="email" data-i18n-placeholder="onboarding.email_placeholder">
+            <label class="sr-only" for="auth-password" data-i18n="onboarding.password_placeholder">Password</label>
+            <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password" data-i18n-placeholder="onboarding.password_placeholder">
             <p class="auth-error" id="auth-error" role="alert"></p>
-            <button type="submit" class="btn btn-primary auth-btn" id="auth-submit">Sign in</button>
+            <button type="submit" class="btn btn-primary auth-btn" id="auth-submit" data-i18n="onboarding.signin_btn">Sign in</button>
           </form>
-          <p class="auth-toggle"><a href="#auth-step-signup" id="show-signup">Create an account</a></p>
-          <button type="button" class="onboard-skip" id="auth-back">Back</button>
+          <p class="auth-toggle"><a href="#auth-step-signup" id="show-signup" data-i18n="onboarding.create_account_link">Create an account</a></p>
+          <button type="button" class="onboard-skip" id="auth-back" data-i18n="onboarding.back">Back</button>
         </div>
 
         <div id="auth-step-signup" class="auth-step" hidden>
-          <h2 class="onboard-heading">Create an account</h2>
-          <p class="onboard-lead">Optional. An account is only used to back up and sync. Your name stays on this device.</p>
+          <h2 class="onboard-heading" data-i18n="onboarding.signup_title">Create an account</h2>
+          <p class="onboard-lead" data-i18n="onboarding.signup_lead">Optional. An account is only used to back up and sync. Your name stays on this device.</p>
           <form class="auth-form" id="auth-signup-form">
-            <label class="sr-only" for="signup-email">Email address</label>
-            <input type="email" id="signup-email" class="input" placeholder="Email address" autocomplete="email">
-            <label class="sr-only" for="signup-password">Password</label>
-            <input type="password" id="signup-password" class="input" placeholder="Create a password" autocomplete="new-password">
+            <label class="sr-only" for="signup-email" data-i18n="onboarding.email_placeholder">Email address</label>
+            <input type="email" id="signup-email" class="input" placeholder="Email address" autocomplete="email" data-i18n-placeholder="onboarding.email_placeholder">
+            <label class="sr-only" for="signup-password" data-i18n="onboarding.create_password_placeholder">Password</label>
+            <input type="password" id="signup-password" class="input" placeholder="Create a password" autocomplete="new-password" data-i18n-placeholder="onboarding.create_password_placeholder">
             <p class="auth-error" id="signup-error" role="alert"></p>
-            <button type="submit" class="btn btn-primary auth-btn" id="signup-submit">Create account</button>
+            <button type="submit" class="btn btn-primary auth-btn" id="signup-submit" data-i18n="onboarding.signup_btn">Create account</button>
           </form>
-          <button type="button" class="onboard-skip" id="auth-continue-local">Continue on this device</button>
-          <button type="button" class="onboard-skip" id="signup-back">Back to sign in</button>
+          <button type="button" class="onboard-skip" id="auth-continue-local" data-i18n="onboarding.continue_local">Continue on this device</button>
+          <button type="button" class="onboard-skip" id="signup-back" data-i18n="onboarding.back_to_signin">Back to sign in</button>
         </div>
 
         <div id="auth-step-name" class="auth-step" hidden>
-          <h2 id="onboard-name-heading" class="onboard-heading">What should we call you?</h2>
-          <p class="onboard-lead">Stored on this device only. You can skip this.</p>
-          <label class="sr-only" for="onboard-name">What should we call you?</label>
-          <input type="text" id="onboard-name" class="input onboard-name-input" autocomplete="nickname" dir="auto" placeholder="Name">
-          <button type="button" class="btn btn-primary auth-btn" id="onboard-name-continue">Continue</button>
-          <button type="button" class="onboard-skip" id="onboard-name-skip">Skip</button>
+          <h2 id="onboard-name-heading" class="onboard-heading" data-i18n="onboarding.name_title">What should we call you?</h2>
+          <p class="onboard-lead" data-i18n="onboarding.name_lead">Stored on this device only. You can skip this.</p>
+          <label class="sr-only" for="onboard-name" data-i18n="onboarding.name_title">What should we call you?</label>
+          <input type="text" id="onboard-name" class="input onboard-name-input" autocomplete="nickname" dir="auto" placeholder="Name" data-i18n-placeholder="onboarding.name_placeholder">
+          <button type="button" class="btn btn-primary auth-btn" id="onboard-name-continue" data-i18n="onboarding.continue">Continue</button>
+          <button type="button" class="onboard-skip" id="onboard-name-skip" data-i18n="onboarding.skip">Skip</button>
         </div>
 
         <div id="auth-step-focus" class="auth-step" hidden>
-          <h2 class="onboard-heading">What do you want to focus on?</h2>
-          <p class="onboard-lead">Choose up to three. This only orders a checklist on your dashboard.</p>
+          <h2 class="onboard-heading" data-i18n="onboarding.focus_title">What do you want to focus on?</h2>
+          <p class="onboard-lead" data-i18n="onboarding.focus_lead">Choose up to three. This only orders a checklist on your dashboard.</p>
           <div class="onboard-choice-list" role="group" aria-label="Focus areas">
             <button type="button" class="onboard-choice" id="focus-tasks" data-focus="tasks" aria-pressed="false">
-              <span>Tasks</span><span class="onboard-choice-state"></span>
+              <span data-i18n="onboarding.focus_tasks">Tasks</span><span class="onboard-choice-state"></span>
             </button>
             <button type="button" class="onboard-choice" id="focus-habits" data-focus="habits" aria-pressed="false">
-              <span>Habits</span><span class="onboard-choice-state"></span>
+              <span data-i18n="onboarding.focus_habits">Habits</span><span class="onboard-choice-state"></span>
             </button>
             <button type="button" class="onboard-choice" id="focus-goals" data-focus="goals" aria-pressed="false">
-              <span>Goals</span><span class="onboard-choice-state"></span>
+              <span data-i18n="onboarding.focus_goals">Goals</span><span class="onboard-choice-state"></span>
             </button>
             <button type="button" class="onboard-choice" id="focus-journal" data-focus="journal" aria-pressed="false">
-              <span>Journal</span><span class="onboard-choice-state"></span>
+              <span data-i18n="onboarding.focus_journal">Journal</span><span class="onboard-choice-state"></span>
             </button>
             <button type="button" class="onboard-choice" id="focus-braindump" data-focus="braindump" aria-pressed="false">
-              <span>Brain Dump</span><span class="onboard-choice-state"></span>
+              <span data-i18n="onboarding.focus_braindump">Brain Dump</span><span class="onboard-choice-state"></span>
             </button>
           </div>
           <p id="focus-limit-note" class="onboard-note" aria-live="polite"></p>
-          <button type="button" class="btn btn-primary auth-btn" id="onboard-focus-continue">Continue</button>
-          <button type="button" class="onboard-skip" id="onboard-focus-skip">Skip</button>
+          <button type="button" class="btn btn-primary auth-btn" id="onboard-focus-continue" data-i18n="onboarding.continue">Continue</button>
+          <button type="button" class="onboard-skip" id="onboard-focus-skip" data-i18n="onboarding.skip">Skip</button>
         </div>
 
         <div id="auth-step-theme" class="auth-step" hidden>
-          <h2 class="onboard-heading">Choose a theme</h2>
-          <p class="onboard-lead">System follows this device. You can change it later in Settings.</p>
+          <h2 class="onboard-heading" data-i18n="onboarding.theme_title">Choose a theme</h2>
+          <p class="onboard-lead" data-i18n="onboarding.theme_lead">System follows this device. You can change it later in Settings.</p>
           <div class="onboard-choice-list" id="onboard-theme-group" role="radiogroup" aria-label="Theme">
-            <button type="button" class="onboard-choice" id="theme-light" role="radio" data-theme-choice="light" aria-checked="false">Light</button>
-            <button type="button" class="onboard-choice" id="theme-dark" role="radio" data-theme-choice="dark" aria-checked="false">Dark</button>
-            <button type="button" class="onboard-choice is-selected" id="theme-system" role="radio" data-theme-choice="system" aria-checked="true">System</button>
+            <button type="button" class="onboard-choice" id="theme-light" role="radio" data-theme-choice="light" aria-checked="false" data-i18n="onboarding.theme_light">Light</button>
+            <button type="button" class="onboard-choice" id="theme-dark" role="radio" data-theme-choice="dark" aria-checked="false" data-i18n="onboarding.theme_dark">Dark</button>
+            <button type="button" class="onboard-choice is-selected" id="theme-system" role="radio" data-theme-choice="system" aria-checked="true" data-i18n="onboarding.theme_system">System</button>
           </div>
-          <button type="button" class="btn btn-primary auth-btn" id="onboard-theme-continue">Continue</button>
+          <button type="button" class="btn btn-primary auth-btn" id="onboard-theme-continue" data-i18n="onboarding.continue">Continue</button>
         </div>
 
       </div>
@@ -149,26 +164,26 @@
       </div>
       
       <nav class="sidebar-nav" id="sidebar-nav" aria-label="Main Navigation">
-        <a class="nav-item active" data-section="dashboard" href="#" title="Dashboard" aria-current="page">
-          <i data-lucide="layout-dashboard"></i><span>Dashboard</span>
+        <a class="nav-item active" data-section="dashboard" href="#" title="Dashboard" aria-current="page" data-i18n-title="nav.dashboard">
+          <i data-lucide="layout-dashboard"></i><span data-i18n="nav.dashboard">Dashboard</span>
         </a>
-        <a class="nav-item" data-section="braindump" href="#" title="Brain Dump">
-          <i data-lucide="brain"></i><span>Brain Dump</span>
+        <a class="nav-item" data-section="braindump" href="#" title="Brain Dump" data-i18n-title="nav.braindump">
+          <i data-lucide="brain"></i><span data-i18n="nav.braindump">Brain Dump</span>
         </a>
-        <a class="nav-item" data-section="goals" href="#" title="Goals">
-          <i data-lucide="target"></i><span>Goals</span>
+        <a class="nav-item" data-section="goals" href="#" title="Goals" data-i18n-title="nav.goals">
+          <i data-lucide="target"></i><span data-i18n="nav.goals">Goals</span>
         </a>
-        <a class="nav-item" data-section="tasks" href="#" title="Tasks">
-          <i data-lucide="check-square"></i><span>Tasks</span>
+        <a class="nav-item" data-section="tasks" href="#" title="Tasks" data-i18n-title="nav.tasks">
+          <i data-lucide="check-square"></i><span data-i18n="nav.tasks">Tasks</span>
         </a>
-        <a class="nav-item" data-section="calendar" href="#" title="Calendar">
-          <i data-lucide="calendar"></i><span>Calendar</span>
+        <a class="nav-item" data-section="calendar" href="#" title="Calendar" data-i18n-title="nav.calendar">
+          <i data-lucide="calendar"></i><span data-i18n="nav.calendar">Calendar</span>
         </a>
-        <a class="nav-item" data-section="progress" href="#" title="Progress">
-          <i data-lucide="bar-chart-3"></i><span>Progress</span>
+        <a class="nav-item" data-section="progress" href="#" title="Progress" data-i18n-title="nav.progress">
+          <i data-lucide="bar-chart-3"></i><span data-i18n="nav.progress">Progress</span>
         </a>
-        <a class="nav-item" data-section="journal" href="#" title="Journal">
-          <i data-lucide="book-open"></i><span>Journal</span>
+        <a class="nav-item" data-section="journal" href="#" title="Journal" data-i18n-title="nav.journal">
+          <i data-lucide="book-open"></i><span data-i18n="nav.journal">Journal</span>
         </a>
       </nav>
 
@@ -186,21 +201,21 @@
             <i data-lucide="refresh-cw" id="sync-status-icon" style="display: none;"></i>
             <span class="sync-status-dot online" id="sync-status-dot"></span>
           </div>
-          <span class="sync-status-text" id="sync-status-text">Saved on this device</span>
+          <span class="sync-status-text" id="sync-status-text" data-i18n="nav.saved_device">Saved on this device</span>
         </button>
 
-        <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" aria-label="Today's reminders and alerts" style="position: relative;">
-          <i data-lucide="bell"></i><span>Reminders</span>
+        <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" aria-label="Today's reminders and alerts" data-i18n-title="nav.todays_reminders" data-i18n-aria-label="nav.todays_reminders" style="position: relative;">
+          <i data-lucide="bell"></i><span data-i18n="nav.reminders">Reminders</span>
           <span id="reminders-badge-count" style="display: none; position: absolute; right: 12px; top: 10px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 10px; min-width: 18px; text-align: center;">0</span>
         </button>
-        <button class="nav-item" id="search-btn" title="Search Everything" aria-label="Open universal search (Ctrl+K)">
-          <i data-lucide="search"></i><span>Search</span>
+        <button class="nav-item" id="search-btn" title="Search Everything" aria-label="Open universal search (Ctrl+K)" data-i18n-title="nav.search">
+          <i data-lucide="search"></i><span data-i18n="nav.search">Search</span>
         </button>
-        <button class="nav-item" id="settings-btn" title="App Settings" aria-label="Open application settings">
-          <i data-lucide="settings"></i><span>Settings</span>
+        <button class="nav-item" id="settings-btn" title="App Settings" aria-label="Open application settings" data-i18n-title="nav.settings">
+          <i data-lucide="settings"></i><span data-i18n="nav.settings">Settings</span>
         </button>
-        <button class="nav-item" id="logout-btn" title="Log Out" aria-label="Log out of account" style="color: var(--accent-secondary);" hidden>
-          <i data-lucide="log-out"></i><span>Log Out</span>
+        <button class="nav-item" id="logout-btn" title="Log Out" aria-label="Log out of account" data-i18n-title="nav.logout" style="color: var(--accent-secondary);" hidden>
+          <i data-lucide="log-out"></i><span data-i18n="nav.logout">Log Out</span>
         </button>
       </div>
     </aside>
@@ -208,7 +223,7 @@
     <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
     <header class="mobile-header" id="mobile-header" aria-label="Mobile Navigation">
-      <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation menu">
+      <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation menu" data-i18n-aria-label="nav.open_menu">
         <i data-lucide="menu"></i>
       </button>
       <div style="display: flex; align-items: center; gap: 10px; margin: 0;">
@@ -220,7 +235,7 @@
           <i data-lucide="bell"></i>
           <span id="mobile-reminders-badge" style="display: none; position: absolute; right: 2px; top: 2px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 8px;">0</span>
         </button>
-        <button class="mobile-menu-btn" id="mobile-search-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer;" aria-label="Open search">
+        <button class="mobile-menu-btn" id="mobile-search-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer;" aria-label="Open search" data-i18n-aria-label="nav.open_search">
           <i data-lucide="search"></i>
         </button>
       </div>
@@ -365,15 +380,15 @@
     <div class="modal-overlay" id="modal-logout" role="dialog" aria-modal="true" aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-desc" aria-hidden="true" tabindex="-1">
       <div class="modal-content modal-sm">
         <div class="modal-header">
-          <h3 id="logout-dialog-title">Log out</h3>
-          <button type="button" class="modal-close" id="logout-cancel-btn" aria-label="Cancel log out"><i data-lucide="x" aria-hidden="true"></i></button>
+          <h3 id="logout-dialog-title" data-i18n="logout.title">Log out</h3>
+          <button type="button" class="modal-close" id="logout-cancel-btn" aria-label="Cancel log out" data-i18n-aria-label="logout.cancel_label"><i data-lucide="x" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
-          <p id="logout-dialog-desc">Choose whether content stored on this device stays here. Removing it does not delete your account on the server.</p>
+          <p id="logout-dialog-desc" data-i18n="logout.desc">Choose whether content stored on this device stays here. Removing it does not delete your account on the server.</p>
         </div>
         <div class="modal-footer logout-dialog-actions">
-          <button type="button" class="btn btn-secondary" id="logout-keep-btn">Keep data on this device</button>
-          <button type="button" class="btn btn-danger" id="logout-remove-btn">Remove data from this device</button>
+          <button type="button" class="btn btn-secondary" id="logout-keep-btn" data-i18n="logout.keep_btn">Keep data on this device</button>
+          <button type="button" class="btn btn-danger" id="logout-remove-btn" data-i18n="logout.remove_btn">Remove data from this device</button>
         </div>
       </div>
     </div>
@@ -382,15 +397,15 @@
     <div class="modal-overlay" id="modal-logout-unsynced" role="dialog" aria-modal="true" aria-labelledby="logout-unsynced-title" aria-describedby="logout-unsynced-desc" aria-hidden="true" tabindex="-1">
       <div class="modal-content modal-sm">
         <div class="modal-header">
-          <h3 id="logout-unsynced-title">Unsynced changes</h3>
-          <button type="button" class="modal-close" id="logout-unsynced-cancel-btn" aria-label="Cancel log out"><i data-lucide="x" aria-hidden="true"></i></button>
+          <h3 id="logout-unsynced-title" data-i18n="logout.unsynced_title">Unsynced changes</h3>
+          <button type="button" class="modal-close" id="logout-unsynced-cancel-btn" aria-label="Cancel log out" data-i18n-aria-label="logout.cancel_label"><i data-lucide="x" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
-          <p id="logout-unsynced-desc">Changes have not synced yet. If you log out now they stay on this device but will not reach your account.</p>
+          <p id="logout-unsynced-desc" data-i18n="logout.unsynced_desc">Changes have not synced yet. If you log out now they stay on this device but will not reach your account.</p>
         </div>
         <div class="modal-footer logout-dialog-actions">
-          <button type="button" class="btn btn-primary" id="logout-stay-btn">Stay signed in</button>
-          <button type="button" class="btn btn-secondary" id="logout-anyway-btn">Log out anyway</button>
+          <button type="button" class="btn btn-primary" id="logout-stay-btn" data-i18n="logout.stay_signed_in">Stay signed in</button>
+          <button type="button" class="btn btn-secondary" id="logout-anyway-btn" data-i18n="logout.logout_anyway">Log out anyway</button>
         </div>
       </div>
     </div>
@@ -401,9 +416,9 @@
         <div class="modal-header">
           <div style="display: flex; align-items: center; gap: 0.6rem;">
             <i data-lucide="settings" style="width: 20px; height: 20px; color: var(--accent-primary);"></i>
-            <h3 style="margin: 0; font-size: 1.25rem;">Settings</h3>
+            <h3 style="margin: 0; font-size: 1.25rem;" data-i18n="settings.title">Settings</h3>
           </div>
-          <button class="modal-close" data-close-modal="modal-settings" aria-label="Close dialog"><i data-lucide="x"></i></button>
+          <button class="modal-close" data-close-modal="modal-settings" aria-label="Close dialog" data-i18n-aria-label="settings.close_dialog"><i data-lucide="x"></i></button>
         </div>
 
         <div class="settings-layout">
@@ -411,43 +426,43 @@
           <nav class="settings-nav" aria-label="Settings Categories" role="tablist">
             <button type="button" class="settings-nav-item active" data-settings-tab="appearance">
               <i data-lucide="palette"></i>
-              <span>Appearance</span>
+              <span data-i18n="settings.tab_appearance">Appearance</span>
             </button>
             <button type="button" class="settings-nav-item" data-settings-tab="notes">
               <i data-lucide="file-text"></i>
-              <span>Notes</span>
+              <span data-i18n="settings.tab_notes">Notes</span>
             </button>
             <button type="button" class="settings-nav-item" data-settings-tab="ai">
               <i data-lucide="sparkles"></i>
-              <span>AI &amp; Writing</span>
+              <span data-i18n="settings.tab_ai">AI &amp; Writing</span>
             </button>
             <button type="button" class="settings-nav-item" data-settings-tab="plan">
               <i data-lucide="crown"></i>
-              <span>Plan &amp; Credits</span>
+              <span data-i18n="settings.tab_plan">Plan &amp; Credits</span>
             </button>
             <button type="button" class="settings-nav-item" data-settings-tab="notifications">
               <i data-lucide="bell"></i>
-              <span>Notifications</span>
+              <span data-i18n="settings.tab_notifications">Notifications</span>
             </button>
             <button type="button" class="settings-nav-item" data-settings-tab="privacy">
               <i data-lucide="shield-check"></i>
-              <span>Privacy &amp; Security</span>
+              <span data-i18n="settings.tab_privacy">Privacy &amp; Security</span>
             </button>
             <button type="button" class="settings-nav-item" data-settings-tab="sync">
               <i data-lucide="cloud"></i>
-              <span>Sync</span>
+              <span data-i18n="settings.tab_sync">Sync</span>
             </button>
             <button type="button" class="settings-nav-item" data-settings-tab="backup">
               <i data-lucide="database"></i>
-              <span>Data &amp; Backup</span>
+              <span data-i18n="settings.tab_backup">Data &amp; Backup</span>
             </button>
             <button type="button" class="settings-nav-item" data-settings-tab="accessibility">
               <i data-lucide="eye"></i>
-              <span>Accessibility</span>
+              <span data-i18n="settings.tab_accessibility">Accessibility</span>
             </button>
             <button type="button" class="settings-nav-item" data-settings-tab="about">
               <i data-lucide="info"></i>
-              <span>About</span>
+              <span data-i18n="settings.tab_about">About</span>
             </button>
           </nav>
 
@@ -456,8 +471,8 @@
             <!-- 1. Appearance Pane -->
             <div class="settings-pane active" id="settings-pane-appearance">
               <div class="settings-pane-header">
-                <h4>Appearance</h4>
-                <p>Customize the look, typography, theme, and layout density of your workspace.</p>
+                <h4 data-i18n="settings.tab_appearance">Appearance</h4>
+                <p data-i18n="settings.appearance_desc">Customize the look, typography, theme, and layout density of your workspace.</p>
               </div>
 
               <!-- Theme Mode Selection -->
@@ -547,6 +562,15 @@
                     <span>Compact</span>
                   </button>
                 </div>
+              </div>
+
+              <!-- Language Selection -->
+              <div class="settings-section">
+                <label class="settings-label" for="setting-language" data-i18n="settings.language_label">Language</label>
+                <select id="setting-language" class="select" aria-label="Select language">
+                  <option value="en" data-i18n="settings.lang_en">English</option>
+                  <option value="ar" data-i18n="settings.lang_ar">العربية (Arabic)</option>
+                </select>
               </div>
             </div>
 
@@ -1195,18 +1219,18 @@
             <!-- Sync: optional account, never required for core features -->
             <div class="settings-pane" id="settings-pane-sync">
               <div class="settings-pane-header">
-                <h4>Sync</h4>
-                <p>Notes, tasks, habits, and goals stay on this device. An account is optional and is only used to back up and sync across devices.</p>
+                <h4 data-i18n="settings.tab_sync">Sync</h4>
+                <p data-i18n="settings.sync_desc">Notes, tasks, habits, and goals stay on this device. An account is optional and is only used to back up and sync across devices.</p>
               </div>
               <div class="settings-section" id="sync-account-signed-out">
-                <p class="onboard-lead" style="text-align: start;">You are on the Free plan on this device. Every core feature works offline with no account.</p>
-                <button type="button" class="btn btn-primary" id="settings-open-sign-in">Sign in</button>
+                <p class="onboard-lead" style="text-align: start;" data-i18n="settings.sync_free_desc">You are on the Free plan on this device. Every core feature works offline with no account.</p>
+                <button type="button" class="btn btn-primary" id="settings-open-sign-in" data-i18n="settings.sync_signin_btn">Sign in</button>
               </div>
               <div class="settings-section" id="sync-account-signed-in" hidden>
                 <p id="settings-sync-account-email" style="margin-top: 0;"></p>
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                  <button type="button" class="btn btn-primary btn-sm" id="settings-sync-now">Sync now</button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="settings-sign-out">Sign out</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="settings-sync-now" data-i18n="settings.sync_now_btn">Sync now</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="settings-sign-out" data-i18n="settings.sync_signout_btn">Sign out</button>
                 </div>
               </div>
             </div>
@@ -2439,6 +2463,7 @@
 
     <!-- Script loading order -->
     <script src="js/supabase-client.js"></script>
+    <script src="js/i18n.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/backup.js"></script>
     <script src="js/reminders.js"></script>
@@ -2468,6 +2493,7 @@
     <script>
       document.addEventListener('DOMContentLoaded', () => {
         // Theme needs to init early for auth screen colors
+        if (window.I18n) window.I18n.init();
         window.Theme.init();
         if (window.Entitlements) window.Entitlements.init();
         if (window.Billing) window.Billing.init();
