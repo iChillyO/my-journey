@@ -609,5 +609,10 @@
   "feedback.diagnostics_label": "System Diagnostics",
   "feedback.copy_info_btn": "Copy Info",
   "feedback.cancel_btn": "Cancel",
-  "feedback.send_btn": "Send Feedback"
+  "feedback.send_btn": "Send Feedback",
+  "ai.byok_confirm_title": "Use your own AI key?",
+  "ai.byok_confirm_body": "Cloud AI isn't available. Your note would be sent to your provider with the key saved on this device. Nothing is sent to our servers.",
+  "ai.byok_confirm_use_key": "Use my key",
+  "ai.byok_confirm_cancel": "Cancel",
+  "ai.cloud_unavailable_toast": "Cloud AI is unavailable."
 }

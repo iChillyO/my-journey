@@ -183,6 +183,9 @@ window.AIAssistant = (function() {
         showOrganizeModal(parsed, ctx);
       }
     } catch (err) {
+      if (err && err.cancelled) {
+        return;
+      }
       console.error('AIAssistant error:', err);
       window.App.showToast(err.message || 'AI request failed.', 'error');
     }
