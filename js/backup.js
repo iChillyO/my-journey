@@ -1045,9 +1045,9 @@ window.Backup = (function() {
     try {
       KEYS.forEach(key => {
         if (snapshot.keys[key] !== undefined) {
-          localStorage.setItem(key, JSON.stringify(snapshot.keys[key]));
-          if (window.Auth && window.Auth.getUser()) {
-            window.Auth.syncSetData(key, snapshot.keys[key]);
+          const list = Array.isArray(snapshot.keys[key]) ? snapshot.keys[key] : [];
+          if (window.Storage && typeof window.Storage.setData === 'function') {
+            window.Storage.setData(key, list);
           }
         }
       });
@@ -1181,14 +1181,13 @@ window.Backup = (function() {
       if (!Array.isArray(incomingList)) return;
 
       if (mode === 'overwrite') {
-        localStorage.setItem(key, JSON.stringify(incomingList));
-        totalRestored += incomingList.length;
-        if (window.Auth && window.Auth.getUser()) {
-          window.Auth.syncSetData(key, incomingList);
+        if (window.Storage && typeof window.Storage.setData === 'function') {
+          window.Storage.setData(key, incomingList);
         }
+        totalRestored += incomingList.length;
       } else {
         // Safe non-destructive merge
-        const existingList = (window.Storage && window.Storage.getData(key)) || [];
+        const existingList = ((window.Storage && window.Storage.getData(key)) || []).slice();
         const existingMap = new Map();
         existingList.forEach((item, idx) => {
           if (item && item.id) existingMap.set(item.id, idx);
@@ -1210,11 +1209,10 @@ window.Backup = (function() {
           }
         });
 
-        localStorage.setItem(key, JSON.stringify(existingList));
-        totalRestored += incomingList.length;
-        if (window.Auth && window.Auth.getUser()) {
-          window.Auth.syncSetData(key, existingList);
+        if (window.Storage && typeof window.Storage.setData === 'function') {
+          window.Storage.setData(key, existingList);
         }
+        totalRestored += incomingList.length;
       }
     });
 
