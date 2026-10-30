@@ -261,9 +261,6 @@ window.AIProvider = (function() {
 
     const { data: { session } } = await window.SupabaseClient.client.auth.getSession();
     if (!session || !session.access_token) {
-      if (settings.apiKey) {
-        return await fallbackToBYOKWithConfirm(operation, text, context);
-      }
       throw new Error('Sign in from Settings, then Sync, to use monthly cloud AI credits, or switch to Local Heuristics in Settings. Your notes stay available offline.');
     }
 
@@ -690,9 +687,22 @@ window.AIProvider = (function() {
     return 'Cloud AI is unavailable.';
   }
 
+  function getByokFailedMessage() {
+    if (typeof I18n !== 'undefined' && typeof I18n.t === 'function') {
+      return I18n.t('ai.byok_failed_toast');
+    }
+    return 'Could not connect to AI provider.';
+  }
+
   function handleByokFallbackCancelled() {
     if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
       window.App.showToast(getCloudUnavailableMessage(), 'info');
+    }
+  }
+
+  function handleByokCallFailed() {
+    if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
+      window.App.showToast(getByokFailedMessage(), 'error');
     }
   }
 
@@ -882,26 +892,54 @@ window.AIProvider = (function() {
     });
   }
 
+  let fallbackInProgress = false;
+
   async function fallbackToBYOKWithConfirm(intent, text, context, originalErr) {
     if (!settings.apiKey) {
       if (originalErr) throw originalErr;
       throw new Error(getCloudUnavailableMessage());
     }
 
-    const confirmed = await promptBYOKConfirm();
-    if (!confirmed) {
-      handleByokFallbackCancelled();
-      const cancelErr = new Error(getCloudUnavailableMessage());
-      cancelErr.cancelled = true;
-      throw cancelErr;
+    if (fallbackInProgress) {
+      const err = new Error(getCloudUnavailableMessage());
+      err.fallbackAttempted = true;
+      throw err;
     }
 
-    return await callBYOK(intent, text, context);
+    fallbackInProgress = true;
+    try {
+      const confirmed = await promptBYOKConfirm();
+      if (!confirmed) {
+        handleByokFallbackCancelled();
+        const cancelErr = new Error(getCloudUnavailableMessage());
+        cancelErr.cancelled = true;
+        cancelErr.fallbackAttempted = true;
+        throw cancelErr;
+      }
+
+      try {
+        if (typeof localStorage !== 'undefined' && localStorage.setItem) {
+          localStorage.setItem('mj_ai_remote_consent', 'true');
+        }
+      } catch (_) {}
+
+      try {
+        return await callBYOK(intent, text, context, { skipConsentPrompt: true });
+      } catch (byokErr) {
+        handleByokCallFailed();
+        const failureErr = byokErr instanceof Error ? byokErr : new Error(String(byokErr || getByokFailedMessage()));
+        failureErr.fallbackAttempted = true;
+        failureErr.byokFailed = true;
+        throw failureErr;
+      }
+    } finally {
+      fallbackInProgress = false;
+    }
   }
 
-  async function callBYOK(intent, text, context) {
+  async function callBYOK(intent, text, context, options = {}) {
     const consentKey = 'mj_ai_remote_consent';
-    if (!localStorage.getItem(consentKey)) {
+    if (!options.skipConsentPrompt && !localStorage.getItem(consentKey)) {
       const providerName = settings.provider === 'openai' ? 'OpenAI' : (settings.provider === 'groq' ? 'Groq' : 'Anthropic');
       const confirmed = window.confirm(
         `Privacy Notice:\n\nYou are about to send note text to ${providerName} for processing. Your prompt and note excerpts will be transmitted directly from your browser to ${providerName}'s servers.\n\nDo you want to proceed?`
@@ -1005,7 +1043,7 @@ window.AIProvider = (function() {
       try {
         return await callGateway(intent, text, context);
       } catch (err) {
-        if (err && err.cancelled) {
+        if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed)) {
           throw err;
         }
         // Fallback to BYOK if user has custom key configured
