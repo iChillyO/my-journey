@@ -627,7 +627,7 @@
   "ai.byok_confirm_use_key": "Use my key",
   "ai.byok_confirm_cancel": "Cancel",
   "ai.cloud_unavailable_toast": "Cloud AI is unavailable.",
-  "ai.byok_failed_toast": "Could not connect to AI provider."
+  "ai.byok_failed_toast": "Couldn't reach your provider. Check the key in Settings."
 };
 
   const AR = {
@@ -1247,7 +1247,7 @@
   "ai.byok_confirm_use_key": "استخدم مفتاحي",
   "ai.byok_confirm_cancel": "إلغاء",
   "ai.cloud_unavailable_toast": "خدمة الذكاء الاصطناعي السحابية غير متاحة.",
-  "ai.byok_failed_toast": "تعذر الاتصال بمزوّد الذكاء الاصطناعي."
+  "ai.byok_failed_toast": "تعذّر الوصول إلى مزوّدك. تحقق من المفتاح في الإعدادات."
 };
 
   const locales = {

@@ -148,8 +148,8 @@ test('i18n keys for BYOK confirm exist in EN and AR with zero emojis and exact c
   assert.strictEqual(ar['ai.byok_confirm_use_key'], 'استخدم مفتاحي');
   assert.strictEqual(ar['ai.byok_confirm_cancel'], 'إلغاء');
 
-  assert.strictEqual(en['ai.byok_failed_toast'], 'Could not connect to AI provider.');
-  assert.strictEqual(ar['ai.byok_failed_toast'], 'تعذر الاتصال بمزوّد الذكاء الاصطناعي.');
+  assert.strictEqual(en['ai.byok_failed_toast'], "Couldn't reach your provider. Check the key in Settings.");
+  assert.strictEqual(ar['ai.byok_failed_toast'], 'تعذّر الوصول إلى مزوّدك. تحقق من المفتاح في الإعدادات.');
 
   // Verify zero emojis
   const emojiRegex = /[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
@@ -525,7 +525,7 @@ test('cloud mode: gateway fails, user confirms, BYOK provider then fails -> conf
     assert.strictEqual(windowConfirmCalls, 0, 'window.confirm must not be called when fallback confirm was already accepted');
 
     // 3. Calm failure toast shown
-    const failureToast = toasts.find(t => t.type === 'error' && (t.msg.includes('AI provider') || t.msg.includes('مزوّد الذكاء الاصطناعي')));
+    const failureToast = toasts.find(t => t.type === 'error' && (t.msg.includes("Couldn't reach your provider") || t.msg.includes('تعذّر الوصول إلى مزوّدك')));
     assert.ok(failureToast, 'Calm failure toast must be displayed');
 
     // 4. Assert note text never appears in toasts or logs

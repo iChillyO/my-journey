@@ -691,7 +691,7 @@ window.AIProvider = (function() {
     if (typeof I18n !== 'undefined' && typeof I18n.t === 'function') {
       return I18n.t('ai.byok_failed_toast');
     }
-    return 'Could not connect to AI provider.';
+    return "Couldn't reach your provider. Check the key in Settings.";
   }
 
   function handleByokFallbackCancelled() {

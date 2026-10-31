@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-journey-v50';
+const CACHE_NAME = 'my-journey-v51';
 const ASSETS = [
   './',
   './index.html',
