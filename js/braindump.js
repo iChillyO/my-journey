@@ -400,7 +400,7 @@ window.BrainDump = (function() {
         }
       });
     } catch (err) {
-      if (err && err.cancelled) {
+      if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed)) {
         return;
       }
       window.App.showToast(err.message, 'error');

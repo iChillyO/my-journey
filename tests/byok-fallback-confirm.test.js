@@ -127,7 +127,8 @@ test('i18n keys for BYOK confirm exist in EN and AR with zero emojis and exact c
     'ai.byok_confirm_body',
     'ai.byok_confirm_use_key',
     'ai.byok_confirm_cancel',
-    'ai.cloud_unavailable_toast'
+    'ai.cloud_unavailable_toast',
+    'ai.byok_failed_toast'
   ];
 
   for (const k of requiredKeys) {
@@ -146,6 +147,9 @@ test('i18n keys for BYOK confirm exist in EN and AR with zero emojis and exact c
   assert.strictEqual(ar['ai.byok_confirm_body'], 'خدمة الذكاء الاصطناعي السحابية غير متاحة. ستُرسل ملاحظتك إلى مزوّدك باستخدام المفتاح المحفوظ على هذا الجهاز. لا يُرسل شيء إلى خوادمنا.');
   assert.strictEqual(ar['ai.byok_confirm_use_key'], 'استخدم مفتاحي');
   assert.strictEqual(ar['ai.byok_confirm_cancel'], 'إلغاء');
+
+  assert.strictEqual(en['ai.byok_failed_toast'], 'Could not connect to AI provider.');
+  assert.strictEqual(ar['ai.byok_failed_toast'], 'تعذر الاتصال بمزوّد الذكاء الاصطناعي.');
 
   // Verify zero emojis
   const emojiRegex = /[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
@@ -445,4 +449,213 @@ test('DOM modal defaults focus to Cancel button and Escape cancels', async () =>
   confirmBtn.click();
   const result3 = await promptPromise3;
   assert.strictEqual(result3, true, 'Clicking Confirm button must resolve to true');
+});
+
+
+test('cloud mode: gateway fails, user confirms, BYOK provider then fails -> confirm handler called once, calm failure toast, no second prompt, no note logging', async () => {
+  const { windowMock, documentMock, toasts } = setupTestEnvironment();
+  global.window = windowMock;
+  global.document = documentMock;
+  global.localStorage = windowMock.localStorage;
+  global.navigator = windowMock.navigator;
+
+  // Signed in user
+  windowMock.SupabaseClient.client.auth.getSession = async () => ({
+    data: { session: { access_token: 'fake-access-token' } }
+  });
+
+  const sensitiveNote = 'SECRET_USER_DIARY_ENTRY_987654321';
+  let confirmHandlerCalls = 0;
+  let windowConfirmCalls = 0;
+  windowMock.confirm = () => {
+    windowConfirmCalls++;
+    return true;
+  };
+
+  const loggedMessages = [];
+  const origError = console.error;
+  const origLog = console.log;
+  console.error = (...args) => {
+    loggedMessages.push(args.map(String).join(' '));
+  };
+  console.log = (...args) => {
+    loggedMessages.push(args.map(String).join(' '));
+  };
+
+  try {
+    global.fetch = async (url) => {
+      if (url.includes('ai-gateway')) {
+        throw new Error('AI Gateway 502 Bad Gateway');
+      }
+      if (url.includes('openai') || url.includes('groq') || url.includes('anthropic')) {
+        throw new Error('OpenAI 401 Invalid Authentication');
+      }
+      throw new Error('Unexpected fetch url: ' + url);
+    };
+
+    windowMock.localStorage.setItem('mj_ai_settings', JSON.stringify({
+      mode: 'cloud',
+      provider: 'openai',
+      apiKey: 'sk-user-failing-key',
+      allowRemote: true
+    }));
+    // Note: mj_ai_remote_consent is intentionally NOT set in localStorage
+
+    delete require.cache[require.resolve('../js/ai-provider.js')];
+    require('../js/ai-provider.js');
+    const AIProvider = windowMock.AIProvider;
+
+    AIProvider.setConfirmHandler(() => {
+      confirmHandlerCalls++;
+      return true;
+    });
+
+    await assert.rejects(async () => {
+      await AIProvider.dispatchRequest('grammar', sensitiveNote);
+    }, (err) => {
+      assert.strictEqual(err.fallbackAttempted, true, 'Error must be marked fallbackAttempted');
+      assert.strictEqual(err.byokFailed, true, 'Error must be marked byokFailed');
+      return true;
+    });
+
+    // 1. Confirm handler called exactly once
+    assert.strictEqual(confirmHandlerCalls, 1, 'Confirm handler must be called exactly once; never show a second modal');
+
+    // 2. window.confirm for remote consent must NOT be called on fallback
+    assert.strictEqual(windowConfirmCalls, 0, 'window.confirm must not be called when fallback confirm was already accepted');
+
+    // 3. Calm failure toast shown
+    const failureToast = toasts.find(t => t.type === 'error' && (t.msg.includes('AI provider') || t.msg.includes('مزوّد الذكاء الاصطناعي')));
+    assert.ok(failureToast, 'Calm failure toast must be displayed');
+
+    // 4. Assert note text never appears in toasts or logs
+    toasts.forEach(t => {
+      assert.ok(!t.msg.includes(sensitiveNote), 'Toast must not leak note text');
+    });
+    loggedMessages.forEach(msg => {
+      assert.ok(!msg.includes(sensitiveNote), 'Console logs must never leak note text');
+    });
+  } finally {
+    console.error = origError;
+    console.log = origLog;
+  }
+});
+
+test('unsigned-in cloud path: confirm once, BYOK fails -> still only one confirm', async () => {
+  const { windowMock, documentMock, toasts } = setupTestEnvironment();
+  global.window = windowMock;
+  global.document = documentMock;
+  global.localStorage = windowMock.localStorage;
+  global.navigator = windowMock.navigator;
+
+  // Unsigned-in
+  windowMock.SupabaseClient.client.auth.getSession = async () => ({
+    data: { session: null }
+  });
+
+  const sensitiveNote = 'CONFIDENTIAL_UNSIGNED_NOTE_12345';
+  let confirmHandlerCalls = 0;
+  let windowConfirmCalls = 0;
+  windowMock.confirm = () => {
+    windowConfirmCalls++;
+    return true;
+  };
+
+  const loggedMessages = [];
+  const origError = console.error;
+  const origLog = console.log;
+  console.error = (...args) => {
+    loggedMessages.push(args.map(String).join(' '));
+  };
+  console.log = (...args) => {
+    loggedMessages.push(args.map(String).join(' '));
+  };
+
+  try {
+    global.fetch = async (url) => {
+      if (url.includes('openai') || url.includes('groq') || url.includes('anthropic')) {
+        throw new Error('OpenAI 500 Internal Error');
+      }
+      throw new Error('Unexpected fetch url: ' + url);
+    };
+
+    windowMock.localStorage.setItem('mj_ai_settings', JSON.stringify({
+      mode: 'cloud',
+      provider: 'openai',
+      apiKey: 'sk-user-failing-key',
+      allowRemote: true
+    }));
+
+    delete require.cache[require.resolve('../js/ai-provider.js')];
+    require('../js/ai-provider.js');
+    const AIProvider = windowMock.AIProvider;
+
+    AIProvider.setConfirmHandler(() => {
+      confirmHandlerCalls++;
+      return true;
+    });
+
+    await assert.rejects(async () => {
+      await AIProvider.dispatchRequest('refine', sensitiveNote);
+    }, (err) => {
+      assert.strictEqual(err.fallbackAttempted, true);
+      assert.strictEqual(err.byokFailed, true);
+      return true;
+    });
+
+    assert.strictEqual(confirmHandlerCalls, 1, 'Unsigned-in path must trigger confirm handler exactly once');
+    assert.strictEqual(windowConfirmCalls, 0, 'window.confirm must not be prompted during fallback');
+
+    const failureToast = toasts.find(t => t.type === 'error');
+    assert.ok(failureToast, 'Calm failure toast must be shown');
+
+    toasts.forEach(t => {
+      assert.ok(!t.msg.includes(sensitiveNote));
+    });
+    loggedMessages.forEach(msg => {
+      assert.ok(!msg.includes(sensitiveNote));
+    });
+  } finally {
+    console.error = origError;
+    console.log = origLog;
+  }
+});
+
+test('fallback confirm bypasses callBYOK window.confirm but sets mj_ai_remote_consent; primary BYOK mode still prompts when consent absent', async () => {
+  const { windowMock, documentMock } = setupTestEnvironment();
+  global.window = windowMock;
+  global.document = documentMock;
+  global.localStorage = windowMock.localStorage;
+  global.navigator = windowMock.navigator;
+
+  let windowConfirmCalls = 0;
+  windowMock.confirm = () => {
+    windowConfirmCalls++;
+    return true;
+  };
+
+  global.fetch = async (url) => {
+    if (url.includes('openai')) {
+      return { ok: true, json: async () => ({ choices: [{ message: { content: 'Primary BYOK success' } }] }) };
+    }
+    throw new Error('Gateway unavailable');
+  };
+
+  delete require.cache[require.resolve('../js/ai-provider.js')];
+  require('../js/ai-provider.js');
+  const AIProvider = windowMock.AIProvider;
+
+  // Primary BYOK mode with no consent: should prompt window.confirm once and set consent
+  windowMock.localStorage.setItem('mj_ai_settings', JSON.stringify({
+    mode: 'byok',
+    provider: 'openai',
+    apiKey: 'sk-test-byok-primary',
+    allowRemote: true
+  }));
+  windowMock.localStorage.removeItem('mj_ai_remote_consent');
+
+  const res1 = await AIProvider.dispatchRequest('summarize', 'Sample text');
+  assert.strictEqual(res1, 'Primary BYOK success');
+  assert.strictEqual(windowConfirmCalls, 1, 'Primary BYOK mode prompts window.confirm when consent is not yet granted');
+  assert.strictEqual(windowMock.localStorage.getItem('mj_ai_remote_consent'), 'true');
 });

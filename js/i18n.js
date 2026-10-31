@@ -626,7 +626,8 @@
   "ai.byok_confirm_body": "Cloud AI isn't available. Your note would be sent to your provider with the key saved on this device. Nothing is sent to our servers.",
   "ai.byok_confirm_use_key": "Use my key",
   "ai.byok_confirm_cancel": "Cancel",
-  "ai.cloud_unavailable_toast": "Cloud AI is unavailable."
+  "ai.cloud_unavailable_toast": "Cloud AI is unavailable.",
+  "ai.byok_failed_toast": "Could not connect to AI provider."
 };
 
   const AR = {
@@ -1245,8 +1246,9 @@
   "ai.byok_confirm_body": "خدمة الذكاء الاصطناعي السحابية غير متاحة. ستُرسل ملاحظتك إلى مزوّدك باستخدام المفتاح المحفوظ على هذا الجهاز. لا يُرسل شيء إلى خوادمنا.",
   "ai.byok_confirm_use_key": "استخدم مفتاحي",
   "ai.byok_confirm_cancel": "إلغاء",
-  "ai.cloud_unavailable_toast": "خدمة الذكاء الاصطناعي السحابية غير متاحة."
-};;
+  "ai.cloud_unavailable_toast": "خدمة الذكاء الاصطناعي السحابية غير متاحة.",
+  "ai.byok_failed_toast": "تعذر الاتصال بمزوّد الذكاء الاصطناعي."
+};
 
   const locales = {
     en: Object.assign({}, EN),
