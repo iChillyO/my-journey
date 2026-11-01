@@ -499,6 +499,8 @@ Tests use the Node.js built-in test runner (`node:test`). All tests mock browser
 npm test
 ```
 
+Run tests locally with `npm test`. Continuous Integration (GitHub Actions) runs this test suite automatically on every pull request and push to `main`.
+
 ### Test Suites (34 tests total, all passing)
 
 | Suite | File | Tests | What it validates |
