@@ -1177,16 +1177,20 @@ window.Backup = (function() {
     let totalRestored = 0;
 
     KEYS.forEach(key => {
-      const incomingList = sourceData[key];
-      if (!Array.isArray(incomingList)) return;
+      const rawIncoming = (parsedObj.data && parsedObj.data[key] !== undefined)
+        ? parsedObj.data[key]
+        : (parsedObj[key] !== undefined ? parsedObj[key] : (sourceData ? sourceData[key] : undefined));
+      const incomingList = Array.isArray(rawIncoming) ? rawIncoming : null;
 
       if (mode === 'overwrite') {
+        const listToSet = incomingList || [];
         if (window.Storage && typeof window.Storage.setData === 'function') {
-          window.Storage.setData(key, incomingList);
+          window.Storage.setData(key, listToSet);
         }
-        totalRestored += incomingList.length;
+        totalRestored += listToSet.length;
       } else {
         // Safe non-destructive merge
+        if (!incomingList) return;
         const existingList = ((window.Storage && window.Storage.getData(key)) || []).slice();
         const existingMap = new Map();
         existingList.forEach((item, idx) => {

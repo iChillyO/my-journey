@@ -427,3 +427,151 @@ test('Storage.importAll delegates to Backup.restoreFromJSON and updates Storage 
   const idbRecord = idb.read('MyJourneyDB', 'collections', 'mj_journal');
   assert.equal(idbRecord.data[0].id, 'journal-import-1');
 });
+
+
+test('overwrite restore fully replaces local data: missing collections in backup are cleared', async () => {
+  const { Storage, Backup, idb, localStorage } = setupTestEnvironment();
+  await Storage.ready();
+
+  const preBraindump = {
+    id: 'note-pre-1',
+    title: 'Pre-existing Note',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  };
+  const preTask = {
+    id: 'task-pre-1',
+    title: 'Pre-existing Task',
+    status: 'todo',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  };
+  const preGoal = {
+    id: 'goal-pre-1',
+    title: 'Pre-existing Goal',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  };
+
+  Storage.setData('mj_braindump', [preBraindump]);
+  Storage.setData('mj_tasks', [preTask]);
+  Storage.setData('mj_goals', [preGoal]);
+  await new Promise(r => setTimeout(r, 10));
+
+  assert.equal(Storage.getData('mj_braindump').length, 1);
+  assert.equal(Storage.getData('mj_tasks').length, 1);
+  assert.equal(Storage.getData('mj_goals').length, 1);
+
+  const incomingBraindump = {
+    id: 'note-new-1',
+    title: 'Restored Note',
+    createdAt: '2026-05-01T00:00:00.000Z'
+  };
+
+  // Backup payload contains ONLY mj_braindump; mj_tasks and mj_goals are absent
+  const backupPayload = {
+    version: '2.0.0',
+    data: {
+      mj_braindump: [incomingBraindump]
+    }
+  };
+
+  const res = Backup.restoreFromJSON(backupPayload, 'overwrite', false);
+  assert.equal(res.success, true);
+  assert.equal(res.count, 1);
+
+  // In-memory cache must reflect full replacement: braindump is incoming, missing collections become []
+  assert.deepEqual(Storage.getData('mj_braindump'), [incomingBraindump]);
+  assert.deepEqual(Storage.getData('mj_tasks'), []);
+  assert.deepEqual(Storage.getData('mj_goals'), []);
+
+  // localStorage mirror must also be cleared for missing collections
+  assert.deepEqual(JSON.parse(localStorage.getItem('mj_braindump')), [incomingBraindump]);
+  assert.deepEqual(JSON.parse(localStorage.getItem('mj_tasks')), []);
+  assert.deepEqual(JSON.parse(localStorage.getItem('mj_goals')), []);
+
+  // IndexedDB records must be updated
+  await new Promise(r => setTimeout(r, 10));
+  const idbTasks = idb.read('MyJourneyDB', 'collections', 'mj_tasks');
+  assert.deepEqual(idbTasks.data, []);
+  const idbGoals = idb.read('MyJourneyDB', 'collections', 'mj_goals');
+  assert.deepEqual(idbGoals.data, []);
+
+  // Simulate reload / Storage.init(): rehydration from IDB must still keep missing collections cleared
+  await Storage.init();
+  assert.deepEqual(Storage.getData('mj_tasks'), []);
+  assert.deepEqual(Storage.getData('mj_goals'), []);
+  assert.deepEqual(Storage.getData('mj_braindump'), [incomingBraindump]);
+});
+
+test('merge restore preserves existing data when collections are missing in backup', async () => {
+  const { Storage, Backup } = setupTestEnvironment();
+  await Storage.ready();
+
+  const existingTask = {
+    id: 'task-keep-1',
+    title: 'Keep this task',
+    status: 'todo',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  };
+  Storage.setData('mj_tasks', [existingTask]);
+  await new Promise(r => setTimeout(r, 10));
+
+  const incomingNote = {
+    id: 'note-merge-1',
+    title: 'New note from merge',
+    createdAt: '2026-06-01T00:00:00.000Z'
+  };
+
+  // Backup missing mj_tasks
+  const backupPayload = {
+    version: '2.0.0',
+    data: {
+      mj_braindump: [incomingNote]
+    }
+  };
+
+  const res = Backup.restoreFromJSON(backupPayload, 'merge', false);
+  assert.equal(res.success, true);
+
+  // mj_tasks must NOT be cleared by merge
+  assert.deepEqual(Storage.getData('mj_tasks'), [existingTask]);
+  // mj_braindump has incoming note
+  assert.deepEqual(Storage.getData('mj_braindump'), [incomingNote]);
+});
+
+test('overwrite restore creates safety snapshot that can undo full replacement including cleared collections', async () => {
+  const { Storage, Backup } = setupTestEnvironment();
+  await Storage.ready();
+
+  const originalBraindump = {
+    id: 'note-undo-orig',
+    title: 'Original Braindump',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  };
+  const originalTask = {
+    id: 'task-undo-orig',
+    title: 'Original Task',
+    status: 'todo',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  };
+  Storage.setData('mj_braindump', [originalBraindump]);
+  Storage.setData('mj_tasks', [originalTask]);
+
+  // Overwrite restore with default saveSnapshot = true
+  const incomingNote = {
+    id: 'note-undo-incoming',
+    title: 'Overwritten Braindump',
+    createdAt: '2026-07-01T00:00:00.000Z'
+  };
+  Backup.restoreFromJSON({ data: { mj_braindump: [incomingNote] } }, 'overwrite', true);
+
+  // Verify overwritten state: tasks cleared, braindump replaced
+  assert.deepEqual(Storage.getData('mj_tasks'), []);
+  assert.deepEqual(Storage.getData('mj_braindump'), [incomingNote]);
+
+  // Undo via restoreSafetySnapshot
+  const undoResult = Backup.restoreSafetySnapshot();
+  assert.equal(undoResult, true);
+
+  // Both braindump and tasks must be restored to original state
+  assert.deepEqual(Storage.getData('mj_tasks'), [originalTask]);
+  assert.deepEqual(Storage.getData('mj_braindump'), [originalBraindump]);
+});
