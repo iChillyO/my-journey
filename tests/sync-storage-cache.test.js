@@ -215,7 +215,7 @@ test('sync merge updates Storage cache, IndexedDB, and the active module', async
   };
   global.window.Storage.setLocalData('mj_tasks', [localOnly, sharedLocal, localNewer]);
   localStorage.setItem('mj_deleted_ids', JSON.stringify({
-    mj_tasks: { 'deleted-local': 1700000000000 }
+    mj_tasks: { 'deleted-local': 1714521600000 }
   }));
 
   const cloud = {
@@ -285,7 +285,7 @@ test('sync merge updates Storage cache, IndexedDB, and the active module', async
       select() { this._op = 'select'; return this; },
       delete() { this._op = 'delete'; return this; },
       insert() { this._op = 'insert'; return this; },
-      update() { this._op = 'update'; return this; },
+      update(updates) { this._op = 'update'; this._updates = updates; return this; },
       in(_col, ids) { this._ids = ids; return this; },
       eq(col, val) { this._eqs.push([col, val]); return this; },
       upsert(rows) {
@@ -299,6 +299,13 @@ test('sync merge updates Storage cache, IndexedDB, and the active module', async
         if (this._op === 'delete') {
           const ids = this._ids || this._eqs.filter(([col]) => col === 'id').map(([, val]) => val);
           ops.deletes.push({ table, ids });
+          return Promise.resolve({ error: null }).then(resolve, reject);
+        }
+        if (this._op === 'update') {
+          const ids = this._ids || this._eqs.filter(([col]) => col === 'id').map(([, val]) => val);
+          if (this._updates && this._updates.deleted) {
+            ops.deletes.push({ table, ids, soft: true });
+          }
           return Promise.resolve({ error: null }).then(resolve, reject);
         }
         return Promise.resolve({ error: null }).then(resolve, reject);

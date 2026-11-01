@@ -22,12 +22,12 @@ window.Auth = (function() {
 
   // Explicit allowed column definitions per table in Supabase schema
   const TABLE_COLUMNS = {
-    braindump: new Set(['id', 'user_id', 'created_at', 'updated_at', 'title', 'text', 'color', 'pinned', 'archived', 'tags']),
-    goals: new Set(['id', 'user_id', 'created_at', 'updated_at', 'title', 'description', 'tags', 'status', 'category', 'deadline', 'milestones']),
-    tasks: new Set(['id', 'user_id', 'created_at', 'updated_at', 'title', 'description', 'tags', 'due_date', 'status', 'priority', 'category']),
-    events: new Set(['id', 'user_id', 'created_at', 'title', 'notes', 'color', 'date', 'type']),
-    journal: new Set(['id', 'user_id', 'created_at', 'updated_at', 'title', 'content', 'tags', 'date', 'mood']),
-    habits: new Set(['id', 'user_id', 'created_at', 'color', 'name', 'entries'])
+    braindump: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'text', 'color', 'pinned', 'archived', 'tags']),
+    goals: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'tags', 'status', 'category', 'deadline', 'milestones']),
+    tasks: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'tags', 'due_date', 'status', 'priority', 'category']),
+    events: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'notes', 'color', 'date', 'type']),
+    journal: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'content', 'tags', 'date', 'mood']),
+    habits: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'color', 'name', 'entries'])
   };
 
   function toDbFormat(tableOrItem, itemOrTable) {
@@ -75,6 +75,9 @@ window.Auth = (function() {
     }
     if (!result.updatedAt && result.createdAt) {
       result.updatedAt = result.createdAt;
+    }
+    if (row.deleted !== undefined) {
+      result.deleted = Boolean(row.deleted);
     }
     return result;
   }
@@ -1277,6 +1280,14 @@ window.Auth = (function() {
     updateSyncStatus('offline', 'Offline Mode • Saved locally');
   }
 
+  function parseTimestamp(val) {
+    if (!val) return 0;
+    if (typeof val === 'number') return val;
+    if (typeof val === 'string' && /^\d+$/.test(val)) return Number(val);
+    const parsed = new Date(val).getTime();
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+
   async function processPendingOfflineQueue() {
     if (!currentUser || !isDeviceOnline()) return;
     const queue = getPendingOfflineQueue();
@@ -1287,13 +1298,51 @@ window.Auth = (function() {
     const remaining = [];
 
     for (const op of queue) {
+      // Only process queue ops whose userId is missing (legacy) or equals currentUser.id;
+      // leave other users' ops in the queue untouched
+      if (op.userId && op.userId !== currentUser.id) {
+        remaining.push(op);
+        continue;
+      }
+
       const table = KEY_TO_TABLE[op.key];
       if (!table) continue;
 
       try {
         if (op.action === 'add' || op.action === 'update') {
+          // Fetch cloud row to check updated_at before upserting
+          const { data: cloudRows, error: fetchErr } = await client
+            .from(table)
+            .select('id, updated_at, deleted')
+            .eq('id', op.id)
+            .eq('user_id', currentUser.id);
+
+          if (fetchErr) {
+            console.error(`Offline queue fetch check error (${table}):`, fetchErr);
+            op.retryCount = (op.retryCount || 0) + 1;
+            if (op.retryCount < 3) {
+              remaining.push(op);
+            }
+            continue;
+          }
+
+          const rows = Array.isArray(cloudRows) ? cloudRows : (cloudRows ? [cloudRows] : []);
+          const cloudRow = rows.find(r => r.id === op.id) || rows[0] || null;
+          const cloudTime = cloudRow ? parseTimestamp(cloudRow.updated_at || cloudRow.updatedAt) : 0;
+          const opTime = (op.data && op.data.updatedAt)
+            ? parseTimestamp(op.data.updatedAt)
+            : (op.timestamp || 0);
+
+          // Skip upsert when cloud is newer or equal (server authority)
+          if (cloudRow && cloudTime >= opTime) {
+            continue;
+          }
+
           const dbItem = toDbFormat(table, op.data);
+          dbItem.id = op.id;
           dbItem.user_id = currentUser.id;
+          dbItem.deleted = false;
+
           const { error } = await client.from(table).upsert(dbItem, { onConflict: 'id' });
           if (error) {
             console.error(`Offline queue sync error (${op.action} on ${table}):`, error);
@@ -1304,7 +1353,40 @@ window.Auth = (function() {
             }
           }
         } else if (op.action === 'delete') {
-          const { error } = await client.from(table).delete().eq('id', op.id).eq('user_id', currentUser.id);
+          // Fetch cloud row to check updated_at before soft-deleting
+          const { data: cloudRows, error: fetchErr } = await client
+            .from(table)
+            .select('id, updated_at, deleted')
+            .eq('id', op.id)
+            .eq('user_id', currentUser.id);
+
+          if (fetchErr) {
+            console.error(`Offline queue fetch check error (${table}):`, fetchErr);
+            op.retryCount = (op.retryCount || 0) + 1;
+            if (op.retryCount < 3) {
+              remaining.push(op);
+            }
+            continue;
+          }
+
+          const rows = Array.isArray(cloudRows) ? cloudRows : (cloudRows ? [cloudRows] : []);
+          const cloudRow = rows.find(r => r.id === op.id) || rows[0] || null;
+          const cloudTime = cloudRow ? parseTimestamp(cloudRow.updated_at || cloudRow.updatedAt) : 0;
+          const opDeleteTime = op.timestamp || 0;
+
+          // Skip soft-delete when cloud updated_at is newer than the queue op timestamp
+          if (cloudRow && cloudTime > opDeleteTime) {
+            if (window.Storage?.clearTombstone) {
+              window.Storage.clearTombstone(op.key, op.id);
+            }
+            continue;
+          }
+
+          const { error } = await client.from(table).update({
+            deleted: true,
+            updated_at: new Date().toISOString()
+          }).eq('id', op.id).eq('user_id', currentUser.id);
+
           if (error) {
             console.error(`Offline queue delete error (${table}):`, error);
             op.retryCount = (op.retryCount || 0) + 1;
@@ -1517,8 +1599,10 @@ window.Auth = (function() {
 
   /**
    * Merge local and account copies by id.
-   * Same id is kept once (newer updatedAt wins). Local-only and account-only
-   * rows are both kept. Tombstoned ids are removed from both sides.
+   * Last-write-wins by updatedAt / createdAt.
+   * Server authority on equal timestamps: when localTime === cloudTime, prefer cloud.
+   * Local tombstones win over older cloud edits, but yield to newer cloud edits.
+   * Cloud soft-deletes (deleted: true) act as remote tombstones.
    */
   function mergeCollections(localItems, cloudItems, tombstones) {
     const tableTombstones = tombstones || {};
@@ -1534,36 +1618,102 @@ window.Auth = (function() {
     const merged = [];
     const toUpload = [];
     const toDelete = [];
-    const allIds = new Set([...cloudMap.keys(), ...localMap.keys()]);
+    const tombstonesToClear = [];
+    const allIds = new Set([...cloudMap.keys(), ...localMap.keys(), ...Object.keys(tableTombstones)]);
 
     for (const id of allIds) {
       const inCloud = cloudMap.get(id);
       const inLocal = localMap.get(id);
       const wasDeletedLocally = tableTombstones[id] !== undefined;
 
+      const localDeleteTime = wasDeletedLocally
+        ? parseTimestamp(tableTombstones[id])
+        : null;
+
+      const cloudTime = inCloud
+        ? parseTimestamp(inCloud.updatedAt || inCloud.createdAt)
+        : null;
+
+      const localTime = inLocal
+        ? parseTimestamp(inLocal.updatedAt || inLocal.createdAt)
+        : null;
+
+      const cloudIsDeleted = inCloud && Boolean(inCloud.deleted);
+
+      // Case 1: Local tombstone exists
       if (wasDeletedLocally) {
-        if (inCloud) toDelete.push(id);
+        if (inLocal && localTime > localDeleteTime) {
+          // Re-created locally after delete -> clear stale tombstone and treat as active local
+          tombstonesToClear.push(id);
+        } else {
+          if (inCloud) {
+            if (cloudIsDeleted) {
+              // Both sides consider it deleted; clear local tombstone
+              tombstonesToClear.push(id);
+            } else {
+              // Cloud has an active item.
+              // Server authority on equal timestamps: when cloudTime === localDeleteTime, cloud wins.
+              if (cloudTime >= localDeleteTime) {
+                merged.push(inCloud);
+                tombstonesToClear.push(id);
+              } else {
+                // Local delete is newer than cloud edit -> delete wins, soft-delete cloud
+                toDelete.push(id);
+              }
+            }
+          } else {
+            // Absent from cloud; clear local tombstone
+            tombstonesToClear.push(id);
+          }
+          continue;
+        }
+      }
+
+      // Case 2: Cloud item is soft-deleted (remote tombstone)
+      if (cloudIsDeleted) {
+        if (inLocal) {
+          // Resurrect only if local non-deleted copy is strictly newer.
+          // Server authority on equal timestamps: cloud soft-delete wins if cloudTime >= localTime.
+          if (localTime > cloudTime) {
+            merged.push(inLocal);
+            toUpload.push(inLocal);
+          }
+        }
+        // Cloud soft-deleted rows stay out of local merged active list
         continue;
       }
 
+      // Case 3: Neither side is deleted
       if (inLocal && !inCloud) {
         merged.push(inLocal);
         toUpload.push(inLocal);
       } else if (!inLocal && inCloud) {
         merged.push(inCloud);
       } else if (inLocal && inCloud) {
-        const localTime = new Date(inLocal.updatedAt || inLocal.createdAt || 0).getTime();
-        const cloudTime = new Date(inCloud.updatedAt || inCloud.createdAt || 0).getTime();
-        if (localTime >= cloudTime) {
+        // Both exist.
+        // Server authority: when localTime === cloudTime, prefer cloud.
+        if (localTime > cloudTime) {
           merged.push(inLocal);
-          if (localTime > cloudTime) toUpload.push(inLocal);
+          toUpload.push(inLocal);
         } else {
           merged.push(inCloud);
         }
       }
     }
 
-    return { merged, toUpload, toDelete };
+    // Strip deleted:true rows from local merged active list
+    const cleanMerged = merged
+      .filter(item => item && !item.deleted)
+      .map(item => {
+        if ('deleted' in item) {
+          const clean = { ...item };
+          delete clean.deleted;
+          return clean;
+        }
+        return item;
+      });
+
+    return { merged: cleanMerged, toUpload, toDelete, tombstonesToClear };
   }
 
   // ---- Cloud Sync (Bidirectional with Deletion Tombstones & Last-Write-Wins) ----
@@ -1584,17 +1734,9 @@ window.Auth = (function() {
 
     for (const [localKey, table] of Object.entries(KEY_TO_TABLE)) {
       try {
-        // 1. Process pending local deletions in cloud
         const tableTombstones = tombstones[localKey] || {};
-        const tombstoneIds = Object.keys(tableTombstones);
-        if (tombstoneIds.length > 0) {
-          const { error: delErr } = await client.from(table).delete().in('id', tombstoneIds).eq('user_id', currentUser.id);
-          if (!delErr && window.Storage.clearTombstone) {
-            tombstoneIds.forEach(id => window.Storage.clearTombstone(localKey, id));
-          }
-        }
 
-        // 2. Fetch all cloud rows for this user
+        // 1. Fetch all cloud rows for this user (including soft-deleted rows)
         const { data: cloudRows, error: fetchErr } = await client.from(table).select('*').eq('user_id', currentUser.id);
         if (fetchErr) {
           console.error(`Error fetching cloud data for ${table}:`, fetchErr);
@@ -1604,26 +1746,39 @@ window.Auth = (function() {
         const cloudMap = new Map();
         (cloudRows || []).forEach(row => {
           const item = fromDbFormat(row);
-          cloudMap.set(item.id, item);
+          if (item && item.id != null) {
+            cloudMap.set(item.id, item);
+          }
         });
 
-        // 3. Local cache is the source of truth. Merge by id so a later sign-in
-        // keeps every local row and every account row once.
+        // 2. Local cache is the source of truth. Merge with conflict resolution.
         const localItems = readLocalCollection(localKey);
         const mergedResult = mergeCollections(localItems, Array.from(cloudMap.values()), tableTombstones);
         const merged = mergedResult.merged;
         const toUpload = mergedResult.toUpload;
 
-        for (const id of mergedResult.toDelete) {
-          await client.from(table).delete().eq('id', id).eq('user_id', currentUser.id);
-          if (window.Storage.clearTombstone) window.Storage.clearTombstone(localKey, id);
+        // 3. Clear local tombstones that have been superseded or reconciled
+        if (window.Storage?.clearTombstone && Array.isArray(mergedResult.tombstonesToClear)) {
+          mergedResult.tombstonesToClear.forEach(id => window.Storage.clearTombstone(localKey, id));
         }
 
-        // 4. Upsert newer local items to cloud
+        // 4. Soft-delete cloud rows whose local delete is newer than cloud
+        for (const id of mergedResult.toDelete) {
+          const { error: delErr } = await client.from(table).update({
+            deleted: true,
+            updated_at: new Date().toISOString()
+          }).eq('id', id).eq('user_id', currentUser.id);
+          if (!delErr && window.Storage?.clearTombstone) {
+            window.Storage.clearTombstone(localKey, id);
+          }
+        }
+
+        // 5. Upsert newer local items to cloud with deleted: false
         if (toUpload.length > 0) {
           const rows = toUpload.map(item => {
             const dbItem = toDbFormat(table, item);
             dbItem.user_id = currentUser.id;
+            dbItem.deleted = false;
             return dbItem;
           });
           const { error: upsertErr } = await client.from(table).upsert(rows, { onConflict: 'id' });
@@ -1632,7 +1787,7 @@ window.Auth = (function() {
           }
         }
 
-        // 5. Persist the merged set through Storage so cache and IndexedDB match
+        // 6. Persist the merged set through Storage so cache and IndexedDB match
         // localStorage, without uploading the same rows a second time.
         if (collectionChanged(localItems, merged)) localChanged = true;
         applyMergedLocal(localKey, merged);
@@ -1666,6 +1821,7 @@ window.Auth = (function() {
 
     const dbItem = toDbFormat(table, item);
     dbItem.user_id = currentUser.id;
+    dbItem.deleted = false;
 
     window.SupabaseClient.client.from(table).insert(dbItem).then(({ error }) => {
       if (error) {
@@ -1711,7 +1867,10 @@ window.Auth = (function() {
       return;
     }
 
-    window.SupabaseClient.client.from(table).delete().eq('id', id).eq('user_id', currentUser.id).then(({ error }) => {
+    window.SupabaseClient.client.from(table).update({
+      deleted: true,
+      updated_at: new Date().toISOString()
+    }).eq('id', id).eq('user_id', currentUser.id).then(({ error }) => {
       if (error) {
         console.error(`Sync delete error (${table}):`, error);
         queueOfflineOperation('delete', localKey, id, null);
@@ -1724,32 +1883,21 @@ window.Auth = (function() {
   }
 
   async function syncSetData(localKey, data) {
-    // Safe replace: Upsert valid data first to prevent data loss, then delete orphaned IDs
     if (!currentUser) return;
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
     try {
-      const newIds = data.map(item => item.id);
-      if (data.length > 0) {
+      if (Array.isArray(data) && data.length > 0) {
         const rows = data.map(item => {
           const dbItem = toDbFormat(table, item);
           dbItem.user_id = currentUser.id;
+          dbItem.deleted = false;
           return dbItem;
         });
         const { error: upsertError } = await window.SupabaseClient.client.from(table).upsert(rows, { onConflict: 'id' });
         if (upsertError) {
           console.error(`Sync setData upsert error (${table}):`, upsertError);
-          return;
-        }
-      }
-
-      // Query current cloud IDs to delete only items that are removed
-      const { data: existingRows, error: fetchError } = await window.SupabaseClient.client.from(table).select('id').eq('user_id', currentUser.id);
-      if (!fetchError && existingRows) {
-        const toDeleteIds = existingRows.filter(r => !newIds.includes(r.id)).map(r => r.id);
-        if (toDeleteIds.length > 0) {
-          await window.SupabaseClient.client.from(table).delete().in('id', toDeleteIds).eq('user_id', currentUser.id);
         }
       }
     } catch (err) {
