@@ -12,6 +12,31 @@
 --              Does not copy row content into any log.
 -- ====================================================================
 
+-- ====================================================================
+-- Temporary helper to convert legacy text timestamps to timestamptz.
+-- Handles null/empty, epoch milliseconds, and ISO 8601 strings.
+-- Dropped at the end of this migration.
+-- ====================================================================
+
+CREATE OR REPLACE FUNCTION public.mj_text_to_timestamptz(t text)
+RETURNS timestamptz
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF t IS NULL OR trim(t) = '' THEN
+        RETURN NULL;
+    END IF;
+
+    IF t ~ '^\d+$' THEN
+        RETURN to_timestamp(t::bigint / 1000.0);
+    END IF;
+
+    RETURN t::timestamptz;
+EXCEPTION WHEN others THEN
+    RETURN NULL;
+END;
+$$;
+
 -- ==== table: braindump ====
 
 CREATE TABLE IF NOT EXISTS public.braindump (
@@ -90,6 +115,38 @@ BEGIN
     ) THEN
         ALTER TABLE public.braindump
             ADD CONSTRAINT braindump_id_key UNIQUE (id);
+    END IF;
+END $$;
+
+-- Convert legacy text timestamps to timestamptz before backfill and NOT NULL enforcement.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'braindump'
+          AND column_name = 'created_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.braindump ALTER COLUMN created_at DROP DEFAULT;
+        ALTER TABLE public.braindump
+            ALTER COLUMN created_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(created_at);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'braindump'
+          AND column_name = 'updated_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.braindump ALTER COLUMN updated_at DROP DEFAULT;
+        ALTER TABLE public.braindump
+            ALTER COLUMN updated_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(updated_at);
     END IF;
 END $$;
 
@@ -249,6 +306,38 @@ BEGIN
     END IF;
 END $$;
 
+-- Convert legacy text timestamps to timestamptz before backfill and NOT NULL enforcement.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'goals'
+          AND column_name = 'created_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.goals ALTER COLUMN created_at DROP DEFAULT;
+        ALTER TABLE public.goals
+            ALTER COLUMN created_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(created_at);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'goals'
+          AND column_name = 'updated_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.goals ALTER COLUMN updated_at DROP DEFAULT;
+        ALTER TABLE public.goals
+            ALTER COLUMN updated_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(updated_at);
+    END IF;
+END $$;
+
 UPDATE public.goals
 SET created_at = now()
 WHERE created_at IS NULL;
@@ -405,6 +494,38 @@ BEGIN
     END IF;
 END $$;
 
+-- Convert legacy text timestamps to timestamptz before backfill and NOT NULL enforcement.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'tasks'
+          AND column_name = 'created_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.tasks ALTER COLUMN created_at DROP DEFAULT;
+        ALTER TABLE public.tasks
+            ALTER COLUMN created_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(created_at);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'tasks'
+          AND column_name = 'updated_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.tasks ALTER COLUMN updated_at DROP DEFAULT;
+        ALTER TABLE public.tasks
+            ALTER COLUMN updated_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(updated_at);
+    END IF;
+END $$;
+
 UPDATE public.tasks
 SET created_at = now()
 WHERE created_at IS NULL;
@@ -554,6 +675,38 @@ BEGIN
     ) THEN
         ALTER TABLE public.events
             ADD CONSTRAINT events_id_key UNIQUE (id);
+    END IF;
+END $$;
+
+-- Convert legacy text timestamps to timestamptz before backfill and NOT NULL enforcement.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'events'
+          AND column_name = 'created_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.events ALTER COLUMN created_at DROP DEFAULT;
+        ALTER TABLE public.events
+            ALTER COLUMN created_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(created_at);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'events'
+          AND column_name = 'updated_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.events ALTER COLUMN updated_at DROP DEFAULT;
+        ALTER TABLE public.events
+            ALTER COLUMN updated_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(updated_at);
     END IF;
 END $$;
 
@@ -709,6 +862,38 @@ BEGIN
     END IF;
 END $$;
 
+-- Convert legacy text timestamps to timestamptz before backfill and NOT NULL enforcement.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'journal'
+          AND column_name = 'created_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.journal ALTER COLUMN created_at DROP DEFAULT;
+        ALTER TABLE public.journal
+            ALTER COLUMN created_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(created_at);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'journal'
+          AND column_name = 'updated_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.journal ALTER COLUMN updated_at DROP DEFAULT;
+        ALTER TABLE public.journal
+            ALTER COLUMN updated_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(updated_at);
+    END IF;
+END $$;
+
 UPDATE public.journal
 SET created_at = now()
 WHERE created_at IS NULL;
@@ -857,6 +1042,38 @@ BEGIN
     END IF;
 END $$;
 
+-- Convert legacy text timestamps to timestamptz before backfill and NOT NULL enforcement.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'habits'
+          AND column_name = 'created_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.habits ALTER COLUMN created_at DROP DEFAULT;
+        ALTER TABLE public.habits
+            ALTER COLUMN created_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(created_at);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'habits'
+          AND column_name = 'updated_at'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.habits ALTER COLUMN updated_at DROP DEFAULT;
+        ALTER TABLE public.habits
+            ALTER COLUMN updated_at TYPE timestamptz
+            USING public.mj_text_to_timestamptz(updated_at);
+    END IF;
+END $$;
+
 UPDATE public.habits
 SET created_at = now()
 WHERE created_at IS NULL;
@@ -929,3 +1146,8 @@ CREATE POLICY "habits_delete_own"
     FOR DELETE
     TO authenticated
     USING ( (select auth.uid()) = user_id );
+
+-- ====================================================================
+-- Drop temporary helper function.
+-- ====================================================================
+DROP FUNCTION IF EXISTS public.mj_text_to_timestamptz(text);

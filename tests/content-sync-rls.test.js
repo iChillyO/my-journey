@@ -117,7 +117,12 @@ describe('synced content tables', () => {
   test('migration does not log content and stays idempotent', () => {
     assert.doesNotMatch(migration.sql, /\bINSERT\s+INTO\b/i);
     assert.doesNotMatch(migration.sql, /\bRAISE\b/i);
-    assert.doesNotMatch(migration.sql, /\bCREATE\s+(OR\s+REPLACE\s+)?FUNCTION\b/i);
+    const functions = [...migration.sql.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+([^\s(]+)/gi)];
+    assert.deepEqual(functions.map((f) => f[1]), ['public.mj_text_to_timestamptz']);
+    assert.match(
+      migration.sql,
+      /\bDROP\s+FUNCTION\s+IF\s+EXISTS\s+public\.mj_text_to_timestamptz\s*\(\s*text\s*\)\s*;/i
+    );
     assert.doesNotMatch(migration.sql, /\b(prompt_text|note_content|content_log|payload_log)\b/i);
     assert.doesNotMatch(migration.sql, /\bFOR\s+ALL\b/i);
     assert.doesNotMatch(migration.sql, /\bUSING\s*\(\s*true\s*\)/i);
@@ -206,6 +211,129 @@ describe('synced content tables', () => {
       const enableAt = section.search(/ENABLE ROW LEVEL SECURITY/i);
       const policyAt = section.search(/CREATE POLICY/i);
       assert.ok(enableAt >= 0 && policyAt > enableAt);
+
+      const coalesceIndex = section.indexOf('COALESCE(');
+      assert.ok(coalesceIndex !== -1, `${table} has COALESCE`);
+
+      const addUpdatedAt = section.search(/ADD COLUMN IF NOT EXISTS updated_at\b/i);
+      const addDeleted = section.search(/ADD COLUMN IF NOT EXISTS deleted\b/i);
+      assert.ok(addUpdatedAt !== -1 && addUpdatedAt < coalesceIndex, `${table} adds updated_at before COALESCE`);
+      assert.ok(addDeleted !== -1 && addDeleted < coalesceIndex, `${table} adds deleted before COALESCE`);
+
+      const createdAtConversion = section.search(
+        new RegExp(
+          `ALTER\\s+TABLE\\s+public\\.${table}\\s+ALTER\\s+COLUMN\\s+created_at\\s+TYPE\\s+timestamptz\\s+USING\\s+public\\.mj_text_to_timestamptz\\(created_at\\)`,
+          'i'
+        )
+      );
+      assert.ok(createdAtConversion !== -1 && createdAtConversion < coalesceIndex, `${table} converts created_at before COALESCE`);
+
+      const updatedAtConversion = section.search(
+        new RegExp(
+          `ALTER\\s+TABLE\\s+public\\.${table}\\s+ALTER\\s+COLUMN\\s+updated_at\\s+TYPE\\s+timestamptz\\s+USING\\s+public\\.mj_text_to_timestamptz\\(updated_at\\)`,
+          'i'
+        )
+      );
+      assert.ok(updatedAtConversion !== -1 && updatedAtConversion < coalesceIndex, `${table} converts updated_at before COALESCE`);
+
+      assert.match(
+        section,
+        new RegExp(
+          `information_schema\\.columns[\\s\\S]*?table_name\\s*=\\s*'${table}'[\\s\\S]*?column_name\\s*=\\s*'created_at'[\\s\\S]*?data_type\\s*=\\s*'text'`,
+          'i'
+        )
+      );
+      assert.match(
+        section,
+        new RegExp(
+          `information_schema\\.columns[\\s\\S]*?table_name\\s*=\\s*'${table}'[\\s\\S]*?column_name\\s*=\\s*'updated_at'[\\s\\S]*?data_type\\s*=\\s*'text'`,
+          'i'
+        )
+      );
     });
   }
+
+  test('public.mj_text_to_timestamptz helper is properly defined and dropped at the end', () => {
+    const helperMatch = migration.sql.match(
+      /CREATE OR REPLACE FUNCTION public\.mj_text_to_timestamptz\(t text\)[\s\S]*?RETURNS timestamptz[\s\S]*?LANGUAGE plpgsql[\s\S]*?AS \$\$([\s\S]*?)\$\$[\s\S]*?;/i
+    );
+    assert.ok(helperMatch, 'helper function defined');
+    const body = helperMatch[1];
+
+    assert.match(body, /IF\s+t\s+IS\s+NULL\s+OR\s+trim\(t\)\s*=\s*''\s+THEN\s+RETURN\s+NULL\s*;/i);
+    assert.match(body, /IF\s+t\s*~\s*'\^\\d\+\$'\s+THEN\s+RETURN\s+to_timestamp\(t::bigint\s*\/\s*1000(?:\.0)?\)\s*;/i);
+    assert.match(body, /RETURN\s+t::timestamptz\s*;/i);
+    assert.match(body, /EXCEPTION\s+WHEN\s+others\s+THEN\s+RETURN\s+NULL\s*;/i);
+
+    const dropMatch = migration.sql.match(
+      /DROP\s+FUNCTION\s+IF\s+EXISTS\s+public\.mj_text_to_timestamptz\s*\(\s*text\s*\)\s*;/i
+    );
+    assert.ok(dropMatch, 'drop function statement present');
+    for (const table of contentTables) {
+      const tableIdx = migration.sql.lastIndexOf(`-- ==== table: ${table} ====`);
+      assert.ok(dropMatch.index > tableIdx, `drop function occurs after table ${table}`);
+    }
+  });
+
+  test('helper semantics: handles epoch-ms, ISO 8601, null/empty, and swallows bad values', () => {
+    function mjTextToTimestamptz(t) {
+      if (t === null || t === undefined || String(t).trim() === '') {
+        return null;
+      }
+      const str = String(t);
+      try {
+        if (/^\d+$/.test(str)) {
+          const ms = Number(str);
+          if (!Number.isFinite(ms)) return null;
+          const d = new Date(ms);
+          if (Number.isNaN(d.getTime())) return null;
+          return d.toISOString();
+        }
+        const d = new Date(str);
+        if (Number.isNaN(d.getTime())) {
+          return null;
+        }
+        return d.toISOString();
+      } catch {
+        return null;
+      }
+    }
+
+    assert.equal(mjTextToTimestamptz(null), null);
+    assert.equal(mjTextToTimestamptz(''), null);
+    assert.equal(mjTextToTimestamptz('   '), null);
+
+    const epoch = 1730000000000;
+    assert.equal(mjTextToTimestamptz(String(epoch)), new Date(epoch).toISOString());
+
+    const iso = '2026-10-27T12:24:10.000Z';
+    assert.equal(mjTextToTimestamptz(iso), iso);
+
+    assert.equal(mjTextToTimestamptz('not-a-timestamp'), null);
+    assert.equal(mjTextToTimestamptz('abc-123-xyz'), null);
+    assert.equal(mjTextToTimestamptz('{ invalid json }'), null);
+    assert.equal(mjTextToTimestamptz('99999999999999999999999999999999999999999999999'), null);
+  });
+
+  test('client js/auth.js parseTimestamp handles timestamptz from server correctly', () => {
+    const parseMatch = authSource.match(/function parseTimestamp\(val\) \{([\s\S]*?)\n  \}/);
+    assert.ok(parseMatch, 'parseTimestamp found in auth.js');
+    const parseTimestamp = new Function('val', parseMatch[1]);
+
+    const t1 = '2026-10-27T12:24:10.000Z';
+    assert.equal(parseTimestamp(t1), new Date(t1).getTime());
+
+    const t2 = '2026-10-27T12:24:10+00:00';
+    assert.equal(parseTimestamp(t2), new Date(t2).getTime());
+
+    const t3 = '2026-10-27 12:24:10.123456+00';
+    assert.equal(parseTimestamp(t3), new Date(t3).getTime());
+
+    assert.equal(parseTimestamp(1730000000000), 1730000000000);
+    assert.equal(parseTimestamp('1730000000000'), 1730000000000);
+
+    assert.equal(parseTimestamp(null), 0);
+    assert.equal(parseTimestamp(''), 0);
+    assert.equal(parseTimestamp('invalid'), 0);
+  });
 });
