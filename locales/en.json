@@ -615,5 +615,6 @@
   "ai.byok_confirm_use_key": "Use my key",
   "ai.byok_confirm_cancel": "Cancel",
   "ai.cloud_unavailable_toast": "Cloud AI is unavailable.",
-  "ai.byok_failed_toast": "Couldn't reach your provider. Check the key in Settings."
+  "ai.byok_failed_toast": "Couldn't reach your provider. Check the key in Settings.",
+  "ai.rate_limited_toast": "Too many requests. Try again in a moment."
 }

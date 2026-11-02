@@ -183,7 +183,7 @@ window.AIAssistant = (function() {
         showOrganizeModal(parsed, ctx);
       }
     } catch (err) {
-      if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed)) {
+      if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited)) {
         return;
       }
       console.error('AIAssistant error:', err);

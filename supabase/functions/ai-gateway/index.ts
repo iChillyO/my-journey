@@ -13,6 +13,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Expose-Headers": "Retry-After",
 };
 
 // Model configuration & pricing as of Oct 2026:
@@ -119,7 +120,39 @@ Deno.serve(async (req: Request) => {
     }, 413);
   }
 
-  // 6. Verify User Privacy Consent
+  // 6. Rate Limiting Check (Atomic Burst Protection)
+  const limitPerMinute = parseInt(Deno.env.get("AI_RATE_LIMIT_PER_MINUTE") || "10", 10) || 10;
+  const limitPerHour = parseInt(Deno.env.get("AI_RATE_LIMIT_PER_HOUR") || "60", 10) || 60;
+
+  const { data: rateLimitResult, error: rateLimitError } = await supabaseAdmin.rpc("check_ai_rate_limit", {
+    p_user_id: user.id,
+    p_limit_per_minute: limitPerMinute,
+    p_limit_per_hour: limitPerHour,
+    p_idempotency_key: idempotencyKey || null,
+  });
+
+  if (rateLimitError) {
+    console.error("check_ai_rate_limit RPC error:", rateLimitError.code || "unknown");
+    return jsonResponse({
+      error: "rate_limit_unavailable",
+      message: "Rate limit service is temporarily unavailable. Please try again shortly."
+    }, 503);
+  }
+
+  if (rateLimitResult && !rateLimitResult.allowed) {
+    const retryAfter = rateLimitResult.retry_after_seconds || 60;
+    return jsonResponse({
+      error: "rate_limited",
+      message: "Too many requests. Please wait a moment before trying again.",
+      retryAfterSeconds: retryAfter,
+      limitPerMinute: rateLimitResult.limit_per_minute ?? limitPerMinute,
+      limitPerHour: rateLimitResult.limit_per_hour ?? limitPerHour,
+    }, 429, {
+      "Retry-After": String(retryAfter),
+    });
+  }
+
+  // 7. Verify User Privacy Consent
   const { data: aiSettings, error: settingsError } = await supabaseAdmin
     .from("user_ai_settings")
     .select("cloud_consent_granted")
@@ -136,7 +169,7 @@ Deno.serve(async (req: Request) => {
   const creditsRequired = OPERATION_COSTS[operation];
   const requestId = crypto.randomUUID();
 
-  // 7. Atomic Credit Reservation in Database
+  // 8. Atomic Credit Reservation in Database
   const { data: reserveResult, error: reserveError } = await supabaseAdmin.rpc("reserve_ai_credits", {
     p_user_id: user.id,
     p_credits: creditsRequired,
@@ -147,7 +180,7 @@ Deno.serve(async (req: Request) => {
   });
 
   if (reserveError) {
-    console.error("reserve_ai_credits RPC error:", reserveError);
+    console.error("reserve_ai_credits RPC error:", reserveError.code || "unknown");
     return jsonResponse({ error: "reservation_failed", message: "Failed to verify quota reservation" }, 500);
   }
 
@@ -175,10 +208,10 @@ Deno.serve(async (req: Request) => {
     }, 200);
   }
 
-  // 8. Build Task-Specific System Prompt & Options
+  // 9. Build Task-Specific System Prompt & Options
   const { systemPrompt, temperature } = buildTaskPrompt(operation, context);
 
-  // 9. Call AI Provider (OpenAI) with Server Secret and Timeout
+  // 10. Call AI Provider (OpenAI) with Server Secret and Timeout
   const startTime = Date.now();
   let providerResponse: Response;
 
@@ -217,10 +250,9 @@ Deno.serve(async (req: Request) => {
     }, 504);
   }
 
-  // 10. Handle Non-200 Provider Response
+  // 11. Handle Non-200 Provider Response
   if (!providerResponse.ok) {
-    const errorBody = await providerResponse.text();
-    console.error(`AI provider HTTP error ${providerResponse.status}:`, errorBody);
+    console.error(`AI provider HTTP error ${providerResponse.status}`);
 
     // Safe Refund on Provider Error
     await supabaseAdmin.rpc("finalize_ai_credits", {
@@ -298,11 +330,12 @@ Deno.serve(async (req: Request) => {
 });
 
 // Helper: Response Formatter
-function jsonResponse(data: Record<string, unknown>, status = 200) {
+function jsonResponse(data: Record<string, unknown>, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(data), {
     status: status,
     headers: {
       ...CORS_HEADERS,
+      ...extraHeaders,
       "Content-Type": "application/json",
     },
   });

@@ -290,7 +290,17 @@ window.AIProvider = (function() {
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      if (res.status === 429 || data.error === 'quota_exceeded') {
+      if (data.error === 'rate_limited') {
+        const rateLimitMsg = getRateLimitedMessage();
+        if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
+          window.App.showToast(rateLimitMsg, 'warning');
+        }
+        const err = new Error(rateLimitMsg);
+        err.rateLimited = true;
+        err.retryAfterSeconds = data.retryAfterSeconds;
+        throw err;
+      }
+      if (data.error === 'quota_exceeded' || res.status === 429) {
         const resetDate = window.Entitlements ? window.Entitlements.formatResetDate(data.periodEnd) : 'next month';
         throw new Error(`Monthly AI credit limit reached (${data.availableCredits ?? 0} available). Credits reset on ${resetDate} (UTC). Your notes and local features remain completely accessible.`);
       }
@@ -694,6 +704,16 @@ window.AIProvider = (function() {
     return "Couldn't reach your provider. Check the key in Settings.";
   }
 
+  function getRateLimitedMessage() {
+    if (typeof I18n !== 'undefined' && typeof I18n.t === 'function') {
+      return I18n.t('ai.rate_limited_toast');
+    }
+    if (typeof window !== 'undefined' && window.i18n && typeof window.i18n.t === 'function') {
+      return window.i18n.t('ai.rate_limited_toast');
+    }
+    return "Too many requests. Try again in a moment.";
+  }
+
   function handleByokFallbackCancelled() {
     if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
       window.App.showToast(getCloudUnavailableMessage(), 'info');
@@ -895,6 +915,9 @@ window.AIProvider = (function() {
   let fallbackInProgress = false;
 
   async function fallbackToBYOKWithConfirm(intent, text, context, originalErr) {
+    if (originalErr && originalErr.rateLimited) {
+      throw originalErr;
+    }
     if (!settings.apiKey) {
       if (originalErr) throw originalErr;
       throw new Error(getCloudUnavailableMessage());
@@ -1043,7 +1066,7 @@ window.AIProvider = (function() {
       try {
         return await callGateway(intent, text, context);
       } catch (err) {
-        if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed)) {
+        if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited)) {
           throw err;
         }
         // Fallback to BYOK if user has custom key configured
@@ -1087,6 +1110,7 @@ window.AIProvider = (function() {
     getSettings: () => settings,
     setConfirmHandler,
     promptBYOKConfirm,
-    fallbackToBYOKWithConfirm
+    fallbackToBYOKWithConfirm,
+    getRateLimitedMessage
   };
 })();
