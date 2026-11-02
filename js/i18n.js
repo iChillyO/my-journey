@@ -627,7 +627,8 @@
   "ai.byok_confirm_use_key": "Use my key",
   "ai.byok_confirm_cancel": "Cancel",
   "ai.cloud_unavailable_toast": "Cloud AI is unavailable.",
-  "ai.byok_failed_toast": "Couldn't reach your provider. Check the key in Settings."
+  "ai.byok_failed_toast": "Couldn't reach your provider. Check the key in Settings.",
+  "ai.rate_limited_toast": "Too many requests. Try again in a moment."
 };
 
   const AR = {
@@ -1247,7 +1248,8 @@
   "ai.byok_confirm_use_key": "استخدم مفتاحي",
   "ai.byok_confirm_cancel": "إلغاء",
   "ai.cloud_unavailable_toast": "خدمة الذكاء الاصطناعي السحابية غير متاحة.",
-  "ai.byok_failed_toast": "تعذّر الوصول إلى مزوّدك. تحقق من المفتاح في الإعدادات."
+  "ai.byok_failed_toast": "تعذّر الوصول إلى مزوّدك. تحقق من المفتاح في الإعدادات.",
+  "ai.rate_limited_toast": "طلبات كثيرة جدًا. حاول مرة أخرى بعد قليل."
 };
 
   const locales = {
