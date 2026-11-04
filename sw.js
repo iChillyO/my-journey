@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-journey-v54';
+const CACHE_NAME = 'my-journey-v55';
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,15 @@ const ASSETS = [
   './js/entitlements.js',
   './js/billing.js',
   './js/settings.js',
+  './js/settings/account.js',
+  './js/settings/appearance.js',
+  './js/settings/ai.js',
+  './js/settings/billing.js',
+  './js/settings/backup.js',
+  './js/settings/notifications.js',
+  './js/settings/security.js',
+  './js/settings/accessibility.js',
+  './js/settings/about.js',
   './js/plugins.js',
   './js/ai-provider.js',
   './js/ai-assistant.js',
