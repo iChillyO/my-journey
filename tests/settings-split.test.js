@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { execSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 
@@ -177,6 +178,48 @@ test('executing settings scripts in browser-like sandbox defines window.Settings
     assert.ok(
       context.window[globalName],
       'Global section module must be defined: ' + globalName
+    );
+  }
+});
+
+test('every element ID used in js/settings.js and js/settings/*.js exists in index.html, and all main IDs are preserved', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const idMatches = [...html.matchAll(/id=["']([^"']+)["']/g)].map(m => m[1]);
+  const htmlIds = new Set(idMatches);
+
+  function extractIds(code) {
+    const ids = new Set();
+    const getEl = [...code.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(m => m[1]);
+    const qs = [...code.matchAll(/querySelector\(['"]#([^'"\s,.>\[]+)['"]\)/g)].map(m => m[1]);
+    const qsa = [...code.matchAll(/querySelectorAll\(['"]#([^'"\s,.>\[]+)/g)].map(m => m[1]);
+    [...getEl, ...qs, ...qsa].forEach(id => ids.add(id));
+    return ids;
+  }
+
+  // (a) Every getElementById / querySelector ID used in js/settings.js and js/settings/*.js exists in index.html
+  const allSettingsFiles = ['js/settings.js', ...SECTION_FILES.map(f => `js/settings/${f}`)];
+  const allNewIds = new Set();
+
+  for (const relPath of allSettingsFiles) {
+    const code = fs.readFileSync(path.join(root, relPath), 'utf8');
+    const fileIds = extractIds(code);
+    for (const id of fileIds) {
+      allNewIds.add(id);
+      assert.ok(
+        htmlIds.has(id),
+        `ID "${id}" used in ${relPath} must exist in index.html`
+      );
+    }
+  }
+
+  // (b) Every ID that main's original settings.js used is still used somewhere in the new files
+  const mainSettingsCode = execSync('git show origin/main:js/settings.js', { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+  const mainIds = extractIds(mainSettingsCode);
+
+  for (const mainId of mainIds) {
+    assert.ok(
+      allNewIds.has(mainId),
+      `Original ID "${mainId}" from main settings.js must still be used in new settings files`
     );
   }
 });

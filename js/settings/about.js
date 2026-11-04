@@ -1,14 +1,15 @@
 /* ============================================
  * Settings Module - About & Support
  * ============================================ */
+
 window.SettingsAbout = (function() {
   function getDiagnosticsInfo() {
     const ua = navigator.userAgent || 'Unknown';
     const screenRes = `${window.screen.width}x${window.screen.height}`;
-    const theme = (document.body && document.body.dataset.theme) || 'light';
+    const theme = document.body.dataset.theme || 'light';
     const lang = navigator.language || 'en';
-    const density = (document.body && document.body.dataset.density) || 'comfortable';
-    const contrast = (document.body && document.body.dataset.contrast) || 'normal';
+    const density = document.body.dataset.density || 'comfortable';
+    const contrast = document.body.dataset.contrast || 'normal';
     const dir = document.documentElement.getAttribute('dir') || 'ltr';
     let storageKeys = 0;
     try { storageKeys = localStorage.length; } catch (e) {}

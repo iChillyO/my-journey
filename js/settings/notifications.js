@@ -1,6 +1,7 @@
 /* ============================================
  * Settings Module - Notifications
  * ============================================ */
+
 window.SettingsNotifications = (function() {
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : (key || ''); }
 
@@ -36,8 +37,8 @@ window.SettingsNotifications = (function() {
     }
   }
 
-  function playNotificationSound(soundType, fallbackSound) {
-    const sType = soundType || fallbackSound || 'chime';
+  function playNotificationSound(soundType) {
+    const sType = soundType || notificationSettings.sound;
     if (sType === 'mute') return;
 
     try {
@@ -123,16 +124,18 @@ window.SettingsNotifications = (function() {
     if (weeklyToggle) notificationSettings.weeklyDigest = weeklyToggle.checked;
   }
 
-  function setupEventListeners(callbacks) {
-    const cb = callbacks || {};
-    const markSettingsDirty = cb.markSettingsDirty || (() => {});
-    const getNotificationSettings = cb.getNotificationSettings || (() => ({}));
+  function setupEventListeners(options) {
+    const opts = options || {};
+    const markSettingsDirty = opts.markSettingsDirty || function() {};
+    const getNotificationSettings = opts.getNotificationSettings || function() {
+      return (window.Settings && window.Settings.getNotificationSettings) ? window.Settings.getNotificationSettings() : {};
+    };
+    const notificationSettings = getNotificationSettings();
 
     const startOfWeekSelect = document.getElementById('notif-start-of-week');
     if (startOfWeekSelect) {
       startOfWeekSelect.addEventListener('change', (e) => {
-        const notif = getNotificationSettings();
-        notif.startOfWeek = e.target.value;
+        notificationSettings.startOfWeek = e.target.value;
         markSettingsDirty();
       });
     }
@@ -140,8 +143,7 @@ window.SettingsNotifications = (function() {
     const soundSelect = document.getElementById('notif-sound-select');
     if (soundSelect) {
       soundSelect.addEventListener('change', (e) => {
-        const notif = getNotificationSettings();
-        notif.sound = e.target.value;
+        notificationSettings.sound = e.target.value;
         markSettingsDirty();
       });
     }
@@ -149,31 +151,30 @@ window.SettingsNotifications = (function() {
     const testSoundBtn = document.getElementById('btn-test-sound');
     if (testSoundBtn) {
       testSoundBtn.addEventListener('click', () => {
-        const notif = getNotificationSettings();
-        playNotificationSound(notif.sound);
+        playNotificationSound();
       });
     }
 
-    const permBtn = document.getElementById('btn-request-notif-perm');
+    const permBtn = document.getElementById('btn-request-notification-perm');
     if (permBtn) {
       permBtn.addEventListener('click', async () => {
         if (!('Notification' in window)) {
           if (window.App && window.App.showToast) window.App.showToast('Notifications are not supported in this browser.', 'warning');
           return;
         }
-
         try {
-          const perm = await Notification.requestPermission();
+          const res = await Notification.requestPermission();
           updateNotificationBadge();
-          if (perm === 'granted') {
-            const notif = getNotificationSettings();
-            notif.enabled = true;
+          if (res === 'granted') {
+            notificationSettings.enabled = true;
+            markSettingsDirty();
+            playNotificationSound('chime');
             if (window.App && window.App.showToast) window.App.showToast('Desktop notifications enabled.', 'success');
           } else {
             if (window.App && window.App.showToast) window.App.showToast('Notification permission was not granted.', 'info');
           }
-        } catch (e) {
-          console.error('Permission request failed', e);
+        } catch (err) {
+          console.warn('Notification permission error', err);
         }
       });
     }
@@ -181,8 +182,7 @@ window.SettingsNotifications = (function() {
     const dailyTimeInput = document.getElementById('notif-daily-time');
     if (dailyTimeInput) {
       dailyTimeInput.addEventListener('change', (e) => {
-        const notif = getNotificationSettings();
-        notif.dailyReminderTime = e.target.value;
+        notificationSettings.dailyReminderTime = e.target.value;
         markSettingsDirty();
       });
     }
@@ -190,8 +190,7 @@ window.SettingsNotifications = (function() {
     const dailyToggle = document.getElementById('notif-daily-toggle');
     if (dailyToggle) {
       dailyToggle.addEventListener('change', (e) => {
-        const notif = getNotificationSettings();
-        notif.dailyReminder = e.target.checked;
+        notificationSettings.dailyReminder = e.target.checked;
         markSettingsDirty();
       });
     }
@@ -199,8 +198,7 @@ window.SettingsNotifications = (function() {
     const dueToggle = document.getElementById('notif-due-toggle');
     if (dueToggle) {
       dueToggle.addEventListener('change', (e) => {
-        const notif = getNotificationSettings();
-        notif.dueReminders = e.target.checked;
+        notificationSettings.dueReminders = e.target.checked;
         markSettingsDirty();
       });
     }
@@ -208,8 +206,7 @@ window.SettingsNotifications = (function() {
     const streakToggle = document.getElementById('notif-streak-toggle');
     if (streakToggle) {
       streakToggle.addEventListener('change', (e) => {
-        const notif = getNotificationSettings();
-        notif.streakReminders = e.target.checked;
+        notificationSettings.streakReminders = e.target.checked;
         markSettingsDirty();
       });
     }
@@ -217,8 +214,7 @@ window.SettingsNotifications = (function() {
     const weeklyToggle = document.getElementById('notif-weekly-digest');
     if (weeklyToggle) {
       weeklyToggle.addEventListener('change', (e) => {
-        const notif = getNotificationSettings();
-        notif.weeklyDigest = e.target.checked;
+        notificationSettings.weeklyDigest = e.target.checked;
         markSettingsDirty();
       });
     }

@@ -1,6 +1,7 @@
 /* ============================================
  * Settings Module - AI & Writing
  * ============================================ */
+
 window.SettingsAI = (function() {
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : (key || ''); }
 
@@ -11,6 +12,7 @@ window.SettingsAI = (function() {
     const isPlus = window.Entitlements.isPlus();
     const resetDateStr = window.Entitlements.formatResetDate(credits.periodEnd);
 
+    // 2. AI & Writing Pane Quota Banner
     const aiQuotaCount = document.getElementById('ai-settings-quota-count');
     const aiQuotaBar = document.getElementById('ai-settings-quota-bar');
     const aiQuotaReset = document.getElementById('ai-settings-quota-reset');
@@ -39,13 +41,13 @@ window.SettingsAI = (function() {
     const revokeAiConsentBtn = document.getElementById('btn-revoke-ai-consent');
     if (revokeAiConsentBtn) {
       revokeAiConsentBtn.addEventListener('click', () => {
+        localStorage.removeItem('mj_ai_remote_consent');
         if (window.AIProvider) {
           const s = window.AIProvider.getSettings();
-          s.remoteConsentGiven = false;
-          window.AIProvider.saveSettings(s);
-          if (window.App && window.App.showToast) {
-            window.App.showToast('Remote AI processing consent revoked. Local heuristic mode active.', 'info');
-          }
+          s.allowRemote = false;
+        }
+        if (window.App && window.App.showToast) {
+          window.App.showToast('Remote AI processing consent revoked. Local heuristic mode active.', 'info');
         }
       });
     }

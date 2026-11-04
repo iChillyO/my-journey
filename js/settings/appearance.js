@@ -1,6 +1,7 @@
 /* ============================================
  * Settings Module - Appearance & Notes Preferences
  * ============================================ */
+
 window.SettingsAppearance = (function() {
   function syncControls(uiSettings, noteSettings) {
     if (!uiSettings || !noteSettings) return;
@@ -53,6 +54,7 @@ window.SettingsAppearance = (function() {
 
     const deleteToggle = document.getElementById('notes-confirm-delete');
     if (deleteToggle) deleteToggle.checked = noteSettings.confirmDelete !== false;
+
   }
 
   function readControls(uiSettings, noteSettings) {
@@ -78,25 +80,30 @@ window.SettingsAppearance = (function() {
 
     const deleteToggle = document.getElementById('notes-confirm-delete');
     if (deleteToggle) noteSettings.confirmDelete = deleteToggle.checked;
+
   }
 
-  function setupEventListeners(callbacks) {
-    const cb = callbacks || {};
-    const markSettingsDirty = cb.markSettingsDirty || (() => {});
-    const applySettings = cb.applySettings || (() => {});
-    const saveSettings = cb.saveSettings || (() => {});
-    const populateSettingsForm = cb.populateSettingsForm || (() => {});
-    const setDraftThemeMode = cb.setDraftThemeMode || (() => {});
-    const getUiSettings = cb.getUiSettings || (() => ({}));
-    const getNoteSettings = cb.getNoteSettings || (() => ({}));
-    const getAccessibilitySettings = cb.getAccessibilitySettings || (() => ({}));
+  function setupEventListeners(options) {
+    const opts = options || {};
+    const markSettingsDirty = opts.markSettingsDirty || function() {};
+    const applySettings = opts.applySettings || function() {};
+    const saveSettings = opts.saveSettings || function() {};
+    const populateSettingsForm = opts.populateSettingsForm || function() {};
+    const getUiSettings = opts.getUiSettings || function() { return (window.Settings && window.Settings.getSettings) ? window.Settings.getSettings() : {}; };
+    const getNoteSettings = opts.getNoteSettings || function() { return (window.Settings && window.Settings.getNoteSettings) ? window.Settings.getNoteSettings() : {}; };
+    const getAccessibilitySettings = opts.getAccessibilitySettings || function() { return (window.Settings && window.Settings.getAccessibilitySettings) ? window.Settings.getAccessibilitySettings() : {}; };
+
+    const uiSettings = getUiSettings();
+    const noteSettings = getNoteSettings();
+    const accessibilitySettings = getAccessibilitySettings();
+    let draftThemeMode = null;
 
     // 2. Theme Choice Cards
     document.querySelectorAll('.theme-choice-card').forEach(card => {
       card.addEventListener('click', () => {
         const choice = card.dataset.themeChoice;
         if (choice) {
-          setDraftThemeMode(choice);
+          draftThemeMode = choice;
           if (window.Theme && window.Theme.preview) {
             window.Theme.preview(choice);
           } else if (window.Theme && window.Theme.setMode) {
@@ -113,8 +120,7 @@ window.SettingsAppearance = (function() {
     document.querySelectorAll('.accent-swatch-btn[data-accent]').forEach(btn => {
       btn.addEventListener('click', () => {
         const accent = btn.dataset.accent || 'default';
-        const ui = getUiSettings();
-        ui.accentColor = accent;
+        uiSettings.accentColor = accent;
         applySettings();
         document.querySelectorAll('.accent-swatch-btn[data-accent]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
@@ -126,8 +132,7 @@ window.SettingsAppearance = (function() {
     document.querySelectorAll('.density-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const density = btn.dataset.density || 'comfortable';
-        const ui = getUiSettings();
-        ui.density = density;
+        uiSettings.density = density;
         applySettings();
         document.querySelectorAll('.density-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
@@ -139,8 +144,7 @@ window.SettingsAppearance = (function() {
     const fontSelect = document.getElementById('ui-font-family');
     if (fontSelect) {
       fontSelect.addEventListener('change', (e) => {
-        const ui = getUiSettings();
-        ui.fontFamily = e.target.value;
+        uiSettings.fontFamily = e.target.value;
         applySettings();
         markSettingsDirty();
       });
@@ -149,8 +153,7 @@ window.SettingsAppearance = (function() {
     const sizeSelect = document.getElementById('ui-font-size');
     if (sizeSelect) {
       sizeSelect.addEventListener('change', (e) => {
-        const ui = getUiSettings();
-        ui.fontSize = e.target.value;
+        uiSettings.fontSize = e.target.value;
         applySettings();
         markSettingsDirty();
       });
@@ -161,8 +164,7 @@ window.SettingsAppearance = (function() {
       langSelect.addEventListener('change', (e) => {
         const nextLang = e.target.value;
         if (window.I18n) window.I18n.setLocale(nextLang);
-        const access = getAccessibilitySettings();
-        access.textDirection = (nextLang === 'ar') ? 'rtl' : 'ltr';
+        accessibilitySettings.textDirection = (nextLang === 'ar') ? 'rtl' : 'ltr';
         saveSettings();
         applySettings();
         populateSettingsForm();
@@ -172,16 +174,14 @@ window.SettingsAppearance = (function() {
       const loc = e.detail && e.detail.locale;
       const dir = (e.detail && e.detail.dir) || (loc === 'ar' ? 'rtl' : 'ltr');
       if (langSelect && loc) langSelect.value = loc;
-      const access = getAccessibilitySettings();
-      access.textDirection = dir;
+      accessibilitySettings.textDirection = dir;
     });
 
     // 6. Notes Color Swatches
     document.querySelectorAll('#notes-default-color-swatches .accent-swatch-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const color = btn.dataset.color || '#FFF9C4';
-        const notes = getNoteSettings();
-        notes.defaultColor = color;
+        noteSettings.defaultColor = color;
         document.querySelectorAll('#notes-default-color-swatches .accent-swatch-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         markSettingsDirty();
@@ -193,8 +193,7 @@ window.SettingsAppearance = (function() {
       card.addEventListener('click', () => {
         const choice = card.dataset.viewChoice;
         if (choice) {
-          const notes = getNoteSettings();
-          notes.defaultView = choice;
+          noteSettings.defaultView = choice;
           const hiddenInput = document.getElementById('notes-default-view');
           if (hiddenInput) hiddenInput.value = choice;
           document.querySelectorAll('.view-choice-card').forEach(c => c.classList.remove('active'));
@@ -207,8 +206,7 @@ window.SettingsAppearance = (function() {
     const noteViewSelect = document.getElementById('notes-default-view');
     if (noteViewSelect) {
       noteViewSelect.addEventListener('change', (e) => {
-        const notes = getNoteSettings();
-        notes.defaultView = e.target.value;
+        noteSettings.defaultView = e.target.value;
         markSettingsDirty();
       });
     }
@@ -216,8 +214,7 @@ window.SettingsAppearance = (function() {
     const noteSortSelect = document.getElementById('notes-default-sort');
     if (noteSortSelect) {
       noteSortSelect.addEventListener('change', (e) => {
-        const notes = getNoteSettings();
-        notes.defaultSort = e.target.value;
+        noteSettings.defaultSort = e.target.value;
         markSettingsDirty();
       });
     }
@@ -225,8 +222,7 @@ window.SettingsAppearance = (function() {
     const previewToggle = document.getElementById('notes-show-preview');
     if (previewToggle) {
       previewToggle.addEventListener('change', (e) => {
-        const notes = getNoteSettings();
-        notes.showPreview = e.target.checked;
+        noteSettings.showPreview = e.target.checked;
         markSettingsDirty();
       });
     }
@@ -234,8 +230,7 @@ window.SettingsAppearance = (function() {
     const timestampToggle = document.getElementById('notes-show-timestamps');
     if (timestampToggle) {
       timestampToggle.addEventListener('change', (e) => {
-        const notes = getNoteSettings();
-        notes.showTimestamps = e.target.checked;
+        noteSettings.showTimestamps = e.target.checked;
         markSettingsDirty();
       });
     }
@@ -243,8 +238,7 @@ window.SettingsAppearance = (function() {
     const deleteToggle = document.getElementById('notes-confirm-delete');
     if (deleteToggle) {
       deleteToggle.addEventListener('change', (e) => {
-        const notes = getNoteSettings();
-        notes.confirmDelete = e.target.checked;
+        noteSettings.confirmDelete = e.target.checked;
         markSettingsDirty();
       });
     }

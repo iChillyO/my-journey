@@ -1,6 +1,7 @@
 /* ============================================
  * Settings Module - Plan & Credits / Billing
  * ============================================ */
+
 window.SettingsBilling = (function() {
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : (key || ''); }
 
@@ -55,8 +56,27 @@ window.SettingsBilling = (function() {
     }
 
     // 2. AI & Writing Pane Quota Banner
-    if (window.SettingsAI && window.SettingsAI.updateQuotaBanner) {
-      window.SettingsAI.updateQuotaBanner();
+    const aiQuotaCount = document.getElementById('ai-settings-quota-count');
+    const aiQuotaBar = document.getElementById('ai-settings-quota-bar');
+    const aiQuotaReset = document.getElementById('ai-settings-quota-reset');
+    const aiPlanBadge = document.getElementById('ai-settings-plan-badge');
+
+    if (aiPlanBadge) {
+      aiPlanBadge.textContent = isPlus ? t('settings.ai_plan_plus') : t('settings.ai_plan_free');
+      aiPlanBadge.style.background = isPlus ? 'rgba(139, 92, 246, 0.15)' : 'rgba(91, 127, 255, 0.15)';
+      aiPlanBadge.style.color = isPlus ? '#8B5CF6' : 'var(--accent-primary)';
+    }
+
+    if (aiQuotaCount) {
+      aiQuotaCount.textContent = t('settings.ai_credits_count', { available: credits.available, allocated: credits.allocated });
+    }
+    if (aiQuotaBar) {
+      const pct = credits.allocated > 0 ? Math.round((credits.available / credits.allocated) * 100) : 0;
+      aiQuotaBar.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+      aiQuotaBar.style.background = credits.available <= 1 ? 'var(--accent-warning, #926200)' : 'var(--accent-primary, #2A59FF)';
+    }
+    if (aiQuotaReset) {
+      aiQuotaReset.textContent = t('settings.ai_credits_reset_short', { date: resetDateStr });
     }
   }
 
@@ -64,15 +84,6 @@ window.SettingsBilling = (function() {
     window.addEventListener('myjourney:entitlements-changed', () => {
       updatePlanDisplay();
     });
-
-    const upgradeBtn = document.getElementById('btn-plan-upgrade');
-    if (upgradeBtn) {
-      upgradeBtn.addEventListener('click', () => {
-        if (window.Billing && window.Billing.openUpgradeModal) {
-          window.Billing.openUpgradeModal();
-        }
-      });
-    }
   }
 
   const module = {

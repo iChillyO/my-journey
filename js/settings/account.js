@@ -1,48 +1,39 @@
 /* ============================================
  * Settings Module - Account & Cloud Sync
  * ============================================ */
+
 window.SettingsAccount = (function() {
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : (key || ''); }
 
   function updateSyncStatusDisplay() {
-    const user = window.Auth && window.Auth.getUser ? window.Auth.getUser() : null;
-    const accountName = document.getElementById('sync-account-name');
-    const accountEmail = document.getElementById('sync-account-email');
-    const statusBadge = document.getElementById('sync-status-badge');
+    const badge = document.getElementById('sync-status-badge');
+    const userInfo = document.getElementById('sync-user-info');
     const lastTime = document.getElementById('sync-last-time');
-    const signedInControls = document.getElementById('sync-signed-in-controls');
-    const signedOutControls = document.getElementById('sync-signed-out-controls');
 
-    if (user) {
-      if (accountName) accountName.textContent = user.user_metadata?.display_name || user.email?.split('@')[0] || 'User';
-      if (accountEmail) accountEmail.textContent = user.email || '';
-      if (statusBadge) {
-        statusBadge.textContent = 'Active (Cloud Sync)';
-        statusBadge.style.background = 'rgba(16, 185, 129, 0.12)';
-        statusBadge.style.color = '#10B981';
-      }
-      if (signedInControls) signedInControls.style.display = 'block';
-      if (signedOutControls) signedOutControls.style.display = 'none';
+    if (!badge) return;
+
+    const user = window.Auth && window.Auth.getUser ? window.Auth.getUser() : null;
+    const lastSync = localStorage.getItem('mj_last_sync');
+
+    if (user && user.email) {
+      badge.textContent = t('settings.sync_connected');
+      badge.style.background = 'rgba(16, 185, 129, 0.15)';
+      badge.style.color = 'var(--accent-success)';
+      if (userInfo) userInfo.textContent = `Synced with Supabase account (${user.email})`;
     } else {
-      if (accountName) accountName.textContent = 'Guest / Offline';
-      if (accountEmail) accountEmail.textContent = 'Local device only';
-      if (statusBadge) {
-        statusBadge.textContent = 'Offline Only';
-        statusBadge.style.background = 'rgba(0, 0, 0, 0.06)';
-        statusBadge.style.color = 'var(--text-secondary)';
-      }
-      if (signedInControls) signedInControls.style.display = 'none';
-      if (signedOutControls) signedOutControls.style.display = 'block';
+      badge.textContent = t('settings.sync_local_only');
+      badge.style.background = 'rgba(107, 114, 128, 0.15)';
+      badge.style.color = 'var(--text-secondary)';
+      if (userInfo) userInfo.textContent = 'Local workspace mode. Connect to Supabase to enable multi-device sync.';
     }
 
     if (lastTime) {
-      const syncTime = localStorage.getItem('mj_last_sync_time');
-      if (syncTime) {
+      if (lastSync) {
         try {
-          const d = new Date(syncTime);
-          lastTime.textContent = 'Last synced: ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' (' + d.toLocaleDateString() + ')';
+          const d = new Date(lastSync);
+          lastTime.textContent = `Last synced: ${d.toLocaleDateString()} at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
         } catch (e) {
-          lastTime.textContent = 'Last synced: ' + syncTime;
+          lastTime.textContent = 'Last synced: Recently';
         }
       } else {
         lastTime.textContent = user ? 'Last synced: Never' : 'Local storage active';
@@ -63,28 +54,29 @@ window.SettingsAccount = (function() {
       return;
     }
 
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      if (window.App && window.App.showToast) {
-        window.App.showToast('You are currently offline. Changes are saved locally.', 'info');
-      }
-      return;
-    }
+    if (syncBtn) syncBtn.disabled = true;
+    if (syncIcon) syncIcon.classList.add('rotating');
+    if (syncText) syncText.textContent = t('settings.sync_syncing');
 
     try {
-      if (syncBtn) syncBtn.disabled = true;
-      if (syncIcon) syncIcon.classList.add('rotating');
-      if (syncText) syncText.textContent = t('settings.sync_syncing');
-
       if (window.Auth && window.Auth.syncBidirectional) {
         await window.Auth.syncBidirectional();
+      } else {
+        if (window.Auth && window.Auth.uploadToCloud) {
+          await window.Auth.uploadToCloud();
+        }
+        if (window.Auth && window.Auth.syncFromCloud) {
+          await window.Auth.syncFromCloud();
+        }
       }
-
+      localStorage.setItem('mj_last_sync', new Date().toISOString());
       updateSyncStatusDisplay();
+      updateStorageDisplay();
       if (window.App && window.App.showToast) {
         window.App.showToast('Cloud sync completed successfully', 'success');
       }
     } catch (err) {
-      console.error('Manual sync failed:', err);
+      console.error('Cloud sync error:', err);
       if (window.App && window.App.showToast) {
         window.App.showToast('Sync failed: ' + (err.message || 'Network error'), 'error');
       }
@@ -100,33 +92,37 @@ window.SettingsAccount = (function() {
     if (syncNowBtn) {
       syncNowBtn.addEventListener('click', triggerSyncNow);
     }
+
     const settingsSyncNow = document.getElementById('settings-sync-now');
     if (settingsSyncNow) {
       settingsSyncNow.addEventListener('click', triggerSyncNow);
     }
 
-    const settingsSignIn = document.getElementById('settings-sign-in');
+    const settingsSignIn = document.getElementById('settings-open-sign-in');
     if (settingsSignIn) {
       settingsSignIn.addEventListener('click', () => {
-        if (window.Auth) window.Auth.openSignIn();
+        if (window.Auth && window.Auth.openSignIn) window.Auth.openSignIn();
       });
     }
 
     const settingsSignOut = document.getElementById('settings-sign-out');
     if (settingsSignOut) {
       settingsSignOut.addEventListener('click', () => {
-        if (window.Auth) window.Auth.signOut();
+        if (window.Auth && window.Auth.signOut) window.Auth.signOut();
       });
     }
 
-    const deleteCloudDataBtn = document.getElementById('delete-cloud-data-btn');
+    const deleteCloudDataBtn = document.getElementById('btn-delete-cloud-data');
     if (deleteCloudDataBtn) {
       deleteCloudDataBtn.addEventListener('click', () => {
-        if (window.Auth) window.Auth.deleteCloudAccountAndData();
+        const confirmed = window.confirm(
+          'Delete Cloud Data:\n\nAre you sure you want to delete all synced notes, habits, goals, and tasks stored in Supabase?\n\nYour local data on this device will NOT be deleted.'
+        );
+        if (confirmed && window.Auth && window.Auth.deleteCloudAccountAndData) {
+          window.Auth.deleteCloudAccountAndData();
+        }
       });
     }
-
-    window.addEventListener('myjourney:sync-status', updateSyncStatusDisplay);
   }
 
   const module = {

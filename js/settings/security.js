@@ -1,9 +1,19 @@
 /* ============================================
  * Settings Module - Privacy & Security
  * ============================================ */
+
 window.SettingsSecurity = (function() {
   let inactivityTimer = null;
   let lockoutInterval = null;
+
+  function getSecuritySettings() {
+    return (window.Settings && window.Settings._securitySettings) || {
+      pinEnabled: false,
+      hashedPin: '',
+      privacyBlur: false,
+      autoLock: 'never'
+    };
+  }
 
   function getDeviceSalt() {
     let salt = localStorage.getItem('mj_pin_device_salt');
@@ -85,9 +95,9 @@ window.SettingsSecurity = (function() {
     }, 1000);
   }
 
-  function lockApp(settings) {
-    const sec = settings || (window.Settings && window.Settings.getSecuritySettings ? window.Settings.getSecuritySettings() : {});
-    if (!sec.pinEnabled || !sec.hashedPin) return;
+  function lockApp() {
+    const securitySettings = getSecuritySettings();
+    if (!securitySettings.pinEnabled || !securitySettings.hashedPin) return;
     const lockScreen = document.getElementById('app-lock-screen');
     if (lockScreen) {
       lockScreen.style.display = 'flex';
@@ -117,9 +127,9 @@ window.SettingsSecurity = (function() {
     }
   }
 
-  async function attemptUnlock(enteredPin, settings) {
-    const sec = settings || (window.Settings && window.Settings.getSecuritySettings ? window.Settings.getSecuritySettings() : {});
-    if (!sec.hashedPin) {
+  async function attemptUnlock(enteredPin) {
+    const securitySettings = getSecuritySettings();
+    if (!securitySettings.hashedPin) {
       const lockScreen = document.getElementById('app-lock-screen');
       if (lockScreen) lockScreen.style.display = 'none';
       return;
@@ -134,12 +144,12 @@ window.SettingsSecurity = (function() {
     }
 
     const hashed = await hashPin(enteredPin);
-    if (hashed === sec.hashedPin) {
+    if (hashed === securitySettings.hashedPin) {
       localStorage.removeItem('mj_pin_failed_attempts');
       localStorage.removeItem('mj_pin_lockout_until');
       const lockScreen = document.getElementById('app-lock-screen');
       if (lockScreen) lockScreen.style.display = 'none';
-      resetInactivityTimer(sec);
+      resetInactivityTimer();
       if (window.App && window.App.showToast) {
         window.App.showToast('Workspace unlocked.', 'success');
       }
@@ -169,32 +179,29 @@ window.SettingsSecurity = (function() {
     }
   }
 
-  function resetInactivityTimer(settings) {
+  function resetInactivityTimer() {
     if (inactivityTimer) clearTimeout(inactivityTimer);
-    const sec = settings || (window.Settings && window.Settings.getSecuritySettings ? window.Settings.getSecuritySettings() : {});
-    if (!sec.pinEnabled || !sec.hashedPin || sec.autoLock === 'never' || sec.autoLock === 'blur') {
+    const securitySettings = getSecuritySettings();
+    if (!securitySettings.pinEnabled || !securitySettings.hashedPin || securitySettings.autoLock === 'never' || securitySettings.autoLock === 'blur') {
       return;
     }
 
-    const minutes = parseInt(sec.autoLock, 10);
+    const minutes = parseInt(securitySettings.autoLock, 10);
     if (isNaN(minutes) || minutes <= 0) return;
 
     inactivityTimer = setTimeout(() => {
-      lockApp(sec);
+      lockApp();
     }, minutes * 60 * 1000);
   }
 
-  function initSecurity(securitySettings) {
-    const getSec = () => securitySettings || (window.Settings && window.Settings.getSecuritySettings ? window.Settings.getSecuritySettings() : {});
-
-    // Window focus / blur listeners for privacy blur and blur auto-lock
+  function initSecurity() {
+    const securitySettings = getSecuritySettings();
     window.addEventListener('blur', () => {
-      const sec = getSec();
-      if (sec.privacyBlur) {
+      if (securitySettings.privacyBlur) {
         document.body.classList.add('privacy-blurred');
       }
-      if (sec.pinEnabled && sec.hashedPin && sec.autoLock === 'blur') {
-        lockApp(sec);
+      if (securitySettings.pinEnabled && securitySettings.hashedPin && securitySettings.autoLock === 'blur') {
+        lockApp();
       }
     });
 
@@ -204,10 +211,10 @@ window.SettingsSecurity = (function() {
 
     // Inactivity activity tracking
     ['mousemove', 'keydown', 'click', 'touchstart'].forEach(evt => {
-      window.addEventListener(evt, () => resetInactivityTimer(getSec()), { passive: true });
+      window.addEventListener(evt, resetInactivityTimer, { passive: true });
     });
 
-    resetInactivityTimer(getSec());
+    resetInactivityTimer();
 
     // Hook unlock screen button
     const unlockBtn = document.getElementById('btn-unlock-app');
@@ -215,11 +222,11 @@ window.SettingsSecurity = (function() {
 
     if (unlockBtn && unlockInput) {
       unlockBtn.addEventListener('click', () => {
-        attemptUnlock(unlockInput.value.trim(), getSec());
+        attemptUnlock(unlockInput.value.trim());
       });
       unlockInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
-          attemptUnlock(unlockInput.value.trim(), getSec());
+          attemptUnlock(unlockInput.value.trim());
         }
       });
     }
@@ -229,26 +236,22 @@ window.SettingsSecurity = (function() {
     if (!securitySettings) return;
 
     const pinToggle = document.getElementById('security-pin-toggle');
-    const pinConfigArea = document.getElementById('security-pin-config');
-    const pinStatusText = document.getElementById('security-pin-status-text');
+    if (pinToggle) pinToggle.checked = securitySettings.pinEnabled === true;
 
-    if (pinToggle) {
-      pinToggle.checked = !!securitySettings.pinEnabled;
-      if (pinConfigArea) {
-        pinConfigArea.style.display = securitySettings.pinEnabled ? 'block' : 'none';
-      }
-      if (pinStatusText) {
-        pinStatusText.textContent = securitySettings.hashedPin
-          ? 'PIN saved securely. Enter 4 digits to change.'
-          : 'No PIN set yet. Enter 4 digits below.';
-      }
+    const pinConfigArea = document.getElementById('security-pin-config');
+    if (pinConfigArea) pinConfigArea.style.display = securitySettings.pinEnabled ? 'block' : 'none';
+
+    const pinStatusText = document.getElementById('security-pin-status-text');
+    if (pinStatusText) {
+      pinStatusText.textContent = securitySettings.hashedPin ? 'PIN is configured. Enter 4 digits to change.' : 'Enter 4-digit code to protect workspace.';
     }
 
-    const privacyBlurToggle = document.getElementById('security-privacy-blur');
-    if (privacyBlurToggle) privacyBlurToggle.checked = securitySettings.privacyBlur !== false;
+    const blurToggle = document.getElementById('security-privacy-blur');
+    if (blurToggle) blurToggle.checked = securitySettings.privacyBlur === true;
 
     const autolockSelect = document.getElementById('security-autolock-select');
     if (autolockSelect) autolockSelect.value = securitySettings.autoLock || 'never';
+
   }
 
   function readControls(securitySettings) {
@@ -259,24 +262,25 @@ window.SettingsSecurity = (function() {
 
     const autolockSelect = document.getElementById('security-autolock-select');
     if (autolockSelect) securitySettings.autoLock = autolockSelect.value;
+
   }
 
-  function setupEventListeners(callbacks) {
-    const cb = callbacks || {};
-    const markSettingsDirty = cb.markSettingsDirty || (() => {});
-    const getSecuritySettings = cb.getSecuritySettings || (() => ({}));
-    const saveSettings = cb.saveSettings || (() => {});
+  function setupEventListeners(options) {
+    const opts = options || {};
+    const markSettingsDirty = opts.markSettingsDirty || function() {};
+    const saveSettings = opts.saveSettings || function() {};
+    const getSecuritySettingsFn = opts.getSecuritySettings || getSecuritySettings;
+    const securitySettings = getSecuritySettingsFn();
+    const savedSnapshot = (window.Settings && window.Settings.captureSettingsSnapshot) ? {} : {};
 
-    // 8. Privacy & Security Listeners
     const pinToggle = document.getElementById('security-pin-toggle');
     const pinConfigArea = document.getElementById('security-pin-config');
     if (pinToggle) {
       pinToggle.addEventListener('change', (e) => {
-        const sec = getSecuritySettings();
-        sec.pinEnabled = e.target.checked;
+        securitySettings.pinEnabled = e.target.checked;
         if (pinConfigArea) pinConfigArea.style.display = e.target.checked ? 'block' : 'none';
         if (!e.target.checked) {
-          sec.hashedPin = '';
+          securitySettings.hashedPin = '';
         }
         markSettingsDirty();
       });
@@ -291,10 +295,13 @@ window.SettingsSecurity = (function() {
           if (window.App && window.App.showToast) window.App.showToast('PIN must be exactly 4 numeric digits.', 'warning');
           return;
         }
-        const sec = getSecuritySettings();
-        sec.hashedPin = await hashPin(pin);
-        sec.pinEnabled = true;
+        securitySettings.hashedPin = await hashPin(pin);
+        securitySettings.pinEnabled = true;
         saveSettings();
+        if (savedSnapshot && savedSnapshot.security) {
+          savedSnapshot.security.hashedPin = securitySettings.hashedPin;
+          savedSnapshot.security.pinEnabled = true;
+        }
         pinInput.value = '';
         const statusText = document.getElementById('security-pin-status-text');
         if (statusText) statusText.textContent = 'PIN saved securely. Enter 4 digits to change.';
@@ -305,8 +312,7 @@ window.SettingsSecurity = (function() {
     const privacyBlurToggle = document.getElementById('security-privacy-blur');
     if (privacyBlurToggle) {
       privacyBlurToggle.addEventListener('change', (e) => {
-        const sec = getSecuritySettings();
-        sec.privacyBlur = e.target.checked;
+        securitySettings.privacyBlur = e.target.checked;
         markSettingsDirty();
       });
     }
@@ -314,12 +320,12 @@ window.SettingsSecurity = (function() {
     const autolockSelect = document.getElementById('security-autolock-select');
     if (autolockSelect) {
       autolockSelect.addEventListener('change', (e) => {
-        const sec = getSecuritySettings();
-        sec.autoLock = e.target.value;
+        securitySettings.autoLock = e.target.value;
         markSettingsDirty();
-        resetInactivityTimer(sec);
+        resetInactivityTimer();
       });
     }
+
 
     const clearCacheBtn = document.getElementById('btn-clear-search-cache');
     if (clearCacheBtn) {

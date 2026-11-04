@@ -1,7 +1,10 @@
 /* ============================================
  * Settings Module - Data & Backup / Storage
  * ============================================ */
+
 window.SettingsBackup = (function() {
+  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : (key || ''); }
+
   function decodeHtmlEntities(str) {
     if (!str) return '';
     return str
@@ -185,81 +188,138 @@ window.SettingsBackup = (function() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
+    localStorage.setItem('mj_last_export', new Date().toISOString());
     if (window.App && window.App.showToast) {
-      window.App.showToast('Text archive exported successfully', 'success');
+      window.App.showToast('Plain text archive exported successfully', 'success');
     }
-  }
-
-  function formatBytes(bytes) {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-  }
-
-  function calculateStorageBreakdown() {
-    let notesBytes = 0;
-    let cacheBytes = 0;
-    let settingsBytes = 0;
-    let totalBytes = 0;
-
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      const val = localStorage.getItem(key) || '';
-      const size = (key.length + val.length) * 2; // Approximate UTF-16 byte size
-      totalBytes += size;
-
-      if (['mj_braindump', 'mj_journal', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_habits'].includes(key)) {
-        notesBytes += size;
-      } else if (['mj_search_cache', 'mj_ai_cache', 'mj_notes_cache', 'mj_cached_results'].includes(key)) {
-        cacheBytes += size;
-      } else {
-        settingsBytes += size;
-      }
-    }
-
-    return { notesBytes, cacheBytes, settingsBytes, totalBytes };
   }
 
   async function updateStorageDisplay() {
-    const { notesBytes, cacheBytes, settingsBytes, totalBytes } = calculateStorageBreakdown();
+    const textEl = document.getElementById('storage-usage-text');
+    const barEl = document.getElementById('storage-usage-bar');
+    const notesEl = document.getElementById('storage-notes-count');
+    const journalEl = document.getElementById('storage-journal-count');
+    const tasksEl = document.getElementById('storage-tasks-count');
+    const otherEl = document.getElementById('storage-other-count');
+    const engineBadge = document.getElementById('storage-engine-badge');
+    const persistBadge = document.getElementById('storage-persisted-badge');
+    const reqPersistBtn = document.getElementById('btn-request-persistence');
 
-    const usedEl = document.getElementById('storage-used-val');
-    const barEl = document.getElementById('storage-bar-fill');
-    const notesEl = document.getElementById('storage-notes-badge');
-    const cacheEl = document.getElementById('storage-cache-badge');
-    const settingsEl = document.getElementById('storage-settings-badge');
+    if (!textEl) return;
 
-    if (usedEl) usedEl.textContent = formatBytes(totalBytes);
-    if (notesEl) notesEl.textContent = formatBytes(notesBytes);
-    if (cacheEl) cacheEl.textContent = formatBytes(cacheBytes);
-    if (settingsEl) settingsEl.textContent = formatBytes(settingsBytes);
-
-    // Approximate browser quota: 5MB for localStorage standard
-    const maxQuota = 5 * 1024 * 1024;
-    const percentage = Math.min(100, Math.round((totalBytes / maxQuota) * 100));
-    if (barEl) {
-      barEl.style.width = percentage + '%';
-      if (percentage > 85) barEl.style.background = 'var(--accent-danger, #EF4444)';
-      else if (percentage > 60) barEl.style.background = 'var(--accent-warning, #F59E0B)';
-      else barEl.style.background = 'var(--accent-primary, #2A59FF)';
+    // 1. Engine & Persistence Badges
+    if (engineBadge) {
+      const isIDB = ('indexedDB' in window);
+      engineBadge.textContent = isIDB ? t('settings.storage_engine_idb') : t('settings.storage_engine_local');
     }
 
-    // Modern browser StorageManager API if available
-    if (navigator.storage && navigator.storage.estimate) {
+    if (window.Storage && window.Storage.isPersisted) {
       try {
-        const estimate = await navigator.storage.estimate();
-        if (estimate.usage !== undefined && estimate.quota !== undefined) {
-          const quotaPercent = Math.round((estimate.usage / estimate.quota) * 100);
-          const quotaHint = document.getElementById('storage-quota-hint');
-          if (quotaHint) {
-            quotaHint.textContent = `Overall Browser Quota: ${formatBytes(estimate.usage)} used of ${formatBytes(estimate.quota)} (${quotaPercent}%)`;
+        const persisted = await window.Storage.isPersisted();
+        if (persistBadge) {
+          if (persisted) {
+            persistBadge.textContent = t('settings.storage_persist_active');
+            persistBadge.style.background = 'rgba(16, 185, 129, 0.15)';
+            persistBadge.style.color = 'var(--accent-success, #10B981)';
+          } else {
+            persistBadge.textContent = t('settings.storage_persist_standard');
+            persistBadge.style.background = 'rgba(245, 158, 11, 0.15)';
+            persistBadge.style.color = 'var(--priority-medium, #f59e0b)';
           }
         }
-      } catch (e) {
-        // Fallback silently
+        if (reqPersistBtn) {
+          reqPersistBtn.style.display = persisted ? 'none' : 'inline-flex';
+        }
+      } catch (err) {
+        if (persistBadge) persistBadge.textContent = t('settings.storage_persist_standard');
       }
+    }
+
+    // 2. Storage Calculation
+    let totalBytes = 0;
+    let notesBytes = 0;
+    let journalBytes = 0;
+    let tasksBytes = 0;
+    let otherBytes = 0;
+
+    let notesCount = 0;
+    let journalCount = 0;
+    let tasksCount = 0;
+    let goalsCount = 0;
+
+    const parseCount = (val) => {
+      if (!val) return 0;
+      try {
+        const parsed = JSON.parse(val);
+        return Array.isArray(parsed) ? parsed.length : 0;
+      } catch (e) {
+        return 0;
+      }
+    };
+
+    const keys = Object.keys(localStorage);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      const val = localStorage.getItem(key) || '';
+      const size = (key.length + val.length) * 2;
+      totalBytes += size;
+
+      if (key === 'mj_braindump' || key === 'mj_folders') {
+        notesBytes += size;
+        if (key === 'mj_braindump') notesCount = parseCount(val);
+      } else if (key === 'mj_journal') {
+        journalBytes += size;
+        journalCount = parseCount(val);
+      } else if (key === 'mj_goals' || key === 'mj_tasks' || key === 'mj_events' || key === 'mj_habits') {
+        tasksBytes += size;
+        if (key === 'mj_tasks') tasksCount = parseCount(val);
+        if (key === 'mj_goals') goalsCount = parseCount(val);
+      } else {
+        otherBytes += size;
+      }
+    }
+
+    const formatSize = (bytes) => {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    };
+
+    // 3. Check for navigator.storage estimate
+    let actualQuota = 0;
+    let actualUsage = totalBytes;
+
+    if (navigator.storage && navigator.storage.estimate) {
+      try {
+        const est = await navigator.storage.estimate();
+        if (est.quota) actualQuota = est.quota;
+        if (est.usage) actualUsage = est.usage;
+      } catch (e) {}
+    }
+
+    if (actualQuota > 0) {
+      const pct = Math.min(100, Math.max(0.1, ((actualUsage / actualQuota) * 100))).toFixed(1);
+      textEl.textContent = `${formatSize(actualUsage)} of ${formatSize(actualQuota)} available (${pct}%)`;
+      if (barEl) barEl.style.width = `${Math.max(1, pct)}%`;
+    } else {
+      const maxStorage = 5 * 1024 * 1024;
+      const percent = Math.min(100, Math.max(1, ((totalBytes / maxStorage) * 100))).toFixed(1);
+      textEl.textContent = `${formatSize(totalBytes)} of ~5 MB (${percent}%)`;
+      if (barEl) barEl.style.width = `${percent}%`;
+    }
+
+    if (notesEl) {
+      notesEl.textContent = `${formatSize(notesBytes)} (${notesCount} items)`;
+    }
+    if (journalEl) {
+      journalEl.textContent = `${formatSize(journalBytes)} (${journalCount} entries)`;
+    }
+    if (tasksEl) {
+      tasksEl.textContent = `${formatSize(tasksBytes)} (${tasksCount + goalsCount} items)`;
+    }
+    if (otherEl) {
+      otherEl.textContent = `${formatSize(otherBytes)}`;
     }
   }
 
@@ -324,37 +384,53 @@ window.SettingsBackup = (function() {
   }
 
   function setupEventListeners() {
-    const exportNotesBtn = document.getElementById('btn-export-notes-md');
-    if (exportNotesBtn) {
-      exportNotesBtn.addEventListener('click', exportNotesToMarkdown);
-    }
 
-    const exportTxtBtn = document.getElementById('btn-export-notes-txt');
-    if (exportTxtBtn) {
-      exportTxtBtn.addEventListener('click', exportNotesToTxt);
-    }
-
-    const exportJsonBtn = document.getElementById('btn-export-all-json');
-    if (exportJsonBtn) {
-      exportJsonBtn.addEventListener('click', () => {
-        if (window.Backup) window.Backup.exportAllJSON();
+    const exportEncryptedBtn = document.getElementById('btn-export-encrypted');
+    if (exportEncryptedBtn) {
+      exportEncryptedBtn.addEventListener('click', () => {
+        if (window.Backup && window.Backup.openExportEncryptedModal) {
+          window.Backup.openExportEncryptedModal();
+        }
       });
     }
 
-    const importJsonInput = document.getElementById('input-import-json');
-    const importJsonBtn = document.getElementById('btn-import-json');
-    if (importJsonBtn && importJsonInput) {
-      importJsonBtn.addEventListener('click', () => importJsonInput.click());
-      importJsonInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (file && window.Backup) {
-          window.Backup.importJSONFile(file, () => {
-            updateStorageDisplay();
-            if (window.Settings && window.Settings.syncControlsWithState) {
-              window.Settings.syncControlsWithState();
+    const reqPersistBtn = document.getElementById('btn-request-persistence');
+    if (reqPersistBtn) {
+      reqPersistBtn.addEventListener('click', async () => {
+        if (window.Storage && window.Storage.requestPersistence) {
+          const granted = await window.Storage.requestPersistence();
+          updateStorageDisplay();
+          if (window.App && window.App.showToast) {
+            if (granted) {
+              window.App.showToast('Persistent storage granted by browser', 'success');
+            } else {
+              window.App.showToast('Browser maintained default storage policy', 'info');
             }
-          });
+          }
         }
+      });
+    }
+
+    const exportJsonBtn = document.getElementById('export-btn');
+    if (exportJsonBtn) {
+      exportJsonBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportJSON();
+        else localStorage.setItem('mj_last_export', new Date().toISOString());
+      });
+    }
+
+    const exportVaultBtn = document.getElementById('btn-export-vault-zip');
+    if (exportVaultBtn) {
+      exportVaultBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportMarkdownVaultZip();
+      });
+    }
+
+    const exportMdBtn = document.getElementById('btn-export-markdown');
+    if (exportMdBtn) {
+      exportMdBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportUnifiedMarkdown();
+        else exportNotesToMarkdown();
       });
     }
 
@@ -362,6 +438,20 @@ window.SettingsBackup = (function() {
     if (exportTasksCsvBtn) {
       exportTasksCsvBtn.addEventListener('click', () => {
         if (window.Backup) window.Backup.exportTasksCSV();
+      });
+    }
+
+    const exportGoalsCsvBtn = document.getElementById('btn-export-goals-csv');
+    if (exportGoalsCsvBtn) {
+      exportGoalsCsvBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportGoalsCSV();
+      });
+    }
+
+    const exportHabitsCsvBtn = document.getElementById('btn-export-habits-csv');
+    if (exportHabitsCsvBtn) {
+      exportHabitsCsvBtn.addEventListener('click', () => {
+        if (window.Backup) window.Backup.exportHabitsCSV();
       });
     }
 
@@ -395,8 +485,6 @@ window.SettingsBackup = (function() {
     htmlToMarkdown,
     exportNotesToMarkdown,
     exportNotesToTxt,
-    formatBytes,
-    calculateStorageBreakdown,
     updateStorageDisplay,
     clearAppCache,
     resetWorkspace,
