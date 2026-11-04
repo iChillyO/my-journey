@@ -195,8 +195,8 @@ window.SettingsSecurity = (function() {
   }
 
   function initSecurity() {
-    const securitySettings = getSecuritySettings();
     window.addEventListener('blur', () => {
+      const securitySettings = getSecuritySettings();
       if (securitySettings.privacyBlur) {
         document.body.classList.add('privacy-blurred');
       }

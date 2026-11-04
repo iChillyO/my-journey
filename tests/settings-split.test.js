@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { execSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 
@@ -213,8 +212,8 @@ test('every element ID used in js/settings.js and js/settings/*.js exists in ind
   }
 
   // (b) Every ID that main's original settings.js used is still used somewhere in the new files
-  const mainSettingsCode = execSync('git show origin/main:js/settings.js', { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
-  const mainIds = extractIds(mainSettingsCode);
+  const fixturePath = path.join(root, 'tests', 'fixtures', 'settings-main-ids.json');
+  const mainIds = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
 
   for (const mainId of mainIds) {
     assert.ok(
