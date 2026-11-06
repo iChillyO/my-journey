@@ -3,6 +3,7 @@ window.App = (function() {
 
   function init() {
     // Theme.init() is called by Auth before App.init(), so skip it here
+    if (window.StarterContent) window.StarterContent.init();
     // Initialize all section modules if they exist
     if (window.Dashboard) window.Dashboard.init();
     if (window.BrainDump) window.BrainDump.init();

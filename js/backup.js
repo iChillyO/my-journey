@@ -1168,6 +1168,7 @@ window.Backup = (function() {
   }
 
   function restoreFromJSON(parsedObj, mode = 'merge', saveSnapshot = true) {
+    try { localStorage.setItem('starterSeeded', 'true'); } catch (e) {}
     if (saveSnapshot) {
       createSafetySnapshot();
     }

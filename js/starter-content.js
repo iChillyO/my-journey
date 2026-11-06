@@ -1,0 +1,309 @@
+/* ============================================
+ * Starter Content Module - My Journey
+ * Seeds tutorial starter items on first run.
+ * Offline-first, zero external network calls.
+ * ============================================ */
+
+window.StarterContent = (function() {
+  'use strict';
+
+  const SEEDED_KEY = 'starterSeeded';
+  const BANNER_DISMISSED_KEY = 'mj_starter_banner_dismissed';
+
+  const STARTER_COLLECTIONS = [
+    'mj_braindump',
+    'mj_goals',
+    'mj_tasks',
+    'mj_habits',
+    'mj_journal',
+    'mj_events'
+  ];
+
+  function t(key, params) {
+    if (window.I18n && typeof window.I18n.t === 'function') {
+      return window.I18n.t(key, params);
+    }
+    return key;
+  }
+
+  function isSeeded() {
+    try {
+      return localStorage.getItem(SEEDED_KEY) !== null;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markSeeded() {
+    try {
+      localStorage.setItem(SEEDED_KEY, 'true');
+    } catch (e) {}
+  }
+
+  function areCoreCollectionsEmpty() {
+    if (!window.Storage || typeof window.Storage.getData !== 'function') return false;
+    const notes = window.Storage.getData('mj_braindump');
+    const goals = window.Storage.getData('mj_goals');
+    const tasks = window.Storage.getData('mj_tasks');
+    const habits = window.Storage.getData('mj_habits');
+    const journal = window.Storage.getData('mj_journal');
+
+    return (
+      (!Array.isArray(notes) || notes.length === 0) &&
+      (!Array.isArray(goals) || goals.length === 0) &&
+      (!Array.isArray(tasks) || tasks.length === 0) &&
+      (!Array.isArray(habits) || habits.length === 0) &&
+      (!Array.isArray(journal) || journal.length === 0)
+    );
+  }
+
+  function hasStarterItems() {
+    if (!window.Storage || typeof window.Storage.getData !== 'function') return false;
+    for (const key of STARTER_COLLECTIONS) {
+      const items = window.Storage.getData(key);
+      if (Array.isArray(items) && items.some(item => item && item.isStarter === true)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function shouldShowBanner() {
+    try {
+      if (localStorage.getItem(BANNER_DISMISSED_KEY) === '1') return false;
+      return hasStarterItems();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function dismissBanner() {
+    try {
+      localStorage.setItem(BANNER_DISMISSED_KEY, '1');
+    } catch (e) {}
+  }
+
+  function getTomorrowDateString() {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split('T')[0];
+  }
+
+  function getGoalDeadline() {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d.toISOString().split('T')[0];
+  }
+
+  function generateMilestoneId(prefix) {
+    if (window.Storage && typeof window.Storage.generateId === 'function') {
+      return window.Storage.generateId();
+    }
+    return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).substr(2, 5);
+  }
+
+  function seed() {
+    if (!window.Storage || typeof window.Storage.addItem !== 'function') return false;
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const tomorrowStr = getTomorrowDateString();
+
+    // 1. Notes (Brain Dump) - 3 notes
+    const starterNotes = [
+      {
+        title: t('starter.note_welcome_title'),
+        text: '<p>' + t('starter.note_welcome_body') + '</p>',
+        color: '#FFF9C4',
+        pinned: true,
+        archived: false,
+        folder: null,
+        tags: ['welcome'],
+        isStarter: true
+      },
+      {
+        title: t('starter.note_braindump_title'),
+        text: '<p>' + t('starter.note_braindump_body') + '</p>',
+        color: '#E1F5FE',
+        pinned: false,
+        archived: false,
+        folder: null,
+        tags: ['tutorial'],
+        isStarter: true
+      },
+      {
+        title: t('starter.note_tips_title'),
+        text: '<p>' + t('starter.note_tips_body') + '</p>',
+        color: '#F3E5F5',
+        pinned: false,
+        archived: false,
+        folder: null,
+        tags: ['tips'],
+        isStarter: true
+      }
+    ];
+
+    starterNotes.forEach(note => {
+      window.Storage.addItem('mj_braindump', note);
+    });
+
+    // 2. Goal - 1 goal with 3 milestones (one done, two not done)
+    const starterGoal = {
+      title: t('starter.goal_title'),
+      description: t('starter.goal_desc'),
+      pitfalls: t('starter.goal_pitfalls'),
+      category: t('starter.goal_category'),
+      deadline: getGoalDeadline(),
+      status: 'active',
+      tags: [],
+      milestones: [
+        { id: generateMilestoneId('ms1'), text: t('starter.goal_milestone_1'), completed: true },
+        { id: generateMilestoneId('ms2'), text: t('starter.goal_milestone_2'), completed: false },
+        { id: generateMilestoneId('ms3'), text: t('starter.goal_milestone_3'), completed: false }
+      ],
+      isStarter: true
+    };
+    window.Storage.addItem('mj_goals', starterGoal);
+
+    // 3. Tasks - 4 tasks (one already completed)
+    const starterTasks = [
+      {
+        title: t('starter.task_1_title'),
+        description: t('starter.task_1_desc'),
+        category: 'Personal',
+        dueDate: todayStr,
+        priority: 'medium',
+        status: 'todo',
+        tags: [],
+        isStarter: true
+      },
+      {
+        title: t('starter.task_2_title'),
+        description: t('starter.task_2_desc'),
+        category: 'Personal',
+        dueDate: todayStr,
+        priority: 'low',
+        status: 'done',
+        tags: [],
+        isStarter: true
+      },
+      {
+        title: t('starter.task_3_title'),
+        description: t('starter.task_3_desc'),
+        category: 'Personal',
+        dueDate: tomorrowStr,
+        priority: 'high',
+        status: 'todo',
+        tags: [],
+        isStarter: true
+      },
+      {
+        title: t('starter.task_4_title'),
+        description: t('starter.task_4_desc'),
+        category: 'Work',
+        dueDate: tomorrowStr,
+        priority: 'medium',
+        status: 'todo',
+        tags: [],
+        isStarter: true
+      }
+    ];
+
+    starterTasks.forEach(task => {
+      window.Storage.addItem('mj_tasks', task);
+    });
+
+    // 4. Habits - 2 habits
+    const starterHabits = [
+      {
+        name: t('starter.habit_water_name'),
+        color: '#4FC3F7',
+        entries: {},
+        isStarter: true
+      },
+      {
+        name: t('starter.habit_read_name'),
+        color: '#81C784',
+        entries: {},
+        isStarter: true
+      }
+    ];
+
+    starterHabits.forEach(habit => {
+      window.Storage.addItem('mj_habits', habit);
+    });
+
+    // 5. Journal - 1 entry
+    const starterJournal = {
+      title: t('starter.journal_title'),
+      date: todayStr,
+      content: t('starter.journal_content'),
+      mood: 'calm',
+      tags: ['reflection'],
+      isStarter: true
+    };
+    window.Storage.addItem('mj_journal', starterJournal);
+
+    // 6. Calendar - 1 event tomorrow
+    const starterEvent = {
+      title: t('starter.event_title'),
+      date: tomorrowStr,
+      type: 'event',
+      color: '#6366F1',
+      notes: t('starter.event_notes'),
+      isStarter: true
+    };
+    window.Storage.addItem('mj_events', starterEvent);
+
+    markSeeded();
+    return true;
+  }
+
+  function removeStarterContent() {
+    if (!window.Storage || typeof window.Storage.getData !== 'function') return 0;
+    let removedCount = 0;
+
+    STARTER_COLLECTIONS.forEach(key => {
+      const items = window.Storage.getData(key) || [];
+      const starters = items.filter(item => item && item.isStarter === true);
+      if (starters.length === 0) return;
+
+      starters.forEach(item => {
+        removedCount++;
+        if (typeof window.Storage.deleteItem === 'function') {
+          window.Storage.deleteItem(key, item.id);
+        }
+      });
+    });
+
+    dismissBanner();
+    return removedCount;
+  }
+
+  function init() {
+    if (isSeeded()) {
+      return false;
+    }
+    if (!areCoreCollectionsEmpty()) {
+      markSeeded();
+      return false;
+    }
+    return seed();
+  }
+
+  const api = {
+    init,
+    seed,
+    isSeeded,
+    markSeeded,
+    hasStarterItems,
+    shouldShowBanner,
+    dismissBanner,
+    removeStarterContent
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+
+  return api;
+})();

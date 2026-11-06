@@ -193,7 +193,7 @@ window.Auth = (function() {
         const raw = localStorage.getItem(key);
         if (!raw || raw === '[]') continue;
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return false;
+        if (Array.isArray(parsed) && parsed.some(item => !item || !item.isStarter)) return false;
       }
     } catch (err) {
       return false;
@@ -228,13 +228,13 @@ window.Auth = (function() {
         if (window.Storage && window.Storage.getData) {
           const list = window.Storage.getData(key);
           if (Array.isArray(list)) {
-            total += list.length;
+            total += list.filter(item => !item || !item.isStarter).length;
             return;
           }
         }
         const raw = localStorage.getItem(key);
         const parsed = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(parsed)) total += parsed.length;
+        if (Array.isArray(parsed)) total += parsed.filter(item => !item || !item.isStarter).length;
       } catch (err) {}
     });
     return total;
@@ -1106,6 +1106,7 @@ window.Auth = (function() {
   }
 
   async function onAuthenticated() {
+    try { localStorage.setItem('starterSeeded', 'true'); } catch (e) {}
     if (authenticating) return;
     authenticating = true;
     try {
@@ -1718,6 +1719,7 @@ window.Auth = (function() {
 
   // ---- Cloud Sync (Bidirectional with Deletion Tombstones & Last-Write-Wins) ----
   async function syncBidirectional() {
+    try { localStorage.setItem('starterSeeded', 'true'); } catch (e) {}
     if (!currentUser) return { success: false, error: 'User not signed in' };
     if (!isDeviceOnline()) {
       updateSyncStatus('offline', 'Offline • Saved on this device');

@@ -34,6 +34,29 @@ window.Dashboard = (function() {
         return;
       }
       
+      if (e.target.closest('#dismiss-starter-banner')) {
+        e.preventDefault();
+        if (window.StarterContent && window.StarterContent.dismissBanner) {
+          window.StarterContent.dismissBanner();
+        } else {
+          try { localStorage.setItem('mj_starter_banner_dismissed', '1'); } catch (err) {}
+        }
+        render();
+        return;
+      }
+
+      if (e.target.closest('#btn-remove-starter-content')) {
+        e.preventDefault();
+        if (window.StarterContent && window.StarterContent.removeStarterContent) {
+          window.StarterContent.removeStarterContent();
+        }
+        if (window.App && window.App.showToast) {
+          window.App.showToast(t('starter.samples_removed'), 'success');
+        }
+        render();
+        return;
+      }
+
       if (e.target.closest('#dismiss-getting-started')) {
         e.preventDefault();
         try { localStorage.setItem('mj_getting_started_dismissed', '1'); } catch (err) {}
@@ -59,6 +82,19 @@ window.Dashboard = (function() {
         window.App.navigate(navTarget.dataset.navigate);
       }
     });
+  }
+
+  function starterBannerHtml() {
+    if (!window.StarterContent || !window.StarterContent.shouldShowBanner || !window.StarterContent.shouldShowBanner()) return '';
+    return `
+      <section class="card starter-banner-card" id="starter-banner" aria-labelledby="starter-banner-title">
+        <div class="getting-started-header">
+          <h3 id="starter-banner-title">${window.escapeHTML(t('starter.banner_title'))}</h3>
+          <button type="button" class="btn btn-secondary btn-sm card-dismiss" id="dismiss-starter-banner">${window.escapeHTML(t('common.dismiss'))}</button>
+        </div>
+        <p style="margin: 0.5rem 0 1rem 0; color: var(--text-secondary);">${window.escapeHTML(t('starter.banner_desc'))}</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-remove-starter-content">${window.escapeHTML(t('starter.remove_samples_btn'))}</button>
+      </section>`;
   }
 
   function gettingStartedHtml() {
@@ -253,6 +289,7 @@ window.Dashboard = (function() {
         <p>${todayStr}</p>
       </div>
 
+      ${starterBannerHtml()}
       ${gettingStartedHtml()}
       ${backupCardHtml()}
 
