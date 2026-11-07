@@ -1,9 +1,13 @@
 window.App = (function() {
   let confirmCallback = null;
 
-  function init() {
+  async function init() {
     // Theme.init() is called by Auth before App.init(), so skip it here
-    if (window.StarterContent) window.StarterContent.init();
+    if (window.StarterContent && typeof window.StarterContent.init === 'function') {
+      try {
+        await window.StarterContent.init();
+      } catch (e) {}
+    }
     // Initialize all section modules if they exist
     if (window.Dashboard) window.Dashboard.init();
     if (window.BrainDump) window.BrainDump.init();

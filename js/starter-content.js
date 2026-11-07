@@ -289,15 +289,18 @@ window.StarterContent = (function() {
 
     STARTER_COLLECTIONS.forEach(key => {
       const items = window.Storage.getData(key) || [];
-      const starters = items.filter(item => item && item.isStarter === true);
-      if (starters.length === 0) return;
-
-      starters.forEach(item => {
-        removedCount++;
-        if (typeof window.Storage.deleteItem === 'function') {
-          window.Storage.deleteItem(key, item.id);
+      const nonStarters = items.filter(item => !item || item.isStarter !== true);
+      const diff = items.length - nonStarters.length;
+      if (diff > 0) {
+        removedCount += diff;
+        if (typeof window.Storage.setLocalData === 'function') {
+          window.Storage.setLocalData(key, nonStarters);
+        } else if (typeof window.Storage.replaceLocal === 'function') {
+          window.Storage.replaceLocal(key, nonStarters);
+        } else if (typeof window.Storage.setData === 'function') {
+          window.Storage.setData(key, nonStarters);
         }
-      });
+      }
     });
 
     dismissBanner();
@@ -312,18 +315,6 @@ window.StarterContent = (function() {
     if (hasAuthSession()) {
       markSeeded();
       return false;
-    }
-
-    if (window.SupabaseClient && window.SupabaseClient.client && window.SupabaseClient.client.auth) {
-      try {
-        if (typeof window.SupabaseClient.client.auth.getSession === 'function') {
-          const sessionRes = await window.SupabaseClient.client.auth.getSession();
-          if (sessionRes && sessionRes.data && sessionRes.data.session && sessionRes.data.session.user) {
-            markSeeded();
-            return false;
-          }
-        }
-      } catch (e) {}
     }
 
     if (!window.Storage) {

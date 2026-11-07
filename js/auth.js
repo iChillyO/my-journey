@@ -30,6 +30,18 @@ window.Auth = (function() {
     habits: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'color', 'name', 'entries'])
   };
 
+  function isStarterItem(item) {
+    return !!(item && (item.isStarter === true || item.is_starter === true));
+  }
+
+  function excludeStarter(items) {
+    if (!items) return [];
+    if (!Array.isArray(items)) {
+      return isStarterItem(items) ? [] : [items];
+    }
+    return items.filter(item => !isStarterItem(item));
+  }
+
   function toDbFormat(tableOrItem, itemOrTable) {
     let table = null;
     let item = null;
@@ -1118,13 +1130,27 @@ window.Auth = (function() {
       hideAuthScreen();
       showApp();
       updateAccountChrome();
+      let pullResult = null;
       try {
-        await syncFromCloud();
+        pullResult = await syncFromCloud();
       } catch (err) {
         console.error('Sync after sign-in failed');
       }
+      if (pullResult && pullResult.cloudHasRealData) {
+        if (window.StarterContent && typeof window.StarterContent.removeStarterContent === 'function') {
+          window.StarterContent.removeStarterContent();
+        } else {
+          for (const localKey of Object.keys(KEY_TO_TABLE)) {
+            const items = readLocalCollection(localKey);
+            const nonStarters = excludeStarter(items);
+            if (nonStarters.length !== items.length) {
+              applyMergedLocal(localKey, nonStarters);
+            }
+          }
+        }
+      }
       if (!appInitialized && window.App && window.App.init) {
-        window.App.init();
+        await window.App.init();
         appInitialized = true;
       } else if (window.App && window.App.navigate) {
         const activeNav = document.querySelector('.nav-item.active');
@@ -1267,6 +1293,7 @@ window.Auth = (function() {
   }
 
   function queueOfflineOperation(action, localKey, id, data) {
+    if (data && excludeStarter(data).length === 0) return;
     const queue = getPendingOfflineQueue();
     const filtered = queue.filter(op => !(op.key === localKey && op.id === id));
     filtered.push({
@@ -1299,6 +1326,7 @@ window.Auth = (function() {
     const remaining = [];
 
     for (const op of queue) {
+      if (op.data && excludeStarter(op.data).length === 0) continue;
       // Only process queue ops whose userId is missing (legacy) or equals currentUser.id;
       // leave other users' ops in the queue untouched
       if (op.userId && op.userId !== currentUser.id) {
@@ -1732,60 +1760,31 @@ window.Auth = (function() {
     await processPendingOfflineQueue();
 
     let localChanged = false;
-    const tombstones = window.Storage.getTombstones ? window.Storage.getTombstones() : {};
-
-    // Check if cloud already has real data for this account across all collections
     let cloudHasRealData = false;
-    const prefetchedCloud = {};
-    for (const [lKey, tName] of Object.entries(KEY_TO_TABLE)) {
-      try {
-        const { data: cRows, error: fErr } = await client.from(tName).select('*').eq('user_id', currentUser.id);
-        if (!fErr && Array.isArray(cRows)) {
-          prefetchedCloud[lKey] = cRows;
-          if (!cloudHasRealData) {
-            const hasReal = cRows.some(row => {
-              const it = fromDbFormat(row);
-              return it && !it.deleted && it.isStarter !== true;
-            });
-            if (hasReal) cloudHasRealData = true;
-          }
-        }
-      } catch (e) {}
-    }
-
-    // If cloud already has real data for this account, delete local isStarter items
-    if (cloudHasRealData) {
-      if (window.StarterContent && typeof window.StarterContent.removeStarterContent === 'function') {
-        window.StarterContent.removeStarterContent();
-      } else {
-        for (const lKey of Object.keys(KEY_TO_TABLE)) {
-          const items = readLocalCollection(lKey);
-          const nonStarters = items.filter(it => !it || it.isStarter !== true);
-          if (nonStarters.length !== items.length) {
-            applyMergedLocal(lKey, nonStarters);
-            localChanged = true;
-          }
-        }
-      }
-    }
+    const tombstones = window.Storage.getTombstones ? window.Storage.getTombstones() : {};
 
     for (const [localKey, table] of Object.entries(KEY_TO_TABLE)) {
       try {
         const tableTombstones = tombstones[localKey] || {};
 
         // 1. Fetch all cloud rows for this user (including soft-deleted rows)
-        let cloudRows = prefetchedCloud[localKey];
-        if (!cloudRows) {
-          const { data: fetchedRows, error: fetchErr } = await client.from(table).select('*').eq('user_id', currentUser.id);
-          if (fetchErr) {
-            console.error(`Error fetching cloud data for ${table}:`, fetchErr);
-            continue; // Guard: do not touch local data if network/table error
-          }
-          cloudRows = fetchedRows || [];
+        const { data: cloudRows, error: fetchErr } = await client.from(table).select('*').eq('user_id', currentUser.id);
+        if (fetchErr) {
+          console.error(`Error fetching cloud data for ${table}:`, fetchErr);
+          continue; // Guard: do not touch local data if network/table error
+        }
+
+        const validRows = Array.isArray(cloudRows) ? cloudRows : [];
+        if (!cloudHasRealData) {
+          const hasReal = validRows.some(row => {
+            const it = fromDbFormat(row);
+            return it && !it.deleted && !isStarterItem(it);
+          });
+          if (hasReal) cloudHasRealData = true;
         }
 
         const cloudMap = new Map();
-        (cloudRows || []).forEach(row => {
+        validRows.forEach(row => {
           const item = fromDbFormat(row);
           if (item && item.id != null) {
             cloudMap.set(item.id, item);
@@ -1795,14 +1794,8 @@ window.Auth = (function() {
         // 2. Local cache is the source of truth. Merge with conflict resolution.
         const localItems = readLocalCollection(localKey);
         const mergedResult = mergeCollections(localItems, Array.from(cloudMap.values()), tableTombstones);
-        let merged = mergedResult.merged;
-        let toUpload = mergedResult.toUpload;
-
-        // If cloud already has real data, never keep or upload starter items
-        if (cloudHasRealData) {
-          merged = merged.filter(it => !it || it.isStarter !== true);
-          toUpload = toUpload.filter(it => !it || it.isStarter !== true);
-        }
+        const merged = mergedResult.merged;
+        const toUpload = excludeStarter(mergedResult.toUpload);
 
         // 3. Clear local tombstones that have been superseded or reconciled
         if (window.Storage?.clearTombstone && Array.isArray(mergedResult.tombstonesToClear)) {
@@ -1844,7 +1837,7 @@ window.Auth = (function() {
     }
     if (localChanged) refreshActiveModule();
     updateSyncStatus('online', 'Online • Synced');
-    return { success: true };
+    return { success: true, cloudHasRealData };
   }
 
   async function syncFromCloud() {
@@ -1857,7 +1850,7 @@ window.Auth = (function() {
 
   // ---- Cloud CRUD (called by Storage module with offline fallback) ----
   function syncAdd(localKey, item) {
-    if (!currentUser) return;
+    if (!currentUser || excludeStarter(item).length === 0) return;
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
@@ -1881,7 +1874,7 @@ window.Auth = (function() {
   }
 
   function syncUpdate(localKey, id, updates) {
-    if (!currentUser) return;
+    if (!currentUser || excludeStarter(updates).length === 0) return;
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
@@ -1935,8 +1928,9 @@ window.Auth = (function() {
     if (!table) return;
 
     try {
-      if (Array.isArray(data) && data.length > 0) {
-        const rows = data.map(item => {
+      const itemsToUpload = excludeStarter(data);
+      if (itemsToUpload.length > 0) {
+        const rows = itemsToUpload.map(item => {
           const dbItem = toDbFormat(table, item);
           dbItem.user_id = currentUser.id;
           dbItem.deleted = false;
@@ -2017,6 +2011,8 @@ window.Auth = (function() {
     syncBidirectional,
     getPendingOfflineQueue,
     processPendingOfflineQueue,
-    updateSyncStatus
+    updateSyncStatus,
+    excludeStarter,
+    isStarterItem
   };
 })();

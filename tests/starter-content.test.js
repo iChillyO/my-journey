@@ -37,6 +37,36 @@ function createEnvironment() {
       localStorageMock.setItem(key, JSON.stringify(collections[key]));
       return collections[key];
     },
+    setLocalData(key, list) {
+      collections[key] = (list || []).slice();
+      localStorageMock.setItem(key, JSON.stringify(collections[key]));
+      return collections[key];
+    },
+    replaceLocal(key, list) {
+      return this.setLocalData(key, list);
+    },
+    getItem(key, id) {
+      const list = collections[key] || [];
+      return list.find(item => item && item.id === id) || null;
+    },
+    updateItem(key, id, updates) {
+      const list = collections[key] || [];
+      const index = list.findIndex(i => i && i.id === id);
+      if (index === -1) return null;
+      const existing = list[index];
+      const updatedItem = {
+        ...existing,
+        ...updates,
+        updatedAt: new Date().toISOString()
+      };
+      if ((existing && (existing.isStarter || existing.is_starter)) || updatedItem.isStarter || updatedItem.is_starter) {
+        delete updatedItem.isStarter;
+        delete updatedItem.is_starter;
+      }
+      list[index] = updatedItem;
+      this.setData(key, list);
+      return updatedItem;
+    },
     addItem(key, item) {
       const list = collections[key] || (collections[key] = []);
       const newItem = {
@@ -82,7 +112,8 @@ function createEnvironment() {
     document: documentMock,
     navigator: { onLine: true },
     addEventListener: () => {},
-    removeEventListener: () => {}
+    removeEventListener: () => {},
+    dispatchEvent: () => true
   };
 
   return { store, localStorageMock, collections, storageMock, documentMock, windowMock };
@@ -436,6 +467,293 @@ test('isStarter items are never uploaded when signing into an account that alrea
       assert.notStrictEqual(row.is_starter, true, 'Upsert rows must never contain is_starter: true');
     }
   }
+});
+
+test('isStarter items never appear in any upload payload', async () => {
+  const env = createEnvironment();
+  global.window = env.windowMock;
+  global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
+
+  const insertCalls = [];
+  const upsertCalls = [];
+  const updateCalls = [];
+
+  function mockTable(table) {
+    return {
+      select() {
+        return {
+          eq() {
+            return Promise.resolve({ data: [], error: null });
+          }
+        };
+      },
+      insert(row) {
+        insertCalls.push({ table, row });
+        return Promise.resolve({ error: null });
+      },
+      upsert(rows) {
+        upsertCalls.push({ table, rows });
+        return Promise.resolve({ error: null });
+      },
+      update(updates) {
+        return {
+          eq(col1, val1) {
+            return {
+              eq(col2, val2) {
+                updateCalls.push({ table, updates, val1, val2 });
+                return Promise.resolve({ error: null });
+              }
+            };
+          }
+        };
+      }
+    };
+  }
+
+  env.windowMock.SupabaseClient = {
+    client: {
+      from: mockTable,
+      auth: {
+        getSession: async () => ({
+          data: { session: { user: { id: 'user-test-1', email: 'test@example.com' } } }
+        }),
+        onAuthStateChange: () => {}
+      }
+    }
+  };
+  env.windowMock.App = { refreshActive() {}, navigate() {}, showToast() {} };
+
+  delete require.cache[require.resolve('../js/auth.js')];
+  require('../js/auth.js');
+  const Auth = global.window.Auth;
+  await Auth.init();
+
+  // Test 1: syncSetData with starter item only
+  upsertCalls.length = 0;
+  await Auth.syncSetData('mj_tasks', [{ id: 'starter-1', title: 'Starter Task', isStarter: true }]);
+  assert.strictEqual(upsertCalls.length, 0, 'syncSetData with only starter items must not call upsert');
+
+  // Test 2: syncSetData with mixed starter and real item
+  upsertCalls.length = 0;
+  await Auth.syncSetData('mj_tasks', [
+    { id: 'starter-1', title: 'Starter Task', isStarter: true },
+    { id: 'real-1', title: 'Real Task', isStarter: false }
+  ]);
+  assert.strictEqual(upsertCalls.length, 1);
+  assert.strictEqual(upsertCalls[0].rows.length, 1);
+  assert.strictEqual(upsertCalls[0].rows[0].id, 'real-1');
+  assert.strictEqual(upsertCalls[0].rows[0].isStarter, undefined);
+
+  // Test 3: syncAdd with starter item
+  insertCalls.length = 0;
+  Auth.syncAdd('mj_tasks', { id: 'starter-add', title: 'Starter Add', isStarter: true });
+  assert.strictEqual(insertCalls.length, 0, 'syncAdd with starter item must not call insert');
+
+  // Test 4: syncUpdate with starter item
+  updateCalls.length = 0;
+  Auth.syncUpdate('mj_tasks', 'starter-up', { id: 'starter-up', isStarter: true });
+  assert.strictEqual(updateCalls.length, 0, 'syncUpdate with starter item must not call update');
+
+  // Test 5: syncBidirectional with local starter items
+  upsertCalls.length = 0;
+  env.collections.mj_tasks = [
+    { id: 'starter-1', title: 'Starter Task', isStarter: true },
+    { id: 'real-1', title: 'Real Task', isStarter: false }
+  ];
+  await Auth.syncBidirectional();
+  for (const call of upsertCalls) {
+    for (const row of call.rows) {
+      assert.notStrictEqual(row.isStarter, true, 'Upsert rows must never contain isStarter: true');
+      assert.notStrictEqual(row.is_starter, true, 'Upsert rows must never contain is_starter: true');
+      assert.notStrictEqual(row.id, 'starter-1', 'Starter item id must not be in upsert rows');
+    }
+  }
+
+  // Test 6: offline queue filters out starter items
+  const queueKey = 'mj_offline_queue';
+  env.localStorageMock.removeItem(queueKey);
+  delete require.cache[require.resolve('../js/auth.js')];
+  require('../js/auth.js');
+  env.windowMock.navigator = { onLine: false };
+  global.navigator = env.windowMock.navigator;
+  global.window.Auth.syncAdd('mj_tasks', { id: 'starter-off', title: 'Offline Starter', isStarter: true });
+  const storedQueue = JSON.parse(env.localStorageMock.getItem(queueKey) || '[]');
+  assert.strictEqual(storedQueue.filter(op => op.data && op.data.isStarter).length, 0, 'Starter items must never be added to offline queue');
+});
+
+test('on sign-in, empty cloud account keeps samples local without uploading', async () => {
+  const env = createEnvironment();
+  global.window = env.windowMock;
+  global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
+
+  delete require.cache[require.resolve('../js/i18n.js')];
+  global.window.I18n = require('../js/i18n.js');
+  delete require.cache[require.resolve('../js/starter-content.js')];
+  const StarterContent = require('../js/starter-content.js');
+  global.window.StarterContent = StarterContent;
+  await StarterContent.init();
+
+  assert.strictEqual(StarterContent.hasStarterItems(), true);
+  const initialTaskCount = env.storageMock.getData('mj_tasks').length;
+  assert.ok(initialTaskCount > 0);
+
+  const upsertCalls = [];
+  function mockFrom(table) {
+    return {
+      select() {
+        return {
+          eq() {
+            return Promise.resolve({ data: [], error: null });
+          }
+        };
+      },
+      update() {
+        return { eq() { return { eq() { return Promise.resolve({ error: null }); } }; } };
+      },
+      upsert(rows) {
+        upsertCalls.push({ table, rows });
+        return Promise.resolve({ error: null });
+      }
+    };
+  }
+
+  env.windowMock.SupabaseClient = {
+    client: {
+      from: mockFrom,
+      auth: {
+        getSession: async () => ({
+          data: { session: { user: { id: 'empty-user', email: 'empty@example.com' } } }
+        }),
+        onAuthStateChange: () => {}
+      }
+    }
+  };
+  env.windowMock.App = { refreshActive() {}, navigate() {}, showToast() {}, init: async () => {} };
+
+  delete require.cache[require.resolve('../js/auth.js')];
+  require('../js/auth.js');
+  const Auth = global.window.Auth;
+
+  await Auth.init();
+  const res = await Auth.syncBidirectional();
+  assert.strictEqual(res.success, true);
+  assert.strictEqual(res.cloudHasRealData, false);
+
+  assert.strictEqual(StarterContent.hasStarterItems(), true);
+  const afterTasks = env.storageMock.getData('mj_tasks');
+  assert.strictEqual(afterTasks.length, initialTaskCount);
+  assert.ok(afterTasks.every(t => t.isStarter === true));
+
+  assert.strictEqual(upsertCalls.length, 0, 'No rows should be upserted to empty cloud');
+});
+
+test('editing a starter item clears isStarter', async () => {
+  const env = createEnvironment();
+  global.window = env.windowMock;
+  global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
+
+  delete require.cache[require.resolve('../js/storage.js')];
+  require('../js/storage.js');
+  const Storage = global.window.Storage;
+  await Storage.ready();
+
+  const starter = Storage.addItem('mj_tasks', {
+    title: 'Starter Task',
+    isStarter: true,
+    status: 'todo'
+  });
+  assert.strictEqual(starter.isStarter, true);
+  assert.strictEqual(Storage.getItem('mj_tasks', starter.id).isStarter, true);
+
+  const updated = Storage.updateItem('mj_tasks', starter.id, {
+    title: 'Edited Task Title',
+    status: 'done'
+  });
+
+  assert.strictEqual(updated.title, 'Edited Task Title');
+  assert.strictEqual(updated.status, 'done');
+  assert.strictEqual(updated.isStarter, undefined, 'isStarter flag must be removed on edit');
+  assert.strictEqual(updated.is_starter, undefined);
+
+  const fromStorage = Storage.getItem('mj_tasks', starter.id);
+  assert.strictEqual(fromStorage.title, 'Edited Task Title');
+  assert.strictEqual(fromStorage.isStarter, undefined, 'Stored item must have isStarter cleared');
+});
+
+test('init is awaited before dashboard render', async () => {
+  const env = createEnvironment();
+  global.window = env.windowMock;
+  global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
+
+  const executionLog = [];
+
+  global.window.StarterContent = {
+    init: async () => {
+      executionLog.push('StarterContent.init:start');
+      await new Promise(r => setTimeout(r, 10));
+      executionLog.push('StarterContent.init:end');
+      return true;
+    }
+  };
+
+  global.window.Dashboard = {
+    init: () => {
+      executionLog.push('Dashboard.init');
+    },
+    render: () => {
+      executionLog.push('Dashboard.render');
+    }
+  };
+
+  global.window.BrainDump = { init: () => executionLog.push('BrainDump.init'), render: () => {} };
+  global.window.Goals = { init: () => executionLog.push('Goals.init'), render: () => {} };
+  global.window.Tasks = { init: () => executionLog.push('Tasks.init'), render: () => {} };
+  global.window.Calendar = { init: () => executionLog.push('Calendar.init'), render: () => {} };
+  global.window.Progress = { init: () => executionLog.push('Progress.init'), render: () => {} };
+  global.window.Journal = { init: () => executionLog.push('Journal.init'), render: () => {} };
+  global.window.Search = { init: () => executionLog.push('Search.init') };
+  global.window.AIProvider = { initUI: () => {} };
+  global.window.Backup = { init: () => {} };
+  global.window.Reminders = { init: () => {}, updateRemindersBadge: () => {} };
+
+  delete require.cache[require.resolve('../js/app.js')];
+  require('../js/app.js');
+  const App = global.window.App;
+
+  await App.init();
+
+  assert.deepStrictEqual(executionLog.slice(0, 3), [
+    'StarterContent.init:start',
+    'StarterContent.init:end',
+    'Dashboard.init'
+  ], 'StarterContent.init must complete before Dashboard.init is called');
+
+  assert.ok(executionLog.includes('Dashboard.render'), 'Must render dashboard after init');
+  const starterEndIndex = executionLog.indexOf('StarterContent.init:end');
+  const renderIndex = executionLog.indexOf('Dashboard.render');
+  assert.ok(starterEndIndex < renderIndex, 'StarterContent.init must complete before rendering dashboard');
+});
+
+test('no getSession call in starter-content.js', () => {
+  const content = fs.readFileSync(path.join(root, 'js', 'starter-content.js'), 'utf8');
+  assert.strictEqual(
+    content.includes('getSession'),
+    false,
+    'starter-content.js must not contain any getSession calls'
+  );
+  assert.strictEqual(
+    content.includes('auth.getSession'),
+    false,
+    'starter-content.js must not call auth.getSession'
+  );
 });
 
 test('EN and AR keys exist for all starter items and contain zero emojis', () => {
