@@ -104,10 +104,13 @@ window.SettingsAppearance = (function() {
         const choice = card.dataset.themeChoice;
         if (choice) {
           draftThemeMode = choice;
-          if (window.Theme && window.Theme.preview) {
-            window.Theme.preview(choice);
-          } else if (window.Theme && window.Theme.setMode) {
+          if (opts.setDraftThemeMode) {
+            opts.setDraftThemeMode(choice);
+          }
+          if (window.Theme && window.Theme.setMode) {
             window.Theme.setMode(choice);
+          } else if (window.Theme && window.Theme.preview) {
+            window.Theme.preview(choice);
           }
           document.querySelectorAll('.theme-choice-card').forEach(c => c.classList.remove('active'));
           card.classList.add('active');

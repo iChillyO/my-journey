@@ -58,7 +58,7 @@ test('every settings section file exists in js/settings/', () => {
 
 test('every settings section file is listed in sw.js ASSETS', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v58';"), 'sw.js CACHE_NAME must be my-journey-v58');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v59';"), 'sw.js CACHE_NAME must be my-journey-v59');
   for (const file of SECTION_FILES) {
     const expected = `./js/settings/${file}`;
     assert.ok(sw.includes(`'${expected}'`), 'sw.js ASSETS must include ' + expected);
@@ -361,4 +361,78 @@ test('opening settings closes mobile sidebar drawer and opens modal-settings', (
   assert.equal(elements['sidebar'].classList.contains('mobile-open'), false, 'mobile-open must be removed on settings open');
   assert.equal(elements['sidebar-backdrop'].classList.contains('active'), false, 'sidebar-backdrop active must be removed');
   assert.equal(openedModalId, 'modal-settings', 'modal-settings must be opened');
+});
+
+test('theme persistence: selecting dark theme updates draft and snapshot so closing or saving does not revert', () => {
+  let savedThemeInStorage = 'system';
+  let appliedTheme = 'system';
+
+  const mockDocument = {
+    getElementById() { return null; },
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
+    addEventListener() {},
+    documentElement: {
+      dataset: {},
+      style: { setProperty() {}, removeProperty() {} },
+      getAttribute() { return 'ltr'; },
+      setAttribute() {},
+      removeAttribute() {}
+    },
+    body: {
+      dataset: {},
+      style: { setProperty() {}, removeProperty() {} },
+      setAttribute() {},
+      removeAttribute() {}
+    }
+  };
+
+  const context = {
+    setTimeout,
+    clearTimeout,
+    I18n: { getLocale() { return 'en'; }, getDirection() { return 'ltr'; }, t(k) { return k; } },
+    Theme: {
+      getMode() { return appliedTheme; },
+      setMode(m) {
+        appliedTheme = m;
+        savedThemeInStorage = m;
+      }
+    },
+    document: mockDocument,
+    localStorage: {
+      getItem(k) { return k === 'mj_theme' ? savedThemeInStorage : null; },
+      setItem(k, v) { if (k === 'mj_theme') savedThemeInStorage = v; }
+    },
+    console: { log() {}, warn() {}, error() {} }
+  };
+  context.window = context;
+
+  vm.createContext(context);
+  const coreCode = fs.readFileSync(path.join(root, 'js', 'settings.js'), 'utf8');
+  vm.runInContext(coreCode, context);
+
+  context.window.Settings.init();
+  context.window.Settings.captureSettingsSnapshot();
+
+  // User selects dark theme
+  context.window.Settings.setDraftThemeMode('dark');
+  context.window.Theme.setMode('dark');
+
+  assert.equal(savedThemeInStorage, 'dark');
+  assert.equal(appliedTheme, 'dark');
+
+  // Even if modal is closed without save, theme does not revert
+  context.window.Settings.onModalClosed();
+  assert.equal(appliedTheme, 'dark');
+
+  // Confirming and saving keeps dark
+  context.window.Settings.confirmAndSaveSettings();
+  assert.equal(appliedTheme, 'dark');
+  assert.equal(savedThemeInStorage, 'dark');
+});
+
+test('index.html includes early inline theme resolution script in head', () => {
+  const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(indexHtml.includes("var savedTheme = localStorage.getItem('mj_theme')"));
+  assert.ok(indexHtml.includes("document.documentElement.dataset.theme = effectiveTheme;"));
 });

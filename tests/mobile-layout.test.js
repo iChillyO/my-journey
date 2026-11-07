@@ -29,7 +29,7 @@ test('mobile files are registered in sw.js ASSETS', () => {
   // Verify CACHE_NAME bumped
   const cacheNameMatch = sw.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheNameMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheNameMatch[1], 'my-journey-v58', 'sw.js CACHE_NAME must be bumped to my-journey-v58');
+  assert.equal(cacheNameMatch[1], 'my-journey-v59', 'sw.js CACHE_NAME must be bumped to my-journey-v59');
 });
 
 test('mobile assets and markup exist in index.html', () => {
@@ -388,5 +388,57 @@ test('task checkbox tap targets are at least 44px on mobile in css/mobile.css', 
   assert.ok(
     /\.task-checkbox\s*\{[^}]*min-height:\s*44px/m.test(css),
     'css/mobile.css must enforce min-height: 44px on .task-checkbox'
+  );
+});
+
+test('filter bar in css/mobile.css uses horizontal scrolling and does not stack vertically', () => {
+  const cssPath = path.join(ROOT, 'css', 'mobile.css');
+  const css = fs.readFileSync(cssPath, 'utf8');
+
+  assert.ok(
+    /\.filter-bar\s*\{[^}]*flex-direction:\s*row\s*!important/m.test(css),
+    'css/mobile.css must enforce flex-direction: row !important on .filter-bar'
+  );
+  assert.ok(
+    /\.filter-bar\s*\{[^}]*overflow-x:\s*auto\s*!important/m.test(css),
+    'css/mobile.css must enforce overflow-x: auto !important on .filter-bar'
+  );
+});
+
+test('task checkbox has appearance none with custom visual pseudo elements', () => {
+  const cssPath = path.join(ROOT, 'css', 'mobile.css');
+  const css = fs.readFileSync(cssPath, 'utf8');
+
+  assert.ok(
+    /\.task-checkbox\s*\{[^}]*appearance:\s*none\s*!important/m.test(css),
+    'css/mobile.css must set appearance: none !important on .task-checkbox'
+  );
+  assert.ok(
+    /\.task-checkbox::before\s*\{[^}]*width:\s*20px\s*!important/m.test(css),
+    'css/mobile.css must style .task-checkbox::before'
+  );
+});
+
+test('ask-notes-fab is stacked above mobile-fab on mobile to avoid overlap', () => {
+  const cssPath = path.join(ROOT, 'css', 'mobile.css');
+  const css = fs.readFileSync(cssPath, 'utf8');
+
+  assert.ok(
+    /\.ask-notes-fab\s*\{[^}]*bottom:\s*calc\([^}]*80px\)\s*!important/m.test(css),
+    'css/mobile.css must stack .ask-notes-fab safely above .mobile-fab'
+  );
+});
+
+test('section-braindump grid is full width vertical stack on mobile', () => {
+  const cssPath = path.join(ROOT, 'css', 'mobile.css');
+  const css = fs.readFileSync(cssPath, 'utf8');
+
+  assert.ok(
+    /#section-braindump\s+\.braindump-grid\s*\{[^}]*columns:\s*1\s*!important/m.test(css),
+    '#section-braindump .braindump-grid must have columns: 1 !important on mobile'
+  );
+  assert.ok(
+    /#section-braindump\s+\.braindump-grid\s*>\s*\*\s*\{[^}]*width:\s*100%\s*!important/m.test(css),
+    '#section-braindump .braindump-grid > * must have width: 100% !important'
   );
 });

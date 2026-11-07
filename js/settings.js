@@ -898,7 +898,10 @@ window.Settings = (function() {
       getNotificationSettings: () => notificationSettings,
       getSecuritySettings: () => securitySettings,
       getAccessibilitySettings: () => accessibilitySettings,
-      setDraftThemeMode: (mode) => { draftThemeMode = mode; },
+      setDraftThemeMode: (mode) => {
+        draftThemeMode = mode;
+        if (savedSnapshot) savedSnapshot.theme = mode;
+      },
       resetInactivityTimer
     };
 
@@ -1011,6 +1014,10 @@ window.Settings = (function() {
     captureSettingsSnapshot,
     confirmAndSaveSettings,
     cancelSettings,
-    onModalClosed
+    onModalClosed,
+    setDraftThemeMode: (mode) => {
+      draftThemeMode = mode;
+      if (savedSnapshot) savedSnapshot.theme = mode;
+    }
   };
 })();
