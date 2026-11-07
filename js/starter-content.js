@@ -40,6 +40,29 @@ window.StarterContent = (function() {
     } catch (e) {}
   }
 
+  function hasAuthSession() {
+    try {
+      if (window.Auth && typeof window.Auth.getUser === 'function' && window.Auth.getUser()) {
+        return true;
+      }
+      if (window.Auth && window.Auth.currentUser) {
+        return true;
+      }
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && ((k.startsWith('sb-') && k.endsWith('-auth-token')) || k === 'supabase.auth.token')) {
+            const val = localStorage.getItem(k);
+            if (val && (val.includes('"access_token"') || val.includes('"user"'))) {
+              return true;
+            }
+          }
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function areCoreCollectionsEmpty() {
     if (!window.Storage || typeof window.Storage.getData !== 'function') return false;
     const notes = window.Storage.getData('mj_braindump');
@@ -47,13 +70,15 @@ window.StarterContent = (function() {
     const tasks = window.Storage.getData('mj_tasks');
     const habits = window.Storage.getData('mj_habits');
     const journal = window.Storage.getData('mj_journal');
+    const events = window.Storage.getData('mj_events');
 
     return (
       (!Array.isArray(notes) || notes.length === 0) &&
       (!Array.isArray(goals) || goals.length === 0) &&
       (!Array.isArray(tasks) || tasks.length === 0) &&
       (!Array.isArray(habits) || habits.length === 0) &&
-      (!Array.isArray(journal) || journal.length === 0)
+      (!Array.isArray(journal) || journal.length === 0) &&
+      (!Array.isArray(events) || events.length === 0)
     );
   }
 
@@ -169,7 +194,7 @@ window.StarterContent = (function() {
       {
         title: t('starter.task_1_title'),
         description: t('starter.task_1_desc'),
-        category: 'Personal',
+        category: t('starter.task_category_personal'),
         dueDate: todayStr,
         priority: 'medium',
         status: 'todo',
@@ -179,7 +204,7 @@ window.StarterContent = (function() {
       {
         title: t('starter.task_2_title'),
         description: t('starter.task_2_desc'),
-        category: 'Personal',
+        category: t('starter.task_category_personal'),
         dueDate: todayStr,
         priority: 'low',
         status: 'done',
@@ -189,7 +214,7 @@ window.StarterContent = (function() {
       {
         title: t('starter.task_3_title'),
         description: t('starter.task_3_desc'),
-        category: 'Personal',
+        category: t('starter.task_category_personal'),
         dueDate: tomorrowStr,
         priority: 'high',
         status: 'todo',
@@ -199,7 +224,7 @@ window.StarterContent = (function() {
       {
         title: t('starter.task_4_title'),
         description: t('starter.task_4_desc'),
-        category: 'Work',
+        category: t('starter.task_category_work'),
         dueDate: tomorrowStr,
         priority: 'medium',
         status: 'todo',
@@ -279,14 +304,62 @@ window.StarterContent = (function() {
     return removedCount;
   }
 
-  function init() {
+  async function init() {
     if (isSeeded()) {
       return false;
     }
+
+    if (hasAuthSession()) {
+      markSeeded();
+      return false;
+    }
+
+    if (window.SupabaseClient && window.SupabaseClient.client && window.SupabaseClient.client.auth) {
+      try {
+        if (typeof window.SupabaseClient.client.auth.getSession === 'function') {
+          const sessionRes = await window.SupabaseClient.client.auth.getSession();
+          if (sessionRes && sessionRes.data && sessionRes.data.session && sessionRes.data.session.user) {
+            markSeeded();
+            return false;
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (!window.Storage) {
+      return false;
+    }
+
+    if (typeof window.Storage.ready === 'function') {
+      try {
+        await window.Storage.ready();
+      } catch (e) {
+        return false;
+      }
+    } else if (typeof window.Storage.isReady === 'function' && !window.Storage.isReady()) {
+      if (typeof window.addEventListener === 'function') {
+        await new Promise(resolve => {
+          const onReady = () => {
+            if (typeof window.removeEventListener === 'function') {
+              window.removeEventListener('storage:ready', onReady);
+            }
+            resolve();
+          };
+          window.addEventListener('storage:ready', onReady);
+          setTimeout(resolve, 500);
+        });
+      }
+    }
+
+    if (typeof window.Storage.isReady === 'function' && !window.Storage.isReady()) {
+      return false;
+    }
+
     if (!areCoreCollectionsEmpty()) {
       markSeeded();
       return false;
     }
+
     return seed();
   }
 

@@ -12,7 +12,9 @@ function createEnvironment() {
     getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
     setItem(k, v) { store[k] = String(v); },
     removeItem(k) { delete store[k]; },
-    clear() { Object.keys(store).forEach(k => delete store[k]); }
+    clear() { Object.keys(store).forEach(k => delete store[k]); },
+    key(i) { return Object.keys(store)[i] || null; },
+    get length() { return Object.keys(store).length; }
   };
 
   const collections = {
@@ -54,22 +56,44 @@ function createEnvironment() {
     },
     generateId() {
       return 'gen-' + idCounter++;
+    },
+    ready() {
+      return Promise.resolve();
+    },
+    isReady() {
+      return true;
     }
+  };
+
+  const documentMock = {
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    documentElement: { classList: { add() {}, remove() {} } }
   };
 
   const windowMock = {
     localStorage: localStorageMock,
     Storage: storageMock,
-    I18n: null
+    I18n: null,
+    Auth: null,
+    SupabaseClient: null,
+    document: documentMock,
+    navigator: { onLine: true },
+    addEventListener: () => {},
+    removeEventListener: () => {}
   };
 
-  return { store, localStorageMock, collections, storageMock, windowMock };
+  return { store, localStorageMock, collections, storageMock, documentMock, windowMock };
 }
 
-test('seeds once on empty store and creates all required starter items', () => {
+test('seeds once on empty store and creates all required starter items', async () => {
   const env = createEnvironment();
   global.window = env.windowMock;
   global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
 
   // Load i18n
   delete require.cache[require.resolve('../js/i18n.js')];
@@ -82,7 +106,7 @@ test('seeds once on empty store and creates all required starter items', () => {
 
   assert.strictEqual(StarterContent.isSeeded(), false);
 
-  const seeded = StarterContent.init();
+  const seeded = await StarterContent.init();
   assert.strictEqual(seeded, true, 'init() must return true on fresh empty store');
   assert.strictEqual(StarterContent.isSeeded(), true);
   assert.strictEqual(env.localStorageMock.getItem('starterSeeded'), 'true');
@@ -105,7 +129,7 @@ test('seeds once on empty store and creates all required starter items', () => {
   assert.strictEqual(goals[0].milestones[1].completed, false, 'Second milestone must not be done');
   assert.strictEqual(goals[0].milestones[2].completed, false, 'Third milestone must not be done');
 
-  // Verify tasks (4 tasks, one completed)
+  // Verify tasks (4 tasks, one completed, categories i18n)
   const tasks = env.storageMock.getData('mj_tasks');
   assert.strictEqual(tasks.length, 4, 'Must seed 4 starter tasks');
   assert.ok(tasks.every(t => t.isStarter === true), 'Every starter task must have isStarter: true');
@@ -114,6 +138,10 @@ test('seeds once on empty store and creates all required starter items', () => {
   assert.strictEqual(doneTasks.length, 1, 'Exactly one task must be completed');
   assert.strictEqual(todoTasks.length, 3, 'Three tasks must be todo');
   assert.strictEqual(doneTasks[0].title, 'Mark this one done');
+  assert.strictEqual(tasks[0].category, 'Personal');
+  assert.strictEqual(tasks[1].category, 'Personal');
+  assert.strictEqual(tasks[2].category, 'Personal');
+  assert.strictEqual(tasks[3].category, 'Work');
 
   // Verify habits (2 habits)
   const habits = env.storageMock.getData('mj_habits');
@@ -142,17 +170,19 @@ test('seeds once on empty store and creates all required starter items', () => {
   assert.strictEqual(StarterContent.shouldShowBanner(), true);
 });
 
-test('does not seed when data exists in any collection', () => {
+test('does not seed when data exists in any collection', async () => {
   const env = createEnvironment();
   // Existing user task
   env.collections.mj_tasks = [{ id: 'user-task-1', title: 'Existing Task', isStarter: false }];
   global.window = env.windowMock;
   global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
 
   delete require.cache[require.resolve('../js/starter-content.js')];
   const StarterContent = require('../js/starter-content.js');
 
-  const seeded = StarterContent.init();
+  const seeded = await StarterContent.init();
   assert.strictEqual(seeded, false, 'init() must return false when collections already contain data');
   assert.strictEqual(StarterContent.isSeeded(), true, 'Must mark starterSeeded so it never seeds later');
   assert.strictEqual(env.storageMock.getData('mj_tasks').length, 1, 'Existing data must not be overwritten');
@@ -160,26 +190,106 @@ test('does not seed when data exists in any collection', () => {
   assert.strictEqual(env.storageMock.getData('mj_goals').length, 0, 'No starter goals inserted');
 });
 
-test('does not reseed after flag set even if collections are empty', () => {
+test('does not reseed after flag set even if collections are empty', async () => {
   const env = createEnvironment();
   env.localStorageMock.setItem('starterSeeded', 'true');
   global.window = env.windowMock;
   global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
 
   delete require.cache[require.resolve('../js/starter-content.js')];
   const StarterContent = require('../js/starter-content.js');
 
-  const seeded = StarterContent.init();
+  const seeded = await StarterContent.init();
   assert.strictEqual(seeded, false, 'Must not seed if starterSeeded flag is already set');
   assert.strictEqual(env.storageMock.getData('mj_braindump').length, 0);
   assert.strictEqual(env.storageMock.getData('mj_goals').length, 0);
   assert.strictEqual(env.storageMock.getData('mj_tasks').length, 0);
 });
 
-test('"Remove samples" deletes only isStarter items', () => {
+test('init does not seed when a session exists before init', async () => {
+  const env = createEnvironment();
+  // Simulate active session in Auth
+  env.windowMock.Auth = {
+    getUser: () => ({ id: 'usr-123', email: 'test@example.com' })
+  };
+  global.window = env.windowMock;
+  global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
+
+  delete require.cache[require.resolve('../js/starter-content.js')];
+  const StarterContent = require('../js/starter-content.js');
+
+  const seeded = await StarterContent.init();
+  assert.strictEqual(seeded, false, 'Must not seed when a session exists before init');
+  assert.strictEqual(StarterContent.isSeeded(), true, 'Must mark starterSeeded');
+  assert.strictEqual(env.storageMock.getData('mj_braindump').length, 0);
+  assert.strictEqual(env.storageMock.getData('mj_tasks').length, 0);
+});
+
+test('if Storage is missing or not ready, do NOT set starterSeeded', async () => {
+  // Case A: Storage is missing
+  const envA = createEnvironment();
+  envA.windowMock.Storage = null;
+  global.window = envA.windowMock;
+  global.localStorage = envA.localStorageMock;
+  global.document = envA.documentMock;
+  global.navigator = envA.windowMock.navigator;
+
+  delete require.cache[require.resolve('../js/starter-content.js')];
+  let StarterContent = require('../js/starter-content.js');
+
+  let seeded = await StarterContent.init();
+  assert.strictEqual(seeded, false);
+  assert.strictEqual(StarterContent.isSeeded(), false, 'starterSeeded must NOT be set when Storage is missing');
+
+  // Case B: Storage is not ready
+  const envB = createEnvironment();
+  envB.storageMock.isReady = () => false;
+  envB.storageMock.ready = () => Promise.reject(new Error('Storage init failed'));
+  global.window = envB.windowMock;
+  global.localStorage = envB.localStorageMock;
+  global.document = envB.documentMock;
+  global.navigator = envB.windowMock.navigator;
+
+  delete require.cache[require.resolve('../js/starter-content.js')];
+  StarterContent = require('../js/starter-content.js');
+
+  seeded = await StarterContent.init();
+  assert.strictEqual(seeded, false);
+  assert.strictEqual(StarterContent.isSeeded(), false, 'starterSeeded must NOT be set when Storage is not ready');
+});
+
+test('a store with only events is not treated as empty', async () => {
+  const env = createEnvironment();
+  // Only events collection has an item; all other collections empty
+  env.collections.mj_events = [
+    { id: 'ev-1', title: 'Doctor Appointment', date: '2026-11-10', isStarter: false }
+  ];
+  global.window = env.windowMock;
+  global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
+
+  delete require.cache[require.resolve('../js/starter-content.js')];
+  const StarterContent = require('../js/starter-content.js');
+
+  const seeded = await StarterContent.init();
+  assert.strictEqual(seeded, false, 'Store with only events must not be treated as empty');
+  assert.strictEqual(StarterContent.isSeeded(), true, 'starterSeeded marked to prevent later overwrite');
+  assert.strictEqual(env.storageMock.getData('mj_braindump').length, 0, 'No starter notes inserted');
+  assert.strictEqual(env.storageMock.getData('mj_tasks').length, 0, 'No starter tasks inserted');
+  assert.strictEqual(env.storageMock.getData('mj_events').length, 1, 'Original event preserved');
+});
+
+test('"Remove samples" deletes only isStarter items', async () => {
   const env = createEnvironment();
   global.window = env.windowMock;
   global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
 
   delete require.cache[require.resolve('../js/i18n.js')];
   global.window.I18n = require('../js/i18n.js');
@@ -187,7 +297,7 @@ test('"Remove samples" deletes only isStarter items', () => {
   delete require.cache[require.resolve('../js/starter-content.js')];
   const StarterContent = require('../js/starter-content.js');
 
-  StarterContent.init();
+  await StarterContent.init();
 
   // Add real user items across collections
   env.storageMock.addItem('mj_braindump', { title: 'User Note 1', isStarter: false });
@@ -226,6 +336,108 @@ test('"Remove samples" deletes only isStarter items', () => {
   assert.strictEqual(StarterContent.shouldShowBanner(), false);
 });
 
+test('isStarter items are never uploaded when signing into an account that already has cloud data', async () => {
+  const env = createEnvironment();
+  global.window = env.windowMock;
+  global.localStorage = env.localStorageMock;
+  global.document = env.documentMock;
+  global.navigator = env.windowMock.navigator;
+
+  // Initialize StarterContent
+  delete require.cache[require.resolve('../js/i18n.js')];
+  global.window.I18n = require('../js/i18n.js');
+  delete require.cache[require.resolve('../js/starter-content.js')];
+  const StarterContent = require('../js/starter-content.js');
+  global.window.StarterContent = StarterContent;
+  await StarterContent.init();
+
+  // Confirm local collections currently have starter items
+  assert.ok(env.storageMock.getData('mj_tasks').some(t => t.isStarter === true));
+  assert.ok(env.storageMock.getData('mj_braindump').some(b => b.isStarter === true));
+
+  // Set up mock cloud with real cloud data (e.g. 1 existing user note in braindump)
+  const cloudNotes = [
+    {
+      id: 'cloud-note-1',
+      user_id: 'user-cloud-1',
+      title: 'Cloud Work Note',
+      text: 'Existing real cloud data',
+      deleted: false,
+      isStarter: false,
+      created_at: new Date(Date.now() - 3600000).toISOString(),
+      updated_at: new Date(Date.now() - 3600000).toISOString()
+    }
+  ];
+
+  const upsertCalls = [];
+
+  function mockFrom(table) {
+    return {
+      select() {
+        return {
+          eq(col, val) {
+            if (table === 'braindump') {
+              return Promise.resolve({ data: cloudNotes, error: null });
+            }
+            return Promise.resolve({ data: [], error: null });
+          }
+        };
+      },
+      update() {
+        return {
+          eq() { return { eq() { return Promise.resolve({ error: null }); } }; }
+        };
+      },
+      upsert(rows) {
+        upsertCalls.push({ table, rows });
+        return Promise.resolve({ error: null });
+      }
+    };
+  }
+
+  env.windowMock.SupabaseClient = {
+    client: {
+      from: mockFrom,
+      auth: {
+        getSession: async () => ({
+          data: { session: { user: { id: 'user-cloud-1', email: 'cloud@example.com' } } }
+        }),
+        onAuthStateChange: () => {}
+      }
+    }
+  };
+  env.windowMock.App = { refreshActive() {}, navigate() {}, showToast() {} };
+
+  delete require.cache[require.resolve('../js/auth.js')];
+  require('../js/auth.js');
+  const Auth = global.window.Auth;
+
+  // Initialize auth with our mock session
+  await Auth.init();
+
+  // Run sync
+  const res = await Auth.syncBidirectional();
+  assert.strictEqual(res.success, true);
+
+  // Assert local isStarter items were deleted
+  for (const coll of ['mj_braindump', 'mj_tasks', 'mj_goals', 'mj_habits', 'mj_journal', 'mj_events']) {
+    const items = env.storageMock.getData(coll);
+    assert.strictEqual(
+      items.filter(it => it.isStarter === true).length,
+      0,
+      `Local ${coll} must not contain any isStarter items after cloud sync`
+    );
+  }
+
+  // Assert upsertCalls NEVER include isStarter items
+  for (const call of upsertCalls) {
+    for (const row of call.rows) {
+      assert.notStrictEqual(row.isStarter, true, 'Upsert rows must never contain isStarter: true');
+      assert.notStrictEqual(row.is_starter, true, 'Upsert rows must never contain is_starter: true');
+    }
+  }
+});
+
 test('EN and AR keys exist for all starter items and contain zero emojis', () => {
   const enPath = path.join(root, 'locales', 'en.json');
   const arPath = path.join(root, 'locales', 'ar.json');
@@ -258,6 +470,8 @@ test('EN and AR keys exist for all starter items and contain zero emojis', () =>
     'starter.task_3_desc',
     'starter.task_4_title',
     'starter.task_4_desc',
+    'starter.task_category_personal',
+    'starter.task_category_work',
     'starter.habit_water_name',
     'starter.habit_read_name',
     'starter.journal_title',

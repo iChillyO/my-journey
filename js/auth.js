@@ -1734,15 +1734,54 @@ window.Auth = (function() {
     let localChanged = false;
     const tombstones = window.Storage.getTombstones ? window.Storage.getTombstones() : {};
 
+    // Check if cloud already has real data for this account across all collections
+    let cloudHasRealData = false;
+    const prefetchedCloud = {};
+    for (const [lKey, tName] of Object.entries(KEY_TO_TABLE)) {
+      try {
+        const { data: cRows, error: fErr } = await client.from(tName).select('*').eq('user_id', currentUser.id);
+        if (!fErr && Array.isArray(cRows)) {
+          prefetchedCloud[lKey] = cRows;
+          if (!cloudHasRealData) {
+            const hasReal = cRows.some(row => {
+              const it = fromDbFormat(row);
+              return it && !it.deleted && it.isStarter !== true;
+            });
+            if (hasReal) cloudHasRealData = true;
+          }
+        }
+      } catch (e) {}
+    }
+
+    // If cloud already has real data for this account, delete local isStarter items
+    if (cloudHasRealData) {
+      if (window.StarterContent && typeof window.StarterContent.removeStarterContent === 'function') {
+        window.StarterContent.removeStarterContent();
+      } else {
+        for (const lKey of Object.keys(KEY_TO_TABLE)) {
+          const items = readLocalCollection(lKey);
+          const nonStarters = items.filter(it => !it || it.isStarter !== true);
+          if (nonStarters.length !== items.length) {
+            applyMergedLocal(lKey, nonStarters);
+            localChanged = true;
+          }
+        }
+      }
+    }
+
     for (const [localKey, table] of Object.entries(KEY_TO_TABLE)) {
       try {
         const tableTombstones = tombstones[localKey] || {};
 
         // 1. Fetch all cloud rows for this user (including soft-deleted rows)
-        const { data: cloudRows, error: fetchErr } = await client.from(table).select('*').eq('user_id', currentUser.id);
-        if (fetchErr) {
-          console.error(`Error fetching cloud data for ${table}:`, fetchErr);
-          continue; // Guard: do not touch local data if network/table error
+        let cloudRows = prefetchedCloud[localKey];
+        if (!cloudRows) {
+          const { data: fetchedRows, error: fetchErr } = await client.from(table).select('*').eq('user_id', currentUser.id);
+          if (fetchErr) {
+            console.error(`Error fetching cloud data for ${table}:`, fetchErr);
+            continue; // Guard: do not touch local data if network/table error
+          }
+          cloudRows = fetchedRows || [];
         }
 
         const cloudMap = new Map();
@@ -1756,8 +1795,14 @@ window.Auth = (function() {
         // 2. Local cache is the source of truth. Merge with conflict resolution.
         const localItems = readLocalCollection(localKey);
         const mergedResult = mergeCollections(localItems, Array.from(cloudMap.values()), tableTombstones);
-        const merged = mergedResult.merged;
-        const toUpload = mergedResult.toUpload;
+        let merged = mergedResult.merged;
+        let toUpload = mergedResult.toUpload;
+
+        // If cloud already has real data, never keep or upload starter items
+        if (cloudHasRealData) {
+          merged = merged.filter(it => !it || it.isStarter !== true);
+          toUpload = toUpload.filter(it => !it || it.isStarter !== true);
+        }
 
         // 3. Clear local tombstones that have been superseded or reconciled
         if (window.Storage?.clearTombstone && Array.isArray(mergedResult.tombstonesToClear)) {

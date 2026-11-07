@@ -647,5 +647,7 @@
   "starter.journal_title": "My first entry",
   "starter.journal_content": "Welcome to your personal journal. Taking a few minutes each day to write down your thoughts, reflect on what went well, and log your mood helps clear your mind and track your personal growth over time.",
   "starter.event_title": "Plan my week",
-  "starter.event_notes": "Review goals, prioritize tasks, and prepare for the upcoming week."
+  "starter.event_notes": "Review goals, prioritize tasks, and prepare for the upcoming week.",
+  "starter.task_category_personal": "Personal",
+  "starter.task_category_work": "Work"
 }
