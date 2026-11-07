@@ -179,7 +179,7 @@
    * 5. Dashboard Order & Horizontal Swipe Rows (85% Width with Peek)
    * Puts Today's Tasks block first, followed by Active Goals, Habits, Stats, Thoughts
    * -------------------------------------------- */
-  #section-dashboard {
+  #section-dashboard.active {
     display: flex;
     flex-direction: column;
   }
@@ -329,6 +329,9 @@
    * -------------------------------------------- */
   .mobile-group-header {
     display: flex;
+    width: 100%;
+    font-family: inherit;
+    text-align: inherit;
     align-items: center;
     justify-content: space-between;
     min-height: 44px;
@@ -384,8 +387,10 @@
   .task-checkbox {
     width: 24px !important;
     height: 24px !important;
-    min-width: 24px !important;
-    min-height: 24px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    padding: 10px !important;
+    box-sizing: border-box !important;
     touch-action: manipulation;
   }
 

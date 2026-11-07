@@ -312,78 +312,132 @@ window.Dashboard = (function() {
         </div>
       </div>
 
-      <div class="dashboard-split-grid">
-        <div class="dashboard-block dashboard-tasks-block">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-            <h3>${t('dashboard.upcoming_tasks')}</h3>
-            <button class="btn btn-sm btn-primary" data-navigate="tasks">${t('dashboard.add_task')}</button>
-          </div>
-          <div class="dashboard-swipe-row tasks-swipe-row">
-            ${upcomingTasks.length === 0 ? `<div class="card" style="padding: 1rem;"><p class="empty-state">${t('dashboard.no_upcoming_tasks')}</p></div>` : upcomingTasks.map(taskItem => `
-              <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; cursor: pointer;" data-navigate="tasks">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
-                  <span style="font-weight: 600; font-size: 1rem;" dir="auto">${window.escapeHTML(taskItem.title)}</span>
-                  ${taskItem.priority ? `<span class="status-badge ${window.escapeHTML(taskItem.priority)}" style="background: var(--bg-tertiary); font-size: 0.75rem; text-transform: capitalize;">${window.escapeHTML(taskItem.priority)}</span>` : ''}
-                </div>
-                ${taskItem.dueDate ? `<div style="font-size: 0.8rem; color: var(--text-secondary);"><i data-lucide="calendar" style="width: 12px; height: 12px; vertical-align: middle;"></i> ${window.escapeHTML(taskItem.dueDate)}</div>` : ''}
-              </div>
-            `).join('')}
-          </div>
-        </div>
+      ${(() => {
+        const isMobileLayout = window.MobileNav && typeof window.MobileNav.isMobile === 'function' ? window.MobileNav.isMobile() : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
 
-        <div class="dashboard-block dashboard-goals-block">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-            <h3>${t('dashboard.active_goals')}</h3>
-            <button class="btn btn-sm btn-primary" data-navigate="goals">${t('dashboard.add_goal')}</button>
-          </div>
-          <div class="dashboard-swipe-row goals-swipe-row">
-            ${activeGoals.length === 0 ? `<div class="card" style="padding: 1rem;"><p class="empty-state">${t('dashboard.no_active_goals')}</p></div>` : activeGoals.map(g => {
-              const total = g.milestones ? g.milestones.length : 0;
-              const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
-              const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
-              return `
-              <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; cursor: pointer;" data-navigate="goals">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
-                  <span style="font-weight: 600;" dir="auto">${window.escapeHTML(g.title)}</span>
-                  <span style="font-weight: 600; color: var(--accent-primary);">${percent}%</span>
+        if (isMobileLayout) {
+          return `
+            <div class="dashboard-split-grid">
+              <div class="dashboard-block dashboard-tasks-block">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                  <h3>${t('dashboard.upcoming_tasks')}</h3>
+                  <button class="btn btn-sm btn-primary" data-navigate="tasks">${t('dashboard.add_task')}</button>
                 </div>
-                <div class="progress-bar" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
-                  <div class="progress-fill" style="background: var(--accent-primary); height: 100%; width: ${percent}%;"></div>
-                </div>
-                <div style="margin-top: 0.5rem; font-size: 0.75rem; color: var(--text-secondary);">
-                  ${completed} / ${total} ${t('goals.milestones') || 'Milestones'}
+                <div class="dashboard-swipe-row tasks-swipe-row">
+                  ${upcomingTasks.length === 0 ? `<div class="card" style="padding: 1rem;"><p class="empty-state">${t('dashboard.no_upcoming_tasks')}</p></div>` : upcomingTasks.map(taskItem => `
+                    <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; cursor: pointer;" data-navigate="tasks">
+                      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                        <span style="font-weight: 600; font-size: 1rem;" dir="auto">${window.escapeHTML(taskItem.title)}</span>
+                        ${taskItem.priority ? `<span class="status-badge ${window.escapeHTML(taskItem.priority)}" style="background: var(--bg-tertiary); font-size: 0.75rem; text-transform: capitalize;">${window.escapeHTML(taskItem.priority)}</span>` : ''}
+                      </div>
+                      ${taskItem.dueDate ? `<div style="font-size: 0.8rem; color: var(--text-secondary);"><i data-lucide="calendar" style="width: 12px; height: 12px; vertical-align: middle;"></i> ${window.escapeHTML(taskItem.dueDate)}</div>` : ''}
+                    </div>
+                  `).join('')}
                 </div>
               </div>
-            `;}).join('')}
-          </div>
-        </div>
-      </div>
 
-      ${habits.length > 0 ? `
-      <div class="dashboard-block dashboard-habits-block" style="margin-top: 1rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-          <h3>${t('onboarding.focus_habits')}</h3>
-          <button class="btn btn-sm btn-primary" data-navigate="progress">${t('dashboard.action_add_habit')}</button>
-        </div>
-        <div class="dashboard-swipe-row habits-swipe-row">
-          ${habits.slice(0, 6).map(h => {
-            const doneToday = !!(h.entries && h.entries[today]);
-            return `
-            <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; cursor: pointer;" data-navigate="progress">
-              <div>
-                <h4 style="margin: 0; font-size: 1rem;" dir="auto">${window.escapeHTML(h.name)}</h4>
-                <span style="font-size: 0.8rem; color: var(--text-secondary);">${doneToday ? (t('common.done') || 'Done') : t('dashboard.action_add_habit')}</span>
+              <div class="dashboard-block dashboard-goals-block">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                  <h3>${t('dashboard.active_goals')}</h3>
+                  <button class="btn btn-sm btn-primary" data-navigate="goals">${t('dashboard.add_goal')}</button>
+                </div>
+                <div class="dashboard-swipe-row goals-swipe-row">
+                  ${activeGoals.length === 0 ? `<div class="card" style="padding: 1rem;"><p class="empty-state">${t('dashboard.no_active_goals')}</p></div>` : activeGoals.map(g => {
+                    const total = g.milestones ? g.milestones.length : 0;
+                    const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
+                    const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+                    return `
+                    <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; cursor: pointer;" data-navigate="goals">
+                      <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <span style="font-weight: 600;" dir="auto">${window.escapeHTML(g.title)}</span>
+                        <span style="font-weight: 600; color: var(--accent-primary);">${percent}%</span>
+                      </div>
+                      <div class="progress-bar" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
+                        <div class="progress-fill" style="background: var(--accent-primary); height: 100%; width: ${percent}%;"></div>
+                      </div>
+                      <div style="margin-top: 0.5rem; font-size: 0.75rem; color: var(--text-secondary);">
+                        ${completed} / ${total} ${t('goals.milestones') || 'Milestones'}
+                      </div>
+                    </div>
+                  `;}).join('')}
+                </div>
               </div>
-              <div style="width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: ${doneToday ? 'var(--accent-primary)' : 'var(--bg-tertiary)'}; color: ${doneToday ? 'var(--accent-contrast, #fff)' : 'var(--text-secondary)'};">
-                <i data-lucide="${doneToday ? 'check' : 'circle'}" style="width: 16px; height: 16px;"></i>
-              </div>
-            </div>`;
-          }).join('')}
-        </div>
-      </div>
-      ` : ''}
+            </div>
 
-      <h3 class="dashboard-recent-thoughts-heading" style="margin-top: 2rem; margin-bottom: 1rem;">${t('dashboard.recent_thoughts')}</h3>
+            ${habits.length > 0 ? `
+            <div class="dashboard-block dashboard-habits-block" style="margin-top: 1rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <h3>${t('onboarding.focus_habits')}</h3>
+                <button class="btn btn-sm btn-primary" data-navigate="progress">${t('dashboard.action_add_habit')}</button>
+              </div>
+              <div class="dashboard-swipe-row habits-swipe-row">
+                ${habits.slice(0, 6).map(h => {
+                  const doneToday = !!(h.entries && h.entries[today]);
+                  return `
+                  <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; cursor: pointer;" data-navigate="progress">
+                    <div>
+                      <h4 style="margin: 0; font-size: 1rem;" dir="auto">${window.escapeHTML(h.name)}</h4>
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);">${doneToday ? (t('common.done') || 'Done') : t('dashboard.action_add_habit')}</span>
+                    </div>
+                    <div style="width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: ${doneToday ? 'var(--accent-primary)' : 'var(--bg-tertiary)'}; color: ${doneToday ? 'var(--accent-contrast, #fff)' : 'var(--text-secondary)'};">
+                      <i data-lucide="${doneToday ? 'check' : 'circle'}" style="width: 16px; height: 16px;"></i>
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+            ` : ''}
+
+            <h3 class="dashboard-recent-thoughts-heading" style="margin-top: 2rem; margin-bottom: 1rem;">${t('dashboard.recent_thoughts')}</h3>
+          `;
+        }
+
+        // Desktop (769px and up): exact original desktop layout
+        return `
+          <div class="dashboard-split-grid">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3>${t('dashboard.upcoming_tasks')}</h3>
+                <button class="btn btn-sm btn-primary" data-navigate="tasks">${t('dashboard.add_task')}</button>
+              </div>
+              <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
+                ${upcomingTasks.length === 0 ? `<p class="empty-state">${t('dashboard.no_upcoming_tasks')}</p>` : upcomingTasks.map(taskItem => `
+                  <div style="display:flex; justify-content:space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--border);">
+                    <span>${window.escapeHTML(taskItem.title)}</span>
+                    <span class="tag">${window.escapeHTML(taskItem.dueDate)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3>${t('dashboard.active_goals')}</h3>
+                <button class="btn btn-sm btn-primary" data-navigate="goals">${t('dashboard.add_goal')}</button>
+              </div>
+              <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
+                ${activeGoals.length === 0 ? `<p class="empty-state">${t('dashboard.no_active_goals')}</p>` : activeGoals.map(g => {
+                  const total = g.milestones ? g.milestones.length : 0;
+                  const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
+                  const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+                  return `
+                  <div style="margin-bottom: 1rem;">
+                    <div style="display:flex; justify-content:space-between; margin-bottom: 0.25rem;">
+                      <span>${window.escapeHTML(g.title)}</span>
+                      <span>${percent}%</span>
+                    </div>
+                    <div class="progress-bar" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
+                      <div class="progress-fill" style="background: var(--accent-primary); height: 100%; width: ${percent}%;"></div>
+                    </div>
+                  </div>
+                `;}).join('')}
+              </div>
+            </div>
+          </div>
+
+          <h3 style="margin-top: 2rem; margin-bottom: 1rem;">${t('dashboard.recent_thoughts')}</h3>
+        `;
+      })()}
       <div class="braindump-grid">
         ${recentThoughts.length === 0 ? `<p class="empty-state">${t('dashboard.no_recent_thoughts')}</p>` : recentThoughts.map(b => {
           return `
@@ -434,10 +488,15 @@ window.Dashboard = (function() {
         `}).join('')}
       </div>
     `;
-    container.innerHTML = html;
+    const targetContainer = container || (typeof document !== 'undefined' ? document.getElementById('section-dashboard') : null);
+    if (targetContainer) targetContainer.innerHTML = html;
     if (window.lucide) window.lucide.createIcons();
   }
 
-  return { init, render };
+  const api = { init, render };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  return api;
 })();
 

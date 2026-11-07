@@ -7,8 +7,10 @@
 window.MobileNav = (function() {
   'use strict';
 
+  let initialized = false;
+
   function isMobile() {
-    return typeof window !== 'undefined' && window.innerWidth <= 768;
+    return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768;
   }
 
   function getActiveSection() {
@@ -89,8 +91,9 @@ window.MobileNav = (function() {
         break;
       }
       case 'braindump': {
-        const btn = document.getElementById('toggle-form-btn');
-        if (btn) btn.click();
+        if (window.BrainDump && typeof window.BrainDump.openForm === 'function') {
+          window.BrainDump.openForm();
+        }
         break;
       }
       case 'journal': {
@@ -111,14 +114,12 @@ window.MobileNav = (function() {
       }
       case 'dashboard':
       default: {
-        if (window.BrainDump && typeof window.BrainDump.openThoughtModal === 'function') {
-          window.BrainDump.openThoughtModal();
-        } else if (window.App && typeof window.App.navigate === 'function') {
-          window.App.navigate('tasks');
-          setTimeout(() => {
-            const btn = document.getElementById('add-task-btn');
-            if (btn) btn.click();
-          }, 80);
+        if (window.App && typeof window.App.navigate === 'function') {
+          window.App.navigate('braindump');
+        }
+        updateActiveTab('braindump');
+        if (window.BrainDump && typeof window.BrainDump.openForm === 'function') {
+          window.BrainDump.openForm();
         }
         break;
       }
@@ -164,6 +165,16 @@ window.MobileNav = (function() {
     const tabBar = document.getElementById('mobile-tab-bar');
     const fab = document.getElementById('mobile-fab');
 
+    function isInputFocused() {
+      const active = typeof document !== 'undefined' ? document.activeElement : null;
+      return (
+        active &&
+        (active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.isContentEditable)
+      );
+    }
+
     function onFocusIn(e) {
       if (!isMobile()) return;
       const target = e.target;
@@ -187,10 +198,33 @@ window.MobileNav = (function() {
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
 
-    if (window.visualViewport) {
+    if (typeof window !== 'undefined' && window.visualViewport) {
       let initialHeight = window.visualViewport.height;
+
+      function resetBaseline() {
+        if (!isInputFocused()) {
+          initialHeight = window.visualViewport.height;
+          if (tabBar) tabBar.classList.remove('keyboard-open');
+          if (fab) {
+            const currentSection = getActiveSection();
+            if (currentSection !== 'settings' && currentSection !== 'search') {
+              fab.classList.remove('hidden');
+            }
+          }
+        }
+      }
+
+      window.addEventListener('orientationchange', () => {
+        setTimeout(resetBaseline, 100);
+      });
+
       window.visualViewport.addEventListener('resize', () => {
         if (!isMobile()) return;
+        if (!isInputFocused()) {
+          resetBaseline();
+          return;
+        }
+
         const currentHeight = window.visualViewport.height;
         // Viewport shrunk significantly indicates keyboard is visible
         if (initialHeight - currentHeight > 150) {
@@ -216,7 +250,8 @@ window.MobileNav = (function() {
       if (!toggle) return;
 
       e.preventDefault();
-      toggle.classList.toggle('collapsed');
+      const isCollapsed = toggle.classList.toggle('collapsed');
+      toggle.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
 
       const targetId = toggle.dataset.target;
       let itemsContainer = null;
@@ -230,12 +265,58 @@ window.MobileNav = (function() {
         itemsContainer.classList.toggle('collapsed');
       }
     });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const toggle = e.target.closest('.mobile-group-header');
+        if (toggle && e.target === toggle) {
+          e.preventDefault();
+          toggle.click();
+        }
+      }
+    });
+  }
+
+  let lastWasMobile = isMobile();
+
+  function setupBreakpointListener() {
+    function checkBreakpoint() {
+      const currentMobile = isMobile();
+      if (currentMobile !== lastWasMobile) {
+        lastWasMobile = currentMobile;
+        if (window.Dashboard && typeof window.Dashboard.render === 'function') {
+          window.Dashboard.render();
+        }
+        if (window.Tasks && typeof window.Tasks.render === 'function') {
+          window.Tasks.render();
+        }
+        if (window.Goals && typeof window.Goals.render === 'function') {
+          window.Goals.render();
+        }
+        updateActiveTab();
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', checkBreakpoint);
+      if (window.matchMedia) {
+        const mql = window.matchMedia('(max-width: 768px)');
+        if (typeof mql.addEventListener === 'function') {
+          mql.addEventListener('change', checkBreakpoint);
+        } else if (typeof mql.addListener === 'function') {
+          mql.addListener(checkBreakpoint);
+        }
+      }
+    }
   }
 
   function init() {
+    if (initialized) return;
+    initialized = true;
     setupTabBar();
     setupKeyboardHandling();
     setupCollapsibleGroups();
+    setupBreakpointListener();
     updateActiveTab();
   }
 
@@ -245,7 +326,10 @@ window.MobileNav = (function() {
     getActiveSection,
     updateActiveTab,
     updateFab,
-    handleFabClick
+    handleFabClick,
+    _resetForTesting: function() {
+      initialized = false;
+    }
   };
 
   if (typeof module !== 'undefined' && module.exports) {

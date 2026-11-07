@@ -203,7 +203,7 @@ window.Tasks = (function() {
             return `
             <div class="task-item card" data-id="${window.escapeHTML(taskItem.id)}" style="padding: 1rem; border-left: 4px solid ${priorityColor}; border-inline-start: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${window.escapeHTML(taskItem.id)};">
               <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
-                <input type="checkbox" class="task-checkbox" ${taskItem.status === 'done' ? 'checked' : ''} aria-label="Mark task ${window.escapeHTML(taskItem.title)} as ${taskItem.status === 'done' ? 'incomplete' : 'complete'}" style="width: 20px; height: 20px; cursor: pointer; flex-shrink: 0;">
+                <input type="checkbox" class="task-checkbox" ${taskItem.status === 'done' ? 'checked' : ''} aria-label="Mark task ${window.escapeHTML(taskItem.title)} as ${taskItem.status === 'done' ? 'incomplete' : 'complete'}" style="cursor: pointer; flex-shrink: 0;">
                 <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                   <span style="font-weight: 500; font-size: 1.1rem; ${taskItem.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${window.escapeHTML(taskItem.title)}</span>
                   ${taskItem.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(taskItem.category)}</span>` : ''}
@@ -226,7 +226,8 @@ window.Tasks = (function() {
             return `<p class="empty-state" style="text-align: center; padding: 2rem;">${t('tasks.no_tasks_found')}</p>`;
           }
 
-          if (currentFilter === 'all') {
+          const isMobileLayout = window.MobileNav && typeof window.MobileNav.isMobile === 'function' ? window.MobileNav.isMobile() : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
+          if (isMobileLayout && currentFilter === 'all') {
             const todayTasks = filtered.filter(t => t.status !== 'done' && t.dueDate && t.dueDate <= todayStr);
             const upcomingTasks = filtered.filter(t => t.status !== 'done' && (!t.dueDate || t.dueDate > todayStr));
             const doneTasks = filtered.filter(t => t.status === 'done');
@@ -234,10 +235,10 @@ window.Tasks = (function() {
             let groupsHtml = '';
             if (todayTasks.length > 0) {
               groupsHtml += `
-                <div class="mobile-group-header" data-target="group-tasks-today" style="display: none;">
+                <button type="button" class="mobile-group-header" data-target="group-tasks-today" aria-expanded="true">
                   <span>${t('mobile.today_overdue')} (${todayTasks.length})</span>
                   <i data-lucide="chevron-down"></i>
-                </div>
+                </button>
                 <div class="mobile-group-items" id="group-tasks-today" style="display: flex; flex-direction: column; gap: 0.5rem;">
                   ${todayTasks.map(renderTask).join('')}
                 </div>
@@ -245,10 +246,10 @@ window.Tasks = (function() {
             }
             if (upcomingTasks.length > 0) {
               groupsHtml += `
-                <div class="mobile-group-header" data-target="group-tasks-upcoming" style="display: none;">
+                <button type="button" class="mobile-group-header" data-target="group-tasks-upcoming" aria-expanded="true">
                   <span>${t('mobile.upcoming')} (${upcomingTasks.length})</span>
                   <i data-lucide="chevron-down"></i>
-                </div>
+                </button>
                 <div class="mobile-group-items" id="group-tasks-upcoming" style="display: flex; flex-direction: column; gap: 0.5rem;">
                   ${upcomingTasks.map(renderTask).join('')}
                 </div>
@@ -256,10 +257,10 @@ window.Tasks = (function() {
             }
             if (doneTasks.length > 0) {
               groupsHtml += `
-                <div class="mobile-group-header collapsed" data-target="group-tasks-done" style="display: none;">
+                <button type="button" class="mobile-group-header collapsed" data-target="group-tasks-done" aria-expanded="false">
                   <span>${t('mobile.done')} (${doneTasks.length})</span>
                   <i data-lucide="chevron-down"></i>
-                </div>
+                </button>
                 <div class="mobile-group-items collapsed" id="group-tasks-done" style="display: flex; flex-direction: column; gap: 0.5rem;">
                   ${doneTasks.map(renderTask).join('')}
                 </div>

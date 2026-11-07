@@ -254,24 +254,24 @@
     </main>
 
     <!-- ========== MOBILE BOTTOM TAB BAR ========== -->
-    <nav class="mobile-tab-bar" id="mobile-tab-bar" aria-label="Mobile Navigation" style="display: none;">
-      <button type="button" class="tab-item active" data-section="dashboard" aria-label="Dashboard">
+    <nav class="mobile-tab-bar" id="mobile-tab-bar" aria-label="Mobile navigation" data-i18n-aria-label="mobile.navigation" style="display: none;">
+      <button type="button" class="tab-item active" data-section="dashboard" aria-label="Dashboard" data-i18n-aria-label="nav.dashboard">
         <i data-lucide="layout-dashboard"></i>
         <span data-i18n="nav.dashboard">Dashboard</span>
       </button>
-      <button type="button" class="tab-item" data-section="braindump" aria-label="Notes">
+      <button type="button" class="tab-item" data-section="braindump" aria-label="Notes" data-i18n-aria-label="nav.notes">
         <i data-lucide="brain"></i>
         <span data-i18n="nav.notes">Notes</span>
       </button>
-      <button type="button" class="tab-item" data-section="tasks" aria-label="Tasks">
+      <button type="button" class="tab-item" data-section="tasks" aria-label="Tasks" data-i18n-aria-label="nav.tasks">
         <i data-lucide="check-square"></i>
         <span data-i18n="nav.tasks">Tasks</span>
       </button>
-      <button type="button" class="tab-item" data-section="goals" aria-label="Goals">
+      <button type="button" class="tab-item" data-section="goals" aria-label="Goals" data-i18n-aria-label="nav.goals">
         <i data-lucide="target"></i>
         <span data-i18n="nav.goals">Goals</span>
       </button>
-      <button type="button" class="tab-item" id="mobile-tab-more" aria-label="More" data-action="more">
+      <button type="button" class="tab-item" id="mobile-tab-more" aria-label="More" data-action="more" data-i18n-aria-label="nav.more">
         <i data-lucide="menu"></i>
         <span data-i18n="nav.more">More</span>
       </button>
@@ -2553,7 +2553,6 @@
         if (window.Share) window.Share.init();
         if (window.Backup) window.Backup.init();
         if (window.Reminders) window.Reminders.init();
-        if (window.MobileNav) window.MobileNav.init();
         // Local-first boot: welcome on a fresh install, otherwise the dashboard.
         // Sign-in is optional and never blocks core features.
         window.Auth.init();

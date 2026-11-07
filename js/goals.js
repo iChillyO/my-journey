@@ -571,7 +571,8 @@ window.Goals = (function() {
             return `<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">${t('goals.no_goals_found')}</p>`;
           }
 
-          if (currentFilter === 'all') {
+          const isMobileLayout = window.MobileNav && typeof window.MobileNav.isMobile === 'function' ? window.MobileNav.isMobile() : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
+          if (isMobileLayout && currentFilter === 'all') {
             const active = filtered.filter(g => g.status === 'active');
             const completed = filtered.filter(g => g.status === 'completed');
             const others = filtered.filter(g => g.status !== 'active' && g.status !== 'completed');
@@ -579,10 +580,10 @@ window.Goals = (function() {
             let groupsHtml = '';
             if (active.length > 0) {
               groupsHtml += `
-                <div class="mobile-group-header" data-target="group-goals-active" style="grid-column: 1 / -1; display: none;">
+                <button type="button" class="mobile-group-header" data-target="group-goals-active" aria-expanded="true" style="grid-column: 1 / -1;">
                   <span>${t('mobile.active') || 'Active'} (${active.length})</span>
                   <i data-lucide="chevron-down"></i>
-                </div>
+                </button>
                 <div class="mobile-group-items" id="group-goals-active" style="grid-column: 1 / -1; display: contents;">
                   ${active.map(renderGoal).join('')}
                 </div>
@@ -590,10 +591,10 @@ window.Goals = (function() {
             }
             if (completed.length > 0) {
               groupsHtml += `
-                <div class="mobile-group-header collapsed" data-target="group-goals-completed" style="grid-column: 1 / -1; display: none;">
+                <button type="button" class="mobile-group-header collapsed" data-target="group-goals-completed" aria-expanded="false" style="grid-column: 1 / -1;">
                   <span>${t('mobile.completed') || 'Completed'} (${completed.length})</span>
                   <i data-lucide="chevron-down"></i>
-                </div>
+                </button>
                 <div class="mobile-group-items collapsed" id="group-goals-completed" style="grid-column: 1 / -1; display: contents;">
                   ${completed.map(renderGoal).join('')}
                 </div>

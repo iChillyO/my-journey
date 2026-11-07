@@ -2122,3 +2122,9 @@ body[data-contrast="high"][data-theme="dark"] {
   padding-left: 0 !important;
   padding-right: 2.5rem !important;
 }
+
+
+/* Mobile group headers hidden by default on desktop/tablet */
+.mobile-group-header {
+  display: none;
+}
