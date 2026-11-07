@@ -361,6 +361,12 @@ window.Settings = (function() {
     }
   }
 
+  function updateNotificationBadge() {
+    if (window.SettingsNotifications && window.SettingsNotifications.updateNotificationBadge) {
+      return window.SettingsNotifications.updateNotificationBadge();
+    }
+  }
+
   function updateStorageDisplay() {
     if (window.SettingsBackup && window.SettingsBackup.updateStorageDisplay) {
       return window.SettingsBackup.updateStorageDisplay();
@@ -814,6 +820,11 @@ window.Settings = (function() {
     const settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) {
       settingsBtn.addEventListener('click', () => {
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        if (sidebar) sidebar.classList.remove('mobile-open');
+        if (backdrop) backdrop.classList.remove('active');
+
         syncControlsWithState();
         captureSettingsSnapshot();
         updatePlanDisplay();
@@ -849,6 +860,11 @@ window.Settings = (function() {
           if (isOpen) {
             if (window.App && window.App.closeModal) window.App.closeModal('modal-settings');
           } else {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            if (sidebar) sidebar.classList.remove('mobile-open');
+            if (backdrop) backdrop.classList.remove('active');
+
             syncControlsWithState();
             captureSettingsSnapshot();
             if (window.App && window.App.openModal) window.App.openModal('modal-settings');
@@ -983,6 +999,7 @@ window.Settings = (function() {
     getAccessibilitySettings,
     setAccessibilitySetting,
     playNotificationSound,
+    updateNotificationBadge,
     lockApp,
     switchTab,
     syncControlsWithState,
