@@ -30,6 +30,18 @@ window.Auth = (function() {
     habits: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'color', 'name', 'entries'])
   };
 
+  function isStarterItem(item) {
+    return !!(item && (item.isStarter === true || item.is_starter === true));
+  }
+
+  function excludeStarter(items) {
+    if (!items) return [];
+    if (!Array.isArray(items)) {
+      return isStarterItem(items) ? [] : [items];
+    }
+    return items.filter(item => !isStarterItem(item));
+  }
+
   function toDbFormat(tableOrItem, itemOrTable) {
     let table = null;
     let item = null;
@@ -193,7 +205,7 @@ window.Auth = (function() {
         const raw = localStorage.getItem(key);
         if (!raw || raw === '[]') continue;
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return false;
+        if (Array.isArray(parsed) && parsed.some(item => !item || !item.isStarter)) return false;
       }
     } catch (err) {
       return false;
@@ -228,13 +240,13 @@ window.Auth = (function() {
         if (window.Storage && window.Storage.getData) {
           const list = window.Storage.getData(key);
           if (Array.isArray(list)) {
-            total += list.length;
+            total += list.filter(item => !item || !item.isStarter).length;
             return;
           }
         }
         const raw = localStorage.getItem(key);
         const parsed = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(parsed)) total += parsed.length;
+        if (Array.isArray(parsed)) total += parsed.filter(item => !item || !item.isStarter).length;
       } catch (err) {}
     });
     return total;
@@ -1106,6 +1118,7 @@ window.Auth = (function() {
   }
 
   async function onAuthenticated() {
+    try { localStorage.setItem('starterSeeded', 'true'); } catch (e) {}
     if (authenticating) return;
     authenticating = true;
     try {
@@ -1117,13 +1130,27 @@ window.Auth = (function() {
       hideAuthScreen();
       showApp();
       updateAccountChrome();
+      let pullResult = null;
       try {
-        await syncFromCloud();
+        pullResult = await syncFromCloud();
       } catch (err) {
         console.error('Sync after sign-in failed');
       }
+      if (pullResult && pullResult.cloudHasRealData) {
+        if (window.StarterContent && typeof window.StarterContent.removeStarterContent === 'function') {
+          window.StarterContent.removeStarterContent();
+        } else {
+          for (const localKey of Object.keys(KEY_TO_TABLE)) {
+            const items = readLocalCollection(localKey);
+            const nonStarters = excludeStarter(items);
+            if (nonStarters.length !== items.length) {
+              applyMergedLocal(localKey, nonStarters);
+            }
+          }
+        }
+      }
       if (!appInitialized && window.App && window.App.init) {
-        window.App.init();
+        await window.App.init();
         appInitialized = true;
       } else if (window.App && window.App.navigate) {
         const activeNav = document.querySelector('.nav-item.active');
@@ -1266,6 +1293,7 @@ window.Auth = (function() {
   }
 
   function queueOfflineOperation(action, localKey, id, data) {
+    if (data && excludeStarter(data).length === 0) return;
     const queue = getPendingOfflineQueue();
     const filtered = queue.filter(op => !(op.key === localKey && op.id === id));
     filtered.push({
@@ -1298,6 +1326,7 @@ window.Auth = (function() {
     const remaining = [];
 
     for (const op of queue) {
+      if (op.data && excludeStarter(op.data).length === 0) continue;
       // Only process queue ops whose userId is missing (legacy) or equals currentUser.id;
       // leave other users' ops in the queue untouched
       if (op.userId && op.userId !== currentUser.id) {
@@ -1718,6 +1747,7 @@ window.Auth = (function() {
 
   // ---- Cloud Sync (Bidirectional with Deletion Tombstones & Last-Write-Wins) ----
   async function syncBidirectional() {
+    try { localStorage.setItem('starterSeeded', 'true'); } catch (e) {}
     if (!currentUser) return { success: false, error: 'User not signed in' };
     if (!isDeviceOnline()) {
       updateSyncStatus('offline', 'Offline • Saved on this device');
@@ -1730,6 +1760,7 @@ window.Auth = (function() {
     await processPendingOfflineQueue();
 
     let localChanged = false;
+    let cloudHasRealData = false;
     const tombstones = window.Storage.getTombstones ? window.Storage.getTombstones() : {};
 
     for (const [localKey, table] of Object.entries(KEY_TO_TABLE)) {
@@ -1743,8 +1774,17 @@ window.Auth = (function() {
           continue; // Guard: do not touch local data if network/table error
         }
 
+        const validRows = Array.isArray(cloudRows) ? cloudRows : [];
+        if (!cloudHasRealData) {
+          const hasReal = validRows.some(row => {
+            const it = fromDbFormat(row);
+            return it && !it.deleted && !isStarterItem(it);
+          });
+          if (hasReal) cloudHasRealData = true;
+        }
+
         const cloudMap = new Map();
-        (cloudRows || []).forEach(row => {
+        validRows.forEach(row => {
           const item = fromDbFormat(row);
           if (item && item.id != null) {
             cloudMap.set(item.id, item);
@@ -1755,7 +1795,7 @@ window.Auth = (function() {
         const localItems = readLocalCollection(localKey);
         const mergedResult = mergeCollections(localItems, Array.from(cloudMap.values()), tableTombstones);
         const merged = mergedResult.merged;
-        const toUpload = mergedResult.toUpload;
+        const toUpload = excludeStarter(mergedResult.toUpload);
 
         // 3. Clear local tombstones that have been superseded or reconciled
         if (window.Storage?.clearTombstone && Array.isArray(mergedResult.tombstonesToClear)) {
@@ -1797,7 +1837,7 @@ window.Auth = (function() {
     }
     if (localChanged) refreshActiveModule();
     updateSyncStatus('online', 'Online • Synced');
-    return { success: true };
+    return { success: true, cloudHasRealData };
   }
 
   async function syncFromCloud() {
@@ -1810,7 +1850,7 @@ window.Auth = (function() {
 
   // ---- Cloud CRUD (called by Storage module with offline fallback) ----
   function syncAdd(localKey, item) {
-    if (!currentUser) return;
+    if (!currentUser || excludeStarter(item).length === 0) return;
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
@@ -1834,7 +1874,7 @@ window.Auth = (function() {
   }
 
   function syncUpdate(localKey, id, updates) {
-    if (!currentUser) return;
+    if (!currentUser || excludeStarter(updates).length === 0) return;
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
@@ -1888,8 +1928,9 @@ window.Auth = (function() {
     if (!table) return;
 
     try {
-      if (Array.isArray(data) && data.length > 0) {
-        const rows = data.map(item => {
+      const itemsToUpload = excludeStarter(data);
+      if (itemsToUpload.length > 0) {
+        const rows = itemsToUpload.map(item => {
           const dbItem = toDbFormat(table, item);
           dbItem.user_id = currentUser.id;
           dbItem.deleted = false;
@@ -1970,6 +2011,8 @@ window.Auth = (function() {
     syncBidirectional,
     getPendingOfflineQueue,
     processPendingOfflineQueue,
-    updateSyncStatus
+    updateSyncStatus,
+    excludeStarter,
+    isStarterItem
   };
 })();

@@ -1,0 +1,373 @@
+/* ============================================
+ * Starter Content Module - My Journey
+ * Seeds tutorial starter items on first run.
+ * Offline-first, zero external network calls.
+ * ============================================ */
+
+window.StarterContent = (function() {
+  'use strict';
+
+  const SEEDED_KEY = 'starterSeeded';
+  const BANNER_DISMISSED_KEY = 'mj_starter_banner_dismissed';
+
+  const STARTER_COLLECTIONS = [
+    'mj_braindump',
+    'mj_goals',
+    'mj_tasks',
+    'mj_habits',
+    'mj_journal',
+    'mj_events'
+  ];
+
+  function t(key, params) {
+    if (window.I18n && typeof window.I18n.t === 'function') {
+      return window.I18n.t(key, params);
+    }
+    return key;
+  }
+
+  function isSeeded() {
+    try {
+      return localStorage.getItem(SEEDED_KEY) !== null;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markSeeded() {
+    try {
+      localStorage.setItem(SEEDED_KEY, 'true');
+    } catch (e) {}
+  }
+
+  function hasAuthSession() {
+    try {
+      if (window.Auth && typeof window.Auth.getUser === 'function' && window.Auth.getUser()) {
+        return true;
+      }
+      if (window.Auth && window.Auth.currentUser) {
+        return true;
+      }
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && ((k.startsWith('sb-') && k.endsWith('-auth-token')) || k === 'supabase.auth.token')) {
+            const val = localStorage.getItem(k);
+            if (val && (val.includes('"access_token"') || val.includes('"user"'))) {
+              return true;
+            }
+          }
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function areCoreCollectionsEmpty() {
+    if (!window.Storage || typeof window.Storage.getData !== 'function') return false;
+    const notes = window.Storage.getData('mj_braindump');
+    const goals = window.Storage.getData('mj_goals');
+    const tasks = window.Storage.getData('mj_tasks');
+    const habits = window.Storage.getData('mj_habits');
+    const journal = window.Storage.getData('mj_journal');
+    const events = window.Storage.getData('mj_events');
+
+    return (
+      (!Array.isArray(notes) || notes.length === 0) &&
+      (!Array.isArray(goals) || goals.length === 0) &&
+      (!Array.isArray(tasks) || tasks.length === 0) &&
+      (!Array.isArray(habits) || habits.length === 0) &&
+      (!Array.isArray(journal) || journal.length === 0) &&
+      (!Array.isArray(events) || events.length === 0)
+    );
+  }
+
+  function hasStarterItems() {
+    if (!window.Storage || typeof window.Storage.getData !== 'function') return false;
+    for (const key of STARTER_COLLECTIONS) {
+      const items = window.Storage.getData(key);
+      if (Array.isArray(items) && items.some(item => item && item.isStarter === true)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function shouldShowBanner() {
+    try {
+      if (localStorage.getItem(BANNER_DISMISSED_KEY) === '1') return false;
+      return hasStarterItems();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function dismissBanner() {
+    try {
+      localStorage.setItem(BANNER_DISMISSED_KEY, '1');
+    } catch (e) {}
+  }
+
+  function getTomorrowDateString() {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split('T')[0];
+  }
+
+  function getGoalDeadline() {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d.toISOString().split('T')[0];
+  }
+
+  function generateMilestoneId(prefix) {
+    if (window.Storage && typeof window.Storage.generateId === 'function') {
+      return window.Storage.generateId();
+    }
+    return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).substr(2, 5);
+  }
+
+  function seed() {
+    if (!window.Storage || typeof window.Storage.addItem !== 'function') return false;
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const tomorrowStr = getTomorrowDateString();
+
+    // 1. Notes (Brain Dump) - 3 notes
+    const starterNotes = [
+      {
+        title: t('starter.note_welcome_title'),
+        text: '<p>' + t('starter.note_welcome_body') + '</p>',
+        color: '#FFF9C4',
+        pinned: true,
+        archived: false,
+        folder: null,
+        tags: ['welcome'],
+        isStarter: true
+      },
+      {
+        title: t('starter.note_braindump_title'),
+        text: '<p>' + t('starter.note_braindump_body') + '</p>',
+        color: '#E1F5FE',
+        pinned: false,
+        archived: false,
+        folder: null,
+        tags: ['tutorial'],
+        isStarter: true
+      },
+      {
+        title: t('starter.note_tips_title'),
+        text: '<p>' + t('starter.note_tips_body') + '</p>',
+        color: '#F3E5F5',
+        pinned: false,
+        archived: false,
+        folder: null,
+        tags: ['tips'],
+        isStarter: true
+      }
+    ];
+
+    starterNotes.forEach(note => {
+      window.Storage.addItem('mj_braindump', note);
+    });
+
+    // 2. Goal - 1 goal with 3 milestones (one done, two not done)
+    const starterGoal = {
+      title: t('starter.goal_title'),
+      description: t('starter.goal_desc'),
+      pitfalls: t('starter.goal_pitfalls'),
+      category: t('starter.goal_category'),
+      deadline: getGoalDeadline(),
+      status: 'active',
+      tags: [],
+      milestones: [
+        { id: generateMilestoneId('ms1'), text: t('starter.goal_milestone_1'), completed: true },
+        { id: generateMilestoneId('ms2'), text: t('starter.goal_milestone_2'), completed: false },
+        { id: generateMilestoneId('ms3'), text: t('starter.goal_milestone_3'), completed: false }
+      ],
+      isStarter: true
+    };
+    window.Storage.addItem('mj_goals', starterGoal);
+
+    // 3. Tasks - 4 tasks (one already completed)
+    const starterTasks = [
+      {
+        title: t('starter.task_1_title'),
+        description: t('starter.task_1_desc'),
+        category: t('starter.task_category_personal'),
+        dueDate: todayStr,
+        priority: 'medium',
+        status: 'todo',
+        tags: [],
+        isStarter: true
+      },
+      {
+        title: t('starter.task_2_title'),
+        description: t('starter.task_2_desc'),
+        category: t('starter.task_category_personal'),
+        dueDate: todayStr,
+        priority: 'low',
+        status: 'done',
+        tags: [],
+        isStarter: true
+      },
+      {
+        title: t('starter.task_3_title'),
+        description: t('starter.task_3_desc'),
+        category: t('starter.task_category_personal'),
+        dueDate: tomorrowStr,
+        priority: 'high',
+        status: 'todo',
+        tags: [],
+        isStarter: true
+      },
+      {
+        title: t('starter.task_4_title'),
+        description: t('starter.task_4_desc'),
+        category: t('starter.task_category_work'),
+        dueDate: tomorrowStr,
+        priority: 'medium',
+        status: 'todo',
+        tags: [],
+        isStarter: true
+      }
+    ];
+
+    starterTasks.forEach(task => {
+      window.Storage.addItem('mj_tasks', task);
+    });
+
+    // 4. Habits - 2 habits
+    const starterHabits = [
+      {
+        name: t('starter.habit_water_name'),
+        color: '#4FC3F7',
+        entries: {},
+        isStarter: true
+      },
+      {
+        name: t('starter.habit_read_name'),
+        color: '#81C784',
+        entries: {},
+        isStarter: true
+      }
+    ];
+
+    starterHabits.forEach(habit => {
+      window.Storage.addItem('mj_habits', habit);
+    });
+
+    // 5. Journal - 1 entry
+    const starterJournal = {
+      title: t('starter.journal_title'),
+      date: todayStr,
+      content: t('starter.journal_content'),
+      mood: 'calm',
+      tags: ['reflection'],
+      isStarter: true
+    };
+    window.Storage.addItem('mj_journal', starterJournal);
+
+    // 6. Calendar - 1 event tomorrow
+    const starterEvent = {
+      title: t('starter.event_title'),
+      date: tomorrowStr,
+      type: 'event',
+      color: '#6366F1',
+      notes: t('starter.event_notes'),
+      isStarter: true
+    };
+    window.Storage.addItem('mj_events', starterEvent);
+
+    markSeeded();
+    return true;
+  }
+
+  function removeStarterContent() {
+    if (!window.Storage || typeof window.Storage.getData !== 'function') return 0;
+    let removedCount = 0;
+
+    STARTER_COLLECTIONS.forEach(key => {
+      const items = window.Storage.getData(key) || [];
+      const nonStarters = items.filter(item => !item || item.isStarter !== true);
+      const diff = items.length - nonStarters.length;
+      if (diff > 0) {
+        removedCount += diff;
+        if (typeof window.Storage.setLocalData === 'function') {
+          window.Storage.setLocalData(key, nonStarters);
+        } else if (typeof window.Storage.replaceLocal === 'function') {
+          window.Storage.replaceLocal(key, nonStarters);
+        } else if (typeof window.Storage.setData === 'function') {
+          window.Storage.setData(key, nonStarters);
+        }
+      }
+    });
+
+    dismissBanner();
+    return removedCount;
+  }
+
+  async function init() {
+    if (isSeeded()) {
+      return false;
+    }
+
+    if (hasAuthSession()) {
+      markSeeded();
+      return false;
+    }
+
+    if (!window.Storage) {
+      return false;
+    }
+
+    if (typeof window.Storage.ready === 'function') {
+      try {
+        await window.Storage.ready();
+      } catch (e) {
+        return false;
+      }
+    } else if (typeof window.Storage.isReady === 'function' && !window.Storage.isReady()) {
+      if (typeof window.addEventListener === 'function') {
+        await new Promise(resolve => {
+          const onReady = () => {
+            if (typeof window.removeEventListener === 'function') {
+              window.removeEventListener('storage:ready', onReady);
+            }
+            resolve();
+          };
+          window.addEventListener('storage:ready', onReady);
+          setTimeout(resolve, 500);
+        });
+      }
+    }
+
+    if (typeof window.Storage.isReady === 'function' && !window.Storage.isReady()) {
+      return false;
+    }
+
+    if (!areCoreCollectionsEmpty()) {
+      markSeeded();
+      return false;
+    }
+
+    return seed();
+  }
+
+  const api = {
+    init,
+    seed,
+    isSeeded,
+    markSeeded,
+    hasStarterItems,
+    shouldShowBanner,
+    dismissBanner,
+    removeStarterContent
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+
+  return api;
+})();

@@ -1441,6 +1441,7 @@ html.mj-local-app #main-content {
 .auth-screen input:focus-visible,
 .getting-started-card button:focus-visible,
 .backup-sync-card button:focus-visible,
+.starter-banner-card button:focus-visible,
 #settings-pane-sync button:focus-visible,
 #settings-pane-sync a:focus-visible {
   outline: 3px solid var(--accent-primary);
@@ -1448,7 +1449,8 @@ html.mj-local-app #main-content {
 }
 
 .getting-started-card,
-.backup-sync-card {
+.backup-sync-card,
+.starter-banner-card {
   margin-bottom: 1.5rem;
   padding: 1.25rem;
   text-align: start;
@@ -1528,6 +1530,7 @@ html.mj-local-app #main-content {
 [dir="rtl"] .getting-started-header,
 [dir="rtl"] .getting-started-card,
 [dir="rtl"] .backup-sync-card,
+[dir="rtl"] .starter-banner-card,
 [dir="rtl"] .auth-form {
   text-align: start;
 }
@@ -2118,4 +2121,10 @@ body[data-contrast="high"][data-theme="dark"] {
 [dir="rtl"] .task-details {
   padding-left: 0 !important;
   padding-right: 2.5rem !important;
+}
+
+
+/* Mobile group headers hidden by default on desktop/tablet */
+.mobile-group-header {
+  display: none;
 }

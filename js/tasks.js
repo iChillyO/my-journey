@@ -196,30 +196,80 @@ window.Tasks = (function() {
       </div>
 
       <div class="task-list" style="display: flex; flex-direction: column; gap: 0.5rem;">
-        ${filtered.length === 0 ? `<p class="empty-state" style="text-align: center; padding: 2rem;">${t('tasks.no_tasks_found')}</p>` : filtered.map(taskItem => {
-          const isOverdue = taskItem.dueDate && taskItem.dueDate < todayStr && taskItem.status !== 'done';
-          const priorityColor = taskItem.priority === 'high' ? 'var(--priority-high)' : taskItem.priority === 'medium' ? 'var(--priority-medium)' : 'var(--priority-low)';
-          return `
-          <div class="task-item card" data-id="${window.escapeHTML(taskItem.id)}" style="padding: 1rem; border-left: 4px solid ${priorityColor}; border-inline-start: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${window.escapeHTML(taskItem.id)};">
-            <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
-              <input type="checkbox" class="task-checkbox" ${taskItem.status === 'done' ? 'checked' : ''} aria-label="Mark task ${window.escapeHTML(taskItem.title)} as ${taskItem.status === 'done' ? 'incomplete' : 'complete'}" style="width: 20px; height: 20px; cursor: pointer; flex-shrink: 0;">
-              <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                <span style="font-weight: 500; font-size: 1.1rem; ${taskItem.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${window.escapeHTML(taskItem.title)}</span>
-                ${taskItem.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(taskItem.category)}</span>` : ''}
-                ${taskItem.dueDate ? `<span class="tag ${isOverdue ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; ${isOverdue ? 'color: var(--priority-high); font-weight: bold;' : ''}"><i data-lucide="calendar" style="width:12px;height:12px;"></i> ${window.escapeHTML(taskItem.dueDate)}</span>` : ''}
-                <span class="status-badge ${window.escapeHTML(taskItem.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize; cursor: pointer; user-select: none;">${window.escapeHTML(taskItem.status)}</span>
+        ${(() => {
+          function renderTask(taskItem) {
+            const isOverdue = taskItem.dueDate && taskItem.dueDate < todayStr && taskItem.status !== 'done';
+            const priorityColor = taskItem.priority === 'high' ? 'var(--priority-high)' : taskItem.priority === 'medium' ? 'var(--priority-medium)' : 'var(--priority-low)';
+            return `
+            <div class="task-item card" data-id="${window.escapeHTML(taskItem.id)}" style="padding: 1rem; border-left: 4px solid ${priorityColor}; border-inline-start: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${window.escapeHTML(taskItem.id)};">
+              <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
+                <input type="checkbox" class="task-checkbox" ${taskItem.status === 'done' ? 'checked' : ''} aria-label="Mark task ${window.escapeHTML(taskItem.title)} as ${taskItem.status === 'done' ? 'incomplete' : 'complete'}" style="cursor: pointer; flex-shrink: 0;">
+                <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                  <span style="font-weight: 500; font-size: 1.1rem; ${taskItem.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${window.escapeHTML(taskItem.title)}</span>
+                  ${taskItem.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(taskItem.category)}</span>` : ''}
+                  ${taskItem.dueDate ? `<span class="tag ${isOverdue ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; ${isOverdue ? 'color: var(--priority-high); font-weight: bold;' : ''}"><i data-lucide="calendar" style="width:12px;height:12px;"></i> ${window.escapeHTML(taskItem.dueDate)}</span>` : ''}
+                  <span class="status-badge ${window.escapeHTML(taskItem.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize; cursor: pointer; user-select: none;">${window.escapeHTML(taskItem.status)}</span>
+                </div>
+                <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">
+                  <button class="btn-icon edit-btn" title="Edit task" aria-label="Edit task ${window.escapeHTML(taskItem.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
+                  <button class="btn-icon delete-btn" title="Delete task" aria-label="Delete task ${window.escapeHTML(taskItem.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                </div>
               </div>
-              <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">
-                <button class="btn-icon edit-btn" title="Edit task" aria-label="Edit task ${window.escapeHTML(taskItem.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
-                <button class="btn-icon delete-btn" title="Delete task" aria-label="Delete task ${window.escapeHTML(taskItem.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
-              </div>
-            </div>
-            ${taskItem.description ? `
-            <div class="task-details" style="display: none; margin-top: 1rem; padding-left: 2.5rem; color: var(--text-secondary);" dir="auto">
-              ${window.escapeHTML(taskItem.description)}
-            </div>` : ''}
-          </div>
-        `}).join('')}
+              ${taskItem.description ? `
+              <div class="task-details" style="display: none; margin-top: 1rem; padding-left: 2.5rem; color: var(--text-secondary);" dir="auto">
+                ${window.escapeHTML(taskItem.description)}
+              </div>` : ''}
+            </div>`;
+          }
+
+          if (filtered.length === 0) {
+            return `<p class="empty-state" style="text-align: center; padding: 2rem;">${t('tasks.no_tasks_found')}</p>`;
+          }
+
+          const isMobileLayout = window.MobileNav && typeof window.MobileNav.isMobile === 'function' ? window.MobileNav.isMobile() : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
+          if (isMobileLayout && currentFilter === 'all') {
+            const todayTasks = filtered.filter(t => t.status !== 'done' && t.dueDate && t.dueDate <= todayStr);
+            const upcomingTasks = filtered.filter(t => t.status !== 'done' && (!t.dueDate || t.dueDate > todayStr));
+            const doneTasks = filtered.filter(t => t.status === 'done');
+
+            let groupsHtml = '';
+            if (todayTasks.length > 0) {
+              groupsHtml += `
+                <button type="button" class="mobile-group-header" data-target="group-tasks-today" aria-expanded="true">
+                  <span>${t('mobile.today_overdue')} (${todayTasks.length})</span>
+                  <i data-lucide="chevron-down"></i>
+                </button>
+                <div class="mobile-group-items" id="group-tasks-today" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                  ${todayTasks.map(renderTask).join('')}
+                </div>
+              `;
+            }
+            if (upcomingTasks.length > 0) {
+              groupsHtml += `
+                <button type="button" class="mobile-group-header" data-target="group-tasks-upcoming" aria-expanded="true">
+                  <span>${t('mobile.upcoming')} (${upcomingTasks.length})</span>
+                  <i data-lucide="chevron-down"></i>
+                </button>
+                <div class="mobile-group-items" id="group-tasks-upcoming" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                  ${upcomingTasks.map(renderTask).join('')}
+                </div>
+              `;
+            }
+            if (doneTasks.length > 0) {
+              groupsHtml += `
+                <button type="button" class="mobile-group-header collapsed" data-target="group-tasks-done" aria-expanded="false">
+                  <span>${t('mobile.done')} (${doneTasks.length})</span>
+                  <i data-lucide="chevron-down"></i>
+                </button>
+                <div class="mobile-group-items collapsed" id="group-tasks-done" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                  ${doneTasks.map(renderTask).join('')}
+                </div>
+              `;
+            }
+            return groupsHtml || filtered.map(renderTask).join('');
+          }
+          return filtered.map(renderTask).join('');
+        })()}
       </div>
     `;
 

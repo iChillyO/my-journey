@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-journey-v55';
+const CACHE_NAME = 'my-journey-v57';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './css/layout.css',
   './css/components.css',
   './css/sections.css',
+  './css/mobile.css',
   './js/i18n.js',
   './locales/en.json',
   './locales/ar.json',
@@ -35,6 +36,7 @@ const ASSETS = [
   './js/voice.js',
   './js/search.js',
   './js/folders.js',
+  './js/starter-content.js',
   './js/dashboard.js',
   './js/braindump.js',
   './js/goals.js',
@@ -44,6 +46,7 @@ const ASSETS = [
   './js/journal.js',
   './js/share.js',
   './js/app.js',
+  './js/mobile-nav.js',
   './assets/favicon.svg'
 ];
 

@@ -454,11 +454,16 @@ window.Storage = (function() {
     const index = data.findIndex(item => item.id === id);
     if (index === -1) return null;
 
+    const existing = data[index];
     const updatedItem = {
-      ...data[index],
+      ...existing,
       ...updates,
       updatedAt: new Date().toISOString()
     };
+    if ((existing && (existing.isStarter || existing.is_starter)) || updatedItem.isStarter || updatedItem.is_starter) {
+      delete updatedItem.isStarter;
+      delete updatedItem.is_starter;
+    }
     data[index] = updatedItem;
     setData(key, data);
 
@@ -469,9 +474,17 @@ window.Storage = (function() {
   }
 
   function deleteItem(key, id) {
-    recordTombstone(key, id);
     const data = getData(key);
+    const existing = data.find(item => item.id === id);
+    const isStarter = !!(existing && (existing.isStarter === true || existing.is_starter === true));
     const filteredData = data.filter(item => item.id !== id);
+
+    if (isStarter) {
+      setLocalData(key, filteredData);
+      return;
+    }
+
+    recordTombstone(key, id);
     setData(key, filteredData);
 
     if (window.Auth && window.Auth.getUser()) {
