@@ -29,7 +29,7 @@ test('mobile files are registered in sw.js ASSETS', () => {
   // Verify CACHE_NAME bumped
   const cacheNameMatch = sw.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheNameMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheNameMatch[1], 'my-journey-v57', 'sw.js CACHE_NAME must be bumped to my-journey-v57');
+  assert.equal(cacheNameMatch[1], 'my-journey-v58', 'sw.js CACHE_NAME must be bumped to my-journey-v58');
 });
 
 test('mobile assets and markup exist in index.html', () => {

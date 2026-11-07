@@ -32,6 +32,7 @@ const REQUIRED_SETTINGS_API = [
   'getAccessibilitySettings',
   'setAccessibilitySetting',
   'playNotificationSound',
+  'updateNotificationBadge',
   'lockApp',
   'switchTab',
   'syncControlsWithState',
@@ -57,7 +58,7 @@ test('every settings section file exists in js/settings/', () => {
 
 test('every settings section file is listed in sw.js ASSETS', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v57';"), 'sw.js CACHE_NAME must be my-journey-v57');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v58';"), 'sw.js CACHE_NAME must be my-journey-v58');
   for (const file of SECTION_FILES) {
     const expected = `./js/settings/${file}`;
     assert.ok(sw.includes(`'${expected}'`), 'sw.js ASSETS must include ' + expected);
@@ -80,7 +81,7 @@ test('every settings section script is loaded in index.html in order after setti
   }
 });
 
-test('js/settings.js core exposes all 25 public API methods', () => {
+test('js/settings.js core exposes all 26 public API methods', () => {
   const settingsCode = fs.readFileSync(path.join(root, 'js', 'settings.js'), 'utf8');
   for (const apiName of REQUIRED_SETTINGS_API) {
     assert.ok(
@@ -221,4 +222,143 @@ test('every element ID used in js/settings.js and js/settings/*.js exists in ind
       `Original ID "${mainId}" from main settings.js must still be used in new settings files`
     );
   }
+});
+test('syncControlsWithState executes cleanly without throwing ReferenceError: updateNotificationBadge is not defined', () => {
+  const mockDocument = {
+    getElementById(id) {
+      return {
+        id,
+        value: '',
+        checked: false,
+        style: {},
+        classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+        querySelector() { return null; },
+        querySelectorAll() { return []; }
+      };
+    },
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
+    documentElement: { style: { setProperty() {}, removeProperty() {} }, getAttribute() { return 'ltr'; }, dataset: {} },
+    body: { style: { setProperty() {}, removeProperty() {} }, dataset: {} }
+  };
+
+  const context = {
+    I18n: { getLocale() { return 'en'; }, t(k) { return k; } },
+    Theme: { getMode() { return 'light'; } },
+    document: mockDocument,
+    localStorage: { getItem() { return null; }, setItem() {} },
+    console: { log() {}, warn() {}, error() {} }
+  };
+  context.window = context;
+
+  vm.createContext(context);
+  const coreCode = fs.readFileSync(path.join(root, 'js', 'settings.js'), 'utf8');
+  vm.runInContext(coreCode, context);
+
+  // 1. Should not throw even before SettingsNotifications is loaded
+  assert.doesNotThrow(() => {
+    context.window.Settings.syncControlsWithState();
+  }, 'syncControlsWithState must not throw when SettingsNotifications is absent');
+
+  // 2. Should delegate to SettingsNotifications.updateNotificationBadge when present
+  let badgeUpdated = false;
+  context.window.SettingsNotifications = {
+    updateNotificationBadge() {
+      badgeUpdated = true;
+    }
+  };
+
+  assert.doesNotThrow(() => {
+    context.window.Settings.syncControlsWithState();
+  });
+  assert.equal(badgeUpdated, true, 'syncControlsWithState must delegate to SettingsNotifications.updateNotificationBadge');
+});
+
+test('opening settings closes mobile sidebar drawer and opens modal-settings', () => {
+  const elements = {};
+  const listeners = {};
+  function makeEl(id) {
+    return {
+      id,
+      classList: {
+        _classes: new Set(),
+        add(c) { this._classes.add(c); },
+        remove(c) { this._classes.delete(c); },
+        toggle(c, force) {
+          if (force === undefined) {
+            if (this._classes.has(c)) this._classes.delete(c);
+            else this._classes.add(c);
+          } else if (force) {
+            this._classes.add(c);
+          } else {
+            this._classes.delete(c);
+          }
+        },
+        contains(c) { return this._classes.has(c); }
+      },
+      style: { setProperty() {}, removeProperty() {} },
+      addEventListener(evt, fn) {
+        listeners[id + ':' + evt] = fn;
+      },
+      querySelectorAll() { return []; },
+      querySelector() { return null; }
+    };
+  }
+
+  elements['settings-btn'] = makeEl('settings-btn');
+  elements['sidebar'] = makeEl('sidebar');
+  elements['sidebar-backdrop'] = makeEl('sidebar-backdrop');
+  elements['modal-settings'] = makeEl('modal-settings');
+
+  let openedModalId = null;
+  const mockDocument = {
+    getElementById(id) {
+      if (!elements[id]) elements[id] = makeEl(id);
+      return elements[id];
+    },
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
+    addEventListener(evt, fn) {
+      listeners['document:' + evt] = fn;
+    },
+    documentElement: { style: { setProperty() {}, removeProperty() {} }, getAttribute() { return 'ltr'; }, setAttribute() {}, removeAttribute() {}, dataset: {} },
+    body: { style: { setProperty() {}, removeProperty() {} }, setAttribute() {}, removeAttribute() {}, dataset: { theme: 'light', density: 'comfortable' } }
+  };
+
+  const context = {
+    I18n: { getLocale() { return 'en'; }, getDirection() { return 'ltr'; }, t(k) { return k; } },
+    Theme: { getMode() { return 'light'; } },
+    App: {
+      openModal(id) {
+        openedModalId = id;
+        elements['modal-settings'].classList.add('active');
+      }
+    },
+    document: mockDocument,
+    localStorage: { getItem() { return null; }, setItem() {} },
+    console: { log() {}, warn() {}, error() {} }
+  };
+  context.window = context;
+
+  vm.createContext(context);
+  const coreCode = fs.readFileSync(path.join(root, 'js', 'settings.js'), 'utf8');
+  vm.runInContext(coreCode, context);
+
+  // Initialize Settings to wire up event listeners
+  context.window.Settings.init();
+
+  // Simulate mobile drawer open
+  elements['sidebar'].classList.add('mobile-open');
+  elements['sidebar-backdrop'].classList.add('active');
+  assert.equal(elements['sidebar'].classList.contains('mobile-open'), true);
+  assert.equal(elements['sidebar-backdrop'].classList.contains('active'), true);
+
+  // Trigger settings button click
+  const clickHandler = listeners['settings-btn:click'];
+  assert.equal(typeof clickHandler, 'function', 'settingsBtn click handler must be registered');
+  clickHandler();
+
+  assert.equal(elements['sidebar'].classList.contains('mobile-open'), false, 'mobile-open must be removed on settings open');
+  assert.equal(elements['sidebar-backdrop'].classList.contains('active'), false, 'sidebar-backdrop active must be removed');
+  assert.equal(openedModalId, 'modal-settings', 'modal-settings must be opened');
 });
