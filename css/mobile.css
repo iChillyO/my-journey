@@ -1,0 +1,417 @@
+/* ============================================
+ * Mobile Native-Style Layout Overrides
+ * Applies strictly at max-width: 768px.
+ * Tablet and desktop (769px+) are never affected.
+ * ============================================ */
+
+@media (max-width: 768px) {
+  /* --------------------------------------------
+   * 1. Navigation & Header
+   * Hide hamburger button as main nav; use bottom bar + More tab
+   * -------------------------------------------- */
+  #mobile-menu-btn {
+    display: none !important;
+  }
+
+  .mobile-header {
+    height: 56px;
+    padding: 0 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .main-content {
+    margin-left: 0 !important;
+    padding: 0.75rem 1rem calc(72px + env(safe-area-inset-bottom, 0px)) 1rem !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* --------------------------------------------
+   * 2. Bottom Tab Bar
+   * Fixed 5-tab bar (Dashboard, Notes, Tasks, Goals, More)
+   * -------------------------------------------- */
+  .mobile-tab-bar {
+    display: flex !important;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: calc(56px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border);
+    z-index: 95;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
+    touch-action: manipulation;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+  }
+
+  .mobile-tab-bar.keyboard-open {
+    transform: translateY(100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mobile-tab-bar .tab-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    min-width: 44px;
+    padding: 0.35rem 0.2rem;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 500;
+    gap: 0.2rem;
+    text-decoration: none;
+    touch-action: manipulation;
+    transition: color 0.15s ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-tab-bar .tab-item i,
+  .mobile-tab-bar .tab-item svg {
+    width: 20px;
+    height: 20px;
+    stroke-width: 2;
+    transition: transform 0.15s ease;
+  }
+
+  .mobile-tab-bar .tab-item.active {
+    color: var(--accent-primary);
+    font-weight: 600;
+  }
+
+  .mobile-tab-bar .tab-item.active i,
+  .mobile-tab-bar .tab-item.active svg {
+    transform: scale(1.1);
+  }
+
+  /* --------------------------------------------
+   * 3. Floating Action Button (FAB)
+   * Bottom right (bottom left in RTL) for current section action
+   * -------------------------------------------- */
+  .mobile-fab {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 16px);
+    right: 16px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--accent-primary);
+    color: var(--accent-contrast, #ffffff);
+    border: none;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    cursor: pointer;
+    z-index: 92;
+    touch-action: manipulation;
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-fab i,
+  .mobile-fab svg {
+    width: 24px;
+    height: 24px;
+    stroke-width: 2.2;
+  }
+
+  .mobile-fab:active {
+    transform: scale(0.92);
+  }
+
+  .mobile-fab.hidden {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: scale(0.7) !important;
+  }
+
+  /* --------------------------------------------
+   * 4. Compact Stat Cards (2-column grid)
+   * -------------------------------------------- */
+  .card-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.75rem !important;
+    margin-bottom: 1.25rem !important;
+  }
+
+  .card-grid .stat-card {
+    padding: 0.875rem !important;
+    gap: 0.625rem !important;
+    min-height: 44px;
+  }
+
+  .card-grid .stat-card h3 {
+    font-size: 1.25rem !important;
+    line-height: 1.2;
+  }
+
+  .card-grid .stat-card p {
+    font-size: 0.75rem !important;
+  }
+
+  .card-grid .stat-card div:first-child {
+    padding: 0.625rem !important;
+  }
+
+  .card-grid .stat-card div:first-child i,
+  .card-grid .stat-card div:first-child svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* --------------------------------------------
+   * 5. Dashboard Order & Horizontal Swipe Rows (85% Width with Peek)
+   * Puts Today's Tasks block first, followed by Active Goals, Habits, Stats, Thoughts
+   * -------------------------------------------- */
+  #section-dashboard {
+    display: flex;
+    flex-direction: column;
+  }
+
+  #section-dashboard > * {
+    order: 10;
+  }
+
+  #section-dashboard > .section-header {
+    order: 1 !important;
+    margin-bottom: 0.75rem;
+  }
+
+  #section-dashboard > .starter-banner-card,
+  #section-dashboard > .getting-started-card,
+  #section-dashboard > .backup-sync-card {
+    order: 2 !important;
+    margin-bottom: 1rem !important;
+    padding: 1rem !important;
+  }
+
+  /* Most important block (Today's Tasks) first */
+  #section-dashboard > .dashboard-split-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1.25rem !important;
+    order: 3 !important;
+    margin-bottom: 1rem;
+  }
+
+  .dashboard-split-grid > div:first-child,
+  .dashboard-tasks-block {
+    order: 1;
+  }
+
+  .dashboard-split-grid > div:last-child,
+  .dashboard-goals-block {
+    order: 2;
+  }
+
+  #section-dashboard > .dashboard-habits-block {
+    order: 4 !important;
+    margin-top: 0 !important;
+    margin-bottom: 1rem !important;
+  }
+
+  #section-dashboard > .card-grid {
+    order: 5 !important;
+  }
+
+  #section-dashboard > .dashboard-recent-thoughts-heading,
+  #section-dashboard > h3 {
+    order: 6 !important;
+    margin-top: 1rem !important;
+    margin-bottom: 0.75rem !important;
+    font-size: 1.1rem !important;
+  }
+
+  #section-dashboard > .braindump-grid {
+    order: 7 !important;
+  }
+
+  #section-dashboard > .resurfaced-section-header {
+    order: 8 !important;
+    margin-top: 1.25rem !important;
+    margin-bottom: 0.75rem !important;
+  }
+
+  #section-dashboard > .resurfaced-grid {
+    order: 9 !important;
+  }
+
+  /* Horizontal swipe container with snap */
+  .dashboard-swipe-row,
+  .braindump-grid,
+  .resurfaced-grid {
+    display: flex !important;
+    overflow-x: auto !important;
+    scroll-snap-type: x mandatory !important;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    gap: 0.75rem !important;
+    padding: 0.25rem 0 0.75rem 0 !important;
+    margin: 0 0 0.5rem 0 !important;
+    scrollbar-width: none;
+  }
+
+  .dashboard-swipe-row::-webkit-scrollbar,
+  .braindump-grid::-webkit-scrollbar,
+  .resurfaced-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Each card is ~85% width so the next one peeks */
+  .dashboard-swipe-row > *,
+  .braindump-grid > *,
+  .resurfaced-grid > * {
+    flex: 0 0 85% !important;
+    max-width: 85% !important;
+    scroll-snap-align: start !important;
+    scroll-snap-stop: normal;
+    margin: 0 !important;
+    box-sizing: border-box;
+  }
+
+  /* --------------------------------------------
+   * 6. Sticky Section Headers and Filters
+   * Pinned below mobile-header when scrolling long lists
+   * -------------------------------------------- */
+  .section.active > .section-header {
+    position: sticky;
+    top: 56px;
+    z-index: 25;
+    background: var(--bg-primary);
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border-subtle, var(--border));
+  }
+
+  .section.active > .filter-bar,
+  .section.active .filter-bar {
+    position: sticky;
+    top: 104px;
+    z-index: 24;
+    background: var(--bg-primary);
+    padding-top: 0.25rem;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.75rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-bar .btn,
+  .filter-bar button {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  /* --------------------------------------------
+   * 7. Collapsible Task / List Groups
+   * -------------------------------------------- */
+  .mobile-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0.625rem 0.875rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    margin: 0.75rem 0 0.5rem 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-group-header i,
+  .mobile-group-header svg {
+    width: 16px;
+    height: 16px;
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .mobile-group-header.collapsed i,
+  .mobile-group-header.collapsed svg {
+    transform: rotate(-90deg);
+  }
+
+  .mobile-group-items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    transition: opacity 0.2s ease;
+  }
+
+  .mobile-group-items.collapsed {
+    display: none !important;
+  }
+
+  /* --------------------------------------------
+   * 8. Compact Cards & Interactive Touch Targets
+   * -------------------------------------------- */
+  .card {
+    padding: 1rem;
+    border-radius: var(--radius-md);
+  }
+
+  .task-item {
+    padding: 0.875rem !important;
+  }
+
+  .task-checkbox {
+    width: 24px !important;
+    height: 24px !important;
+    min-width: 24px !important;
+    min-height: 24px !important;
+    touch-action: manipulation;
+  }
+
+  .btn-icon {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+
+  /* --------------------------------------------
+   * 9. Full RTL Support
+   * -------------------------------------------- */
+  [dir="rtl"] .mobile-tab-bar {
+    direction: rtl;
+  }
+
+  [dir="rtl"] .mobile-fab {
+    right: auto;
+    left: 16px;
+  }
+
+  [dir="rtl"] .mobile-group-header.collapsed i,
+  [dir="rtl"] .mobile-group-header.collapsed svg {
+    transform: rotate(90deg);
+  }
+}

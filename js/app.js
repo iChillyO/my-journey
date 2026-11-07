@@ -8,6 +8,9 @@ window.App = (function() {
         await window.StarterContent.init();
       } catch (e) {}
     }
+    if (window.MobileNav && typeof window.MobileNav.init === 'function') {
+      window.MobileNav.init();
+    }
     // Initialize all section modules if they exist
     if (window.Dashboard) window.Dashboard.init();
     if (window.BrainDump) window.BrainDump.init();
@@ -395,6 +398,10 @@ window.App = (function() {
       window.BrainDump.openForm();
     }
 
+    if (window.MobileNav && typeof window.MobileNav.updateActiveTab === 'function') {
+      window.MobileNav.updateActiveTab(section);
+    }
+
     if (window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons();
     }
@@ -467,6 +474,11 @@ window.App = (function() {
     modal.setAttribute('aria-hidden', 'true');
   }
 
+  function getActiveSection() {
+    const activeSection = document.querySelector('.section.active');
+    return activeSection && activeSection.id ? activeSection.id.replace('section-', '') : 'dashboard';
+  }
+
   function confirmDelete(callback) {
     confirmCallback = callback;
     openModal('modal-confirm');
@@ -479,6 +491,7 @@ window.App = (function() {
     showToast,
     openModal,
     closeModal,
-    confirmDelete
+    confirmDelete,
+    getActiveSection
   };
 })();

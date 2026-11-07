@@ -515,55 +515,97 @@ window.Goals = (function() {
       </div>
 
       <div class="card-grid">
-        ${filtered.length === 0 ? `<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">${t('goals.no_goals_found')}</p>` : filtered.map(g => {
-          const total = g.milestones ? g.milestones.length : 0;
-          const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
-          const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
-          return `
-          <div class="goal-card card" data-id="${window.escapeHTML(g.id)}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; view-transition-name: goal-${window.escapeHTML(g.id)};">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap;">
-              <div>
-                <h3 style="margin: 0 0 0.5rem 0;" dir="auto">${window.escapeHTML(g.title)}</h3>
-                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                  ${g.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(g.category)}</span>` : ''}
-                  ${g.deadline ? `<span class="tag ${getDaysLeft(g.deadline) === 'Overdue' ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">${window.escapeHTML(getDaysLeft(g.deadline))}</span>` : ''}
-                  <span class="status-badge ${window.escapeHTML(g.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize;">${window.escapeHTML(g.status)}</span>
+        ${(() => {
+          function renderGoal(g) {
+            const total = g.milestones ? g.milestones.length : 0;
+            const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
+            const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+            return `
+            <div class="goal-card card" data-id="${window.escapeHTML(g.id)}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; view-transition-name: goal-${window.escapeHTML(g.id)};">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap;">
+                <div>
+                  <h3 style="margin: 0 0 0.5rem 0;" dir="auto">${window.escapeHTML(g.title)}</h3>
+                  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    ${g.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(g.category)}</span>` : ''}
+                    ${g.deadline ? `<span class="tag ${getDaysLeft(g.deadline) === 'Overdue' ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">${window.escapeHTML(getDaysLeft(g.deadline))}</span>` : ''}
+                    <span class="status-badge ${window.escapeHTML(g.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize;">${window.escapeHTML(g.status)}</span>
+                  </div>
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                  <button class="btn-icon share-goal-btn" title="Invite a friend to this goal" aria-label="Invite a friend to ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
+                  <button class="btn-icon edit-btn" title="Edit goal" aria-label="Edit goal ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
+                  <button class="btn-icon delete-btn" title="Delete goal" aria-label="Delete goal ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
                 </div>
               </div>
-              <div style="display: flex; gap: 0.5rem;">
-                <button class="btn-icon share-goal-btn" title="Invite a friend to this goal" aria-label="Invite a friend to ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
-                <button class="btn-icon edit-btn" title="Edit goal" aria-label="Edit goal ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
-                <button class="btn-icon delete-btn" title="Delete goal" aria-label="Delete goal ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+              ${g.description ? `<p style="margin: 0; color: var(--text-secondary); line-height: 1.5;" dir="auto">${window.escapeHTML(g.description)}</p>` : ''}
+              ${g.pitfalls ? `
+                <div style="background: rgba(255, 82, 82, 0.05); border-left: 3px solid var(--accent-secondary); padding: 0.75rem 1rem; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
+                  <div style="font-weight: 600; font-size: 0.75rem; color: var(--accent-secondary); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">${t('goals.guardrails')}</div>
+                  <p style="margin: 0; font-size: 0.9rem; color: var(--text-primary); line-height: 1.4;" dir="auto">${window.escapeHTML(g.pitfalls)}</p>
+                </div>
+              ` : ''}
+              <div>
+                <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 0.25rem;">
+                  <span style="font-weight: 500;">${t('goals.progress')}</span>
+                  <span class="goal-percent-text" style="font-weight: 600; color: ${percent === 100 ? 'var(--accent-success)' : 'var(--text-primary)'}; transition: color 0.3s ease;">${percent}%</span>
+                </div>
+                <div class="progress-bar" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} progress" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden; position: relative;">
+                  <div class="progress-fill ${percent === 100 ? 'celebration' : ''}" style="background: ${percent === 100 ? 'var(--accent-success)' : 'var(--accent-primary)'}; height: 100%; width: ${percent}%;"></div>
+                </div>
               </div>
+              ${g.milestones && g.milestones.length > 0 ? `
+                <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                  ${g.milestones.map(m => `
+                    <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; user-select: none;">
+                      <input type="checkbox" class="ms-checkbox" data-id="${window.escapeHTML(m.id)}" ${m.completed ? 'checked' : ''} aria-label="Milestone: ${window.escapeHTML(m.text)}" style="accent-color: var(--accent-primary); width: 16px; height: 16px; cursor: pointer;">
+                      <span class="ms-text" style="transition: opacity 0.25s ease, text-decoration 0.25s ease, color 0.25s ease; ${m.completed ? 'text-decoration: line-through; opacity: 0.55;' : ''}" dir="auto">${window.escapeHTML(m.text)}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              ` : ''}
             </div>
-            ${g.description ? `<p style="margin: 0; color: var(--text-secondary); line-height: 1.5;" dir="auto">${window.escapeHTML(g.description)}</p>` : ''}
-            ${g.pitfalls ? `
-              <div style="background: rgba(255, 82, 82, 0.05); border-left: 3px solid var(--accent-secondary); padding: 0.75rem 1rem; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
-                <div style="font-weight: 600; font-size: 0.75rem; color: var(--accent-secondary); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">${t('goals.guardrails')}</div>
-                <p style="margin: 0; font-size: 0.9rem; color: var(--text-primary); line-height: 1.4;" dir="auto">${window.escapeHTML(g.pitfalls)}</p>
-              </div>
-            ` : ''}
-            <div>
-              <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 0.25rem;">
-                <span style="font-weight: 500;">${t('goals.progress')}</span>
-                <span class="goal-percent-text" style="font-weight: 600; color: ${percent === 100 ? 'var(--accent-success)' : 'var(--text-primary)'}; transition: color 0.3s ease;">${percent}%</span>
-              </div>
-              <div class="progress-bar" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} progress" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden; position: relative;">
-                <div class="progress-fill ${percent === 100 ? 'celebration' : ''}" style="background: ${percent === 100 ? 'var(--accent-success)' : 'var(--accent-primary)'}; height: 100%; width: ${percent}%;"></div>
-              </div>
-            </div>
-            ${g.milestones && g.milestones.length > 0 ? `
-              <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                ${g.milestones.map(m => `
-                  <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; user-select: none;">
-                    <input type="checkbox" class="ms-checkbox" data-id="${window.escapeHTML(m.id)}" ${m.completed ? 'checked' : ''} aria-label="Milestone: ${window.escapeHTML(m.text)}" style="accent-color: var(--accent-primary); width: 16px; height: 16px; cursor: pointer;">
-                    <span class="ms-text" style="transition: opacity 0.25s ease, text-decoration 0.25s ease, color 0.25s ease; ${m.completed ? 'text-decoration: line-through; opacity: 0.55;' : ''}" dir="auto">${window.escapeHTML(m.text)}</span>
-                  </label>
-                `).join('')}
-              </div>
-            ` : ''}
-          </div>
-        `}).join('')}
+            `;
+          }
+
+          if (filtered.length === 0) {
+            return `<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">${t('goals.no_goals_found')}</p>`;
+          }
+
+          if (currentFilter === 'all') {
+            const active = filtered.filter(g => g.status === 'active');
+            const completed = filtered.filter(g => g.status === 'completed');
+            const others = filtered.filter(g => g.status !== 'active' && g.status !== 'completed');
+
+            let groupsHtml = '';
+            if (active.length > 0) {
+              groupsHtml += `
+                <div class="mobile-group-header" data-target="group-goals-active" style="grid-column: 1 / -1; display: none;">
+                  <span>${t('mobile.active') || 'Active'} (${active.length})</span>
+                  <i data-lucide="chevron-down"></i>
+                </div>
+                <div class="mobile-group-items" id="group-goals-active" style="grid-column: 1 / -1; display: contents;">
+                  ${active.map(renderGoal).join('')}
+                </div>
+              `;
+            }
+            if (completed.length > 0) {
+              groupsHtml += `
+                <div class="mobile-group-header collapsed" data-target="group-goals-completed" style="grid-column: 1 / -1; display: none;">
+                  <span>${t('mobile.completed') || 'Completed'} (${completed.length})</span>
+                  <i data-lucide="chevron-down"></i>
+                </div>
+                <div class="mobile-group-items collapsed" id="group-goals-completed" style="grid-column: 1 / -1; display: contents;">
+                  ${completed.map(renderGoal).join('')}
+                </div>
+              `;
+            }
+            if (others.length > 0) {
+              groupsHtml += others.map(renderGoal).join('');
+            }
+            return groupsHtml || filtered.map(renderGoal).join('');
+          }
+          return filtered.map(renderGoal).join('');
+        })()}
       </div>
     `;
 

@@ -649,5 +649,16 @@
   "starter.event_title": "التخطيط لأسبوعي",
   "starter.event_notes": "مراجعة الأهداف وترتيب أولويات المهام والاستعداد للأسبوع القادم.",
   "starter.task_category_personal": "شخصي",
-  "starter.task_category_work": "عمل"
+  "starter.task_category_work": "عمل",
+  "nav.notes": "الملاحظات",
+  "nav.more": "المزيد",
+  "mobile.navigation": "التنقل على الهاتف",
+  "mobile.add_new": "إضافة عنصر جديد",
+  "mobile.today_overdue": "اليوم والمتأخرة",
+  "mobile.upcoming": "القادمة",
+  "mobile.done": "المكتملة",
+  "mobile.active": "النشطة",
+  "mobile.completed": "المكتملة",
+  "mobile.pinned": "المثبتة",
+  "mobile.all_notes": "جميع الملاحظات"
 }

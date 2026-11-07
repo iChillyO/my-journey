@@ -7,6 +7,7 @@ const ASSETS = [
   './css/layout.css',
   './css/components.css',
   './css/sections.css',
+  './css/mobile.css',
   './js/i18n.js',
   './locales/en.json',
   './locales/ar.json',
@@ -45,6 +46,7 @@ const ASSETS = [
   './js/journal.js',
   './js/share.js',
   './js/app.js',
+  './js/mobile-nav.js',
   './assets/favicon.svg'
 ];
 

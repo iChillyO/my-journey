@@ -659,8 +659,20 @@
   "starter.journal_title": "My first entry",
   "starter.journal_content": "Welcome to your personal journal. Taking a few minutes each day to write down your thoughts, reflect on what went well, and log your mood helps clear your mind and track your personal growth over time.",
   "starter.event_title": "Plan my week",
-  "starter.event_notes": "Review goals, prioritize tasks, and prepare for the upcoming week.","starter.task_category_personal": "Personal",
-  "starter.task_category_work": "Work"
+  "starter.event_notes": "Review goals, prioritize tasks, and prepare for the upcoming week.",
+  "starter.task_category_personal": "Personal",
+  "starter.task_category_work": "Work",
+  "nav.notes": "Notes",
+  "nav.more": "More",
+  "mobile.navigation": "Mobile navigation",
+  "mobile.add_new": "Add new item",
+  "mobile.today_overdue": "Today & Overdue",
+  "mobile.upcoming": "Upcoming",
+  "mobile.done": "Done",
+  "mobile.active": "Active",
+  "mobile.completed": "Completed",
+  "mobile.pinned": "Pinned",
+  "mobile.all_notes": "All Notes"
 };
 
   const AR = {
@@ -1312,8 +1324,20 @@
   "starter.journal_title": "تدوينتي الأولى",
   "starter.journal_content": "مرحبا بك في يومياتك الخاصة. تخصيص بضع دقائق يوميا لكتابة أفكارك والتأمل فيما سار بشكل جيد وتدوين حالتك المزاجية يساعد على تصفية الذهن وتتبع تطورك الشخصي مع مرور الوقت.",
   "starter.event_title": "التخطيط لأسبوعي",
-  "starter.event_notes": "مراجعة الأهداف وترتيب أولويات المهام والاستعداد للأسبوع القادم.","starter.task_category_personal": "شخصي",
-  "starter.task_category_work": "عمل"
+  "starter.event_notes": "مراجعة الأهداف وترتيب أولويات المهام والاستعداد للأسبوع القادم.",
+  "starter.task_category_personal": "شخصي",
+  "starter.task_category_work": "عمل",
+  "nav.notes": "الملاحظات",
+  "nav.more": "المزيد",
+  "mobile.navigation": "التنقل على الهاتف",
+  "mobile.add_new": "إضافة عنصر جديد",
+  "mobile.today_overdue": "اليوم والمتأخرة",
+  "mobile.upcoming": "القادمة",
+  "mobile.done": "المكتملة",
+  "mobile.active": "النشطة",
+  "mobile.completed": "المكتملة",
+  "mobile.pinned": "المثبتة",
+  "mobile.all_notes": "جميع الملاحظات"
 };
 
   const locales = {

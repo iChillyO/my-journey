@@ -649,5 +649,16 @@
   "starter.event_title": "Plan my week",
   "starter.event_notes": "Review goals, prioritize tasks, and prepare for the upcoming week.",
   "starter.task_category_personal": "Personal",
-  "starter.task_category_work": "Work"
+  "starter.task_category_work": "Work",
+  "nav.notes": "Notes",
+  "nav.more": "More",
+  "mobile.navigation": "Mobile navigation",
+  "mobile.add_new": "Add new item",
+  "mobile.today_overdue": "Today & Overdue",
+  "mobile.upcoming": "Upcoming",
+  "mobile.done": "Done",
+  "mobile.active": "Active",
+  "mobile.completed": "Completed",
+  "mobile.pinned": "Pinned",
+  "mobile.all_notes": "All Notes"
 }
