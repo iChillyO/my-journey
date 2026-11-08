@@ -19,6 +19,14 @@
           }
         } catch (e) {}
         try {
+          var savedTheme = localStorage.getItem('mj_theme') || 'system';
+          var effectiveTheme = savedTheme;
+          if (savedTheme === 'system') {
+            effectiveTheme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+          }
+          document.documentElement.dataset.theme = effectiveTheme;
+        } catch (e) {}
+        try {
           var done = localStorage.getItem('mj_onboarding_complete') === '1'
             || localStorage.getItem('mj_onboarding_done') === 'true'
             || localStorage.getItem('mj_onboarding_done') === '1';

@@ -1257,9 +1257,12 @@
     grid-template-columns: 1fr !important;
   }
   .filter-bar {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 0.75rem !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    gap: 0.5rem !important;
   }
   .filter-bar > div {
     width: 100% !important;

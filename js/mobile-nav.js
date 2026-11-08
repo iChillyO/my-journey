@@ -165,22 +165,29 @@ window.MobileNav = (function() {
     const tabBar = document.getElementById('mobile-tab-bar');
     const fab = document.getElementById('mobile-fab');
 
+    function isTextInput(el) {
+      if (!el) return false;
+      if (el.tagName === 'TEXTAREA' || el.isContentEditable) return true;
+      if (el.tagName === 'INPUT') {
+        const type = (el.type || 'text').toLowerCase();
+        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'image', 'color', 'range'].includes(type);
+      }
+      return false;
+    }
+
     function isInputFocused() {
       const active = typeof document !== 'undefined' ? document.activeElement : null;
-      return (
-        active &&
-        (active.tagName === 'INPUT' ||
-          active.tagName === 'TEXTAREA' ||
-          active.isContentEditable)
-      );
+      return isTextInput(active);
     }
 
     function onFocusIn(e) {
       if (!isMobile()) return;
       const target = e.target;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      if (isTextInput(target)) {
         if (tabBar) tabBar.classList.add('keyboard-open');
         if (fab) fab.classList.add('hidden');
+        const askFab = document.getElementById('ask-notes-fab');
+        if (askFab) askFab.classList.add('hidden');
       }
     }
 
@@ -193,6 +200,8 @@ window.MobileNav = (function() {
           fab.classList.remove('hidden');
         }
       }
+      const askFab = document.getElementById('ask-notes-fab');
+      if (askFab) askFab.classList.remove('hidden');
     }
 
     document.addEventListener('focusin', onFocusIn);
@@ -211,6 +220,8 @@ window.MobileNav = (function() {
               fab.classList.remove('hidden');
             }
           }
+          const askFab = document.getElementById('ask-notes-fab');
+          if (askFab) askFab.classList.remove('hidden');
         }
       }
 
@@ -230,6 +241,8 @@ window.MobileNav = (function() {
         if (initialHeight - currentHeight > 150) {
           if (tabBar) tabBar.classList.add('keyboard-open');
           if (fab) fab.classList.add('hidden');
+          const askFab = document.getElementById('ask-notes-fab');
+          if (askFab) askFab.classList.add('hidden');
         } else if (currentHeight >= initialHeight - 50) {
           if (tabBar) tabBar.classList.remove('keyboard-open');
           if (fab) {
@@ -238,6 +251,8 @@ window.MobileNav = (function() {
               fab.classList.remove('hidden');
             }
           }
+          const askFab = document.getElementById('ask-notes-fab');
+          if (askFab) askFab.classList.remove('hidden');
         }
       });
     }
