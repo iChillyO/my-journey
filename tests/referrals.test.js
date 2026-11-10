@@ -1,15 +1,16 @@
 /**
  * Test Suite: Server-Side Referrals & Plus Credits
  * Validates:
- * 1. Supabase migration schema for referral_codes and referrals tables,
+ * 1. Supabase migration schema for referral_codes, referrals, and referral_credits tables,
  *    Row Level Security (RLS) policies, service_role permissions,
- *    and content-free guarantees.
- * 2. get_code: returns signed-in user's code, generating 8-char code if missing.
+ *    rate-limit RPC permissions, store constraint without promotional, and content-free guarantees.
+ * 2. get_code: returns signed-in user's code, generating 8-char code if missing using globalThis.crypto.
  * 3. claim: new user submits code once; rejects self-referral, unknown codes,
- *    accounts older than 7 days, accounts that already claimed, and enforces rate-limiting.
- * 4. check: rewards pending referral >= 3 days old with 30 days Plus in user_entitlements,
- *    caps at 180 referral days per user, preserves Play Billing, and never locks data on expiry.
- * 5. Privacy: never logs user content or referral codes beyond IDs.
+ *    accounts older than 7 days, accounts that already claimed, rate limits, and 503 on RPC errors.
+ * 4. check & reward: rewards pending referral >= 3 days old with 30 days Plus in referral_credits,
+ *    caps at 180 referral days per user, keeps Play Billing isolated and untouched,
+ *    grants Plus from credit alone, and never locks data on expiry.
+ * 5. Privacy: never logs user content or referral codes beyond IDs. Zero emojis.
  */
 
 const { describe, test } = require('node:test');
@@ -24,6 +25,7 @@ function createMockSupabase() {
   const db = {
     referral_codes: new Map(),
     referrals: new Map(),
+    referral_credits: new Map(),
     user_entitlements: new Map(),
     ai_usage_periods: new Map(),
     auth_users: new Map(),
@@ -45,7 +47,6 @@ function createMockSupabase() {
               return query;
             },
             or(conditionStr) {
-              // Simple OR parser for conditions like "referrer_id.eq.X,referred_id.eq.Y"
               const parts = conditionStr.split(',');
               filters.push((r) => {
                 return parts.some((part) => {
@@ -102,12 +103,15 @@ function createMockSupabase() {
               }
             }
             db.referrals.set(rec.id, rec);
+          } else if (tableName === 'referral_credits') {
+            db.referral_credits.set(rec.user_id, rec);
           }
 
           return {
             select(cols = '*') {
               return {
                 single: async () => ({ data: rec, error: null }),
+                maybeSingle: async () => ({ data: rec, error: null }),
               };
             },
             then(resolve) {
@@ -127,6 +131,7 @@ function createMockSupabase() {
             select() {
               return {
                 single: async () => ({ data: merged, error: null }),
+                maybeSingle: async () => ({ data: merged, error: null }),
               };
             },
             then(resolve) {
@@ -147,12 +152,14 @@ function createMockSupabase() {
                 maybeSingle: async () => {
                   const table = db[tableName];
                   let matched = null;
-                  for (const [k, row] of table.entries()) {
-                    if (filters.every((f) => f(row))) {
-                      const updated = { ...row, ...updates };
-                      table.set(k, updated);
-                      matched = updated;
-                      break;
+                  if (table) {
+                    for (const [k, row] of table.entries()) {
+                      if (filters.every((f) => f(row))) {
+                        const updated = { ...row, ...updates };
+                        table.set(k, updated);
+                        matched = updated;
+                        break;
+                      }
                     }
                   }
                   return { data: matched, error: null };
@@ -162,10 +169,12 @@ function createMockSupabase() {
             then(resolve) {
               const table = db[tableName];
               let updatedCount = 0;
-              for (const [k, row] of table.entries()) {
-                if (filters.every((f) => f(row))) {
-                  table.set(k, { ...row, ...updates });
-                  updatedCount++;
+              if (table) {
+                for (const [k, row] of table.entries()) {
+                  if (filters.every((f) => f(row))) {
+                    table.set(k, { ...row, ...updates });
+                    updatedCount++;
+                  }
                 }
               }
               return Promise.resolve({ data: null, count: updatedCount, error: null }).then(resolve);
@@ -183,15 +192,15 @@ function createMockSupabase() {
         const attempts = db.claim_attempts.filter((a) => a.userId === userId);
         const limit = params.p_limit || 5;
         if (attempts.length >= limit) {
-          return Promise.resolve({ data: { allowed: false, retry_after_seconds: 60 } });
+          return Promise.resolve({ data: { allowed: false, retry_after_seconds: 60 }, error: null });
         }
         db.claim_attempts.push({ userId, timestamp: Date.now() });
-        return Promise.resolve({ data: { allowed: true, retry_after_seconds: 0, remaining: limit - (attempts.length + 1) } });
+        return Promise.resolve({ data: { allowed: true, retry_after_seconds: 0, remaining: limit - (attempts.length + 1) }, error: null });
       }
       if (funcName === 'get_or_create_current_period') {
-        return Promise.resolve({ data: { success: true } });
+        return Promise.resolve({ data: { success: true }, error: null });
       }
-      return Promise.resolve({ data: null });
+      return Promise.resolve({ data: null, error: null });
     },
 
     auth: {
@@ -214,6 +223,7 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     processClaim,
     processCheck,
     grantReferralCredit,
+    computeServerEntitlement,
     generateReferralCode,
     isValidReferralCodeFormat,
     MAX_REFERRAL_DAYS,
@@ -250,6 +260,12 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     assert.ok(/status TEXT NOT NULL DEFAULT 'pending' CHECK \(status IN \('pending', 'rewarded'\)\)/i.test(sql), 'status must be pending or rewarded');
     assert.ok(/rewarded_at TIMESTAMPTZ/i.test(sql), 'referrals must have rewarded_at timestamp');
 
+    // referral_credits table
+    assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS public.referral_credits'), 'Must create referral_credits table');
+    assert.ok(/user_id UUID PRIMARY KEY REFERENCES auth\.users\(id\) ON DELETE CASCADE/i.test(sql), 'referral_credits must reference auth.users on delete cascade');
+    assert.ok(/credit_until TIMESTAMPTZ NOT NULL/i.test(sql), 'referral_credits must have credit_until timestamp');
+    assert.ok(/total_days INT NOT NULL DEFAULT 0 CHECK \(total_days >= 0 AND total_days <= 180\)/i.test(sql), 'total_days must be capped at 180');
+
     // No content columns, names, or emails
     const forbiddenColumns = ['title', 'name', 'email', 'content', 'text', 'notes', 'description', 'subject'];
     for (const col of forbiddenColumns) {
@@ -257,9 +273,10 @@ describe('Referrals & Plus Credits Test Suite', async () => {
       assert.ok(!reg.test(sql), `Migration must not contain user content or identifiable column: ${col}`);
     }
 
-    // RLS enabled on both tables
+    // RLS enabled on all three tables
     assert.ok(/ALTER TABLE public\.referral_codes ENABLE ROW LEVEL SECURITY;/i.test(sql), 'RLS must be enabled on referral_codes');
     assert.ok(/ALTER TABLE public\.referrals ENABLE ROW LEVEL SECURITY;/i.test(sql), 'RLS must be enabled on referrals');
+    assert.ok(/ALTER TABLE public\.referral_credits ENABLE ROW LEVEL SECURITY;/i.test(sql), 'RLS must be enabled on referral_credits');
 
     // Policy: Users can read only their own code
     assert.ok(/CREATE POLICY "Users can read own referral code"[\s\S]*?ON public\.referral_codes[\s\S]*?USING \(auth\.uid\(\) = user_id\);/i.test(sql),
@@ -269,11 +286,56 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     assert.ok(/CREATE POLICY "Referrers can read own referrals"[\s\S]*?ON public\.referrals[\s\S]*?USING \(auth\.uid\(\) = referrer_id\);/i.test(sql),
       'Must have policy allowing referrers to read only their own referrals');
 
-    // Modification restricted to service_role
-    assert.ok(/REVOKE ALL ON TABLE public\.referral_codes FROM anon,\s*authenticated;/i.test(sql), 'Must revoke client writes on referral_codes');
-    assert.ok(/REVOKE ALL ON TABLE public\.referrals FROM anon,\s*authenticated;/i.test(sql), 'Must revoke client writes on referrals');
-    assert.ok(/GRANT ALL ON TABLE public\.referral_codes TO service_role;/i.test(sql), 'Must grant service_role to referral_codes');
-    assert.ok(/GRANT ALL ON TABLE public\.referrals TO service_role;/i.test(sql), 'Must grant service_role to referrals');
+    // Policy: Users can read own referral credits
+    assert.ok(/CREATE POLICY "Users can read own referral credits"[\s\S]*?ON public\.referral_credits[\s\S]*?USING \(auth\.uid\(\) = user_id\);/i.test(sql),
+      'Must have policy allowing users to read only their own referral credits');
+
+    // Modification restricted to service_role on referral_credits
+    assert.ok(/REVOKE ALL ON TABLE public\.referral_credits FROM anon,\s*authenticated;/i.test(sql), 'Must revoke client writes on referral_credits');
+    assert.ok(/GRANT SELECT ON TABLE public\.referral_credits TO authenticated;/i.test(sql), 'Must grant select to authenticated on referral_credits');
+    assert.ok(/GRANT ALL ON TABLE public\.referral_credits TO service_role;/i.test(sql), 'Must grant all to service_role on referral_credits');
+  });
+
+  test('migration revokes rate-limit function from public/anon/authenticated and grants to service_role', () => {
+    const dir = path.join(root, 'supabase', 'migrations');
+    const files = fs.readdirSync(dir);
+    const migration = files.find((f) => f.includes('referrals_schema.sql'));
+    const sql = fs.readFileSync(path.join(dir, migration), 'utf8');
+
+    assert.ok(
+      /REVOKE\s+EXECUTE\s+ON\s+FUNCTION\s+public\.check_referral_claim_rate_limit\s*\([^)]*\)\s*FROM\s+PUBLIC,\s*anon,\s*authenticated;/i.test(sql),
+      'Must revoke rate-limit check execution from PUBLIC, anon, authenticated'
+    );
+    assert.ok(
+      /GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.check_referral_claim_rate_limit\s*\([^)]*\)\s*TO\s+service_role;/i.test(sql),
+      'Must grant rate-limit check execution to service_role'
+    );
+  });
+
+  test('migration restricts user_entitlements store constraint without promotional', () => {
+    const dir = path.join(root, 'supabase', 'migrations');
+    const files = fs.readdirSync(dir);
+    const migration = files.find((f) => f.includes('referrals_schema.sql'));
+    const sql = fs.readFileSync(path.join(dir, migration), 'utf8');
+
+    assert.ok(
+      /CHECK\s*\(\s*store\s+IN\s*\(\s*'google_play',\s*'web',\s*'manual'\s*\)\s*\)/i.test(sql),
+      'Constraint must only allow google_play, web, manual without promotional'
+    );
+    const match = sql.match(/CHECK\s*\(\s*store\s+IN\s*\(([^)]+)\)\)/i);
+    assert.ok(match, 'Store check constraint must be present');
+    assert.ok(!match[1].includes("'promotional'"), 'Store constraint must not allow promotional');
+  });
+
+  test('migration period creation function checks both Play entitlement and referral_credits', () => {
+    const dir = path.join(root, 'supabase', 'migrations');
+    const files = fs.readdirSync(dir);
+    const migration = files.find((f) => f.includes('referrals_schema.sql'));
+    const sql = fs.readFileSync(path.join(dir, migration), 'utf8');
+
+    assert.ok(sql.includes('SELECT credit_until INTO v_credit_until'), 'Must query credit_until from referral_credits');
+    assert.ok(sql.includes('FROM public.referral_credits'), 'Must query referral_credits table');
+    assert.ok(sql.includes('(v_credit_until IS NOT NULL AND v_credit_until > now())'), 'Must grant Plus quota when credit_until > now()');
   });
 
   // ---- 2. get_code Rules ----
@@ -287,7 +349,7 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     assert.strictEqual(result.data.code, 'JOURNEY1');
   });
 
-  test('get_code generates and persists an 8-character code when missing', async () => {
+  test('get_code generates and persists an 8-character code when missing using globalThis.crypto', async () => {
     const mock = createMockSupabase();
     const userId = 'user_new_456';
 
@@ -297,10 +359,22 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     assert.strictEqual(result.data.code.length, 8);
     assert.ok(isValidReferralCodeFormat(result.data.code), 'Code must match 8-char uppercase format');
 
-    // Verify persisted
     const stored = mock._db.referral_codes.get(userId);
     assert.ok(stored, 'Must store generated code in database');
     assert.strictEqual(stored.code, result.data.code);
+  });
+
+  test('generateReferralCode uses globalThis.crypto without require fallback', () => {
+    const corePath = path.join(root, 'supabase', 'functions', '_shared', 'referral-core.mjs');
+    const content = fs.readFileSync(corePath, 'utf8');
+
+    assert.ok(!content.includes("require('crypto')"), 'Must not contain require("crypto")');
+    assert.ok(!content.includes('require("crypto")'), 'Must not contain require("crypto")');
+    assert.ok(content.includes('globalThis.crypto.getRandomValues'), 'Must use globalThis.crypto.getRandomValues');
+
+    const code = generateReferralCode();
+    assert.strictEqual(code.length, 8);
+    assert.ok(isValidReferralCodeFormat(code));
   });
 
   // ---- 3. claim Rules ----
@@ -322,7 +396,6 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.status, 'pending');
 
-    // Verify record in DB
     const referral = Array.from(mock._db.referrals.values())[0];
     assert.ok(referral);
     assert.strictEqual(referral.referrer_id, referrerId);
@@ -382,7 +455,6 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     mock._db.referral_codes.set(referrer1, { user_id: referrer1, code: 'CODE0001', created_at: new Date().toISOString() });
     mock._db.referral_codes.set(referrer2, { user_id: referrer2, code: 'CODE0002', created_at: new Date().toISOString() });
 
-    // Existing claim in database
     mock._db.referrals.set('ref_row_1', {
       id: 'ref_row_1',
       referrer_id: referrer1,
@@ -407,7 +479,6 @@ describe('Referrals & Plus Credits Test Suite', async () => {
 
     const spamUser = { id: 'spam_user', created_at: new Date().toISOString() };
 
-    // Fill attempt allowance (5 attempts)
     for (let i = 0; i < 5; i++) {
       mock._db.claim_attempts.push({ userId: spamUser.id, timestamp: Date.now() });
     }
@@ -419,13 +490,29 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     assert.ok(res.retryAfter > 0);
   });
 
+  test('claim returns 503 service_unavailable when rate-limit RPC errors', async () => {
+    const mock = createMockSupabase();
+    mock.rpc = async (funcName) => {
+      if (funcName === 'check_referral_claim_rate_limit') {
+        return { data: null, error: { message: 'Database connection failed' } };
+      }
+      return { data: null, error: null };
+    };
+
+    const user = { id: 'err_user', created_at: new Date().toISOString() };
+    const res = await processClaim({ supabaseAdmin: mock, user, code: 'VALID888' });
+
+    assert.strictEqual(res.ok, false);
+    assert.strictEqual(res.status, 503);
+    assert.strictEqual(res.error, 'service_unavailable');
+  });
+
   // ---- 4. check & Reward Rules ----
   test('check leaves referral pending if referred account is less than 3 days old', async () => {
     const mock = createMockSupabase();
     const referrerId = 'referrer_A';
     const referredId = 'referred_B';
 
-    // Account created 2 days ago (< 3 days)
     mock._db.auth_users.set(referredId, {
       id: referredId,
       created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
@@ -449,12 +536,11 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     assert.strictEqual(refInDb.status, 'pending', 'Status must remain pending');
   });
 
-  test('check marks referral rewarded and grants 30 days Plus when account is >= 3 days old', async () => {
+  test('check marks referral rewarded and grants 30 days in referral_credits (user_entitlements untouched)', async () => {
     const mock = createMockSupabase();
     const referrerId = 'referrer_C';
     const referredId = 'referred_D';
 
-    // Account created 4 days ago (>= 3 days)
     mock._db.auth_users.set(referredId, {
       id: referredId,
       created_at: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
@@ -478,37 +564,95 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     assert.strictEqual(refInDb.status, 'rewarded');
     assert.ok(refInDb.rewarded_at);
 
-    // Verify entitlements updated for referrer
-    const referrerEnt = mock._db.user_entitlements.get(referrerId);
-    assert.ok(referrerEnt);
-    assert.strictEqual(referrerEnt.plan, 'plus');
-    assert.strictEqual(referrerEnt.status, 'active');
-    assert.strictEqual(referrerEnt.store, 'promotional');
+    // Verify referral_credits updated for referrer
+    const referrerCredit = mock._db.referral_credits.get(referrerId);
+    assert.ok(referrerCredit);
+    assert.strictEqual(referrerCredit.total_days, 30);
+    assert.ok(new Date(referrerCredit.credit_until).getTime() > Date.now());
 
-    // Verify entitlements updated for referred user
-    const referredEnt = mock._db.user_entitlements.get(referredId);
-    assert.ok(referredEnt);
-    assert.strictEqual(referredEnt.plan, 'plus');
-    assert.strictEqual(referredEnt.status, 'active');
-    assert.strictEqual(referredEnt.store, 'promotional');
+    // Verify referral_credits updated for referred user
+    const referredCredit = mock._db.referral_credits.get(referredId);
+    assert.ok(referredCredit);
+    assert.strictEqual(referredCredit.total_days, 30);
+    assert.ok(new Date(referredCredit.credit_until).getTime() > Date.now());
+
+    // user_entitlements must NOT be touched or created
+    assert.strictEqual(mock._db.user_entitlements.get(referrerId), undefined);
+    assert.strictEqual(mock._db.user_entitlements.get(referredId), undefined);
   });
 
-  test('grants are capped at 180 referral days per user', async () => {
+  test('Play subscriber gets credit in referral_credits and Play row is untouched', async () => {
+    const mock = createMockSupabase();
+    const playSubscriber = 'play_user_1';
+    const futureExpiry = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
+
+    const originalPlayRow = {
+      user_id: playSubscriber,
+      plan: 'plus',
+      status: 'active',
+      store: 'google_play',
+      product_id: 'plus_monthly',
+      expires_at: futureExpiry,
+      starts_at: new Date().toISOString(),
+    };
+    mock._db.user_entitlements.set(playSubscriber, { ...originalPlayRow });
+
+    const creditResult = await grantReferralCredit({ supabaseAdmin: mock, userId: playSubscriber });
+    assert.strictEqual(creditResult.granted, true);
+    assert.strictEqual(creditResult.daysGranted, 30);
+
+    // Play row in user_entitlements must remain completely untouched
+    const playRowAfter = mock._db.user_entitlements.get(playSubscriber);
+    assert.deepStrictEqual(playRowAfter, originalPlayRow, 'Play billing row in user_entitlements must not be modified');
+
+    // Credit is stored strictly in referral_credits
+    const refCredit = mock._db.referral_credits.get(playSubscriber);
+    assert.ok(refCredit, 'Credit must be recorded in referral_credits');
+    assert.strictEqual(refCredit.total_days, 30);
+    assert.ok(new Date(refCredit.credit_until).getTime() > Date.now());
+  });
+
+  test('Plus is granted from credit alone when user has active referral_credits', async () => {
+    const mock = createMockSupabase();
+    const freeUserId = 'free_referral_user';
+
+    // User has no Play billing row or free plan
+    mock._db.user_entitlements.set(freeUserId, {
+      user_id: freeUserId,
+      plan: 'free',
+      status: 'active',
+      store: 'manual',
+    });
+
+    // Active credit in referral_credits (30 days from now)
+    const futureDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    mock._db.referral_credits.set(freeUserId, {
+      user_id: freeUserId,
+      credit_until: futureDate,
+      total_days: 30,
+      updated_at: new Date().toISOString(),
+    });
+
+    const entitlement = await computeServerEntitlement({ supabaseAdmin: mock, userId: freeUserId });
+    assert.strictEqual(entitlement.isPlus, true, 'User with active referral credit must be treated as Plus');
+    assert.strictEqual(entitlement.plan, 'plus');
+    assert.strictEqual(entitlement.isCreditActive, true);
+    assert.strictEqual(entitlement.isPlayActive, false);
+    assert.strictEqual(entitlement.expiresAt, futureDate);
+  });
+
+  test('grants are capped at 180 referral days per user in referral_credits', async () => {
     const mock = createMockSupabase();
     const powerReferrer = 'power_referrer_1';
 
-    // Pre-populate 6 rewarded referrals (6 * 30 = 180 days already earned)
-    for (let i = 1; i <= 6; i++) {
-      mock._db.referrals.set(`ref_old_${i}`, {
-        id: `ref_old_${i}`,
-        referrer_id: powerReferrer,
-        referred_id: `other_user_${i}`,
-        status: 'rewarded',
-        rewarded_at: new Date().toISOString(),
-      });
-    }
+    // Pre-populate referral_credits with 180 days already earned
+    mock._db.referral_credits.set(powerReferrer, {
+      user_id: powerReferrer,
+      credit_until: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(),
+      total_days: 180,
+      updated_at: new Date().toISOString(),
+    });
 
-    // 7th referral is being rewarded
     const newReferredId = 'referred_new_7';
     mock._db.auth_users.set(newReferredId, {
       id: newReferredId,
@@ -534,39 +678,31 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     assert.strictEqual(rewardDetails.referrer_credit.reason, 'cap_reached');
     assert.strictEqual(rewardDetails.referrer_credit.daysGranted, 0);
 
-    // But the new referred user still receives their 30 days!
+    // But the new referred user still receives their 30 days
     assert.strictEqual(rewardDetails.referred_credit.granted, true);
     assert.strictEqual(rewardDetails.referred_credit.daysGranted, 30);
+
+    const referrerCredit = mock._db.referral_credits.get(powerReferrer);
+    assert.strictEqual(referrerCredit.total_days, 180, 'Referrer total_days must remain capped at 180');
   });
 
-  test('reward extends existing Plus expiry and preserves active Google Play store', async () => {
+  test('referral credit expiry never locks core data or features', async () => {
     const mock = createMockSupabase();
-    const playSubscriber = 'play_user_1';
-    const futureExpiry = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000); // 10 days left
+    const expiredUserId = 'expired_referral_user';
 
-    // User is on Google Play Plus
-    mock._db.user_entitlements.set(playSubscriber, {
-      user_id: playSubscriber,
-      plan: 'plus',
-      status: 'active',
-      store: 'google_play',
-      product_id: 'plus_monthly',
-      expires_at: futureExpiry.toISOString(),
-      starts_at: new Date().toISOString(),
+    // Referral credit expired yesterday
+    const pastDate = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString();
+    mock._db.referral_credits.set(expiredUserId, {
+      user_id: expiredUserId,
+      credit_until: pastDate,
+      total_days: 30,
+      updated_at: pastDate,
     });
 
-    const creditResult = await grantReferralCredit({ supabaseAdmin: mock, userId: playSubscriber });
-    assert.strictEqual(creditResult.granted, true);
-    assert.strictEqual(creditResult.daysGranted, 30);
-
-    const updated = mock._db.user_entitlements.get(playSubscriber);
-    assert.strictEqual(updated.store, 'google_play', 'Must NOT overwrite store: google_play (must not touch Play Billing)');
-    assert.strictEqual(updated.product_id, 'plus_monthly', 'Must NOT overwrite Play Billing product_id');
-
-    // Expiry extended by 30 days from the future date: 10 + 30 = 40 days
-    const updatedExpiry = new Date(updated.expires_at).getTime();
-    const expectedExpiry = futureExpiry.getTime() + 30 * 24 * 60 * 60 * 1000;
-    assert.ok(Math.abs(updatedExpiry - expectedExpiry) < 5000, 'Expiration must be extended by 30 days from previous future date');
+    const entitlement = await computeServerEntitlement({ supabaseAdmin: mock, userId: expiredUserId });
+    assert.strictEqual(entitlement.isPlus, false, 'Expired credit must not grant Plus');
+    assert.strictEqual(entitlement.plan, 'free');
+    assert.strictEqual(entitlement.isCreditActive, false);
   });
 
   // ---- 5. Privacy & Content Logging Checks ----

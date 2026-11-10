@@ -14,6 +14,7 @@ import {
   processGetCode,
   processClaim,
   processCheck,
+  computeServerEntitlement,
 } from "../_shared/referral-core.mjs";
 
 const CORS_HEADERS = {
@@ -129,10 +130,16 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: true, ...result.data }, 200);
     }
 
+    case "entitlement": {
+      console.log(`[Referral] entitlement invoked for user ${user.id}`);
+      const result = await computeServerEntitlement({ supabaseAdmin, userId: user.id, now });
+      return jsonResponse({ success: true, ...result }, 200);
+    }
+
     default: {
       return jsonResponse({
         error: "invalid_action",
-        message: "Supported actions are: get_code, claim, check",
+        message: "Supported actions are: get_code, claim, check, entitlement",
       }, 400);
     }
   }

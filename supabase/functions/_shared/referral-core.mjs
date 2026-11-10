@@ -16,18 +16,12 @@ const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 /**
  * Generate an unambiguous 8-character random referral code.
  * Excludes easily confused characters: 0, O, 1, I.
+ * Uses globalThis.crypto only (no require fallback).
  */
 export function generateReferralCode() {
   let result = "";
   const randomBytes = new Uint8Array(CODE_LENGTH);
-  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    crypto.getRandomValues(randomBytes);
-  } else {
-    // Node.js fallback if crypto.getRandomValues not globally available
-    const nodeCrypto = require("crypto");
-    const bytes = nodeCrypto.randomBytes(CODE_LENGTH);
-    for (let i = 0; i < CODE_LENGTH; i++) randomBytes[i] = bytes[i];
-  }
+  globalThis.crypto.getRandomValues(randomBytes);
   for (let i = 0; i < CODE_LENGTH; i++) {
     result += CODE_ALPHABET[randomBytes[i] % CODE_ALPHABET.length];
   }
@@ -97,25 +91,35 @@ export async function processGetCode({ supabaseAdmin, userId, now = new Date() }
 /**
  * Claim a referral code as a new user.
  * Rejects:
- * - Missing or invalid codes
- * - Self-referral (referrer_id === referred_id)
- * - Unknown codes
- * - Accounts older than 7 days
- * - Accounts that already claimed a code
- * - Rate limit exceeded
+ * - Rate limit verification failure (503 if RPC errors)
+ * - Rate limit exceeded (429 with retry_after)
+ * - Missing or invalid codes (400)
+ * - Accounts older than 7 days (400)
+ * - Accounts that already claimed a code (400)
+ * - Unknown codes (404)
+ * - Self-referral (400)
  */
 export async function processClaim({ supabaseAdmin, user, code, now = new Date() }) {
   if (!user || !user.id) {
     return { ok: false, status: 401, error: "unauthorized", message: "Authentication required" };
   }
 
-  // 1. Rate-limit check per user
+  // 1. Rate-limit check per user (fail-closed: 503 on RPC error)
   try {
-    const { data: rateCheck } = await supabaseAdmin.rpc("check_referral_claim_rate_limit", {
+    const { data: rateCheck, error: rateErr } = await supabaseAdmin.rpc("check_referral_claim_rate_limit", {
       p_user_id: user.id,
       p_limit: 5,
       p_window_minutes: 15,
     });
+
+    if (rateErr) {
+      return {
+        ok: false,
+        status: 503,
+        error: "service_unavailable",
+        message: "Rate limit verification service temporarily unavailable",
+      };
+    }
 
     if (rateCheck && rateCheck.allowed === false) {
       return {
@@ -127,7 +131,12 @@ export async function processClaim({ supabaseAdmin, user, code, now = new Date()
       };
     }
   } catch (_e) {
-    // If RPC is unavailable (e.g. in test sandbox), rate limit check falls back gracefully
+    return {
+      ok: false,
+      status: 503,
+      error: "service_unavailable",
+      message: "Rate limit verification service temporarily unavailable",
+    };
   }
 
   // 2. Code format validation
@@ -224,92 +233,131 @@ export async function processClaim({ supabaseAdmin, user, code, now = new Date()
 }
 
 /**
- * Grants server-side Plus credit to a user through the user_entitlements table.
- * Capped at 180 referral days per user.
- * Must not disrupt active Google Play subscriptions.
+ * Grants server-side Plus credit to a user through the dedicated referral_credits table.
+ * Extends credit_until from max(now, credit_until) and total_days, capped at 180.
+ * Never writes referral days into user_entitlements or Google Play rows.
  */
 export async function grantReferralCredit({ supabaseAdmin, userId, now = new Date() }) {
   if (!userId) {
     return { granted: false, daysGranted: 0, reason: "invalid_user" };
   }
 
-  // 1. Calculate how many referral rewards the user has received so far
-  const { count: asReferrer } = await supabaseAdmin
-    .from("referrals")
-    .select("id", { count: "exact", head: true })
-    .eq("referrer_id", userId)
-    .eq("status", "rewarded");
+  // 1. Fetch current referral_credits record
+  const { data: existingCredits, error: selectErr } = await supabaseAdmin
+    .from("referral_credits")
+    .select("credit_until, total_days")
+    .eq("user_id", userId)
+    .maybeSingle();
 
-  const { count: asReferred } = await supabaseAdmin
-    .from("referrals")
-    .select("id", { count: "exact", head: true })
-    .eq("referred_id", userId)
-    .eq("status", "rewarded");
+  if (selectErr) {
+    return { granted: false, daysGranted: 0, reason: "database_error" };
+  }
 
-  const totalRewarded = (asReferrer || 0) + (asReferred || 0);
-  // Note: the current referral is already marked 'rewarded' before grantReferralCredit is called
-  const previousRewards = Math.max(0, totalRewarded - 1);
-  const previousDays = previousRewards * DAYS_PER_REWARD;
+  const currentTotalDays = existingCredits?.total_days || 0;
 
-  if (previousDays >= MAX_REFERRAL_DAYS) {
+  // 2. Check 180-day cap
+  if (currentTotalDays >= MAX_REFERRAL_DAYS) {
     return {
       granted: false,
       daysGranted: 0,
       reason: "cap_reached",
-      totalReferralDays: MAX_REFERRAL_DAYS,
+      totalDays: MAX_REFERRAL_DAYS,
+      creditUntil: existingCredits?.credit_until || null,
     };
   }
 
-  const daysToGrant = Math.min(DAYS_PER_REWARD, MAX_REFERRAL_DAYS - previousDays);
+  const daysToGrant = Math.min(DAYS_PER_REWARD, MAX_REFERRAL_DAYS - currentTotalDays);
+  const newTotalDays = currentTotalDays + daysToGrant;
 
-  // 2. Fetch current entitlement row
-  const { data: ent } = await supabaseAdmin
-    .from("user_entitlements")
-    .select("*")
-    .eq("user_id", userId)
-    .maybeSingle();
+  // 3. Extend credit_until from max(now, credit_until)
+  const currentUntilMs = existingCredits?.credit_until ? new Date(existingCredits.credit_until).getTime() : 0;
+  const baseMs = Math.max(now.getTime(), currentUntilMs);
+  const newCreditUntil = new Date(baseMs + daysToGrant * 24 * 60 * 60 * 1000);
 
-  // 3. Determine store and preservation of Google Play
-  const isPlayBilling = ent && ent.store === "google_play" && ent.status === "active";
-  const store = isPlayBilling ? "google_play" : "promotional";
-  const productId = isPlayBilling ? ent.product_id : "referral_credit_30d";
-
-  // 4. Calculate expiration timestamp
-  const isCurrentlyActivePlus = ent && ent.plan === "plus" && ent.status === "active" && ent.expires_at;
-  const currentExpiresMs = isCurrentlyActivePlus ? new Date(ent.expires_at).getTime() : 0;
-  const baseTime = currentExpiresMs > now.getTime() ? new Date(currentExpiresMs) : now;
-  const newExpiresAt = new Date(baseTime.getTime() + daysToGrant * 24 * 60 * 60 * 1000);
-
-  // 5. Update user_entitlements table
+  // 4. Upsert into referral_credits table only
   const { error: upsertErr } = await supabaseAdmin
-    .from("user_entitlements")
+    .from("referral_credits")
     .upsert({
       user_id: userId,
-      plan: "plus",
-      status: "active",
-      store: store,
-      product_id: productId,
-      starts_at: ent?.starts_at || now.toISOString(),
-      expires_at: newExpiresAt.toISOString(),
+      credit_until: newCreditUntil.toISOString(),
+      total_days: newTotalDays,
       updated_at: now.toISOString(),
     });
 
   if (upsertErr) {
-    return { granted: false, daysGranted: 0, reason: "entitlement_update_failed" };
+    return { granted: false, daysGranted: 0, reason: "credit_update_failed" };
   }
 
-  // 6. Refresh AI usage period quota (100 credits for Plus)
+  // 5. Refresh AI usage period quota (100 credits for Plus)
   try {
     await supabaseAdmin.rpc("get_or_create_current_period", { p_user_id: userId });
   } catch (_e) {
-    // Allowed to fail gracefully in environments without stored procedure
+    // Allowed to fail gracefully in test sandbox
   }
 
   return {
     granted: true,
     daysGranted: daysToGrant,
-    expiresAt: newExpiresAt.toISOString(),
-    totalReferralDays: previousDays + daysToGrant,
+    creditUntil: newCreditUntil.toISOString(),
+    totalDays: newTotalDays,
+  };
+}
+
+/**
+ * Server-side entitlement decision.
+ * Treats user as Plus if Google Play is active OR credit_until > now.
+ */
+export async function computeServerEntitlement({ supabaseAdmin, userId, now = new Date() }) {
+  if (!userId) {
+    return { isPlus: false, plan: "free", status: "active", source: "server" };
+  }
+
+  const [{ data: entData }, { data: refData }] = await Promise.all([
+    supabaseAdmin.from("user_entitlements").select("plan, status, store, product_id, expires_at").eq("user_id", userId).maybeSingle(),
+    supabaseAdmin.from("referral_credits").select("credit_until, total_days").eq("user_id", userId).maybeSingle(),
+  ]);
+
+  const isPlayPlan = entData && entData.plan === "plus";
+  const playStatus = entData && typeof entData.status === "string" ? entData.status : "active";
+  const playExpiresAt = entData && entData.expires_at ? entData.expires_at : null;
+  let isPlayActive = false;
+  if (isPlayPlan && (playStatus === "active" || playStatus === "grace_period")) {
+    if (playExpiresAt) {
+      const exp = new Date(playExpiresAt).getTime();
+      isPlayActive = isNaN(exp) || now.getTime() < exp || playStatus === "grace_period";
+    } else {
+      isPlayActive = true;
+    }
+  }
+
+  const creditUntil = refData && refData.credit_until ? refData.credit_until : null;
+  let isCreditActive = false;
+  if (creditUntil) {
+    const creditExp = new Date(creditUntil).getTime();
+    isCreditActive = !isNaN(creditExp) && now.getTime() < creditExp;
+  }
+
+  const isPlus = isPlayActive || isCreditActive;
+  const plan = isPlus ? "plus" : "free";
+  const status = isPlayActive ? playStatus : (isCreditActive ? "active" : (entData?.status || "active"));
+
+  let effectiveExpiresAt = playExpiresAt;
+  if (isCreditActive) {
+    if (!playExpiresAt || new Date(creditUntil).getTime() > new Date(playExpiresAt).getTime()) {
+      effectiveExpiresAt = creditUntil;
+    }
+  }
+
+  return {
+    isPlus,
+    plan,
+    status,
+    expiresAt: effectiveExpiresAt,
+    isPlayActive,
+    isCreditActive,
+    creditUntil,
+    playExpiresAt,
+    totalReferralDays: refData?.total_days || 0,
   };
 }
 
@@ -365,7 +413,6 @@ export async function processCheck({ supabaseAdmin, user, referralId, now = new 
       // Fallback below
     }
 
-    // Fallback to referral record creation timestamp if user admin lookup is unavailable
     if (!referredCreatedAt && ref.created_at) {
       referredCreatedAt = new Date(ref.created_at);
     }
@@ -396,14 +443,14 @@ export async function processCheck({ supabaseAdmin, user, referralId, now = new 
       continue;
     }
 
-    // 4. Grant 30 days of Plus to referrer
+    // 4. Grant 30 days of Plus in referral_credits to referrer
     const referrerCredit = await grantReferralCredit({
       supabaseAdmin,
       userId: ref.referrer_id,
       now,
     });
 
-    // 5. Grant 30 days of Plus to referred new user
+    // 5. Grant 30 days of Plus in referral_credits to referred new user
     const referredCredit = await grantReferralCredit({
       supabaseAdmin,
       userId: ref.referred_id,

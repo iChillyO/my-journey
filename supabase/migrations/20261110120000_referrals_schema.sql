@@ -1,8 +1,10 @@
 -- ====================================================================
--- My Journey — Migration: Referrals Foundation (Server-Side)
+-- My Journey — Migration: Referrals Foundation & Referral Credits
 -- Version: 20261110120000
--- Description: Creates referral_codes and referrals tables with Row Level
---              Security, no content columns, and atomic rate limit helpers.
+-- Description: Creates referral_codes, referrals, and referral_credits tables
+--              with Row Level Security, no content columns, service_role isolation,
+--              atomic rate limit helpers, and removes 'promotional' from
+--              user_entitlements store check constraint.
 -- ====================================================================
 
 -- 1. Referral Codes (Short 8-character unique code per user)
@@ -13,20 +15,16 @@ CREATE TABLE IF NOT EXISTS public.referral_codes (
     CONSTRAINT chk_referral_code_format CHECK (code ~ '^[A-Z0-9]{8}$')
 );
 
--- Index for fast lookup by code
 CREATE UNIQUE INDEX IF NOT EXISTS idx_referral_codes_code ON public.referral_codes (code);
 
--- Enable RLS
 ALTER TABLE public.referral_codes ENABLE ROW LEVEL SECURITY;
 
--- Policy: Users can read only their own code
 DROP POLICY IF EXISTS "Users can read own referral code" ON public.referral_codes;
 CREATE POLICY "Users can read own referral code"
     ON public.referral_codes
     FOR SELECT
     USING (auth.uid() = user_id);
 
--- Modification is strictly service-role only (Edge Function writes)
 REVOKE ALL ON TABLE public.referral_codes FROM anon, authenticated;
 GRANT SELECT ON TABLE public.referral_codes TO authenticated;
 GRANT ALL ON TABLE public.referral_codes TO service_role;
@@ -43,28 +41,48 @@ CREATE TABLE IF NOT EXISTS public.referrals (
     CONSTRAINT chk_no_self_referral CHECK (referrer_id <> referred_id)
 );
 
--- Indexes for lookups
 CREATE INDEX IF NOT EXISTS idx_referrals_referrer_id ON public.referrals (referrer_id);
 CREATE INDEX IF NOT EXISTS idx_referrals_referred_id ON public.referrals (referred_id);
 CREATE INDEX IF NOT EXISTS idx_referrals_status ON public.referrals (status);
 
--- Enable RLS
 ALTER TABLE public.referrals ENABLE ROW LEVEL SECURITY;
 
--- Policy: Users can read only the referrals where they are referrer_id
 DROP POLICY IF EXISTS "Referrers can read own referrals" ON public.referrals;
 CREATE POLICY "Referrers can read own referrals"
     ON public.referrals
     FOR SELECT
     USING (auth.uid() = referrer_id);
 
--- Modification is strictly service-role only (Edge Function writes)
 REVOKE ALL ON TABLE public.referrals FROM anon, authenticated;
 GRANT SELECT ON TABLE public.referrals TO authenticated;
 GRANT ALL ON TABLE public.referrals TO service_role;
 
 
--- 3. Rate Limit Table for Referral Claims
+-- 3. Referral Credits (Dedicated table for referral Plus days)
+-- Keeps Play Billing subscriptions isolated; Google Play rows are never modified.
+CREATE TABLE IF NOT EXISTS public.referral_credits (
+    user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    credit_until TIMESTAMPTZ NOT NULL,
+    total_days INT NOT NULL DEFAULT 0 CHECK (total_days >= 0 AND total_days <= 180),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_referral_credits_user_until ON public.referral_credits (user_id, credit_until);
+
+ALTER TABLE public.referral_credits ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can read own referral credits" ON public.referral_credits;
+CREATE POLICY "Users can read own referral credits"
+    ON public.referral_credits
+    FOR SELECT
+    USING (auth.uid() = user_id);
+
+REVOKE ALL ON TABLE public.referral_credits FROM anon, authenticated;
+GRANT SELECT ON TABLE public.referral_credits TO authenticated;
+GRANT ALL ON TABLE public.referral_credits TO service_role;
+
+
+-- 4. Rate Limit Table for Referral Claims
 CREATE TABLE IF NOT EXISTS public.referral_claim_attempts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -79,7 +97,7 @@ REVOKE ALL ON TABLE public.referral_claim_attempts FROM anon, authenticated;
 GRANT ALL ON TABLE public.referral_claim_attempts TO service_role;
 
 
--- 4. Atomic Rate Limit Check Function
+-- 5. Atomic Rate Limit Check Function
 CREATE OR REPLACE FUNCTION public.check_referral_claim_rate_limit(
     p_user_id UUID,
     p_limit INT DEFAULT 5,
@@ -125,5 +143,70 @@ BEGIN
         'retry_after_seconds', 0,
         'remaining', p_limit - (v_count + 1)
     );
+END;
+$$;
+
+-- Restrict rate-limit check function execution to service_role only
+REVOKE EXECUTE ON FUNCTION public.check_referral_claim_rate_limit(UUID, INT, INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.check_referral_claim_rate_limit(UUID, INT, INT) TO service_role;
+
+
+-- 6. Remove 'promotional' from user_entitlements store check constraint
+-- Referral days live strictly in referral_credits, keeping user_entitlements for real billing stores.
+ALTER TABLE public.user_entitlements DROP CONSTRAINT IF EXISTS user_entitlements_store_check;
+ALTER TABLE public.user_entitlements ADD CONSTRAINT user_entitlements_store_check
+    CHECK (store IN ('google_play', 'web', 'manual'));
+
+
+-- 7. Update Period Creation Function to Recognize Both Play & Referral Credits
+CREATE OR REPLACE FUNCTION public.get_or_create_current_period(p_user_id UUID)
+RETURNS public.ai_usage_periods
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_start TIMESTAMPTZ;
+    v_end TIMESTAMPTZ;
+    v_plan TEXT := 'free';
+    v_status TEXT := 'active';
+    v_credit_until TIMESTAMPTZ;
+    v_is_plus BOOLEAN := false;
+    v_alloc INT := 5;
+    v_period public.ai_usage_periods;
+BEGIN
+    v_start := date_trunc('month', timezone('UTC', now()));
+    v_end := v_start + interval '1 month';
+
+    -- Look up billing entitlement
+    SELECT plan, status INTO v_plan, v_status
+    FROM public.user_entitlements
+    WHERE user_id = p_user_id;
+
+    -- Look up referral credits
+    SELECT credit_until INTO v_credit_until
+    FROM public.referral_credits
+    WHERE user_id = p_user_id;
+
+    IF (v_plan = 'plus' AND (v_status = 'active' OR v_status = 'grace_period')) OR
+       (v_credit_until IS NOT NULL AND v_credit_until > now()) THEN
+        v_is_plus := true;
+        v_alloc := 100;
+    ELSE
+        v_alloc := 5;
+    END IF;
+
+    INSERT INTO public.ai_usage_periods (user_id, period_start, period_end, allocated_credits, used_credits, reserved_credits)
+    VALUES (p_user_id, v_start, v_end, v_alloc, 0, 0)
+    ON CONFLICT (user_id, period_start)
+    DO UPDATE SET
+        allocated_credits = CASE 
+            WHEN v_is_plus THEN GREATEST(public.ai_usage_periods.allocated_credits, 100)
+            ELSE public.ai_usage_periods.allocated_credits
+        END,
+        updated_at = now()
+    RETURNING * INTO v_period;
+
+    RETURN v_period;
 END;
 $$;
