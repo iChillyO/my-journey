@@ -3,8 +3,7 @@
 -- Version: 20261110120000
 -- Description: Creates referral_codes, referrals, and referral_credits tables
 --              with Row Level Security, no content columns, service_role isolation,
---              atomic rate limit helpers, and removes 'promotional' from
---              user_entitlements store check constraint.
+--              and atomic rate limit helpers.
 -- ====================================================================
 
 -- 1. Referral Codes (Short 8-character unique code per user)
@@ -151,14 +150,7 @@ REVOKE EXECUTE ON FUNCTION public.check_referral_claim_rate_limit(UUID, INT, INT
 GRANT EXECUTE ON FUNCTION public.check_referral_claim_rate_limit(UUID, INT, INT) TO service_role;
 
 
--- 6. Remove 'promotional' from user_entitlements store check constraint
--- Referral days live strictly in referral_credits, keeping user_entitlements for real billing stores.
-ALTER TABLE public.user_entitlements DROP CONSTRAINT IF EXISTS user_entitlements_store_check;
-ALTER TABLE public.user_entitlements ADD CONSTRAINT user_entitlements_store_check
-    CHECK (store IN ('google_play', 'web', 'manual'));
-
-
--- 7. Update Period Creation Function to Recognize Both Play & Referral Credits
+-- 6. Update Period Creation Function to Recognize Both Play & Referral Credits
 CREATE OR REPLACE FUNCTION public.get_or_create_current_period(p_user_id UUID)
 RETURNS public.ai_usage_periods
 LANGUAGE plpgsql

@@ -3,7 +3,7 @@
  * Validates:
  * 1. Supabase migration schema for referral_codes, referrals, and referral_credits tables,
  *    Row Level Security (RLS) policies, service_role permissions,
- *    rate-limit RPC permissions, store constraint without promotional, and content-free guarantees.
+ *    rate-limit RPC permissions, and content-free guarantees.
  * 2. get_code: returns signed-in user's code, generating 8-char code if missing using globalThis.crypto.
  * 3. claim: new user submits code once; rejects self-referral, unknown codes,
  *    accounts older than 7 days, accounts that already claimed, rate limits, and 503 on RPC errors.
@@ -312,19 +312,16 @@ describe('Referrals & Plus Credits Test Suite', async () => {
     );
   });
 
-  test('migration restricts user_entitlements store constraint without promotional', () => {
+  test('migration leaves user_entitlements store constraint untouched', () => {
     const dir = path.join(root, 'supabase', 'migrations');
     const files = fs.readdirSync(dir);
     const migration = files.find((f) => f.includes('referrals_schema.sql'));
     const sql = fs.readFileSync(path.join(dir, migration), 'utf8');
 
     assert.ok(
-      /CHECK\s*\(\s*store\s+IN\s*\(\s*'google_play',\s*'web',\s*'manual'\s*\)\s*\)/i.test(sql),
-      'Constraint must only allow google_play, web, manual without promotional'
+      !sql.includes('user_entitlements_store_check'),
+      'Migration must not modify user_entitlements_store_check'
     );
-    const match = sql.match(/CHECK\s*\(\s*store\s+IN\s*\(([^)]+)\)\)/i);
-    assert.ok(match, 'Store check constraint must be present');
-    assert.ok(!match[1].includes("'promotional'"), 'Store constraint must not allow promotional');
   });
 
   test('migration period creation function checks both Play entitlement and referral_credits', () => {
