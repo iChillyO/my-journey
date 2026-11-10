@@ -201,11 +201,39 @@ window.Entitlements = (function() {
     return getState();
   }
 
-  function rememberServerSnapshot(entData, periodData) {
+  function rememberServerSnapshot(entData, periodData, refData) {
     suppressLocalCache = false;
-    const plan = entData && entData.plan === PLANS.PLUS ? PLANS.PLUS : PLANS.FREE;
-    const status = entData && typeof entData.status === 'string' ? entData.status : 'active';
-    const expiresAt = entData && entData.expires_at ? entData.expires_at : null;
+    const now = Date.now();
+
+    // Play active check
+    const isPlayActive = !!(
+      entData &&
+      entData.plan === PLANS.PLUS &&
+      (entData.status === 'active' || entData.status === 'grace_period') &&
+      (!entData.expires_at || Date.parse(entData.expires_at) > now || entData.status === 'grace_period')
+    );
+
+    // Referral credit active check (credit_until > now)
+    const creditUntil = refData && refData.credit_until ? refData.credit_until : null;
+    const isCreditActive = !!(creditUntil && Date.parse(creditUntil) > now);
+
+    let plan = PLANS.FREE;
+    let status = 'active';
+    let expiresAt = null;
+
+    if (isPlayActive) {
+      plan = PLANS.PLUS;
+      status = entData.status || 'active';
+      expiresAt = entData.expires_at || null;
+    } else if (isCreditActive) {
+      plan = PLANS.PLUS;
+      status = 'active';
+      expiresAt = creditUntil;
+    } else if (entData && entData.plan) {
+      plan = entData.plan;
+      status = entData.status || 'active';
+      expiresAt = entData.expires_at || null;
+    }
 
     serverSnapshot = {
       source: 'server',
@@ -213,7 +241,10 @@ window.Entitlements = (function() {
       plan: plan,
       status: status,
       expiresAt: expiresAt,
-      fetchedAt: Date.now()
+      isPlayActive: isPlayActive,
+      isCreditActive: isCreditActive,
+      creditUntil: creditUntil,
+      fetchedAt: now
     };
 
     state.plan = plan;
@@ -277,7 +308,20 @@ window.Entitlements = (function() {
       if (entErr) return getState();
 
       let periodData = null;
+      let refData = null;
       const monthStart = getUTCMonthStart().toISOString();
+
+      try {
+        const { data: refRow } = await client
+          .from('referral_credits')
+          .select('credit_until, total_days')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (refRow) refData = refRow;
+      } catch (_refErr) {
+        // Table may not exist yet if migration hasn't been applied
+      }
+
       const { data: periodRow, error: periodErr } = await client
         .from('ai_usage_periods')
         .select('allocated_credits, used_credits, reserved_credits, period_start, period_end')
@@ -288,7 +332,7 @@ window.Entitlements = (function() {
       if (generation !== fetchGeneration) return getState();
       if (!periodErr && periodRow) periodData = periodRow;
 
-      rememberServerSnapshot(entData, periodData);
+      rememberServerSnapshot(entData, periodData, refData);
     } catch (err) {
       console.warn('Error fetching server entitlements');
     }
