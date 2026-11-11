@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy - My Journey</title>
+  <meta name="description" content="Privacy Policy for My Journey - A calm, local-first companion for your daily thoughts, habits, and personal growth.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="css/variables.css">
+  <script>
+    (function() {
+      try {
+        var theme = localStorage.getItem('mj_theme') || 'system';
+        if (theme === 'system') {
+          theme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-body, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
+      background-color: var(--bg-primary, #FAF8F5);
+      color: var(--text-primary, #2D2B28);
+      line-height: 1.65;
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      transition: background-color var(--transition, 0.3s ease), color var(--transition, 0.3s ease);
+    }
+
+    .header-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg-secondary, #FFFFFF);
+      border-bottom: 1px solid var(--border, #E8E5E0);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .header-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 0.85rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      text-decoration: none;
+      color: var(--text-primary, #2D2B28);
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-sm, 8px);
+      background: var(--accent-subtle, rgba(42, 89, 255, 0.08));
+      color: var(--accent-primary, #2A59FF);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: var(--radius-sm, 8px);
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid var(--border, #E8E5E0);
+      background: var(--bg-tertiary, #F0EDE8);
+      color: var(--text-primary, #2D2B28);
+      transition: background-color var(--transition-fast, 0.15s ease), border-color var(--transition-fast, 0.15s ease), color var(--transition-fast, 0.15s ease);
+    }
+
+    .btn:hover {
+      background: var(--bg-secondary, #FFFFFF);
+      border-color: var(--border-hover, #D5D1CB);
+    }
+
+    .btn-primary {
+      background: var(--accent-primary, #2A59FF);
+      color: #FFFFFF;
+      border-color: var(--accent-primary, #2A59FF);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover, #1F4AE6);
+      border-color: var(--accent-hover, #1F4AE6);
+      color: #FFFFFF;
+    }
+
+    .btn-icon-only {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+    }
+
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+
+    .hero-section {
+      margin-bottom: 2.5rem;
+      text-align: left;
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.25rem 0.7rem;
+      border-radius: var(--radius-full, 9999px);
+      background: var(--accent-subtle, rgba(42, 89, 255, 0.08));
+      color: var(--accent-primary, #2A59FF);
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+
+    h1 {
+      font-family: var(--font-heading, 'Playfair Display', Georgia, serif);
+      font-size: 2.25rem;
+      font-weight: 700;
+      color: var(--text-primary, #2D2B28);
+      line-height: 1.2;
+      margin-bottom: 0.75rem;
+      letter-spacing: -0.02em;
+    }
+
+    .hero-desc {
+      font-size: 1.05rem;
+      color: var(--text-secondary, #6B6966);
+      line-height: 1.6;
+      margin-bottom: 1rem;
+    }
+
+    .effective-date {
+      display: inline-block;
+      font-size: 0.85rem;
+      color: var(--text-tertiary, #6E6B67);
+      background: var(--bg-tertiary, #F0EDE8);
+      border: 1px solid var(--border, #E8E5E0);
+      padding: 0.2rem 0.65rem;
+      border-radius: var(--radius-xs, 4px);
+    }
+
+    .policy-card {
+      background: var(--bg-secondary, #FFFFFF);
+      border: 1px solid var(--border, #E8E5E0);
+      border-radius: var(--radius-md, 12px);
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.05));
+    }
+
+    .policy-card h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-primary, #2D2B28);
+      margin-bottom: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .section-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent-subtle, rgba(42, 89, 255, 0.08));
+      color: var(--accent-primary, #2A59FF);
+      font-size: 0.8rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .policy-card p {
+      color: var(--text-secondary, #6B6966);
+      margin-bottom: 0.85rem;
+      line-height: 1.65;
+    }
+
+    .policy-card p:last-child {
+      margin-bottom: 0;
+    }
+
+    .policy-card ul {
+      margin: 0.6rem 0 0.85rem 1.4rem;
+      color: var(--text-secondary, #6B6966);
+    }
+
+    .policy-card li {
+      margin-bottom: 0.4rem;
+      line-height: 1.6;
+    }
+
+    .policy-card strong {
+      color: var(--text-primary, #2D2B28);
+    }
+
+    .highlight-box {
+      background: var(--bg-tertiary, #F0EDE8);
+      border-left: 3px solid var(--accent-primary, #2A59FF);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 var(--radius-sm, 8px) var(--radius-sm, 8px) 0;
+      margin: 0.85rem 0;
+    }
+
+    .highlight-box p {
+      color: var(--text-primary, #2D2B28);
+      font-size: 0.925rem;
+      margin: 0;
+    }
+
+    .contact-card {
+      background: var(--bg-tertiary, #F0EDE8);
+      border: 1px solid var(--border, #E8E5E0);
+      border-radius: var(--radius-md, 12px);
+      padding: 1.5rem;
+      margin-top: 2rem;
+    }
+
+    .contact-card h3 {
+      font-size: 1.1rem;
+      color: var(--text-primary, #2D2B28);
+      margin-bottom: 0.5rem;
+    }
+
+    .contact-link {
+      color: var(--accent-primary, #2A59FF);
+      text-decoration: underline;
+      font-weight: 500;
+    }
+
+    .footer {
+      border-top: 1px solid var(--border, #E8E5E0);
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      color: var(--text-tertiary, #6E6B67);
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 640px) {
+      h1 {
+        font-size: 1.75rem;
+      }
+      .policy-card {
+        padding: 1.25rem;
+      }
+      .header-inner {
+        padding: 0.75rem 1rem;
+      }
+      main {
+        padding: 1.75rem 1rem 3rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="header-bar">
+    <div class="header-inner">
+      <a href="index.html" class="brand" aria-label="My Journey Home">
+        <span class="brand-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+          </svg>
+        </span>
+        <span>My Journey</span>
+      </a>
+
+      <div class="header-actions">
+        <a href="privacy-ar.html" class="btn" title="النسخة العربية">العربية</a>
+        <button type="button" class="btn btn-icon-only" id="theme-toggle-btn" aria-label="Toggle dark mode" title="Toggle theme">
+          <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <a href="index.html" class="btn btn-primary">Open App</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero-section">
+      <div class="badge-pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+        <span>Privacy &amp; Data Protection</span>
+      </div>
+      <h1>Privacy Policy</h1>
+      <p class="hero-desc">
+        My Journey is a calm, local-first companion for your thoughts, habits, and personal growth.
+        We believe personal reflection requires complete privacy, trust, and absolute transparency.
+      </p>
+      <span class="effective-date">Effective Date: TODO</span>
+    </div>
+
+    <!-- 1. Local-First Architecture -->
+    <div class="policy-card">
+      <h2><span class="section-num">1</span> Core Offline &amp; Local Storage</h2>
+      <p>
+        My Journey operates on a strict <strong>local-first architecture</strong>. Core features work fully offline with no account required.
+      </p>
+      <p>
+        When you use My Journey without signing in, 100% of your data (including your journal entries, braindump notes, goals, tasks, habits, and interface settings) is stored directly on your personal device using standard web storage technologies (IndexedDB and localStorage).
+      </p>
+      <div class="highlight-box">
+        <p>
+          Your local data never leaves your device unless you explicitly choose to create an account and enable cloud synchronization. We do not have access to your local data.
+        </p>
+      </div>
+    </div>
+
+    <!-- 2. Optional Account & Cloud Sync -->
+    <div class="policy-card">
+      <h2><span class="section-num">2</span> Optional Account &amp; Cloud Synchronization</h2>
+      <p>
+        Creating an account is completely optional. If you choose to sign up or sign in (powered by Supabase Authentication), the following information is stored on our secure cloud server:
+      </p>
+      <ul>
+        <li><strong>Account Identity:</strong> Your email address and a unique account identifier (auth.users).</li>
+        <li><strong>Synced Workspace Data:</strong> Your journal entries, notes, goals, tasks, habits, and category folders, to synchronize your workspace across multiple devices.</li>
+        <li><strong>Entitlements:</strong> Your subscription status (Free or Plus) and active duration to verify access to premium features.</li>
+      </ul>
+      <p>
+        <strong>Security &amp; Isolation:</strong> All synced database tables enforce PostgreSQL Row Level Security (RLS). Only your authenticated account can read, write, update, or delete your content. No other user can access your data.
+      </p>
+    </div>
+
+    <!-- 3. Writing Assistance & AI Features -->
+    <div class="policy-card">
+      <h2><span class="section-num">3</span> Writing Assistance &amp; AI Privacy</h2>
+      <p>
+        <strong>Local Heuristic Engine:</strong> By default, writing tools (such as grammar checks, text expansion, and summarization) run entirely inside your browser using local heuristic algorithms. These run completely offline with zero network calls and zero telemetry.
+      </p>
+      <p>
+        <strong>Optional Cloud AI:</strong> Cloud AI features (such as OpenAI, Anthropic, Groq, or our managed AI gateway) are strictly opt-in and remain inactive until you explicitly enable cloud processing in Settings.
+      </p>
+      <p>
+        <strong>Scope of Processing:</strong> When cloud AI is invoked, only the specific text excerpt you choose to submit for processing (e.g. refining a sentence, summarizing a note, or generating a goal plan) is transmitted to the chosen provider.
+      </p>
+      <div class="highlight-box">
+        <p>
+          <strong>Content Privacy Guarantee:</strong> We never log, store, or train on your prompt text, notes, or AI outputs. Operational audit logs record only the timestamp, provider model, and credit deductions required for rate limiting and billing validation.
+        </p>
+      </div>
+    </div>
+
+    <!-- 4. Subscriptions & Google Play Billing -->
+    <div class="policy-card">
+      <h2><span class="section-num">4</span> Subscriptions &amp; Google Play Billing</h2>
+      <p>
+        Subscriptions to My Journey Plus are processed and managed exclusively through Google Play Billing.
+      </p>
+      <ul>
+        <li>The app and our servers never receive, handle, or store your credit card numbers, bank account information, or billing address. All payment processing is conducted securely by Google.</li>
+        <li>We receive only an anonymous purchase token, product identifier, order identifier, and subscription state from Google Play to activate and verify your Plus entitlement.</li>
+      </ul>
+    </div>
+
+    <!-- 5. Referral Program -->
+    <div class="policy-card">
+      <h2><span class="section-num">5</span> Referral Program</h2>
+      <p>
+        If you participate in the referral program, our server stores an 8-character referral code linked to your account.
+      </p>
+      <p>
+        When a new user claims an invite link, the server records the relationship between the referrer account ID and the referred account ID to grant promotional Plus credit once eligibility conditions are met.
+      </p>
+      <p>
+        Referral records contain no names, emails, messages, or user content.
+      </p>
+    </div>
+
+    <!-- 6. Zero Ads, Zero Tracking, Zero Data Selling -->
+    <div class="policy-card">
+      <h2><span class="section-num">6</span> No Ads, No Tracking, No Selling Data</h2>
+      <ul>
+        <li><strong>No Advertisements:</strong> My Journey does not display ads and does not integrate with any ad networks.</li>
+        <li><strong>No Third-Party Tracking or Analytics:</strong> We do not include third-party tracking SDKs, behavioral analytics, tracking pixels, or telemetry scripts (such as Google Analytics, Firebase Analytics, Meta Pixel, or Sentry).</li>
+        <li><strong>No Data Monetization:</strong> We never sell, rent, license, or monetize your personal data or content to third parties or data brokers.</li>
+      </ul>
+    </div>
+
+    <!-- 7. Data Retention, Export & Deletion -->
+    <div class="policy-card">
+      <h2><span class="section-num">7</span> Data Retention, Export &amp; Deletion</h2>
+      <p>
+        <strong>Data Export:</strong> You can export your complete workspace at any time in JSON, Markdown (.md), or plain text (.txt) format from Settings &gt; Data &amp; Backup.
+      </p>
+      <p>
+        <strong>Local Data Deletion:</strong> You can clear all local data from your device at any time using the reset options in Settings or by clearing your browser or app storage.
+      </p>
+      <p>
+        <strong>Account Deletion:</strong> If you have an account, you can request permanent deletion of your account and all associated cloud data at any time by contacting us. Upon deletion, all your synced content (notes, journals, goals, tasks, habits, and entitlements) is permanently purged from our servers via cascading delete.
+      </p>
+    </div>
+
+    <!-- 8. Changes to This Policy -->
+    <div class="policy-card">
+      <h2><span class="section-num">8</span> Changes to This Policy</h2>
+      <p>
+        We may update this Privacy Policy from time to time. Any changes will be reflected directly on this page with a revised effective date. Continued use of My Journey after updates constitutes acceptance of the revised policy.
+      </p>
+    </div>
+
+    <!-- Contact Box -->
+    <div class="contact-card">
+      <h3>Contact Information</h3>
+      <p style="margin-bottom: 0.5rem; color: var(--text-secondary);">
+        If you have any questions, feedback, or data deletion requests regarding this Privacy Policy, please contact us:
+      </p>
+      <p style="margin: 0;">
+        Email: <a href="mailto:sharafhazem123@gmail.com" class="contact-link">sharafhazem123@gmail.com</a>
+      </p>
+    </div>
+
+    <footer class="footer">
+      <div>My Journey &copy; 2026. Local-first and privacy-focused.</div>
+      <div><a href="privacy-ar.html" class="contact-link">العربية (Arabic)</a></div>
+    </footer>
+  </main>
+
+  <script>
+    (function() {
+      var themeBtn = document.getElementById('theme-toggle-btn');
+      var themeIcon = document.getElementById('theme-icon');
+
+      function updateIcon(theme) {
+        if (!themeIcon) return;
+        if (theme === 'dark') {
+          themeIcon.innerHTML = '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>';
+        } else {
+          themeIcon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+        }
+      }
+
+      var currentTheme = document.documentElement.dataset.theme || 'light';
+      updateIcon(currentTheme);
+
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function() {
+          var nextTheme = (document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark';
+          document.documentElement.dataset.theme = nextTheme;
+          try {
+            localStorage.setItem('mj_theme', nextTheme);
+          } catch (e) {}
+          updateIcon(nextTheme);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

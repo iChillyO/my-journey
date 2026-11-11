@@ -130,6 +130,18 @@ window.SettingsAbout = (function() {
       checkUpdatesBtn.addEventListener('click', checkForUpdates);
     }
 
+    const privacyLink = document.getElementById('btn-privacy-policy');
+    if (privacyLink) {
+      privacyLink.addEventListener('click', function() {
+        const lang = document.documentElement.getAttribute('lang') || '';
+        if (lang.toLowerCase().startsWith('ar')) {
+          this.href = 'privacy-ar.html';
+        } else {
+          this.href = 'privacy.html';
+        }
+      });
+    }
+
     setupFeedbackHandlers();
   }
 
