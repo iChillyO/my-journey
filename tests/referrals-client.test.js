@@ -342,6 +342,58 @@ describe('Referrals Client Module Test Suite', () => {
     assert.strictEqual(Referrals.getPendingCode(), 'RETRY503', 'Must KEEP pending code on 503');
   });
 
+  test('claimPendingCode KEEPS code for retry on HTTP 401 unauthorized and does not show toast', async () => {
+    Referrals.setPendingCode('RETRY401');
+
+    const mockFetch = async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: 'unauthorized', message: 'Invalid or expired token' })
+    });
+
+    const res = await Referrals.claimPendingCode('token_abc', mockFetch);
+    assert.strictEqual(res.handled, false);
+    assert.strictEqual(res.retry, true);
+    assert.strictEqual(res.status, 401);
+    assert.strictEqual(res.error, 'unauthorized');
+    assert.strictEqual(Referrals.getPendingCode(), 'RETRY401', 'Must KEEP pending code on HTTP 401');
+    assert.strictEqual(mockEnv.toasts.length, 0, 'Must NOT show final-rejection toast on HTTP 401');
+  });
+
+  test('claimPendingCode KEEPS code for retry on HTTP 429 rate_limited', async () => {
+    Referrals.setPendingCode('RETRY429');
+
+    const mockFetch = async () => ({
+      ok: false,
+      status: 429,
+      json: async () => ({ error: 'rate_limited', message: 'Too many claim attempts', retry_after: 60 })
+    });
+
+    const res = await Referrals.claimPendingCode('token_abc', mockFetch);
+    assert.strictEqual(res.handled, false);
+    assert.strictEqual(res.retry, true);
+    assert.strictEqual(res.status, 429);
+    assert.strictEqual(res.error, 'rate_limited');
+    assert.strictEqual(Referrals.getPendingCode(), 'RETRY429', 'Must KEEP pending code on HTTP 429');
+    assert.strictEqual(mockEnv.toasts.length, 0, 'Must NOT show final-rejection toast on HTTP 429');
+  });
+
+  test('claimPendingCode clears code on final rejection: invalid_code (400)', async () => {
+    Referrals.setPendingCode('INVALID0');
+
+    const mockFetch = async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: 'invalid_code', message: 'Invalid referral code format' })
+    });
+
+    const res = await Referrals.claimPendingCode('token_abc', mockFetch);
+    assert.strictEqual(res.handled, true);
+    assert.strictEqual(res.cleared, true);
+    assert.strictEqual(res.error, 'invalid_code');
+    assert.strictEqual(Referrals.getPendingCode(), null, 'Must clear code on invalid_code rejection');
+  });
+
   // ---- 6. Reward Check & Entitlements Refresh ----
   test('checkRewards calls check and refreshes Entitlements only when credit was granted', async () => {
     // 1. With no rewards

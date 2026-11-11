@@ -197,7 +197,7 @@ window.Referrals = (function() {
         'invalid_code'
       ];
 
-      if (finalRejections.includes(errorCode) || (res.status >= 400 && res.status < 500 && res.status !== 429)) {
+      if (finalRejections.includes(errorCode)) {
         clearPendingCode();
         let message = t('referrals.error_generic');
         if (errorCode === 'self_referral') message = t('referrals.error_self');
@@ -211,7 +211,7 @@ window.Referrals = (function() {
         return { handled: true, success: false, cleared: true, status: res.status, error: errorCode, message };
       }
 
-      // Rate limited (429) or other 5xx: keep for retry
+      // 401, 403, 429, 5xx, or any other response not carrying a final error code: keep for retry
       return { handled: false, retry: true, status: res.status, error: errorCode };
     } finally {
       claimInProgress = false;
