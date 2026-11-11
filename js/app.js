@@ -28,6 +28,9 @@ window.App = (function() {
     setupModals();
     if (window.Backup) window.Backup.init();
     if (window.Reminders) window.Reminders.init();
+    if (window.Referrals && typeof window.Referrals.init === 'function') {
+      window.Referrals.init();
+    }
 
     // Auto-fix any corrupted literal '\n' in stored journal entries
     try {
@@ -441,6 +444,10 @@ window.App = (function() {
     focusStack.push(active && active !== document.body && active !== document.documentElement ? active : null);
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
+    const id = typeof modalId === 'string' ? modalId : (modal ? modal.id : '');
+    if (id === 'modal-settings' && window.Referrals && typeof window.Referrals.onSettingsOpened === 'function') {
+      window.Referrals.onSettingsOpened();
+    }
     if (window.I18n && typeof window.I18n.translateDOM === 'function') { window.I18n.translateDOM(modal); }
 
     const preferred = modal.querySelector('[data-initial-focus]');
