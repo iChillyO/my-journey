@@ -660,5 +660,22 @@
   "mobile.active": "النشطة",
   "mobile.completed": "المكتملة",
   "mobile.pinned": "المثبتة",
-  "mobile.all_notes": "جميع الملاحظات"
+  "mobile.all_notes": "جميع الملاحظات",
+  "settings.invite_title": "دعوة الأصدقاء",
+  "settings.invite_heading": "دعوة الأصدقاء",
+  "settings.invite_desc": "ادعُ أصدقاءك برابطك الخاص. يحصل كلاكما على رصيد Plus بمجرد أن يمر على إنشاء الحساب بضعة أيام.",
+  "settings.invite_code_label": "رمزك:",
+  "settings.invite_copy_btn": "نسخ الرابط",
+  "settings.invite_share_btn": "مشاركة",
+  "settings.invite_copied_toast": "تم نسخ رابط الدعوة إلى الحافظة",
+  "settings.invite_copy_failed_toast": "تعذر نسخ رابط الدعوة",
+  "settings.invite_share_title": "رحلتي",
+  "settings.invite_share_text": "انضم إليّ في رحلتي واحصل على رصيد Plus!",
+  "referrals.claim_success": "تم تطبيق رمز الدعوة! ستحصل على رصيد Plus بعد بضعة أيام من تفعيل حسابك.",
+  "referrals.error_self": "لا يمكنك استخدام رمز الدعوة الخاص بك.",
+  "referrals.error_unknown": "لم يتم العثور على رمز الدعوة.",
+  "referrals.error_too_old": "يمكن استخدام رموز الدعوة فقط مع الحسابات الجديدة.",
+  "referrals.error_already_claimed": "تمت المطالبة برمز دعوة مسبقاً لهذا الحساب.",
+  "referrals.error_generic": "تعذر تطبيق رمز الدعوة.",
+  "referrals.reward_granted_toast": "تمت إضافة رصيد Plus من إحالاتك!"
 }

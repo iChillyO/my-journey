@@ -55,6 +55,10 @@ window.SettingsBilling = (function() {
       upgradeBox.style.display = isPlus ? 'none' : 'block';
     }
 
+    if (window.Referrals && typeof window.Referrals.updateSettingsUI === 'function') {
+      window.Referrals.updateSettingsUI();
+    }
+
     // 2. AI & Writing Pane Quota Banner
     const aiQuotaCount = document.getElementById('ai-settings-quota-count');
     const aiQuotaBar = document.getElementById('ai-settings-quota-bar');

@@ -660,5 +660,22 @@
   "mobile.active": "Active",
   "mobile.completed": "Completed",
   "mobile.pinned": "Pinned",
-  "mobile.all_notes": "All Notes"
+  "mobile.all_notes": "All Notes",
+  "settings.invite_title": "Invite Friends",
+  "settings.invite_heading": "Invite Friends",
+  "settings.invite_desc": "Invite friends with your link. You both receive Plus credit once their account has been active for a few days.",
+  "settings.invite_code_label": "Your code:",
+  "settings.invite_copy_btn": "Copy link",
+  "settings.invite_share_btn": "Share",
+  "settings.invite_copied_toast": "Invite link copied to clipboard",
+  "settings.invite_copy_failed_toast": "Failed to copy invite link",
+  "settings.invite_share_title": "My Journey",
+  "settings.invite_share_text": "Join me on My Journey and get Plus credit!",
+  "referrals.claim_success": "Referral code applied! You will receive Plus credit once your account is a few days old.",
+  "referrals.error_self": "You cannot claim your own referral code.",
+  "referrals.error_unknown": "Referral code not found.",
+  "referrals.error_too_old": "Referral codes can only be claimed on new accounts.",
+  "referrals.error_already_claimed": "A referral code has already been claimed for this account.",
+  "referrals.error_generic": "Referral code could not be applied.",
+  "referrals.reward_granted_toast": "Plus credit granted from your referrals!"
 }
