@@ -3,7 +3,7 @@
  * Validates:
  * 1. privacy.html and privacy-ar.html exist at the repository root.
  * 2. Both files are included in sw.js ASSETS precache list.
- * 3. Both files define Effective Date as TODO.
+ * 3. Both files define Effective Date as 12 November 2026 / 12 نوفمبر 2026.
  * 4. Both files list the official contact email sharafhazem123@gmail.com.
  * 5. Both files accurately reflect app architecture:
  *    - Core features work fully offline via IndexedDB
@@ -46,12 +46,14 @@ describe('Privacy Policy Pages & Settings Integration', () => {
     assert.ok(sw.includes("'./privacy-ar.html'"), 'sw.js ASSETS must include ./privacy-ar.html');
   });
 
-  test('effective date is set as TODO in both policies', () => {
+  test('effective date is set to 12 November 2026 in both policies', () => {
     const en = fs.readFileSync(enPath, 'utf8');
     const ar = fs.readFileSync(arPath, 'utf8');
 
-    assert.ok(en.includes('Effective Date: TODO'), 'privacy.html must specify Effective Date: TODO');
-    assert.ok(ar.includes('TODO'), 'privacy-ar.html must specify TODO for effective date');
+    assert.ok(en.includes('Effective Date: 12 November 2026'), 'privacy.html must specify Effective Date: 12 November 2026');
+    assert.ok(ar.includes('12 نوفمبر 2026'), 'privacy-ar.html must specify effective date 12 نوفمبر 2026');
+    assert.ok(!en.includes('TODO'), 'privacy.html must not contain TODO');
+    assert.ok(!ar.includes('TODO'), 'privacy-ar.html must not contain TODO');
   });
 
   test('official contact email is present in both policies', () => {
