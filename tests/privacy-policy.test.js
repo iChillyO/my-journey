@@ -62,35 +62,54 @@ describe('Privacy Policy Pages & Settings Integration', () => {
     assert.ok(ar.includes('sharafhazem123@gmail.com'), 'privacy-ar.html must include contact email');
   });
 
-  test('policies accurately describe offline-first, sync, AI, billing, referrals, and deletion', () => {
+  test('policies accurately describe offline-first, sync, AI, billing, hosting, referrals, and deletion', () => {
     const en = fs.readFileSync(enPath, 'utf8');
+    const ar = fs.readFileSync(arPath, 'utf8');
 
     // Offline & IndexedDB
     assert.ok(en.includes('local-first'), 'Must state local-first');
     assert.ok(en.includes('IndexedDB'), 'Must mention IndexedDB');
     assert.ok(en.includes('offline'), 'Must mention offline capability');
 
-    // Optional account & Supabase
+    // Optional account, automatic sync & accurate cloud data list
     assert.ok(en.includes('Supabase'), 'Must mention Supabase');
+    assert.ok(en.includes('automatically when you sign in'), 'Must note sync begins automatically on sign-in');
+    assert.ok(en.includes('calendar events'), 'Must list calendar events');
+    assert.ok(en.includes('not synced as their own cloud table'), 'Must clarify folders are not synced as their own cloud table');
     assert.ok(en.includes('Row Level Security') || en.includes('RLS'), 'Must mention RLS');
+    assert.ok(!ar.includes('البيانات التالية فقط'), 'Arabic policy must not say only the listed items are stored');
 
-    // Cloud AI & privacy
-    assert.ok(en.includes('heuristic'), 'Must mention heuristic local engine');
-    assert.ok(en.includes('opt-in'), 'Must specify AI is opt-in');
-    assert.ok(en.includes('never log'), 'Must state prompts/notes are never logged');
+    // Cloud AI & third-party provider disclosure
+    assert.ok(en.includes('Cloud mode'), 'Must disclose Cloud mode is the default');
+    assert.ok(en.includes('Local Only'), 'Must disclose Local Only option');
+    assert.ok(en.includes('OpenAI') && en.includes('Groq') && en.includes('Anthropic'), 'Must disclose third-party BYOK providers');
+    assert.ok(en.includes('own respective privacy policies'), 'Must disclose third-party provider privacy policies');
+    assert.ok(en.includes('does not log'), 'Must state prompts/notes are not logged');
+    assert.ok(en.includes('token counts') && en.includes('latency'), 'Must disclose ledger fields');
 
-    // Google Play Billing
+    // Google Play Billing (SHA-256 hash, not anonymous)
     assert.ok(en.includes('Google Play Billing'), 'Must mention Google Play Billing');
+    assert.ok(en.includes('SHA-256 hash'), 'Must state SHA-256 hash of purchase token');
+    assert.ok(!en.includes('anonymous'), 'Must not describe purchase token as anonymous');
+    assert.ok(!ar.includes('مجهول الهوية'), 'Arabic must not describe purchase token as anonymous');
+
+    // Hosting & CDNs
+    assert.ok(en.includes('Vercel'), 'Must disclose Vercel hosting');
+    assert.ok(en.includes('Google Fonts') && en.includes('jsDelivr') && en.includes('cdnjs') && en.includes('unpkg') && en.includes('Quill'), 'Must disclose CDNs and IP visibility');
+    assert.ok(!en.includes('fonts.googleapis.com'), 'Standalone privacy.html must not load Google Fonts');
+    assert.ok(!ar.includes('fonts.googleapis.com'), 'Standalone privacy-ar.html must not load Google Fonts');
 
     // Referrals
     assert.ok(en.includes('referral'), 'Must mention referral program');
 
     // No ads / no tracking
-    assert.ok(en.includes('No Advertisements') || en.includes('ad-free'), 'Must state no ads');
-    assert.ok(en.includes('No Third-Party Trackers') || en.includes('analytics'), 'Must state no third-party trackers');
+    assert.ok(en.includes('No Advertisements'), 'Must state no ads');
+    assert.ok(en.includes('No Third-Party Tracking'), 'Must state no third-party tracking');
 
-    // Deletion
-    assert.ok(en.includes('Deletion') || en.includes('delete'), 'Must specify deletion procedure');
+    // Exports & Deletion
+    assert.ok(en.includes('Delete Cloud Data'), 'Must mention in-app Delete Cloud Data option');
+    assert.ok(!en.includes('cascading delete'), 'Must not claim in-app wipe is a cascading account delete');
+    assert.ok(en.includes('Full account deletion'), 'Must describe full account deletion via email');
   });
 
   test('zero emojis exist in privacy HTML files', () => {
