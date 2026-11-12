@@ -1,7 +1,9 @@
-const CACHE_NAME = 'my-journey-v60';
+const CACHE_NAME = 'my-journey-v61';
 const ASSETS = [
   './',
   './index.html',
+  './privacy.html',
+  './privacy-ar.html',
   './css/variables.css',
   './css/base.css',
   './css/layout.css',
