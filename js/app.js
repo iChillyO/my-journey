@@ -179,7 +179,7 @@ window.App = (function() {
 
   function trapReviewFocus(e) {
     const topModal = topActiveModal();
-    if (!topModal || topModal.id !== 'modal-ai-writing-preview') return;
+    if (!topModal || (topModal.id !== 'modal-ai-writing-preview' && topModal.id !== 'modal-settings-unsaved')) return;
 
     const focusable = getFocusableElements(topModal);
     if (focusable.length === 0) {
@@ -212,19 +212,35 @@ window.App = (function() {
       }
       if (e.key === 'Escape') {
         const topModal = topActiveModal();
-        if (topModal) closeModal(topModal.id || topModal);
+        if (topModal) {
+          const topId = topModal.id || topModal;
+          if (topId === 'modal-settings' && window.Settings && typeof window.Settings.hasUnsavedChanges === 'function' && window.Settings.hasUnsavedChanges()) {
+            openModal('modal-settings-unsaved');
+            return;
+          }
+          closeModal(topId);
+        }
       }
     });
 
     // Close modal when clicking overlay background or close buttons
     document.addEventListener('click', (e) => {
       if (e.target.classList.contains('modal-overlay')) {
+        if (e.target.id === 'modal-settings' && window.Settings && typeof window.Settings.hasUnsavedChanges === 'function' && window.Settings.hasUnsavedChanges()) {
+          openModal('modal-settings-unsaved');
+          return;
+        }
         closeModal(e.target);
       }
       
       const closeBtn = e.target.closest('[data-close-modal]');
       if (closeBtn) {
-        closeModal(closeBtn.dataset.closeModal);
+        const targetModalId = closeBtn.dataset.closeModal;
+        if (targetModalId === 'modal-settings' && window.Settings && typeof window.Settings.hasUnsavedChanges === 'function' && window.Settings.hasUnsavedChanges()) {
+          openModal('modal-settings-unsaved');
+          return;
+        }
+        closeModal(targetModalId);
       }
 
       if (e.target.closest('#modal-export-md-braindump')) {
