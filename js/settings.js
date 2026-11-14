@@ -846,7 +846,45 @@ window.Settings = (function() {
     // 11. Cancel Settings button
     const cancelBtn = document.getElementById('cancel-settings-btn');
     if (cancelBtn) {
-      cancelBtn.addEventListener('click', cancelSettings);
+      cancelBtn.addEventListener('click', () => {
+        if (hasUnsavedChanges) {
+          if (window.App && window.App.openModal) {
+            window.App.openModal('modal-settings-unsaved');
+          }
+        } else {
+          cancelSettings();
+        }
+      });
+    }
+
+    // 12. Settings Unsaved Confirmation Dialog buttons
+    const unsavedDiscardBtn = document.getElementById('settings-unsaved-discard-btn');
+    if (unsavedDiscardBtn) {
+      unsavedDiscardBtn.addEventListener('click', () => {
+        if (window.App && window.App.closeModal) {
+          window.App.closeModal('modal-settings-unsaved');
+        }
+        cancelSettings();
+      });
+    }
+
+    const unsavedSaveBtn = document.getElementById('settings-unsaved-save-btn');
+    if (unsavedSaveBtn) {
+      unsavedSaveBtn.addEventListener('click', () => {
+        if (window.App && window.App.closeModal) {
+          window.App.closeModal('modal-settings-unsaved');
+        }
+        confirmAndSaveSettings();
+      });
+    }
+
+    const unsavedKeepBtn = document.getElementById('settings-unsaved-keep-btn');
+    if (unsavedKeepBtn) {
+      unsavedKeepBtn.addEventListener('click', () => {
+        if (window.App && window.App.closeModal) {
+          window.App.closeModal('modal-settings-unsaved');
+        }
+      });
     }
 
     // 19. Global Keyboard Shortcuts
@@ -858,7 +896,13 @@ window.Settings = (function() {
         if (settingsModal) {
           const isOpen = settingsModal.classList.contains('active');
           if (isOpen) {
-            if (window.App && window.App.closeModal) window.App.closeModal('modal-settings');
+            if (hasUnsavedChanges) {
+              if (window.App && window.App.openModal) {
+                window.App.openModal('modal-settings-unsaved');
+              }
+            } else {
+              if (window.App && window.App.closeModal) window.App.closeModal('modal-settings');
+            }
           } else {
             const sidebar = document.getElementById('sidebar');
             const backdrop = document.getElementById('sidebar-backdrop');
@@ -881,6 +925,12 @@ window.Settings = (function() {
           e.preventDefault();
           const settingsModal = document.getElementById('modal-settings');
           if (settingsModal && settingsModal.classList.contains('active')) {
+            if (hasUnsavedChanges) {
+              if (window.App && window.App.openModal) {
+                window.App.openModal('modal-settings-unsaved');
+              }
+              return;
+            }
             if (window.App && window.App.closeModal) window.App.closeModal(settingsModal);
           }
           window.App.navigate(targetSection);
@@ -900,7 +950,9 @@ window.Settings = (function() {
       getAccessibilitySettings: () => accessibilitySettings,
       setDraftThemeMode: (mode) => {
         draftThemeMode = mode;
-        if (savedSnapshot) savedSnapshot.theme = mode;
+        if (savedSnapshot && savedSnapshot.theme !== mode) {
+          markSettingsDirty();
+        }
       },
       resetInactivityTimer
     };
@@ -1015,9 +1067,13 @@ window.Settings = (function() {
     confirmAndSaveSettings,
     cancelSettings,
     onModalClosed,
+    applySettings,
+    hasUnsavedChanges: () => hasUnsavedChanges,
     setDraftThemeMode: (mode) => {
       draftThemeMode = mode;
-      if (savedSnapshot) savedSnapshot.theme = mode;
+      if (savedSnapshot && savedSnapshot.theme !== mode) {
+        markSettingsDirty();
+      }
     }
   };
 })();

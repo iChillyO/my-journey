@@ -1789,6 +1789,27 @@
       </div>
     </div>
 
+    <!-- Modal: Settings Unsaved Changes Confirmation -->
+    <div class="modal-overlay" id="modal-settings-unsaved" role="alertdialog" aria-modal="true" aria-labelledby="settings-unsaved-title" aria-describedby="settings-unsaved-desc" style="z-index: 1100;">
+      <div class="modal-content modal-sm">
+        <div class="modal-header">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <i data-lucide="alert-triangle" style="width: 20px; height: 20px; color: var(--accent-warning, #f59e0b);"></i>
+            <h3 id="settings-unsaved-title" style="margin: 0; font-size: 1.15rem;" data-i18n="settings.unsaved_confirm_title">Unsaved Changes</h3>
+          </div>
+          <button type="button" class="modal-close" id="settings-unsaved-close-btn" data-close-modal="modal-settings-unsaved" aria-label="Close dialog" data-i18n-aria-label="settings.close_dialog"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body">
+          <p id="settings-unsaved-desc" style="margin: 0; color: var(--text-secondary); line-height: 1.5;" data-i18n="settings.unsaved_confirm_desc">You have unsaved changes. Are you sure you want to exit without saving?</p>
+        </div>
+        <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary" id="settings-unsaved-keep-btn" data-close-modal="modal-settings-unsaved" data-initial-focus data-i18n="settings.unsaved_confirm_keep">Keep Editing</button>
+          <button type="button" class="btn btn-danger" id="settings-unsaved-discard-btn" data-i18n="settings.unsaved_confirm_discard">Discard Changes</button>
+          <button type="button" class="btn btn-primary" id="settings-unsaved-save-btn" data-i18n="settings.save_changes">Save Changes</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Modal: Feedback & Bug Report -->
     <div class="modal-overlay" id="modal-feedback" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title">
       <div class="modal-content" style="max-width: 520px; width: 92%;">

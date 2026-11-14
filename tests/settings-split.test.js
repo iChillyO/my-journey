@@ -44,7 +44,8 @@ const REQUIRED_SETTINGS_API = [
   'captureSettingsSnapshot',
   'confirmAndSaveSettings',
   'cancelSettings',
-  'onModalClosed'
+  'onModalClosed',
+  'hasUnsavedChanges'
 ];
 
 test('every settings section file exists in js/settings/', () => {
@@ -81,7 +82,7 @@ test('every settings section script is loaded in index.html in order after setti
   }
 });
 
-test('js/settings.js core exposes all 26 public API methods', () => {
+test('js/settings.js core exposes all 27 public API methods', () => {
   const settingsCode = fs.readFileSync(path.join(root, 'js', 'settings.js'), 'utf8');
   for (const apiName of REQUIRED_SETTINGS_API) {
     assert.ok(
@@ -363,7 +364,7 @@ test('opening settings closes mobile sidebar drawer and opens modal-settings', (
   assert.equal(openedModalId, 'modal-settings', 'modal-settings must be opened');
 });
 
-test('theme persistence: selecting dark theme updates draft and snapshot so closing or saving does not revert', () => {
+test('theme draft and persistence: selecting dark theme drafts preview and reverts on close unless saved', () => {
   let savedThemeInStorage = 'system';
   let appliedTheme = 'system';
 
@@ -392,7 +393,10 @@ test('theme persistence: selecting dark theme updates draft and snapshot so clos
     clearTimeout,
     I18n: { getLocale() { return 'en'; }, getDirection() { return 'ltr'; }, t(k) { return k; } },
     Theme: {
-      getMode() { return appliedTheme; },
+      getMode() { return savedThemeInStorage; },
+      preview(m) {
+        appliedTheme = m;
+      },
       setMode(m) {
         appliedTheme = m;
         savedThemeInStorage = m;
@@ -413,22 +417,66 @@ test('theme persistence: selecting dark theme updates draft and snapshot so clos
 
   context.window.Settings.init();
   context.window.Settings.captureSettingsSnapshot();
+  assert.equal(context.window.Settings.hasUnsavedChanges(), false);
 
-  // User selects dark theme
+  // User selects dark theme (draft / preview)
   context.window.Settings.setDraftThemeMode('dark');
-  context.window.Theme.setMode('dark');
+  context.window.Theme.preview('dark');
 
-  assert.equal(savedThemeInStorage, 'dark');
+  // Preview shows dark, but storage remains system default and changes are dirty
   assert.equal(appliedTheme, 'dark');
+  assert.equal(savedThemeInStorage, 'system');
+  assert.equal(context.window.Settings.hasUnsavedChanges(), true);
 
-  // Even if modal is closed without save, theme does not revert
+  // If modal is closed without save, theme reverts to saved snapshot ('system')
   context.window.Settings.onModalClosed();
-  assert.equal(appliedTheme, 'dark');
+  assert.equal(appliedTheme, 'system');
+  assert.equal(savedThemeInStorage, 'system');
+  assert.equal(context.window.Settings.hasUnsavedChanges(), false);
 
-  // Confirming and saving keeps dark
+  // User drafts dark again and confirms/saves
+  context.window.Settings.setDraftThemeMode('dark');
+  context.window.Theme.preview('dark');
+  assert.equal(context.window.Settings.hasUnsavedChanges(), true);
+
   context.window.Settings.confirmAndSaveSettings();
   assert.equal(appliedTheme, 'dark');
   assert.equal(savedThemeInStorage, 'dark');
+  assert.equal(context.window.Settings.hasUnsavedChanges(), false);
+});
+
+test('unsaved changes modal markup, i18n keys, and exit interception', () => {
+  const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const enJson = JSON.parse(fs.readFileSync(path.join(root, 'locales', 'en.json'), 'utf8'));
+  const arJson = JSON.parse(fs.readFileSync(path.join(root, 'locales', 'ar.json'), 'utf8'));
+  const appJs = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
+
+  // Modal dialog elements in index.html
+  assert.ok(indexHtml.includes('id="modal-settings-unsaved"'), 'modal-settings-unsaved must exist in index.html');
+  assert.ok(indexHtml.includes('id="settings-unsaved-keep-btn"'), 'settings-unsaved-keep-btn must exist');
+  assert.ok(indexHtml.includes('id="settings-unsaved-discard-btn"'), 'settings-unsaved-discard-btn must exist');
+  assert.ok(indexHtml.includes('id="settings-unsaved-save-btn"'), 'settings-unsaved-save-btn must exist');
+  assert.ok(indexHtml.includes('role="alertdialog"'), 'modal-settings-unsaved must be an alertdialog');
+
+  // i18n keys exist and contain zero emojis
+  const requiredKeys = [
+    'settings.unsaved_confirm_title',
+    'settings.unsaved_confirm_desc',
+    'settings.unsaved_confirm_discard',
+    'settings.unsaved_confirm_keep'
+  ];
+  const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+
+  for (const k of requiredKeys) {
+    assert.ok(enJson[k], `Missing EN key: ${k}`);
+    assert.ok(arJson[k], `Missing AR key: ${k}`);
+    assert.ok(!emojiRegex.test(enJson[k]), `EN key ${k} must not contain emojis`);
+    assert.ok(!emojiRegex.test(arJson[k]), `AR key ${k} must not contain emojis`);
+  }
+
+  // app.js intercepts exit on Escape, overlay click, and close button when unsaved changes exist
+  assert.ok(appJs.includes("openModal('modal-settings-unsaved')"), 'app.js must trigger modal-settings-unsaved');
+  assert.ok(appJs.includes('hasUnsavedChanges'), 'app.js must check hasUnsavedChanges before closing modal-settings');
 });
 
 test('index.html includes early inline theme resolution script in head', () => {
