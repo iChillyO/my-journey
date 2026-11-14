@@ -59,7 +59,7 @@ test('every settings section file exists in js/settings/', () => {
 
 test('every settings section file is listed in sw.js ASSETS', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v63';"), 'sw.js CACHE_NAME must be my-journey-v63');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v64';"), 'sw.js CACHE_NAME must be my-journey-v64');
   for (const file of SECTION_FILES) {
     const expected = `./js/settings/${file}`;
     assert.ok(sw.includes(`'${expected}'`), 'sw.js ASSETS must include ' + expected);
