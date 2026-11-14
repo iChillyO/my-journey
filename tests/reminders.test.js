@@ -143,6 +143,14 @@ function setupTestEnv() {
   };
 }
 
+function getLocalTodayStr() {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 test('Reminders module exports expected public methods', () => {
   const env = setupTestEnv();
   const api = env.Reminders;
@@ -151,11 +159,31 @@ test('Reminders module exports expected public methods', () => {
   assert.strictEqual(typeof api.checkAllReminders, 'function');
   assert.strictEqual(typeof api.getTodayAlertsSummary, 'function');
   assert.strictEqual(typeof api.updateRemindersBadge, 'function');
+  assert.strictEqual(typeof api.getTodayStr, 'function');
+  assert.strictEqual(typeof api.isTomorrow, 'function');
+});
+
+test('getTodayStr and isTomorrow use local date getters zero-padded', () => {
+  const env = setupTestEnv();
+  const expectedToday = getLocalTodayStr();
+  assert.strictEqual(env.Reminders.getTodayStr(), expectedToday);
+
+  const tomorrowDate = new Date();
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const y = tomorrowDate.getFullYear();
+  const m = String(tomorrowDate.getMonth() + 1).padStart(2, '0');
+  const d = String(tomorrowDate.getDate()).padStart(2, '0');
+  const expectedTomorrow = `${y}-${m}-${d}`;
+
+  assert.strictEqual(env.Reminders.isTomorrow(expectedTomorrow), true);
+  assert.strictEqual(env.Reminders.isTomorrow(expectedToday), false);
+  assert.strictEqual(env.Reminders.isTomorrow(''), false);
+  assert.strictEqual(env.Reminders.isTomorrow(null), false);
 });
 
 test('checkTaskReminders sends toast and marks tag as notified for overdue tasks', async () => {
   const env = setupTestEnv();
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalTodayStr();
   env.collections.mj_tasks = [
     { id: 'task-1', title: 'Submit assignment', dueDate: '2020-01-01', status: 'todo' }
   ];
@@ -176,7 +204,7 @@ test('checkTaskReminders sends toast and marks tag as notified for overdue tasks
 
 test('tab visibilitychange updates badges but NEVER pops up toast reminders', async () => {
   const env = setupTestEnv();
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalTodayStr();
 
   // Set up pending task
   env.collections.mj_tasks = [
@@ -222,7 +250,7 @@ test('init is idempotent: multiple calls do not add duplicate visibilitychange l
 
 test('completed habits in h.entries are not falsely treated as uncompleted reminders', async () => {
   const env = setupTestEnv();
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalTodayStr();
 
   env.collections.mj_habits = [
     {

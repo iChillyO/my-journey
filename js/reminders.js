@@ -13,8 +13,15 @@ window.Reminders = (function() {
   let isInitialized = false;
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
 
+  function formatLocalDate(d) {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   function getTodayStr() {
-    return new Date().toISOString().split('T')[0];
+    return formatLocalDate(new Date());
   }
 
   function getNowTimeStr() {
@@ -28,7 +35,7 @@ window.Reminders = (function() {
     if (!dateStr) return false;
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    return dateStr === tomorrow.toISOString().split('T')[0];
+    return dateStr === formatLocalDate(tomorrow);
   }
 
   function getSettings() {
@@ -626,7 +633,7 @@ window.Reminders = (function() {
             let streak = 0;
             let checkDate = new Date();
             while (true) {
-              const dStr = checkDate.toISOString().split('T')[0];
+              const dStr = formatLocalDate(checkDate);
               if (entries[dStr] || history[dStr]) {
                 streak++;
                 checkDate.setDate(checkDate.getDate() - 1);
@@ -696,6 +703,8 @@ window.Reminders = (function() {
     renderRemindersModal,
     sendTestNotification,
     testMobilePushReadiness,
+    getTodayStr,
+    isTomorrow,
     _resetForTest
   };
 })();
