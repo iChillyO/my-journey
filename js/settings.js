@@ -577,6 +577,31 @@ window.Settings = (function() {
     updateSaveStatusUI();
   }
 
+  function isObjectsEqual(a, b) {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  function recomputeDirtyState() {
+    if (!savedSnapshot) {
+      hasUnsavedChanges = false;
+      updateSaveStatusUI();
+      return false;
+    }
+    readControlsIntoState();
+    const themeDirty = draftThemeMode !== savedSnapshot.theme;
+    const uiDirty = !isObjectsEqual(uiSettings, savedSnapshot.ui);
+    const noteDirty = !isObjectsEqual(noteSettings, savedSnapshot.note);
+    const notifDirty = !isObjectsEqual(notificationSettings, savedSnapshot.notification);
+    const secDirty = !isObjectsEqual(securitySettings, savedSnapshot.security);
+    const accessDirty = !isObjectsEqual(accessibilitySettings, savedSnapshot.accessibility);
+
+    hasUnsavedChanges = Boolean(themeDirty || uiDirty || noteDirty || notifDirty || secDirty || accessDirty);
+    updateSaveStatusUI();
+    return hasUnsavedChanges;
+  }
+
   function markSettingsDirty() {
     hasUnsavedChanges = true;
     updateSaveStatusUI();
@@ -948,9 +973,12 @@ window.Settings = (function() {
       getNotificationSettings: () => notificationSettings,
       getSecuritySettings: () => securitySettings,
       getAccessibilitySettings: () => accessibilitySettings,
+      recomputeDirtyState,
       setDraftThemeMode: (mode) => {
         draftThemeMode = mode;
-        if (savedSnapshot && savedSnapshot.theme !== mode) {
+        if (savedSnapshot && savedSnapshot.theme === mode) {
+          recomputeDirtyState();
+        } else if (savedSnapshot && savedSnapshot.theme !== mode) {
           markSettingsDirty();
         }
       },
@@ -1069,9 +1097,12 @@ window.Settings = (function() {
     onModalClosed,
     applySettings,
     hasUnsavedChanges: () => hasUnsavedChanges,
+    recomputeDirtyState,
     setDraftThemeMode: (mode) => {
       draftThemeMode = mode;
-      if (savedSnapshot && savedSnapshot.theme !== mode) {
+      if (savedSnapshot && savedSnapshot.theme === mode) {
+        recomputeDirtyState();
+      } else if (savedSnapshot && savedSnapshot.theme !== mode) {
         markSettingsDirty();
       }
     }

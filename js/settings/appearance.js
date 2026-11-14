@@ -106,6 +106,8 @@ window.SettingsAppearance = (function() {
           draftThemeMode = choice;
           if (opts.setDraftThemeMode) {
             opts.setDraftThemeMode(choice);
+          } else {
+            markSettingsDirty();
           }
           if (window.Theme && window.Theme.preview) {
             window.Theme.preview(choice);
@@ -114,7 +116,6 @@ window.SettingsAppearance = (function() {
           }
           document.querySelectorAll('.theme-choice-card').forEach(c => c.classList.remove('active'));
           card.classList.add('active');
-          markSettingsDirty();
         }
       });
     });

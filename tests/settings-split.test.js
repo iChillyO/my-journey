@@ -59,7 +59,7 @@ test('every settings section file exists in js/settings/', () => {
 
 test('every settings section file is listed in sw.js ASSETS', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v62';"), 'sw.js CACHE_NAME must be my-journey-v62');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v63';"), 'sw.js CACHE_NAME must be my-journey-v63');
   for (const file of SECTION_FILES) {
     const expected = `./js/settings/${file}`;
     assert.ok(sw.includes(`'${expected}'`), 'sw.js ASSETS must include ' + expected);
@@ -428,7 +428,15 @@ test('theme draft and persistence: selecting dark theme drafts preview and rever
   assert.equal(savedThemeInStorage, 'system');
   assert.equal(context.window.Settings.hasUnsavedChanges(), true);
 
-  // If modal is closed without save, theme reverts to saved snapshot ('system')
+  // User picks the original theme again ('system'): dirty state recomputes to false
+  context.window.Settings.setDraftThemeMode('system');
+  context.window.Theme.preview('system');
+  assert.equal(context.window.Settings.hasUnsavedChanges(), false, 'Reverting to snapshot theme must clear dirty state');
+
+  // User selects dark theme again and closes without save: reverts to saved snapshot
+  context.window.Settings.setDraftThemeMode('dark');
+  context.window.Theme.preview('dark');
+  assert.equal(context.window.Settings.hasUnsavedChanges(), true);
   context.window.Settings.onModalClosed();
   assert.equal(appliedTheme, 'system');
   assert.equal(savedThemeInStorage, 'system');
