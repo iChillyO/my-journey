@@ -8,7 +8,9 @@
 window.Reminders = (function() {
   const SETTINGS_KEY = 'mj_notification_settings';
   const NOTIFIED_KEY = 'mj_notified_reminders';
+  const notifiedThisSession = new Set();
   let checkIntervalId = null;
+  let isInitialized = false;
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
 
   function getTodayStr() {
@@ -55,6 +57,13 @@ window.Reminders = (function() {
     }
   }
 
+  function isHabitCompletedToday(h, todayStr) {
+    if (!h) return false;
+    if (h.entries && h.entries[todayStr]) return true;
+    if (h.history && h.history[todayStr]) return true;
+    return false;
+  }
+
   function getNotifiedRecord() {
     try {
       const raw = localStorage.getItem(NOTIFIED_KEY);
@@ -65,11 +74,15 @@ window.Reminders = (function() {
   }
 
   function hasBeenNotifiedToday(tag) {
+    if (!tag) return false;
+    if (notifiedThisSession.has(tag)) return true;
     const records = getNotifiedRecord();
     return records[tag] === getTodayStr();
   }
 
   function markNotifiedToday(tag) {
+    if (!tag) return;
+    notifiedThisSession.add(tag);
     const records = getNotifiedRecord();
     records[tag] = getTodayStr();
 
@@ -118,6 +131,10 @@ window.Reminders = (function() {
   async function sendNotification({ title, body, tag, section, sound = true, force = false }) {
     if (!force && hasBeenNotifiedToday(tag)) {
       return false;
+    }
+
+    if (tag && !force) {
+      markNotifiedToday(tag);
     }
 
     const settings = getSettings();
@@ -174,7 +191,6 @@ window.Reminders = (function() {
       playSound();
     }
 
-    markNotifiedToday(tag);
     updateRemindersBadge();
     return true;
   }
@@ -191,7 +207,7 @@ window.Reminders = (function() {
     if (settings.dailyReminder !== false) {
       const scheduledTime = settings.dailyReminderTime || '20:00';
       if (nowTimeStr >= scheduledTime) {
-        const uncompleted = habits.filter(h => !h.history || !h.history[todayStr]);
+        const uncompleted = habits.filter(h => !isHabitCompletedToday(h, todayStr));
         if (uncompleted.length > 0) {
           const tag = `habit-daily-${todayStr}`;
           const habitNames = uncompleted.map(h => h.name).slice(0, 3).join(', ');
@@ -211,9 +227,10 @@ window.Reminders = (function() {
       habits.forEach(h => {
         const currentStreak = h.streak || 0;
         if (currentStreak >= 2) {
-          const completedToday = Boolean(h.history && h.history[todayStr]);
+          const completedToday = isHabitCompletedToday(h, todayStr);
           if (!completedToday) {
-            const tag = `streak-protect-${h.id}-${todayStr}`;
+            const habitId = h.id || h.name || 'habit';
+            const tag = `streak-protect-${habitId}-${todayStr}`;
             sendNotification({
               title: 'Protect Your Streak',
               body: `${h.name} has a ${currentStreak}-day streak. Log it before midnight to keep it going.`,
@@ -234,25 +251,26 @@ window.Reminders = (function() {
     goals.forEach(g => {
       if (g.status === 'completed' || !g.deadline) return;
 
+      const goalId = g.id || g.title || 'goal';
       if (g.deadline === todayStr) {
         sendNotification({
           title: 'Goal Deadline Today',
           body: `"${g.title}" reaches its scheduled deadline today. Review your milestones.`,
-          tag: `goal-due-${g.id}-${todayStr}`,
+          tag: `goal-due-${goalId}-${todayStr}`,
           section: 'goals'
         });
       } else if (isTomorrow(g.deadline)) {
         sendNotification({
           title: 'Goal Deadline Tomorrow',
           body: `"${g.title}" is due tomorrow (${g.deadline}).`,
-          tag: `goal-tomorrow-${g.id}-${todayStr}`,
+          tag: `goal-tomorrow-${goalId}-${todayStr}`,
           section: 'goals'
         });
       } else if (g.deadline < todayStr) {
         sendNotification({
           title: 'Goal Overdue',
           body: `"${g.title}" was due on ${g.deadline}. Check your progress to get back on track.`,
-          tag: `goal-overdue-${g.id}-${todayStr}`,
+          tag: `goal-overdue-${goalId}-${todayStr}`,
           section: 'goals'
         });
       }
@@ -267,19 +285,20 @@ window.Reminders = (function() {
     tasks.forEach(t => {
       if (t.status === 'done' || !t.dueDate) return;
 
+      const taskId = t.id || t.title || 'task';
       if (t.dueDate === todayStr) {
         const priorityTag = t.priority === 'high' ? ' [High Priority]' : '';
         sendNotification({
           title: 'Task Due Today',
           body: `"${t.title}"${priorityTag} is scheduled for today.`,
-          tag: `task-due-${t.id}-${todayStr}`,
+          tag: `task-due-${taskId}-${todayStr}`,
           section: 'tasks'
         });
       } else if (t.dueDate < todayStr) {
         sendNotification({
           title: 'Overdue Task',
           body: `"${t.title}" was due on ${t.dueDate}.`,
-          tag: `task-overdue-${t.id}-${todayStr}`,
+          tag: `task-overdue-${taskId}-${todayStr}`,
           section: 'tasks'
         });
       }
@@ -305,7 +324,7 @@ window.Reminders = (function() {
     const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
     const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
 
-    const pendingHabits = habits.filter(h => !h.history || !h.history[todayStr]);
+    const pendingHabits = habits.filter(h => !isHabitCompletedToday(h, todayStr));
     const dueTasks = tasks.filter(t => t.status !== 'done' && t.dueDate && t.dueDate <= todayStr);
     const dueGoals = goals.filter(g => g.status !== 'completed' && g.deadline && (g.deadline <= todayStr || isTomorrow(g.deadline)));
 
@@ -528,6 +547,9 @@ window.Reminders = (function() {
   // Initialization & Listeners
   // ----------------------------------------------------
   function init() {
+    if (isInitialized) return;
+    isInitialized = true;
+
     // Initial evaluation
     checkAllReminders();
 
@@ -535,10 +557,14 @@ window.Reminders = (function() {
     if (checkIntervalId) clearInterval(checkIntervalId);
     checkIntervalId = setInterval(checkAllReminders, 60000);
 
-    // Re-check on tab visibility change
+    // Update badges when returning to tab without spamming notifications
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
-        checkAllReminders();
+        updateRemindersBadge();
+        const modal = document.getElementById('modal-today-reminders');
+        if (modal && modal.classList.contains('active')) {
+          renderRemindersModal();
+        }
       }
     });
 
@@ -592,6 +618,8 @@ window.Reminders = (function() {
           const todayStr = getTodayStr();
           const habit = window.Storage.getItem('mj_habits', habitId);
           if (habit) {
+            const entries = habit.entries || {};
+            entries[todayStr] = true;
             const history = habit.history || {};
             history[todayStr] = true;
             // Recalculate streak
@@ -599,14 +627,14 @@ window.Reminders = (function() {
             let checkDate = new Date();
             while (true) {
               const dStr = checkDate.toISOString().split('T')[0];
-              if (history[dStr]) {
+              if (entries[dStr] || history[dStr]) {
                 streak++;
                 checkDate.setDate(checkDate.getDate() - 1);
               } else {
                 break;
               }
             }
-            window.Storage.updateItem('mj_habits', habitId, { history, streak });
+            window.Storage.updateItem('mj_habits', habitId, { entries, history, streak });
             if (window.App && window.App.showToast) {
               window.App.showToast(`Logged habit: ${habit.name}`, 'success');
             }
@@ -649,6 +677,15 @@ window.Reminders = (function() {
     }
   }
 
+  function _resetForTest() {
+    isInitialized = false;
+    notifiedThisSession.clear();
+    if (checkIntervalId) {
+      clearInterval(checkIntervalId);
+      checkIntervalId = null;
+    }
+  }
+
   return {
     init,
     sendNotification,
@@ -658,6 +695,7 @@ window.Reminders = (function() {
     openRemindersModal,
     renderRemindersModal,
     sendTestNotification,
-    testMobilePushReadiness
+    testMobilePushReadiness,
+    _resetForTest
   };
 })();
