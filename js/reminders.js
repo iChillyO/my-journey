@@ -135,6 +135,20 @@ window.Reminders = (function() {
   // ----------------------------------------------------
   // Core Dispatcher
   // ----------------------------------------------------
+  function tagToNumericId(tag) {
+    if (!tag) {
+      return (Date.now() % 2147483647) || 1;
+    }
+    let hash = 0;
+    const str = String(tag);
+    for (let i = 0; i < str.length; i++) {
+      hash = ((hash << 5) - hash) + str.charCodeAt(i);
+      hash |= 0;
+    }
+    const id = Math.abs(hash) % 2147483647;
+    return id === 0 ? 1 : id;
+  }
+
   async function sendNotification({ title, body, tag, section, sound = true, force = false }) {
     if (!force && hasBeenNotifiedToday(tag)) {
       return false;
@@ -147,12 +161,38 @@ window.Reminders = (function() {
     const settings = getSettings();
     let delivered = false;
 
-    // 1. Try Browser / Service Worker Notification
-    if ('Notification' in window && Notification.permission === 'granted') {
+    // 1. Try Native Capacitor LocalNotifications
+    const isNative = typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
+    const localNotifs = typeof window !== 'undefined' && ((window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || window.LocalNotifications);
+
+    if (isNative && localNotifs && typeof localNotifs.schedule === 'function') {
       try {
-        if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+        const notifId = tagToNumericId(tag);
+        await localNotifs.schedule({
+          notifications: [
+            {
+              id: notifId,
+              title: title,
+              body: body,
+              extra: {
+                tag: tag || 'my-journey-alert',
+                section: section || 'dashboard'
+              }
+            }
+          ]
+        });
+        delivered = true;
+      } catch (err) {
+        console.warn('Capacitor LocalNotifications schedule failed', err);
+      }
+    }
+
+    // 2. Try Browser / Service Worker Notification (web browsers)
+    if (!delivered && !isNative && typeof window !== 'undefined' && 'Notification' in window && window.Notification && window.Notification.permission === 'granted') {
+      try {
+        if ('serviceWorker' in navigator && navigator.serviceWorker && navigator.serviceWorker.ready) {
           const reg = await navigator.serviceWorker.ready;
-          if (reg && reg.showNotification) {
+          if (reg && typeof reg.showNotification === 'function') {
             await reg.showNotification(title, {
               body,
               icon: './assets/favicon.svg',
@@ -170,7 +210,7 @@ window.Reminders = (function() {
 
       if (!delivered && window.Notification) {
         try {
-          const notif = new Notification(title, {
+          const notif = new window.Notification(title, {
             body,
             icon: './assets/favicon.svg',
             tag: tag || 'my-journey-alert'
@@ -186,7 +226,7 @@ window.Reminders = (function() {
       }
     }
 
-    // 2. In-App Fallback Toast if not delivered or tab is currently focused
+    // 3. In-App Fallback Toast if not delivered or tab is currently focused
     if (!delivered || !document.hidden) {
       if (window.App && window.App.showToast) {
         window.App.showToast(`${title}: ${body}`, 'info');
@@ -493,19 +533,53 @@ window.Reminders = (function() {
   // ----------------------------------------------------
   // Test & Mobile Push Readiness
   // ----------------------------------------------------
-  async function sendTestNotification() {
-    if (!('Notification' in window)) {
-      if (window.App && window.App.showToast) {
-        window.App.showToast('Browser notifications are not supported in this environment', 'warning');
-      }
-      return;
+  async function requestNotificationPermission() {
+    if (window.SettingsNotifications && typeof window.SettingsNotifications.requestNotificationPermission === 'function') {
+      return window.SettingsNotifications.requestNotificationPermission();
     }
+    if (typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
+      if (window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications && typeof window.Capacitor.Plugins.LocalNotifications.requestPermissions === 'function') {
+        try {
+          const res = await window.Capacitor.Plugins.LocalNotifications.requestPermissions();
+          if (res && (res.display === 'granted' || res.receive === 'granted')) return 'granted';
+          return 'denied';
+        } catch (err) {
+          console.warn('Capacitor LocalNotifications permission request failed', err);
+        }
+      }
+      if (window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications && typeof window.Capacitor.Plugins.PushNotifications.requestPermissions === 'function') {
+        try {
+          const res = await window.Capacitor.Plugins.PushNotifications.requestPermissions();
+          if (res && (res.receive === 'granted' || res.display === 'granted')) return 'granted';
+          return 'denied';
+        } catch (err) {
+          console.warn('Capacitor PushNotifications permission request failed', err);
+        }
+      }
+    }
+    if (typeof window !== 'undefined' && 'Notification' in window && typeof window.Notification.requestPermission === 'function') {
+      try {
+        const promise = window.Notification.requestPermission();
+        if (promise && typeof promise.then === 'function') return await promise;
+        return await new Promise((resolve) => window.Notification.requestPermission(resolve));
+      } catch (err) {
+        console.warn('Notification.requestPermission error', err);
+        return 'denied';
+      }
+    }
+    return 'denied';
+  }
 
-    if (Notification.permission !== 'granted') {
-      const res = await Notification.requestPermission();
+  async function sendTestNotification() {
+    let perm = 'default';
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      perm = window.Notification.permission;
+    }
+    if (perm !== 'granted') {
+      const res = await requestNotificationPermission();
       if (res !== 'granted') {
         if (window.App && window.App.showToast) {
-          window.App.showToast('Permission not granted. Please allow notifications in browser settings.', 'warning');
+          window.App.showToast(t('settings.notif_denied_fallback') || 'Notification permission denied. In-app reminders will continue as toasts.', 'info');
         }
         return;
       }
@@ -703,8 +777,10 @@ window.Reminders = (function() {
     renderRemindersModal,
     sendTestNotification,
     testMobilePushReadiness,
+    requestNotificationPermission,
     getTodayStr,
     isTomorrow,
+    tagToNumericId,
     _resetForTest
   };
 })();

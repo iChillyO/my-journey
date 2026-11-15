@@ -10,15 +10,13 @@ window.SettingsNotifications = (function() {
     const btnText = document.getElementById('btn-notification-perm-text');
     if (!badge) return;
 
-    if (!('Notification' in window)) {
-      badge.textContent = t('settings.notif_unsupported');
-      badge.style.background = 'rgba(239, 68, 68, 0.1)';
-      badge.style.color = '#EF4444';
-      if (btnText) btnText.textContent = t('settings.notif_unavailable');
-      return;
+    let perm = 'unsupported';
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      perm = window.Notification.permission;
+    } else if (typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
+      perm = 'default';
     }
 
-    const perm = Notification.permission;
     if (perm === 'granted') {
       badge.textContent = t('settings.notif_active');
       badge.style.background = 'rgba(16, 185, 129, 0.12)';
@@ -29,12 +27,89 @@ window.SettingsNotifications = (function() {
       badge.style.background = 'rgba(239, 68, 68, 0.1)';
       badge.style.color = '#EF4444';
       if (btnText) btnText.textContent = t('settings.notif_blocked_browser');
-    } else {
+    } else if (perm === 'default') {
       badge.textContent = t('settings.notif_not_enabled');
       badge.style.background = 'rgba(0, 0, 0, 0.06)';
       badge.style.color = 'var(--text-secondary)';
       if (btnText) btnText.textContent = t('settings.notif_enable_btn');
+    } else {
+      badge.textContent = t('settings.notif_unsupported');
+      badge.style.background = 'rgba(239, 68, 68, 0.1)';
+      badge.style.color = '#EF4444';
+      if (btnText) btnText.textContent = t('settings.notif_unavailable');
     }
+  }
+
+  async function requestNotificationPermission() {
+    // 1. Capacitor native platform (Android / iOS)
+    if (typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
+      if (window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications && typeof window.Capacitor.Plugins.LocalNotifications.requestPermissions === 'function') {
+        try {
+          const res = await window.Capacitor.Plugins.LocalNotifications.requestPermissions();
+          if (res && (res.display === 'granted' || res.receive === 'granted')) {
+            return 'granted';
+          }
+          return 'denied';
+        } catch (err) {
+          console.warn('Capacitor LocalNotifications permission request failed', err);
+        }
+      }
+      if (window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications && typeof window.Capacitor.Plugins.PushNotifications.requestPermissions === 'function') {
+        try {
+          const res = await window.Capacitor.Plugins.PushNotifications.requestPermissions();
+          if (res && (res.receive === 'granted' || res.display === 'granted')) {
+            return 'granted';
+          }
+          return 'denied';
+        } catch (err) {
+          console.warn('Capacitor PushNotifications permission request failed', err);
+        }
+      }
+    }
+
+    // 2. Standard Web Notification API (supported by browsers and Capacitor Android WebView with POST_NOTIFICATIONS)
+    if (typeof window !== 'undefined' && 'Notification' in window && typeof window.Notification.requestPermission === 'function') {
+      try {
+        const promise = window.Notification.requestPermission();
+        if (promise && typeof promise.then === 'function') {
+          return await promise;
+        }
+        return await new Promise((resolve) => {
+          window.Notification.requestPermission((result) => resolve(result));
+        });
+      } catch (err) {
+        console.warn('Notification.requestPermission error', err);
+        return 'denied';
+      }
+    }
+
+    return 'denied';
+  }
+
+  async function handleReminderTurnedOn(notificationSettings, markSettingsDirty) {
+    let currentPerm = 'default';
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      currentPerm = window.Notification.permission;
+    }
+    if (currentPerm !== 'granted') {
+      const res = await requestNotificationPermission();
+      updateNotificationBadge();
+      if (res === 'granted') {
+        if (notificationSettings) notificationSettings.enabled = true;
+        if (typeof markSettingsDirty === 'function') markSettingsDirty();
+        playNotificationSound('chime');
+        if (window.App && window.App.showToast) {
+          window.App.showToast(t('settings.notif_enabled_toast') || 'Notifications enabled.', 'success');
+        }
+      } else {
+        // If denied, keep in-app toast fallback and show short translated message
+        if (window.App && window.App.showToast) {
+          window.App.showToast(t('settings.notif_denied_fallback') || 'Notification permission denied. In-app reminders will continue as toasts.', 'info');
+        }
+      }
+      return res;
+    }
+    return 'granted';
   }
 
   function playNotificationSound(soundType) {
@@ -158,23 +233,20 @@ window.SettingsNotifications = (function() {
     const permBtn = document.getElementById('btn-request-notification-perm');
     if (permBtn) {
       permBtn.addEventListener('click', async () => {
-        if (!('Notification' in window)) {
-          if (window.App && window.App.showToast) window.App.showToast('Notifications are not supported in this browser.', 'warning');
-          return;
-        }
-        try {
-          const res = await Notification.requestPermission();
-          updateNotificationBadge();
-          if (res === 'granted') {
-            notificationSettings.enabled = true;
-            markSettingsDirty();
-            playNotificationSound('chime');
-            if (window.App && window.App.showToast) window.App.showToast('Desktop notifications enabled.', 'success');
-          } else {
-            if (window.App && window.App.showToast) window.App.showToast('Notification permission was not granted.', 'info');
+        const res = await requestNotificationPermission();
+        updateNotificationBadge();
+        if (res === 'granted') {
+          notificationSettings.enabled = true;
+          markSettingsDirty();
+          playNotificationSound('chime');
+          if (window.App && window.App.showToast) {
+            window.App.showToast(t('settings.notif_enabled_toast') || 'Notifications enabled.', 'success');
           }
-        } catch (err) {
-          console.warn('Notification permission error', err);
+        } else {
+          // If denied, keep in-app toast fallback and show short translated message
+          if (window.App && window.App.showToast) {
+            window.App.showToast(t('settings.notif_denied_fallback') || 'Notification permission denied. In-app reminders will continue as toasts.', 'info');
+          }
         }
       });
     }
@@ -189,33 +261,45 @@ window.SettingsNotifications = (function() {
 
     const dailyToggle = document.getElementById('notif-daily-toggle');
     if (dailyToggle) {
-      dailyToggle.addEventListener('change', (e) => {
+      dailyToggle.addEventListener('change', async (e) => {
         notificationSettings.dailyReminder = e.target.checked;
         markSettingsDirty();
+        if (e.target.checked) {
+          await handleReminderTurnedOn(notificationSettings, markSettingsDirty);
+        }
       });
     }
 
     const dueToggle = document.getElementById('notif-due-toggle');
     if (dueToggle) {
-      dueToggle.addEventListener('change', (e) => {
+      dueToggle.addEventListener('change', async (e) => {
         notificationSettings.dueReminders = e.target.checked;
         markSettingsDirty();
+        if (e.target.checked) {
+          await handleReminderTurnedOn(notificationSettings, markSettingsDirty);
+        }
       });
     }
 
     const streakToggle = document.getElementById('notif-streak-toggle');
     if (streakToggle) {
-      streakToggle.addEventListener('change', (e) => {
+      streakToggle.addEventListener('change', async (e) => {
         notificationSettings.streakReminders = e.target.checked;
         markSettingsDirty();
+        if (e.target.checked) {
+          await handleReminderTurnedOn(notificationSettings, markSettingsDirty);
+        }
       });
     }
 
     const weeklyToggle = document.getElementById('notif-weekly-digest');
     if (weeklyToggle) {
-      weeklyToggle.addEventListener('change', (e) => {
+      weeklyToggle.addEventListener('change', async (e) => {
         notificationSettings.weeklyDigest = e.target.checked;
         markSettingsDirty();
+        if (e.target.checked) {
+          await handleReminderTurnedOn(notificationSettings, markSettingsDirty);
+        }
       });
     }
   }
@@ -223,6 +307,8 @@ window.SettingsNotifications = (function() {
   const module = {
     updateNotificationBadge,
     playNotificationSound,
+    requestNotificationPermission,
+    handleReminderTurnedOn,
     syncControls,
     readControls,
     setupEventListeners
