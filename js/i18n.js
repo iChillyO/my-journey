@@ -570,8 +570,15 @@
   "settings.about_send_feedback_btn": "Send Feedback",
   "settings.about_privacy_guarantee": "Privacy Guarantee",
   "settings.about_opensource_stack": "Open Source Stack",
+  "settings.about_privacy_policy_title": "Privacy Policy",
+  "settings.about_privacy_policy_desc": "Read how your data is protected offline and in the cloud.",
+  "settings.about_privacy_policy_link": "Privacy Policy",
   "settings.all_saved": "All changes saved",
   "settings.unsaved_changes": "Unsaved changes",
+  "settings.unsaved_confirm_title": "Unsaved Changes",
+  "settings.unsaved_confirm_desc": "You have unsaved changes. Are you sure you want to exit without saving?",
+  "settings.unsaved_confirm_discard": "Discard Changes",
+  "settings.unsaved_confirm_keep": "Keep Editing",
   "settings.discard_changes": "Cancel",
   "settings.save_changes": "Save Changes",
   "settings.storage_engine_idb": "IndexedDB (Local-First)",
@@ -672,7 +679,24 @@
   "mobile.active": "Active",
   "mobile.completed": "Completed",
   "mobile.pinned": "Pinned",
-  "mobile.all_notes": "All Notes"
+  "mobile.all_notes": "All Notes",
+  "settings.invite_title": "Invite Friends",
+  "settings.invite_heading": "Invite Friends",
+  "settings.invite_desc": "Invite friends with your link. You both receive Plus credit once their account has been active for a few days.",
+  "settings.invite_code_label": "Your code:",
+  "settings.invite_copy_btn": "Copy link",
+  "settings.invite_share_btn": "Share",
+  "settings.invite_copied_toast": "Invite link copied to clipboard",
+  "settings.invite_copy_failed_toast": "Failed to copy invite link",
+  "settings.invite_share_title": "My Journey",
+  "settings.invite_share_text": "Join me on My Journey and get Plus credit!",
+  "referrals.claim_success": "Referral code applied! You will receive Plus credit once your account is a few days old.",
+  "referrals.error_self": "You cannot claim your own referral code.",
+  "referrals.error_unknown": "Referral code not found.",
+  "referrals.error_too_old": "Referral codes can only be claimed on new accounts.",
+  "referrals.error_already_claimed": "A referral code has already been claimed for this account.",
+  "referrals.error_generic": "Referral code could not be applied.",
+  "referrals.reward_granted_toast": "Plus credit granted from your referrals!"
 };
 
   const AR = {
@@ -1235,8 +1259,15 @@
   "settings.about_send_feedback_btn": "إرسال ملاحظات",
   "settings.about_privacy_guarantee": "ضمان الخصوصية",
   "settings.about_opensource_stack": "البرمجيات مفتوحة المصدر",
+  "settings.about_privacy_policy_title": "سياسة الخصوصية",
+  "settings.about_privacy_policy_desc": "تعرف على كيفية حماية بياناتك محليا وسحابيا.",
+  "settings.about_privacy_policy_link": "سياسة الخصوصية",
   "settings.all_saved": "تم حفظ جميع التغييرات",
   "settings.unsaved_changes": "تغييرات غير محفوظة",
+  "settings.unsaved_confirm_title": "تغييرات غير محفوظة",
+  "settings.unsaved_confirm_desc": "لديك تغييرات غير محفوظة. هل أنت متأكد من رغبتك في الخروج دون حفظ التغييرات؟",
+  "settings.unsaved_confirm_discard": "تجاهل التغييرات",
+  "settings.unsaved_confirm_keep": "متابعة التعديل",
   "settings.discard_changes": "إلغاء",
   "settings.save_changes": "حفظ التغييرات",
   "settings.storage_engine_idb": "IndexedDB (محلي أولا)",
@@ -1337,7 +1368,24 @@
   "mobile.active": "النشطة",
   "mobile.completed": "المكتملة",
   "mobile.pinned": "المثبتة",
-  "mobile.all_notes": "جميع الملاحظات"
+  "mobile.all_notes": "جميع الملاحظات",
+  "settings.invite_title": "دعوة الأصدقاء",
+  "settings.invite_heading": "دعوة الأصدقاء",
+  "settings.invite_desc": "ادعُ أصدقاءك برابطك الخاص. يحصل كلاكما على رصيد Plus بمجرد أن يمر على إنشاء الحساب بضعة أيام.",
+  "settings.invite_code_label": "رمزك:",
+  "settings.invite_copy_btn": "نسخ الرابط",
+  "settings.invite_share_btn": "مشاركة",
+  "settings.invite_copied_toast": "تم نسخ رابط الدعوة إلى الحافظة",
+  "settings.invite_copy_failed_toast": "تعذر نسخ رابط الدعوة",
+  "settings.invite_share_title": "رحلتي",
+  "settings.invite_share_text": "انضم إليّ في رحلتي واحصل على رصيد Plus!",
+  "referrals.claim_success": "تم تطبيق رمز الدعوة! ستحصل على رصيد Plus بعد بضعة أيام من تفعيل حسابك.",
+  "referrals.error_self": "لا يمكنك استخدام رمز الدعوة الخاص بك.",
+  "referrals.error_unknown": "لم يتم العثور على رمز الدعوة.",
+  "referrals.error_too_old": "يمكن استخدام رموز الدعوة فقط مع الحسابات الجديدة.",
+  "referrals.error_already_claimed": "تمت المطالبة برمز دعوة مسبقاً لهذا الحساب.",
+  "referrals.error_generic": "تعذر تطبيق رمز الدعوة.",
+  "referrals.reward_granted_toast": "تمت إضافة رصيد Plus من إحالاتك!"
 };
 
   const locales = {
@@ -1476,7 +1524,7 @@
   }
 
   function translateDOM(root) {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' && !root) return;
     const scope = root || document;
 
     // 1. Text elements
@@ -1486,7 +1534,7 @@
       if (key) {
         const translated = t(key);
         // Only update text content if it actually resolved to something valid
-        if (translated) {
+        if (translated && translated !== key) {
           el.textContent = translated;
         }
       }
@@ -1497,7 +1545,10 @@
     placeholders.forEach(el => {
       const key = el.getAttribute('data-i18n-placeholder');
       if (key) {
-        el.setAttribute('placeholder', t(key));
+        const translated = t(key);
+        if (translated && translated !== key) {
+          el.setAttribute('placeholder', translated);
+        }
       }
     });
 
@@ -1506,7 +1557,10 @@
     titles.forEach(el => {
       const key = el.getAttribute('data-i18n-title');
       if (key) {
-        el.setAttribute('title', t(key));
+        const translated = t(key);
+        if (translated && translated !== key) {
+          el.setAttribute('title', translated);
+        }
       }
     });
 
@@ -1515,7 +1569,10 @@
     ariaLabels.forEach(el => {
       const key = el.getAttribute('data-i18n-aria-label');
       if (key) {
-        el.setAttribute('aria-label', t(key));
+        const translated = t(key);
+        if (translated && translated !== key) {
+          el.setAttribute('aria-label', translated);
+        }
       }
     });
 

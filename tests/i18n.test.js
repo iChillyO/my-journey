@@ -47,6 +47,13 @@ test('every key in en exists in ar and contains no emojis', () => {
   for (const key of arKeys) {
     assert.ok(Object.prototype.hasOwnProperty.call(en, key), `Orphan key in ar: "${key}" not in en`);
   }
+
+  // Ensure embedded dictionaries in js/i18n.js are strictly in sync with JSON files
+  const I18n = require('../js/i18n.js');
+  for (const key of enKeys) {
+    assert.ok(Object.prototype.hasOwnProperty.call(I18n.locales.en, key), `Missing key in I18n.locales.en: "${key}"`);
+    assert.ok(Object.prototype.hasOwnProperty.call(I18n.locales.ar, key), `Missing key in I18n.locales.ar: "${key}"`);
+  }
 });
 
 // Environment setup for testing DOM interactions in Node
@@ -211,9 +218,9 @@ test('Intl formatting for numbers and dates conforms to current locale', () => {
   assert.ok(arDate.length > 0);
 });
 
-test('service worker cache is bumped to my-journey-v64 and precaches i18n and locales', () => {
+test('service worker cache is bumped to my-journey-v65 and precaches i18n and locales', () => {
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v64';"), 'sw.js must be v64');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v65';"), 'sw.js must be v65');
   assert.ok(sw.includes("'./js/i18n.js'"), 'sw.js must precache js/i18n.js');
   assert.ok(sw.includes("'./locales/en.json'"), 'sw.js must precache locales/en.json');
   assert.ok(sw.includes("'./locales/ar.json'"), 'sw.js must precache locales/ar.json');
@@ -344,3 +351,44 @@ test('accessibility menu removes manual layout direction in favor of auto-detect
   const settingsJs = fs.readFileSync(path.join(__dirname, '..', 'js', 'settings.js'), 'utf8');
   assert.ok(!settingsJs.includes('access-direction-select'), 'settings.js must not reference access-direction-select');
 });
+
+test('translateDOM preserves existing DOM content when key is missing and never renders raw keys', () => {
+  delete require.cache[require.resolve('../js/i18n.js')];
+  const I18n = require('../js/i18n.js');
+  I18n.setLocale('en', false);
+
+  const elExisting = {
+    textContent: 'Original Title',
+    getAttribute(attr) {
+      if (attr === 'data-i18n') return 'settings.unsaved_confirm_title';
+      return null;
+    }
+  };
+
+  const elMissing = {
+    textContent: 'Human Friendly Default',
+    getAttribute(attr) {
+      if (attr === 'data-i18n') return 'missing.test_key';
+      return null;
+    }
+  };
+
+  const mockScope = {
+    querySelectorAll(sel) {
+      if (sel === '[data-i18n]') return [elExisting, elMissing];
+      return [];
+    }
+  };
+
+  I18n.translateDOM(mockScope);
+
+  assert.strictEqual(elExisting.textContent, 'Unsaved Changes');
+  assert.strictEqual(elMissing.textContent, 'Human Friendly Default');
+
+  // Also verify in Arabic locale
+  I18n.setLocale('ar', false);
+  I18n.translateDOM(mockScope);
+  assert.strictEqual(elExisting.textContent, 'تغييرات غير محفوظة');
+  assert.strictEqual(elMissing.textContent, 'Human Friendly Default');
+});
+
