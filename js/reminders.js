@@ -493,19 +493,53 @@ window.Reminders = (function() {
   // ----------------------------------------------------
   // Test & Mobile Push Readiness
   // ----------------------------------------------------
-  async function sendTestNotification() {
-    if (!('Notification' in window)) {
-      if (window.App && window.App.showToast) {
-        window.App.showToast('Browser notifications are not supported in this environment', 'warning');
-      }
-      return;
+  async function requestNotificationPermission() {
+    if (window.SettingsNotifications && typeof window.SettingsNotifications.requestNotificationPermission === 'function') {
+      return window.SettingsNotifications.requestNotificationPermission();
     }
+    if (typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
+      if (window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications && typeof window.Capacitor.Plugins.LocalNotifications.requestPermissions === 'function') {
+        try {
+          const res = await window.Capacitor.Plugins.LocalNotifications.requestPermissions();
+          if (res && (res.display === 'granted' || res.receive === 'granted')) return 'granted';
+          return 'denied';
+        } catch (err) {
+          console.warn('Capacitor LocalNotifications permission request failed', err);
+        }
+      }
+      if (window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications && typeof window.Capacitor.Plugins.PushNotifications.requestPermissions === 'function') {
+        try {
+          const res = await window.Capacitor.Plugins.PushNotifications.requestPermissions();
+          if (res && (res.receive === 'granted' || res.display === 'granted')) return 'granted';
+          return 'denied';
+        } catch (err) {
+          console.warn('Capacitor PushNotifications permission request failed', err);
+        }
+      }
+    }
+    if (typeof window !== 'undefined' && 'Notification' in window && typeof window.Notification.requestPermission === 'function') {
+      try {
+        const promise = window.Notification.requestPermission();
+        if (promise && typeof promise.then === 'function') return await promise;
+        return await new Promise((resolve) => window.Notification.requestPermission(resolve));
+      } catch (err) {
+        console.warn('Notification.requestPermission error', err);
+        return 'denied';
+      }
+    }
+    return 'denied';
+  }
 
-    if (Notification.permission !== 'granted') {
-      const res = await Notification.requestPermission();
+  async function sendTestNotification() {
+    let perm = 'default';
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      perm = window.Notification.permission;
+    }
+    if (perm !== 'granted') {
+      const res = await requestNotificationPermission();
       if (res !== 'granted') {
         if (window.App && window.App.showToast) {
-          window.App.showToast('Permission not granted. Please allow notifications in browser settings.', 'warning');
+          window.App.showToast(t('settings.notif_denied_fallback') || 'Notification permission denied. In-app reminders will continue as toasts.', 'info');
         }
         return;
       }
@@ -703,6 +737,7 @@ window.Reminders = (function() {
     renderRemindersModal,
     sendTestNotification,
     testMobilePushReadiness,
+    requestNotificationPermission,
     getTodayStr,
     isTomorrow,
     _resetForTest
