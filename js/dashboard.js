@@ -20,6 +20,22 @@ window.Dashboard = (function() {
     return `${year}-${month}-${day}`;
   }
 
+  function parseLocalDate(str) {
+    if (typeof window !== 'undefined' && typeof window.parseLocalDate === 'function') {
+      return window.parseLocalDate(str);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.parseLocalDate === 'function') {
+      return window.Storage.parseLocalDate(str);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.parseLocalDate === 'function') {
+      return globalThis.parseLocalDate(str);
+    }
+    if (!str || typeof str !== 'string') return new Date();
+    const parts = str.split('T')[0].split('-');
+    if (parts.length < 3) return new Date(str);
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+
   function init() {
     container.addEventListener('click', function(e) {
       const resurfacedCard = e.target.closest('.resurfaced-card');
@@ -199,7 +215,7 @@ window.Dashboard = (function() {
     const currentMonth = new Date().getMonth();
     const currentYear = new Date().getFullYear();
     const journalThisMonth = journal.filter(j => {
-      const d = new Date(j.date);
+      const d = parseLocalDate(j.date);
       return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
     }).length;
 
@@ -232,7 +248,7 @@ window.Dashboard = (function() {
         ...j,
         type: 'journal',
         typeName: 'Journal Entry',
-        date: new Date(j.date),
+        date: parseLocalDate(j.date),
         content: (j.content || '').replace(/<[^>]*>?/gm, '').trim(),
         color: null
       }))

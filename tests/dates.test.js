@@ -29,7 +29,7 @@ function getStorageModule() {
   mockWindow.window = mockWindow;
 
   // Run in Function to bind window
-  const fn = new Function('window', 'globalThis', code + '\nreturn { window, Storage: window.Storage, getLocalDateStr: window.getLocalDateStr, formatLocalDate: window.formatLocalDate };');
+  const fn = new Function('window', 'globalThis', code + '\nreturn { window, Storage: window.Storage, getLocalDateStr: window.getLocalDateStr, formatLocalDate: window.formatLocalDate, parseLocalDate: window.parseLocalDate };');
   return fn(mockWindow, mockGlobal);
 }
 
@@ -134,6 +134,39 @@ test('all specified modules no longer use UTC toISOString().split(T)[0] for toda
       `${rel} must not use slice(0, 10)`
     );
   }
+});
+
+test('parseLocalDate gives local date and round-trips through getLocalDateStr', () => {
+  const { parseLocalDate, getLocalDateStr } = getStorageModule();
+
+  assert.strictEqual(typeof parseLocalDate, 'function');
+  const d = parseLocalDate('2026-03-01');
+
+  assert.strictEqual(d.getFullYear(), 2026);
+  assert.strictEqual(d.getMonth(), 2);
+  assert.strictEqual(d.getDate(), 1);
+
+  const roundTrip = getLocalDateStr(d);
+  assert.strictEqual(roundTrip, '2026-03-01');
+});
+
+test('calendar and dashboard parse date-only strings as local dates', () => {
+  const calCode = fs.readFileSync(path.join(root, 'js', 'calendar.js'), 'utf8');
+  assert.ok(
+    calCode.includes("const parts = d.split('-');") &&
+    calCode.includes("selectedDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));"),
+    'js/calendar.js must parse clicked day data-date as local date'
+  );
+
+  const dashCode = fs.readFileSync(path.join(root, 'js', 'dashboard.js'), 'utf8');
+  assert.ok(
+    !dashCode.includes('new Date(j.date)'),
+    'js/dashboard.js must not use new Date(j.date)'
+  );
+  assert.ok(
+    dashCode.includes('parseLocalDate(j.date)'),
+    'js/dashboard.js must use parseLocalDate(j.date)'
+  );
 });
 
 test('zero emojis exist in tests/dates.test.js', () => {

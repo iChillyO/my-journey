@@ -29,13 +29,23 @@ function getLocalDateStr(d = new Date()) {
   return formatLocalDate(d);
 }
 
+function parseLocalDate(str) {
+  if (!str || typeof str !== 'string') return new Date();
+  const datePart = str.split('T')[0];
+  const parts = datePart.split('-');
+  if (parts.length < 3) return new Date(str);
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+}
+
 if (typeof window !== 'undefined') {
   window.formatLocalDate = formatLocalDate;
   window.getLocalDateStr = getLocalDateStr;
+  window.parseLocalDate = parseLocalDate;
 }
 if (typeof globalThis !== 'undefined') {
   globalThis.formatLocalDate = formatLocalDate;
   globalThis.getLocalDateStr = getLocalDateStr;
+  globalThis.parseLocalDate = parseLocalDate;
 }
 
 window.sanitizeHTML = function(html) {
@@ -832,7 +842,8 @@ window.Storage = (function() {
     clearDatabase,
     wipeDeviceData,
     formatLocalDate,
-    getLocalDateStr
+    getLocalDateStr,
+    parseLocalDate
   };
 })();
 
@@ -840,6 +851,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     ...(typeof window !== 'undefined' ? window.Storage : {}),
     formatLocalDate,
-    getLocalDateStr
+    getLocalDateStr,
+    parseLocalDate
   };
 }

@@ -20,6 +20,22 @@ window.Calendar = (function() {
     return `${year}-${month}-${day}`;
   }
 
+  function parseLocalDate(str) {
+    if (typeof window !== 'undefined' && typeof window.parseLocalDate === 'function') {
+      return window.parseLocalDate(str);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.parseLocalDate === 'function') {
+      return window.Storage.parseLocalDate(str);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.parseLocalDate === 'function') {
+      return globalThis.parseLocalDate(str);
+    }
+    if (!str || typeof str !== 'string') return new Date();
+    const parts = str.split('T')[0].split('-');
+    if (parts.length < 3) return new Date(str);
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+
   let currentDate = new Date();
   let selectedDate = new Date();
 
@@ -44,7 +60,8 @@ window.Calendar = (function() {
       if (e.target.closest('.calendar-day')) {
         const d = e.target.closest('.calendar-day').dataset.date;
         if (d) {
-          selectedDate = new Date(d);
+          const parts = d.split('-');
+          selectedDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
           withTransition(render);
         }
       }
