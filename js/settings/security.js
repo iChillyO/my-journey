@@ -3,6 +3,22 @@
  * ============================================ */
 
 window.SettingsSecurity = (function() {
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key || '';
+  }
+
   let inactivityTimer = null;
   let lockoutInterval = null;
 
@@ -243,7 +259,7 @@ window.SettingsSecurity = (function() {
 
     const pinStatusText = document.getElementById('security-pin-status-text');
     if (pinStatusText) {
-      pinStatusText.textContent = securitySettings.hashedPin ? 'PIN is configured. Enter 4 digits to change.' : 'Enter 4-digit code to protect workspace.';
+      pinStatusText.textContent = securitySettings.hashedPin ? t('settings.pin_configured', 'PIN is configured. Enter 4 digits to change.') : t('settings.pin_empty_hint', 'Enter 4-digit code to protect workspace.');
     }
 
     const blurToggle = document.getElementById('security-privacy-blur');
@@ -292,7 +308,7 @@ window.SettingsSecurity = (function() {
       savePinBtn.addEventListener('click', async () => {
         const pin = pinInput.value.trim();
         if (pin.length !== 4 || isNaN(pin)) {
-          if (window.App && window.App.showToast) window.App.showToast('PIN must be exactly 4 numeric digits.', 'warning');
+          if (window.App && window.App.showToast) window.App.showToast(t('settings.pin_invalid', 'PIN must be exactly 4 numeric digits.'), 'warning');
           return;
         }
         securitySettings.hashedPin = await hashPin(pin);
@@ -304,8 +320,8 @@ window.SettingsSecurity = (function() {
         }
         pinInput.value = '';
         const statusText = document.getElementById('security-pin-status-text');
-        if (statusText) statusText.textContent = 'PIN saved securely. Enter 4 digits to change.';
-        if (window.App && window.App.showToast) window.App.showToast('Passcode saved successfully.', 'success');
+        if (statusText) statusText.textContent = t('settings.pin_saved', 'PIN saved securely. Enter 4 digits to change.');
+        if (window.App && window.App.showToast) window.App.showToast(t('settings.passcode_saved', 'Passcode saved successfully.'), 'success');
       });
     }
 

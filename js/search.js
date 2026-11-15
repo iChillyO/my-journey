@@ -11,6 +11,22 @@
  * - Optional semantic search integration
  */
 window.Search = (function() {
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key;
+  }
+
   let debounceTimeout;
   let activeFilter = 'all';
   let activeResultsFlat = [];
@@ -86,7 +102,7 @@ window.Search = (function() {
           window.AISearch.initModel(
             (progress) => {
               if (progress.status === 'progress' && aiStatus) {
-                aiStatus.textContent = `Loading semantic model: ${Math.round(progress.progress)}%...`;
+                aiStatus.textContent = t('search.loading_model', 'Loading semantic model: {percent}%...', { percent: Math.round(progress.progress) });
               }
             },
             (statusMsg) => {
@@ -122,8 +138,8 @@ window.Search = (function() {
           <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--bg-tertiary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; color: var(--accent-primary);">
             <i data-lucide="search" style="width: 22px; height: 22px;"></i>
           </div>
-          <p style="margin: 0; font-size: 0.95rem; font-weight: 500; color: var(--text-primary);">Universal Search</p>
-          <p style="margin: 4px 0 0 0; font-size: 0.8rem; opacity: 0.8;">Instantly find notes, habits, goals, projects, tasks, and journals across your workspace.</p>
+          <p style="margin: 0; font-size: 0.95rem; font-weight: 500; color: var(--text-primary);">${t('search.universal_title', 'Universal Search')}</p>
+          <p style="margin: 4px 0 0 0; font-size: 0.8rem; opacity: 0.8;">${t('search.universal_desc', 'Instantly find notes, habits, goals, projects, tasks, and journals across your workspace.')}</p>
         </div>
       `;
       if (window.lucide) window.lucide.createIcons();
@@ -323,7 +339,7 @@ window.Search = (function() {
       { key: 'braindump', label: (window.I18n ? window.I18n.t('search.filter_notes') : 'Notes'), icon: 'file-text', badgeClass: 'badge-notes', items: noteMatches },
       { key: 'habits', label: (window.I18n ? window.I18n.t('search.filter_habits') : 'Habits'), icon: 'activity', badgeClass: 'badge-habits', items: habitMatches },
       { key: 'goals', label: (window.I18n ? window.I18n.t('search.filter_goals') : 'Goals'), icon: 'target', badgeClass: 'badge-goals', items: goalMatches },
-      { key: 'projects', label: 'Projects', icon: 'briefcase', badgeClass: 'badge-projects', items: projectMatches },
+      { key: 'projects', label: t('search.filter_projects', 'Projects'), icon: 'briefcase', badgeClass: 'badge-projects', items: projectMatches },
       { key: 'tasks', label: (window.I18n ? window.I18n.t('search.filter_tasks') : 'Tasks'), icon: 'check-square', badgeClass: 'badge-tasks', items: taskMatches },
       { key: 'journal', label: (window.I18n ? window.I18n.t('search.filter_journal') : 'Journal'), icon: 'book-open', badgeClass: 'badge-journal', items: journalMatches },
       { key: 'events', label: (window.I18n ? window.I18n.t('search.filter_calendar') : 'Events'), icon: 'calendar', badgeClass: 'badge-events', items: eventMatches }
@@ -406,7 +422,7 @@ window.Search = (function() {
           <div style="margin-bottom: 0.5rem; color: var(--accent-primary);">
             <i data-lucide="loader-2" class="spin" style="width: 24px; height: 24px;"></i>
           </div>
-          <p style="margin: 0; font-size: 0.9rem;">Neural semantic search in progress...</p>
+          <p style="margin: 0; font-size: 0.9rem;">${t('search.ai_progress', 'Neural semantic search in progress...')}</p>
         </div>
       `;
       if (window.lucide) window.lucide.createIcons();
@@ -423,14 +439,14 @@ window.Search = (function() {
     updateFilterCounts(counts);
 
     if (groups.length === 0) {
-      const filterLabel = activeFilter === 'all' ? 'everything' : activeFilter;
+      const filterLabel = activeFilter === 'all' ? t('search.filter_everything', 'everything') : getFilterLabel(activeFilter);
       searchResults.innerHTML = `
         <div class="empty-state" style="text-align: center; padding: 3rem 1.5rem; color: var(--text-secondary);">
           <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--bg-tertiary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; color: var(--text-tertiary);">
             <i data-lucide="inbox" style="width: 22px; height: 22px;"></i>
           </div>
-          <p style="margin: 0; font-size: 0.95rem; font-weight: 500; color: var(--text-primary);">${window.I18n ? window.I18n.t('search.no_results') : 'No matches found'}</p>
-          <p style="margin: 4px 0 0 0; font-size: 0.8rem;">No results found for "${escapeHTML(query)}" in ${filterLabel}.</p>
+          <p style="margin: 0; font-size: 0.95rem; font-weight: 500; color: var(--text-primary);">${t('search.no_results', 'No matches found')}</p>
+          <p style="margin: 4px 0 0 0; font-size: 0.8rem;">${t('search.no_results_desc', 'No results found for "{query}" in {filter}.', { query: escapeHTML(query), filter: filterLabel })}</p>
         </div>
       `;
       if (window.lucide) window.lucide.createIcons();
@@ -443,6 +459,7 @@ window.Search = (function() {
     let html = '';
 
     groups.forEach(group => {
+      const matchCountLabel = group.items.length === 1 ? t('search.match_singular', 'match') : t('search.match_plural', 'matches');
       html += `
         <div class="search-result-group" style="margin-bottom: 1.5rem;">
           <div class="search-group-header" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); margin-bottom: 0.4rem;">
@@ -450,7 +467,7 @@ window.Search = (function() {
               <i data-lucide="${group.icon}" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
               ${group.label}
             </span>
-            <span style="font-size: 0.7rem; opacity: 0.8;">${group.items.length} ${group.items.length === 1 ? 'match' : 'matches'}</span>
+            <span style="font-size: 0.7rem; opacity: 0.8;">${group.items.length} ${matchCountLabel}</span>
           </div>
           <div style="display: flex; flex-direction: column; gap: 4px;">
       `;
@@ -461,32 +478,32 @@ window.Search = (function() {
         let metaBadge = '';
 
         if (group.key === 'braindump') {
-          titleRaw = item.title || 'Untitled Note';
+          titleRaw = item.title || t('search.untitled_note', 'Untitled Note');
           snippetRaw = item.text || '';
           if (item.folder) metaBadge = `<span class="search-meta-pill"><i data-lucide="folder" style="width:11px;height:11px;"></i> ${escapeHTML(item.folder)}</span>`;
         } else if (group.key === 'habits') {
-          titleRaw = item.name || 'Habit';
-          snippetRaw = item.streak ? `Current streak: ${item.streak} days` : 'Daily habit tracking';
-          metaBadge = `<span class="search-meta-pill" style="color: #10B981;"><i data-lucide="check" style="width:11px;height:11px;"></i> Habit</span>`;
+          titleRaw = item.name || t('search.habit', 'Habit');
+          snippetRaw = item.streak ? t('search.streak_snippet', 'Current streak: {count} days', { count: item.streak }) : t('search.habit_snippet', 'Daily habit tracking');
+          metaBadge = `<span class="search-meta-pill" style="color: #10B981;"><i data-lucide="check" style="width:11px;height:11px;"></i> ${t('search.habit', 'Habit')}</span>`;
         } else if (group.key === 'goals') {
-          titleRaw = item.title || 'Goal';
+          titleRaw = item.title || t('search.goal', 'Goal');
           snippetRaw = item.description || item.pitfalls || '';
           if (item.category) metaBadge = `<span class="search-meta-pill">${escapeHTML(item.category)}</span>`;
         } else if (group.key === 'projects') {
-          titleRaw = item.title || 'Project';
+          titleRaw = item.title || t('search.project', 'Project');
           snippetRaw = item.description || item.text || item.pitfalls || '';
-          metaBadge = `<span class="search-meta-pill" style="color: var(--accent-primary);"><i data-lucide="briefcase" style="width:11px;height:11px;"></i> ${escapeHTML(item.displayCategory || 'Project')}</span>`;
+          metaBadge = `<span class="search-meta-pill" style="color: var(--accent-primary);"><i data-lucide="briefcase" style="width:11px;height:11px;"></i> ${escapeHTML(item.displayCategory || t('search.project', 'Project'))}</span>`;
         } else if (group.key === 'tasks') {
-          titleRaw = item.title || 'Task';
+          titleRaw = item.title || t('search.task', 'Task');
           snippetRaw = item.description || '';
           const prioColor = item.priority === 'high' ? 'var(--priority-high)' : (item.priority === 'low' ? 'var(--text-tertiary)' : 'var(--accent-primary)');
-          metaBadge = `<span class="search-meta-pill" style="color: ${prioColor};">${escapeHTML(item.priority || 'task')}</span>`;
+          metaBadge = `<span class="search-meta-pill" style="color: ${prioColor};">${escapeHTML(item.priority || t('search.task', 'Task'))}</span>`;
         } else if (group.key === 'journal') {
-          titleRaw = item.title || 'Journal Entry';
+          titleRaw = item.title || t('search.journal_entry', 'Journal Entry');
           snippetRaw = item.content || '';
           if (item.mood) metaBadge = `<span class="search-meta-pill">${escapeHTML(item.mood)}</span>`;
         } else if (group.key === 'events') {
-          titleRaw = item.title || 'Event';
+          titleRaw = item.title || t('search.event', 'Event');
           snippetRaw = item.notes || '';
           if (item.date) metaBadge = `<span class="search-meta-pill">${escapeHTML(item.date)}</span>`;
         }
@@ -539,13 +556,13 @@ window.Search = (function() {
 
   function getFilterLabel(f) {
     switch (f) {
-      case 'all': return 'All';
-      case 'braindump': return 'Notes';
-      case 'habits': return 'Habits';
-      case 'goals': return 'Goals';
-      case 'projects': return 'Projects';
-      case 'tasks': return 'Tasks';
-      case 'journal': return 'Journal';
+      case 'all': return t('search.filter_all', 'All');
+      case 'braindump': return t('search.filter_notes', 'Notes');
+      case 'habits': return t('search.filter_habits', 'Habits');
+      case 'goals': return t('search.filter_goals', 'Goals');
+      case 'projects': return t('search.filter_projects', 'Projects');
+      case 'tasks': return t('search.filter_tasks', 'Tasks');
+      case 'journal': return t('search.filter_journal', 'Journal');
       default: return f;
     }
   }
@@ -560,16 +577,16 @@ window.Search = (function() {
         <div class="search-group-header" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-primary); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); margin-bottom: 0.4rem;">
           <span style="display: flex; align-items: center; gap: 6px;">
             <i data-lucide="sparkles" style="width: 14px; height: 14px;"></i>
-            Semantic AI Matches
+            ${t('search.ai_matches', 'Semantic AI Matches')}
           </span>
-          <span style="font-size: 0.7rem; opacity: 0.8;">${items.length} relevant</span>
+          <span style="font-size: 0.7rem; opacity: 0.8;">${items.length} ${t('search.relevant_suffix', 'relevant')}</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 4px;">
     `;
 
     items.forEach(item => {
       const type = item.content !== undefined ? 'journal' : (item.text !== undefined ? 'braindump' : 'tasks');
-      const titleRaw = item.title || 'Matched Note';
+      const titleRaw = item.title || t('search.matched_note', 'Matched Note');
       const bodyRaw = item.content || item.text || item.description || '';
       const flatIdx = activeResultsFlat.length;
       activeResultsFlat.push({ type, item });

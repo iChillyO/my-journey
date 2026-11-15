@@ -6,6 +6,20 @@
 window.Billing = (function() {
   const GATEWAY_VERIFY_URL = 'https://nikgaqbtuahtncbujgsn.supabase.co/functions/v1/verify-play-purchase';
 
+  function t(key, fallback, params) {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, params);
+      if (val && val !== key) return val;
+    }
+    if (typeof fallback === 'string') {
+      if (params && typeof params === 'object') {
+        return fallback.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+      }
+      return fallback;
+    }
+    return key;
+  }
+
   const PRICES_UNAVAILABLE = 'Prices unavailable right now. Try again';
 
   // Product catalog. Price strings stay empty until a store response fills them.
@@ -267,12 +281,12 @@ window.Billing = (function() {
       showSkeleton: pricesStatus === 'loading',
       failed: pricesStatus === 'failed',
       subscribeEnabled: ready && !isProcessing,
-      message: pricesStatus === 'failed' ? PRICES_UNAVAILABLE : '',
+      message: pricesStatus === 'failed' ? t('billing.prices_unavailable', PRICES_UNAVAILABLE) : '',
       annualPriceText: ready ? annual.priceText : '',
       annualEquivalent: ready ? (annual.monthlyEquivalent || '') : '',
       monthlyPriceText: ready ? monthly.priceText : '',
       savingsBadge: ready ? (annual.savingsBadge || '') : '',
-      settingsLine: ready ? (monthly.priceText + ' / month · ' + annual.priceText + ' / year') : ''
+      settingsLine: ready ? (monthly.priceText + t('billing.per_month', ' / month') + ' · ' + annual.priceText + t('billing.per_year', ' / year')) : ''
     };
   }
 
@@ -284,19 +298,19 @@ window.Billing = (function() {
 
     const product = PRODUCTS[productId];
     if (!product) {
-      window.App.showToast('Invalid product selected.', 'error');
+      window.App.showToast(t('billing.invalid_product', 'Invalid product selected.'), 'error');
       return;
     }
 
     if (pricesStatus !== 'ready' || !product.priceText) {
-      window.App.showToast(PRICES_UNAVAILABLE, 'warning');
+      window.App.showToast(t('billing.prices_unavailable', PRICES_UNAVAILABLE), 'warning');
       return;
     }
 
     // Require an authenticated account so purchases are tied permanently to user
     const session = await getAuthSession();
     if (!session || !session.user) {
-      window.App.showToast('Sign in from Settings, then Sync, before subscribing. Core features stay free on this device.', 'warning');
+      window.App.showToast(t('billing.signin_required_subscribe', 'Sign in from Settings, then Sync, before subscribing. Core features stay free on this device.'), 'warning');
       return;
     }
 
@@ -329,12 +343,12 @@ window.Billing = (function() {
         throw new Error('Purchase was cancelled or no token was returned.');
       }
 
-      window.App.showToast('Verifying purchase with Google Play...', 'info');
+      window.App.showToast(t('billing.verifying_purchase', 'Verifying purchase with Google Play...'), 'info');
 
       // Send token to backend for server-authoritative validation & acknowledgment
       await verifyPurchaseWithBackend(purchaseToken, product.id, product.basePlanId, orderId, session.access_token);
 
-      window.App.showToast('Subscription active! Welcome to My Journey Plus.', 'success');
+      window.App.showToast(t('billing.subscription_active', 'Subscription active! Welcome to My Journey Plus.'), 'success');
       closePaywall();
 
       // Refresh entitlements across the app
@@ -343,7 +357,7 @@ window.Billing = (function() {
       }
     } catch (err) {
       console.error('Purchase flow failed:', err);
-      window.App.showToast(err.message || 'Purchase could not be completed.', 'error');
+      window.App.showToast(err.message || t('billing.purchase_failed', 'Purchase could not be completed.'), 'error');
     } finally {
       isProcessing = false;
       updatePaywallUIState(false);
@@ -359,11 +373,11 @@ window.Billing = (function() {
   async function restorePurchases() {
     const session = await getAuthSession();
     if (!session || !session.user) {
-      window.App.showToast('Sign in from Settings, then Sync, to restore purchases. Core features stay free on this device.', 'warning');
+      window.App.showToast(t('billing.signin_required_restore', 'Sign in from Settings, then Sync, to restore purchases. Core features stay free on this device.'), 'warning');
       return;
     }
 
-    window.App.showToast('Checking Google Play for active subscriptions...', 'info');
+    window.App.showToast(t('billing.checking_subscriptions', 'Checking Google Play for active subscriptions...'), 'info');
 
     let activeToken = '';
 
@@ -394,9 +408,9 @@ window.Billing = (function() {
 
       const state = window.Entitlements.getState();
       if (state.plan === 'plus' && state.status === 'active') {
-        window.App.showToast('Purchases restored. Your Plus subscription is active.', 'success');
+        window.App.showToast(t('billing.purchases_restored', 'Purchases restored. Your Plus subscription is active.'), 'success');
       } else {
-        window.App.showToast('No active Google Play subscription found for this account.', 'info');
+        window.App.showToast(t('billing.no_active_subscription', 'No active Google Play subscription found for this account.'), 'info');
       }
 
       refreshPlanPane();
@@ -404,7 +418,7 @@ window.Billing = (function() {
       // Never log the purchase token. Server and Play errors can echo it.
       console.error('Failed to restore purchases');
       const safeMessage = redactPurchaseToken(err && err.message, activeToken);
-      window.App.showToast(safeMessage || 'Could not restore purchases.', 'error');
+      window.App.showToast(safeMessage || t('billing.restore_failed', 'Could not restore purchases.'), 'error');
     }
   }
 
@@ -579,9 +593,9 @@ window.Billing = (function() {
       subscribeBtn.disabled = !view.subscribeEnabled;
       if (view.subscribeEnabled) {
         const activeProd = getSelectedProduct();
-        subscribeBtn.textContent = 'Subscribe for ' + activeProd.priceText + activeProd.billingText;
+        subscribeBtn.textContent = t('billing.subscribe_for', 'Subscribe for ') + activeProd.priceText + activeProd.billingText;
       } else {
-        subscribeBtn.textContent = 'Subscribe';
+        subscribeBtn.textContent = t('billing.subscribe', 'Subscribe');
       }
     }
 
@@ -593,7 +607,7 @@ window.Billing = (function() {
     if (!subscribeBtn) return;
     if (busy) {
       subscribeBtn.disabled = true;
-      subscribeBtn.textContent = 'Processing with Google Play...';
+      subscribeBtn.textContent = t('billing.processing_google_play', 'Processing with Google Play...');
       return;
     }
     renderPriceState();

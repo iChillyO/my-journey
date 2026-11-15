@@ -11,7 +11,21 @@ window.Reminders = (function() {
   const notifiedThisSession = new Set();
   let checkIntervalId = null;
   let isInitialized = false;
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key;
+  }
 
   function formatLocalDate(d) {
     const year = d.getFullYear();
@@ -260,8 +274,8 @@ window.Reminders = (function() {
           const habitNames = uncompleted.map(h => h.name).slice(0, 3).join(', ');
           const extra = uncompleted.length > 3 ? ` and ${uncompleted.length - 3} more` : '';
           sendNotification({
-            title: 'Daily Habit Reminder',
-            body: `You have ${uncompleted.length} habit(s) remaining for today: ${habitNames}${extra}.`,
+            title: t('reminders.notif_daily_habit_title', 'Daily Habit Reminder'),
+            body: t('reminders.notif_daily_habit_body', 'You have {count} habit(s) remaining for today: {habits}.', { count: uncompleted.length, habits: habitNames + extra }),
             tag,
             section: 'progress'
           });
@@ -279,8 +293,8 @@ window.Reminders = (function() {
             const habitId = h.id || h.name || 'habit';
             const tag = `streak-protect-${habitId}-${todayStr}`;
             sendNotification({
-              title: 'Protect Your Streak',
-              body: `${h.name} has a ${currentStreak}-day streak. Log it before midnight to keep it going.`,
+              title: t('reminders.notif_protect_streak_title', 'Protect Your Streak'),
+              body: t('reminders.notif_protect_streak_body', '{name} has a {count}-day streak. Log it before midnight to keep it going.', { name: h.name, count: currentStreak }),
               tag,
               section: 'progress'
             });
@@ -301,22 +315,22 @@ window.Reminders = (function() {
       const goalId = g.id || g.title || 'goal';
       if (g.deadline === todayStr) {
         sendNotification({
-          title: 'Goal Deadline Today',
-          body: `"${g.title}" reaches its scheduled deadline today. Review your milestones.`,
+          title: t('reminders.notif_goal_today_title', 'Goal Deadline Today'),
+          body: t('reminders.notif_goal_today_body', '"{title}" reaches its scheduled deadline today. Review your milestones.', { title: g.title }),
           tag: `goal-due-${goalId}-${todayStr}`,
           section: 'goals'
         });
       } else if (isTomorrow(g.deadline)) {
         sendNotification({
-          title: 'Goal Deadline Tomorrow',
-          body: `"${g.title}" is due tomorrow (${g.deadline}).`,
+          title: t('reminders.notif_goal_tomorrow_title', 'Goal Deadline Tomorrow'),
+          body: t('reminders.notif_goal_tomorrow_body', '"{title}" is due tomorrow ({date}).', { title: g.title, date: g.deadline }),
           tag: `goal-tomorrow-${goalId}-${todayStr}`,
           section: 'goals'
         });
       } else if (g.deadline < todayStr) {
         sendNotification({
-          title: 'Goal Overdue',
-          body: `"${g.title}" was due on ${g.deadline}. Check your progress to get back on track.`,
+          title: t('reminders.notif_goal_overdue_title', 'Goal Overdue'),
+          body: t('reminders.notif_goal_overdue_body', '"{title}" was due on {date}. Check your progress to get back on track.', { title: g.title, date: g.deadline }),
           tag: `goal-overdue-${goalId}-${todayStr}`,
           section: 'goals'
         });
@@ -329,22 +343,22 @@ window.Reminders = (function() {
     if (settings.dueReminders === false) return;
 
     const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
-    tasks.forEach(t => {
-      if (t.status === 'done' || !t.dueDate) return;
+    tasks.forEach(tItem => {
+      if (tItem.status === 'done' || !tItem.dueDate) return;
 
-      const taskId = t.id || t.title || 'task';
-      if (t.dueDate === todayStr) {
-        const priorityTag = t.priority === 'high' ? ' [High Priority]' : '';
+      const taskId = tItem.id || tItem.title || 'task';
+      if (tItem.dueDate === todayStr) {
+        const priorityTag = tItem.priority === 'high' ? ' [High Priority]' : '';
         sendNotification({
-          title: 'Task Due Today',
-          body: `"${t.title}"${priorityTag} is scheduled for today.`,
+          title: t('reminders.notif_task_today_title', 'Task Due Today'),
+          body: t('reminders.notif_task_today_body', '"{title}"{priority} is scheduled for today.', { title: tItem.title, priority: priorityTag }),
           tag: `task-due-${taskId}-${todayStr}`,
           section: 'tasks'
         });
-      } else if (t.dueDate < todayStr) {
+      } else if (tItem.dueDate < todayStr) {
         sendNotification({
-          title: 'Overdue Task',
-          body: `"${t.title}" was due on ${t.dueDate}.`,
+          title: t('reminders.notif_task_overdue_title', 'Overdue Task'),
+          body: t('reminders.notif_task_overdue_body', '"{title}" was due on {date}.', { title: tItem.title, date: tItem.dueDate }),
           tag: `task-overdue-${taskId}-${todayStr}`,
           section: 'tasks'
         });
@@ -431,13 +445,13 @@ window.Reminders = (function() {
       html += `
         <div style="margin-bottom: 1.5rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
-            <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">Habits Pending Today (${summary.pendingHabits.length})</span>
-            <a href="#" class="btn-goto-section" data-section="progress" style="font-size: 0.775rem; color: var(--accent-primary); text-decoration: none;">View in Progress &rarr;</a>
+            <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">${t('reminders.habits_pending')} (${summary.pendingHabits.length})</span>
+            <a href="#" class="btn-goto-section" data-section="progress" style="font-size: 0.775rem; color: var(--accent-primary); text-decoration: none;">${t('reminders.view_in_progress', 'View in Progress →')}</a>
           </div>
           <div style="display: flex; flex-direction: column; gap: 0.5rem;">
             ${summary.pendingHabits.map(h => {
               const streak = h.streak || 0;
-              const streakText = streak > 0 ? `<span style="font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; background: var(--accent-subtle); color: var(--accent-primary); font-weight: 600;">${streak}-day streak</span>` : '';
+              const streakText = streak > 0 ? `<span style="font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; background: var(--accent-subtle); color: var(--accent-primary); font-weight: 600;">${t('reminders.streak_badge', '{count}-day streak', { count: streak })}</span>` : '';
               return `
                 <div style="background: var(--bg-secondary); padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                   <div style="display: flex; align-items: center; gap: 0.6rem;">
@@ -461,15 +475,15 @@ window.Reminders = (function() {
       html += `
         <div style="margin-bottom: 1.5rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
-            <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">Tasks Due &amp; Overdue (${summary.dueTasks.length})</span>
-            <a href="#" class="btn-goto-section" data-section="tasks" style="font-size: 0.775rem; color: var(--accent-primary); text-decoration: none;">View in Tasks &rarr;</a>
+            <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">${t('reminders.tasks_due')} (${summary.dueTasks.length})</span>
+            <a href="#" class="btn-goto-section" data-section="tasks" style="font-size: 0.775rem; color: var(--accent-primary); text-decoration: none;">${t('reminders.view_in_tasks', 'View in Tasks →')}</a>
           </div>
           <div style="display: flex; flex-direction: column; gap: 0.5rem;">
             ${summary.dueTasks.map(taskItem => {
               const isOverdue = taskItem.dueDate < todayStr;
               const dueBadge = isOverdue
-                ? `<span style="font-size: 0.725rem; font-weight: 600; color: var(--priority-high);">Overdue: ${window.escapeHTML(taskItem.dueDate)}</span>`
-                : `<span style="font-size: 0.725rem; color: var(--text-secondary);">Due Today</span>`;
+                ? `<span style="font-size: 0.725rem; font-weight: 600; color: var(--priority-high);">${t('reminders.overdue_badge', 'Overdue: {date}', { date: window.escapeHTML(taskItem.dueDate) })}</span>`
+                : `<span style="font-size: 0.725rem; color: var(--text-secondary);">${t('reminders.due_today', 'Due Today')}</span>`;
               const priorityColor = taskItem.priority === 'high' ? 'var(--priority-high)' : taskItem.priority === 'medium' ? 'var(--priority-medium)' : 'var(--priority-low)';
 
               return `
@@ -494,13 +508,17 @@ window.Reminders = (function() {
       html += `
         <div style="margin-bottom: 1rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
-            <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">Goal Deadlines (${summary.dueGoals.length})</span>
-            <a href="#" class="btn-goto-section" data-section="goals" style="font-size: 0.775rem; color: var(--accent-primary); text-decoration: none;">View in Goals &rarr;</a>
+            <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary);">${t('reminders.goals_due')} (${summary.dueGoals.length})</span>
+            <a href="#" class="btn-goto-section" data-section="goals" style="font-size: 0.775rem; color: var(--accent-primary); text-decoration: none;">${t('reminders.view_in_goals', 'View in Goals →')}</a>
           </div>
           <div style="display: flex; flex-direction: column; gap: 0.5rem;">
             ${summary.dueGoals.map(g => {
               const isOverdue = g.deadline < todayStr;
-              const dueText = isOverdue ? `Overdue: ${g.deadline}` : g.deadline === todayStr ? 'Due Today' : `Due Tomorrow (${g.deadline})`;
+              const dueText = isOverdue
+                ? t('reminders.overdue_badge', 'Overdue: {date}', { date: g.deadline })
+                : g.deadline === todayStr
+                  ? t('reminders.due_today', 'Due Today')
+                  : t('reminders.due_tomorrow', 'Due Tomorrow ({date})', { date: g.deadline });
               const dueColor = isOverdue ? 'var(--priority-high)' : 'var(--accent-primary)';
 
               return `
@@ -586,8 +604,8 @@ window.Reminders = (function() {
     }
 
     await sendNotification({
-      title: 'My Journey Alert',
-      body: 'Desktop notifications and reminder tones are active and functioning reliably.',
+      title: t('reminders.notif_test_alert_title', 'My Journey Alert'),
+      body: t('reminders.notif_test_alert_body', 'Desktop notifications and reminder tones are active and functioning reliably.'),
       tag: `test-reminder-${Date.now()}`,
       section: 'dashboard',
       sound: true,
@@ -717,7 +735,7 @@ window.Reminders = (function() {
             }
             window.Storage.updateItem('mj_habits', habitId, { entries, history, streak });
             if (window.App && window.App.showToast) {
-              window.App.showToast(`Logged habit: ${habit.name}`, 'success');
+              window.App.showToast(t('reminders.habit_logged', 'Logged habit: {name}', { name: habit.name }), 'success');
             }
             renderRemindersModal();
             updateRemindersBadge();
@@ -734,7 +752,7 @@ window.Reminders = (function() {
           const taskId = taskBtn.dataset.taskId;
           window.Storage.updateItem('mj_tasks', taskId, { status: 'done' });
           if (window.App && window.App.showToast) {
-            window.App.showToast('Task marked as completed', 'success');
+            window.App.showToast(t('reminders.task_completed_toast', 'Task marked as completed'), 'success');
           }
           renderRemindersModal();
           updateRemindersBadge();

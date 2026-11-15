@@ -1,6 +1,20 @@
 window.BrainDump = (function() {
   const container = document.getElementById('section-braindump');
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key;
+  }
   let currentFilter = 'all'; // all, pinned, archived
   let currentFolder = 'all'; // all, or folder name
   let selectedColor = '#FFF9C4';
@@ -114,20 +128,20 @@ window.BrainDump = (function() {
             if (window.AINotes) {
               const saveBtn = e.target.closest('#save-thought');
               const origText = saveBtn.innerHTML;
-              saveBtn.innerHTML = 'Saving...';
+              saveBtn.innerHTML = t('braindump.saving', 'Saving...');
               saveBtn.disabled = true;
               
               const dupe = await window.AINotes.checkDuplicate(plainText);
               if (dupe) {
-                window.App.showToast('Note saved! Warning: You might already have a similar note.', 'warning');
+                window.App.showToast(t('braindump.note_saved_similar_warning', 'Note saved! Warning: You might already have a similar note.'), 'warning');
               } else {
-                window.App.showToast('Thought saved!', 'success');
+                window.App.showToast(t('braindump.thought_saved', 'Thought saved!'), 'success');
               }
               
               saveBtn.innerHTML = origText;
               saveBtn.disabled = false;
             } else {
-              window.App.showToast('Thought saved!', 'success');
+              window.App.showToast(t('braindump.thought_saved', 'Thought saved!'), 'success');
             }
 
             let savedId = null;
@@ -191,7 +205,7 @@ window.BrainDump = (function() {
         e.stopPropagation();
         const fName = e.target.closest('.rename-folder-btn').dataset.folder;
         const titleEl = document.getElementById('folder-form-modal-title');
-        if (titleEl) titleEl.textContent = 'Rename Folder';
+        if (titleEl) titleEl.textContent = t('braindump.rename_folder', 'Rename Folder');
         const badgeIcon = document.getElementById('folder-form-modal-icon');
         if (badgeIcon) badgeIcon.setAttribute('data-lucide', 'edit-2');
         document.getElementById('folder-name-input').value = fName;
@@ -206,7 +220,7 @@ window.BrainDump = (function() {
         const fName = e.target.closest('.delete-folder-btn').dataset.folder;
         window.App.confirmDelete(() => {
           window.Folders.deleteFolder(fName);
-          window.App.showToast(`Folder "${fName}" deleted. Notes moved to General.`, 'info');
+          window.App.showToast(t('braindump.folder_deleted', 'Folder "{name}" deleted. Notes moved to General.', { name: fName }), 'info');
           currentFolder = 'all';
           render();
         });
@@ -280,7 +294,7 @@ window.BrainDump = (function() {
           update(() => {
             window.Storage.deleteItem('mj_braindump', id);
           });
-          window.App.showToast('Note deleted', 'info');
+          window.App.showToast(t('braindump.note_deleted', 'Note deleted'), 'info');
         }
         return;
       }
@@ -297,7 +311,7 @@ window.BrainDump = (function() {
         const hiddenInput = document.getElementById('thought-folder');
         const labelEl = document.getElementById('quick-folder-selected-name');
         if (hiddenInput) hiddenInput.value = selected;
-        if (labelEl) labelEl.textContent = selected || 'General';
+        if (labelEl) labelEl.textContent = selected || t('braindump.general_folder', 'General');
         populateFolderDropdownMenu(document.getElementById('quick-folder-dropdown-menu'), selected);
         document.getElementById('quick-folder-dropdown-menu').classList.remove('open');
         return;
@@ -336,7 +350,7 @@ window.BrainDump = (function() {
           const hiddenInput = document.getElementById('view-braindump-folder');
           const labelEl = document.getElementById('view-folder-selected-name');
           if (hiddenInput) hiddenInput.value = selected;
-          if (labelEl) labelEl.textContent = selected || 'General';
+          if (labelEl) labelEl.textContent = selected || t('braindump.general_folder', 'General');
           populateFolderDropdownMenu(document.getElementById('view-folder-dropdown-menu'), selected);
           document.getElementById('view-folder-dropdown-menu').classList.remove('open');
           return;
@@ -345,7 +359,7 @@ window.BrainDump = (function() {
           e.stopPropagation();
           document.getElementById('view-folder-dropdown-menu').classList.remove('open');
           const titleEl = document.getElementById('folder-form-modal-title');
-          if (titleEl) titleEl.textContent = 'New Folder';
+          if (titleEl) titleEl.textContent = t('braindump.new_folder', 'New Folder');
           const badgeIcon = document.getElementById('folder-form-modal-icon');
           if (badgeIcon) badgeIcon.setAttribute('data-lucide', 'folder-plus');
           document.getElementById('folder-name-input').value = '';
@@ -367,7 +381,7 @@ window.BrainDump = (function() {
     if (!quill) return;
     const range = quill.getSelection();
     if (!range || range.length === 0) {
-      window.App.showToast('Highlight some text first to use AI assist.', 'warning');
+      window.App.showToast(t('braindump.highlight_text_ai', 'Highlight some text first to use AI assist.'), 'warning');
       return;
     }
 
@@ -377,16 +391,16 @@ window.BrainDump = (function() {
     const length = range.length;
 
     if (!window.AIProvider || typeof window.AIProvider.improve !== 'function') {
-      window.App.showToast('AI is unavailable. The text was not changed.', 'error');
+      window.App.showToast(t('braindump.ai_unavailable', 'AI is unavailable. The text was not changed.'), 'error');
       return;
     }
 
-    window.App.showToast('AI is improving text...', 'success');
+    window.App.showToast(t('braindump.ai_improving', 'AI is improving text...'), 'success');
 
     try {
       const improvedText = await window.AIProvider.improve(textToImprove);
       if (!window.AIAssistant || typeof window.AIAssistant.reviewTextChange !== 'function') {
-        window.App.showToast('Could not open review. The text was not changed.', 'error');
+        window.App.showToast(t('braindump.review_open_failed', 'Could not open review. The text was not changed.'), 'error');
         return;
       }
       if (triggerEl && typeof triggerEl.focus === 'function') triggerEl.focus();
@@ -496,7 +510,7 @@ window.BrainDump = (function() {
            } else {
              voiceBtn.classList.add('recording');
              voiceBtn.style.color = 'red';
-             window.App.showToast('Listening...', 'info');
+             window.App.showToast(t('braindump.listening', 'Listening...'), 'info');
              window.Voice.start((final, interim) => {
                if (final && !interim) {
                  const range = window.modalQuillInstance.getSelection(true);
@@ -528,7 +542,7 @@ window.BrainDump = (function() {
     const modalLabel = document.getElementById('view-folder-selected-name');
     if (modalHidden && modalLabel) {
       modalHidden.value = item.folder || '';
-      modalLabel.textContent = item.folder || 'General';
+      modalLabel.textContent = item.folder || t('braindump.general_folder', 'General');
       populateFolderDropdownMenu(modalMenu, item.folder || '');
     }
     
@@ -797,7 +811,7 @@ window.BrainDump = (function() {
         const folderInput = document.getElementById('thought-folder');
         const folderLabel = document.getElementById('quick-folder-selected-name');
         if (folderInput) folderInput.value = draftFolder;
-        if (folderLabel) folderLabel.textContent = draftFolder || 'General';
+        if (folderLabel) folderLabel.textContent = draftFolder || t('braindump.general_folder', 'General');
       }
       populateFolderDropdownMenu(
         document.getElementById('quick-folder-dropdown-menu'),
@@ -807,7 +821,7 @@ window.BrainDump = (function() {
       if (window.Quill) {
         quillInstance = new Quill('#thought-input', {
           theme: 'snow',
-          placeholder: "What's on your mind?",
+          placeholder: t('braindump.quill_placeholder', "What's on your mind?"),
           modules: {
             toolbar: [
               ['bold', 'italic', 'underline', 'strike'],
@@ -860,7 +874,7 @@ window.BrainDump = (function() {
              } else {
                voiceBtn.classList.add('recording');
                voiceBtn.style.color = 'red';
-               window.App.showToast('Listening...', 'info');
+               window.App.showToast(t('braindump.listening', 'Listening...'), 'info');
                window.Voice.start((final, interim) => {
                  // On final transcript, insert it
                  if (final && !interim) {

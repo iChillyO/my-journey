@@ -4,7 +4,21 @@
  * ============================================ */
 
 window.Settings = (function() {
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : (key || ''); }
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key || '';
+  }
 
   const UI_SETTINGS_KEY = 'mj_ui_settings';
   const NOTE_SETTINGS_KEY = 'mj_note_settings';
@@ -480,7 +494,7 @@ window.Settings = (function() {
 
     const pinStatusText = document.getElementById('security-pin-status-text');
     if (pinStatusText) {
-      pinStatusText.textContent = securitySettings.hashedPin ? 'PIN is configured. Enter 4 digits to change.' : 'Enter 4-digit code to protect workspace.';
+      pinStatusText.textContent = securitySettings.hashedPin ? t('settings.pin_configured', 'PIN is configured. Enter 4 digits to change.') : t('settings.pin_empty_hint', 'Enter 4-digit code to protect workspace.');
     }
 
     const blurToggle = document.getElementById('security-privacy-blur');
@@ -748,7 +762,7 @@ window.Settings = (function() {
       indicator.style.boxShadow = '0 0 6px rgba(16, 185, 129, 0.4)';
     }
     if (text) {
-      text.textContent = 'Changes saved';
+      text.textContent = t('settings.changes_saved', 'Changes saved');
       text.style.color = '#10B981';
     }
     if (saveText) {
@@ -766,7 +780,7 @@ window.Settings = (function() {
     }
 
     if (window.App && window.App.showToast) {
-      window.App.showToast('Settings saved successfully', 'success');
+      window.App.showToast(t('settings.saved_success', 'Settings saved successfully'), 'success');
     }
 
     setTimeout(() => {
@@ -799,7 +813,7 @@ window.Settings = (function() {
       updateSaveStatusUI();
 
       if (window.App && window.App.showToast) {
-        window.App.showToast('Changes discarded', 'info');
+        window.App.showToast(t('settings.changes_discarded', 'Changes discarded'), 'info');
       }
     }
 
@@ -827,7 +841,7 @@ window.Settings = (function() {
       updateSaveStatusUI();
 
       if (window.App && window.App.showToast) {
-        window.App.showToast('Unsaved changes discarded', 'info');
+        window.App.showToast(t('settings.unsaved_changes_discarded', 'Unsaved changes discarded'), 'info');
       }
     }
   }
