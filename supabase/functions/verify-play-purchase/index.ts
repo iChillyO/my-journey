@@ -104,8 +104,8 @@ Deno.serve(async (req: Request) => {
   }
 
   let verificationDetails: {
-    orderId: string;
-    startTimeMillis: string;
+    orderId: string | null;
+    startTimeMillis: string | null;
     expiryTimeMillis: string;
     autoRenewing: boolean;
     acknowledged: boolean;
@@ -145,8 +145,10 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  const startsAt = new Date(parseInt(verificationDetails.startTimeMillis, 10)).toISOString();
-  const expiresAt = new Date(parseInt(verificationDetails.expiryTimeMillis, 10)).toISOString();
+  const startsAt = (verificationDetails.startTimeMillis && !Number.isNaN(Number(verificationDetails.startTimeMillis)))
+    ? new Date(Number(verificationDetails.startTimeMillis)).toISOString()
+    : new Date().toISOString();
+  const expiresAt = new Date(Number(verificationDetails.expiryTimeMillis)).toISOString();
 
   // 7. Bind the purchase token hash to this account. A hash already owned by
   // another account is a replay and must not grant Plus.
@@ -229,7 +231,7 @@ function jsonResponse(data: Record<string, unknown>, status = 200) {
 interface PurchaseWriteRow {
   store: string;
   purchase_token_hash: string;
-  order_id: string;
+  order_id: string | null;
   product_id: string;
   base_plan_id: string | null;
   purchase_state: string;

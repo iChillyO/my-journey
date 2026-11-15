@@ -227,7 +227,34 @@ Deno.serve(async (req: Request) => {
       break;
   }
 
-  // 7. Update billing_purchases record. user_id is not writable here.
+  // 7. Verify renewal if required BEFORE touching the database
+  let renewalExpiresAt: string | undefined;
+  if (newPlan === "plus" && (notificationType === 2 || notificationType === 1)) {
+    // Verify token with Google Play Developer API and save Google's real expiryTimeMillis
+    const isSandbox = Deno.env.get("GOOGLE_PLAY_SANDBOX");
+    const googleKeyJson = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON");
+    const renewalResult = await verifyPlaySubscriptionRenewal({
+      sandboxEnv: isSandbox,
+      serviceAccountJson: googleKeyJson,
+      purchaseToken: purchaseToken.trim(),
+      productId: subscriptionId,
+      packageName: notification.packageName || DEFAULT_PACKAGE_NAME,
+      onSandboxWarn: () => console.warn("[RTDN Webhook] Processing renewal in sandbox/test mode"),
+      verifyWithGooglePlay,
+    });
+
+    if (!renewalResult.ok) {
+      console.error("Google Play renewal verification failed");
+      return new Response(JSON.stringify({ error: renewalResult.error }), {
+        status: renewalResult.status,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+      });
+    }
+
+    renewalExpiresAt = renewalResult.expiresAt;
+  }
+
+  // 8. Update billing_purchases record. user_id is not writable here.
   const { data: updatedPurchases, error: purchaseUpdateError } = await supabaseAdmin
     .from("billing_purchases")
     .update({
@@ -253,36 +280,15 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  // 8. Update user_entitlements record
+  // 9. Update user_entitlements record
   const updateFields: Record<string, unknown> = {
     plan: newPlan,
     status: newStatus,
     updated_at: new Date().toISOString(),
   };
 
-  if (newPlan === "plus" && (notificationType === 2 || notificationType === 1)) {
-    // Verify token with Google Play Developer API and save Google's real expiryTimeMillis
-    const isSandbox = Deno.env.get("GOOGLE_PLAY_SANDBOX");
-    const googleKeyJson = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON");
-    const renewalResult = await verifyPlaySubscriptionRenewal({
-      sandboxEnv: isSandbox,
-      serviceAccountJson: googleKeyJson,
-      purchaseToken: purchaseToken.trim(),
-      productId: subscriptionId,
-      packageName: notification.packageName || DEFAULT_PACKAGE_NAME,
-      onSandboxWarn: () => console.warn("[RTDN Webhook] Processing renewal in sandbox/test mode"),
-      verifyWithGooglePlay,
-    });
-
-    if (!renewalResult.ok) {
-      console.error("Google Play renewal verification failed");
-      return new Response(JSON.stringify({ error: renewalResult.error }), {
-        status: renewalResult.status,
-        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-      });
-    }
-
-    updateFields.expires_at = renewalResult.expiresAt;
+  if (renewalExpiresAt) {
+    updateFields.expires_at = renewalExpiresAt;
   } else if (newPlan === "free") {
     updateFields.expires_at = new Date().toISOString();
   }
@@ -292,7 +298,7 @@ Deno.serve(async (req: Request) => {
     .update(updateFields)
     .eq("user_id", userId);
 
-  // 9. If Plan Renewed or Recovered, Ensure Period Has 100 Allocated Credits
+  // 10. If Plan Renewed or Recovered, Ensure Period Has 100 Allocated Credits
   if (newPlan === "plus" && newStatus === "active") {
     await supabaseAdmin.rpc("get_or_create_current_period", { p_user_id: userId });
   }

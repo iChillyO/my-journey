@@ -324,12 +324,32 @@ export async function verifyPlayPurchaseWorkflow(input) {
     };
   } else {
     try {
-      verificationDetails = await input.verifyWithGooglePlay({
+      verificationDetails = await (input.verifyWithGooglePlay || verifyWithGooglePlay)({
         serviceAccountJson: input.serviceAccountJson,
         packageName: input.packageName,
         productId: input.productId,
         purchaseToken: input.purchaseToken,
+        fetchImpl: input.fetchImpl,
+        nowMs: input.nowMs,
       });
+      const rawExpiry = verificationDetails?.expiryTimeMillis;
+      if (
+        rawExpiry === undefined ||
+        rawExpiry === null ||
+        (typeof rawExpiry === "string" && rawExpiry.trim() === "")
+      ) {
+        throw new Error("google_play_missing_expiry_time");
+      }
+      if (typeof rawExpiry !== "string" && typeof rawExpiry !== "number") {
+        throw new Error("google_play_invalid_expiry_time");
+      }
+      const expiryMs = typeof rawExpiry === "number" ? rawExpiry : Number(String(rawExpiry).trim());
+      if (!Number.isFinite(expiryMs) || Number.isNaN(expiryMs)) {
+        throw new Error("google_play_invalid_expiry_time");
+      }
+      if (input.nowMs != null && expiryMs <= input.nowMs) {
+        throw new Error("google_play_expiry_in_past");
+      }
     } catch {
       return {
         ok: false,
@@ -464,6 +484,30 @@ export async function verifyWithGooglePlay(params) {
     throw new Error(`Subscription payment is not confirmed (paymentState: ${subData.paymentState})`);
   }
 
+  // Validate expiryTimeMillis: missing, empty, not a number, or in the past
+  const rawExpiry = subData.expiryTimeMillis;
+  if (
+    rawExpiry === undefined ||
+    rawExpiry === null ||
+    (typeof rawExpiry === "string" && rawExpiry.trim() === "")
+  ) {
+    throw new Error("google_play_missing_expiry_time");
+  }
+
+  if (typeof rawExpiry !== "string" && typeof rawExpiry !== "number") {
+    throw new Error("google_play_invalid_expiry_time");
+  }
+
+  const expiryMs = typeof rawExpiry === "number" ? rawExpiry : Number(String(rawExpiry).trim());
+  if (!Number.isFinite(expiryMs) || Number.isNaN(expiryMs)) {
+    throw new Error("google_play_invalid_expiry_time");
+  }
+
+  const nowMs = params.nowMs ?? Date.now();
+  if (expiryMs <= nowMs) {
+    throw new Error("google_play_expiry_in_past");
+  }
+
   // 2. Acknowledge Purchase if not yet acknowledged
   if (!subData.acknowledgementState || subData.acknowledgementState === 0) {
     const ackUrl = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(params.packageName)}/purchases/subscriptions/${encodeURIComponent(params.productId)}/tokens/${encodeURIComponent(params.purchaseToken)}:acknowledge`;
@@ -477,10 +521,17 @@ export async function verifyWithGooglePlay(params) {
     });
   }
 
+  const orderId = subData.orderId != null && String(subData.orderId).trim() !== ""
+    ? String(subData.orderId).trim()
+    : null;
+  const startTimeMillis = subData.startTimeMillis != null && String(subData.startTimeMillis).trim() !== ""
+    ? String(subData.startTimeMillis).trim()
+    : null;
+
   return {
-    orderId: subData.orderId || `GPA.${Date.now()}`,
-    startTimeMillis: subData.startTimeMillis || String(Date.now()),
-    expiryTimeMillis: subData.expiryTimeMillis || String(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    orderId,
+    startTimeMillis,
+    expiryTimeMillis: String(rawExpiry).trim(),
     autoRenewing: subData.autoRenewing !== false,
     acknowledged: true,
   };
@@ -522,11 +573,42 @@ export async function verifyPlaySubscriptionRenewal(input) {
       productId: input.productId,
       purchaseToken: input.purchaseToken,
       fetchImpl: input.fetchImpl,
+      nowMs: input.nowMs,
     });
-    const expiryMs = Number(verification.expiryTimeMillis);
+    const rawExpiry = verification?.expiryTimeMillis;
+    if (
+      rawExpiry === undefined ||
+      rawExpiry === null ||
+      (typeof rawExpiry === "string" && rawExpiry.trim() === "")
+    ) {
+      return {
+        ok: false,
+        status: 402,
+        error: "verification_failed",
+        message: "Google Play verification failed",
+      };
+    }
+    if (typeof rawExpiry !== "string" && typeof rawExpiry !== "number") {
+      return {
+        ok: false,
+        status: 402,
+        error: "verification_failed",
+        message: "Google Play verification failed",
+      };
+    }
+    const expiryMs = typeof rawExpiry === "number" ? rawExpiry : Number(String(rawExpiry).trim());
+    const nowMs = input.nowMs ?? Date.now();
+    if (!Number.isFinite(expiryMs) || Number.isNaN(expiryMs) || expiryMs <= nowMs) {
+      return {
+        ok: false,
+        status: 402,
+        error: "verification_failed",
+        message: "Google Play verification failed",
+      };
+    }
     return {
       ok: true,
-      expiryTimeMillis: String(verification.expiryTimeMillis),
+      expiryTimeMillis: String(rawExpiry).trim(),
       expiresAt: new Date(expiryMs).toISOString(),
       verification,
     };
