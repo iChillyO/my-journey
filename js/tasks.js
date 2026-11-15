@@ -1,6 +1,25 @@
 window.Tasks = (function() {
   const container = document.getElementById('section-tasks');
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+
+  function getLocalDateStr(d = new Date()) {
+    if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
+      return window.getLocalDateStr(d);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
+      return window.Storage.getLocalDateStr(d);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
+      return globalThis.getLocalDateStr(d);
+    }
+    const date = (d instanceof Date) ? d : (d ? new Date(d) : new Date());
+    if (isNaN(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   let currentFilter = 'all'; // all, todo, in-progress, done
   let currentSort = 'dueDate'; // dueDate, priority, createdAt
   let editingId = null;
@@ -165,7 +184,7 @@ window.Tasks = (function() {
       }
     });
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateStr();
 
     let html = `
       <div class="section-header">

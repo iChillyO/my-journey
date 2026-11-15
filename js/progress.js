@@ -18,9 +18,20 @@ window.Progress = (function() {
 
   // Safe local date parsing
   function getLocalDateString(dateObj) {
-    return dateObj.getFullYear() + '-' + 
-           String(dateObj.getMonth() + 1).padStart(2, '0') + '-' + 
-           String(dateObj.getDate()).padStart(2, '0');
+    if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
+      return window.getLocalDateStr(dateObj);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
+      return window.Storage.getLocalDateStr(dateObj);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
+      return globalThis.getLocalDateStr(dateObj);
+    }
+    const d = (dateObj instanceof Date) ? dateObj : (dateObj ? new Date(dateObj) : new Date());
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + 
+           String(d.getMonth() + 1).padStart(2, '0') + '-' + 
+           String(d.getDate()).padStart(2, '0');
   }
 
   function getLocalToday() {

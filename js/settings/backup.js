@@ -5,6 +5,24 @@
 window.SettingsBackup = (function() {
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : (key || ''); }
 
+  function getLocalDateStr(d = new Date()) {
+    if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
+      return window.getLocalDateStr(d);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
+      return window.Storage.getLocalDateStr(d);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
+      return globalThis.getLocalDateStr(d);
+    }
+    const date = (d instanceof Date) ? d : (d ? new Date(d) : new Date());
+    if (isNaN(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   function decodeHtmlEntities(str) {
     if (!str) return '';
     return str
@@ -47,7 +65,7 @@ window.SettingsBackup = (function() {
     const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
     const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
 
-    const dateStr = new Date().toISOString().split('T')[0];
+    const dateStr = getLocalDateStr();
     let md = `# My Journey Workspace Export\n\n`;
     md += `*Exported on ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}*\n\n`;
     md += `---\n\n`;
@@ -146,7 +164,7 @@ window.SettingsBackup = (function() {
     const journals = (window.Storage && window.Storage.getData('mj_journal')) || [];
     const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
 
-    const dateStr = new Date().toISOString().split('T')[0];
+    const dateStr = getLocalDateStr();
     let txt = `MY JOURNEY - WORKSPACE ARCHIVE\n`;
     txt += `Exported: ${new Date().toLocaleString()}\n`;
     txt += `============================================================\n\n`;

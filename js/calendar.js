@@ -1,6 +1,41 @@
 window.Calendar = (function() {
   const container = document.getElementById('section-calendar');
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+
+  function getLocalDateStr(d = new Date()) {
+    if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
+      return window.getLocalDateStr(d);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
+      return window.Storage.getLocalDateStr(d);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
+      return globalThis.getLocalDateStr(d);
+    }
+    const date = (d instanceof Date) ? d : (d ? new Date(d) : new Date());
+    if (isNaN(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function parseLocalDate(str) {
+    if (typeof window !== 'undefined' && typeof window.parseLocalDate === 'function') {
+      return window.parseLocalDate(str);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.parseLocalDate === 'function') {
+      return window.Storage.parseLocalDate(str);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.parseLocalDate === 'function') {
+      return globalThis.parseLocalDate(str);
+    }
+    if (!str || typeof str !== 'string') return new Date();
+    const parts = str.split('T')[0].split('-');
+    if (parts.length < 3) return new Date(str);
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+
   let currentDate = new Date();
   let selectedDate = new Date();
 
@@ -25,7 +60,8 @@ window.Calendar = (function() {
       if (e.target.closest('.calendar-day')) {
         const d = e.target.closest('.calendar-day').dataset.date;
         if (d) {
-          selectedDate = new Date(d);
+          const parts = d.split('-');
+          selectedDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
           withTransition(render);
         }
       }
@@ -85,8 +121,8 @@ window.Calendar = (function() {
     const leadingEmpty = isMonday ? (rawFirstDay + 6) % 7 : rawFirstDay;
     const daysInMonth = getDaysInMonth(year, month);
     
-    const todayStr = new Date().toISOString().split('T')[0];
-    const selectedDateStr = new Date(selectedDate.getTime() - (selectedDate.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+    const todayStr = getLocalDateStr();
+    const selectedDateStr = getLocalDateStr(selectedDate);
     
     const events = window.Storage.getData('mj_events');
     const tasks = window.Storage.getData('mj_tasks').filter(t => t.dueDate);
