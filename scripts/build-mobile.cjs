@@ -24,7 +24,7 @@ rootFiles.forEach(file => {
 });
 
 // Copy asset directories
-const assetDirs = ['css', 'js', 'assets'];
+const assetDirs = ['css', 'js', 'assets', 'vendor'];
 assetDirs.forEach(dir => {
   const src = path.join(rootDir, dir);
   if (fs.existsSync(src)) {
