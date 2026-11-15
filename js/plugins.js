@@ -4,6 +4,24 @@
  * ============================================ */
 window.Plugins = (function() {
   const PLUGINS_KEY = 'mj_plugins_config';
+
+  function getLocalDateStr(d = new Date()) {
+    if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
+      return window.getLocalDateStr(d);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
+      return window.Storage.getLocalDateStr(d);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
+      return globalThis.getLocalDateStr(d);
+    }
+    const date = (d instanceof Date) ? d : (d ? new Date(d) : new Date());
+    if (isNaN(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
   
   let config = {
     weatherEnabled: false
@@ -79,7 +97,7 @@ window.Plugins = (function() {
     braindumps.forEach(b => {
       // Create a safe filename
       const title = b.title ? b.title.replace(/[^a-z0-9]/gi, '_').toLowerCase() : 'untitled';
-      const date = new Date(b.createdAt).toISOString().split('T')[0];
+      const date = b.createdAt ? getLocalDateStr(b.createdAt) : getLocalDateStr();
       const filename = `${date}_${title}_${b.id.substring(0,4)}.md`;
       
       // Convert HTML back to basic Markdown (very rough conversion for now)

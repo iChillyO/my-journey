@@ -174,6 +174,14 @@ test('getTodayStr and isTomorrow use local date getters zero-padded', () => {
   const expectedToday = getLocalTodayStr();
   assert.strictEqual(env.Reminders.getTodayStr(), expectedToday);
 
+  // Near midnight test: 23:59:59
+  const lateNight = new Date(2026, 10, 15, 23, 59, 59);
+  assert.strictEqual(env.Reminders.getTodayStr(lateNight), '2026-11-15');
+
+  // Near midnight test: 00:00:01
+  const earlyMorning = new Date(2026, 10, 16, 0, 0, 1);
+  assert.strictEqual(env.Reminders.getTodayStr(earlyMorning), '2026-11-16');
+
   const tomorrowDate = new Date();
   tomorrowDate.setDate(tomorrowDate.getDate() + 1);
   const y = tomorrowDate.getFullYear();

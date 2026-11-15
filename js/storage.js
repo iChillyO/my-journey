@@ -15,6 +15,39 @@ window.escapeHTML = function(str) {
     .replace(/'/g, '&#39;');
 };
 
+/* Global Date Helpers */
+function formatLocalDate(d = new Date()) {
+  const date = (d instanceof Date) ? d : (d ? new Date(d) : new Date());
+  if (isNaN(date.getTime())) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getLocalDateStr(d = new Date()) {
+  return formatLocalDate(d);
+}
+
+function parseLocalDate(str) {
+  if (!str || typeof str !== 'string') return new Date();
+  const datePart = str.split('T')[0];
+  const parts = datePart.split('-');
+  if (parts.length < 3) return new Date(str);
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+}
+
+if (typeof window !== 'undefined') {
+  window.formatLocalDate = formatLocalDate;
+  window.getLocalDateStr = getLocalDateStr;
+  window.parseLocalDate = parseLocalDate;
+}
+if (typeof globalThis !== 'undefined') {
+  globalThis.formatLocalDate = formatLocalDate;
+  globalThis.getLocalDateStr = getLocalDateStr;
+  globalThis.parseLocalDate = parseLocalDate;
+}
+
 window.sanitizeHTML = function(html) {
   if (!html) return '';
   if (window.DOMPurify && typeof window.DOMPurify.sanitize === 'function') {
@@ -807,6 +840,18 @@ window.Storage = (function() {
     restoreSnapshot,
     deleteSnapshot,
     clearDatabase,
-    wipeDeviceData
+    wipeDeviceData,
+    formatLocalDate,
+    getLocalDateStr,
+    parseLocalDate
   };
 })();
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    ...(typeof window !== 'undefined' ? window.Storage : {}),
+    formatLocalDate,
+    getLocalDateStr,
+    parseLocalDate
+  };
+}

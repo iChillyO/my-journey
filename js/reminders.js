@@ -27,15 +27,30 @@ window.Reminders = (function() {
     return key;
   }
 
-  function formatLocalDate(d) {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
+  function getLocalDateStr(d = new Date()) {
+    if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
+      return window.getLocalDateStr(d);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
+      return window.Storage.getLocalDateStr(d);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
+      return globalThis.getLocalDateStr(d);
+    }
+    const date = (d instanceof Date) ? d : (d ? new Date(d) : new Date());
+    if (isNaN(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
   }
 
-  function getTodayStr() {
-    return formatLocalDate(new Date());
+  function formatLocalDate(d) {
+    return getLocalDateStr(d);
+  }
+
+  function getTodayStr(d = new Date()) {
+    return getLocalDateStr(d);
   }
 
   function getNowTimeStr() {
@@ -49,7 +64,7 @@ window.Reminders = (function() {
     if (!dateStr) return false;
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    return dateStr === formatLocalDate(tomorrow);
+    return dateStr === getLocalDateStr(tomorrow);
   }
 
   function getSettings() {

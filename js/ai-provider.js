@@ -5,6 +5,24 @@
  * ============================================ */
 window.AIProvider = (function() {
   const SETTINGS_KEY = 'mj_ai_settings';
+
+  function getLocalDateStr(d = new Date()) {
+    if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
+      return window.getLocalDateStr(d);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
+      return window.Storage.getLocalDateStr(d);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
+      return globalThis.getLocalDateStr(d);
+    }
+    const date = (d instanceof Date) ? d : (d ? new Date(d) : new Date());
+    if (isNaN(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
   
   let settings = {
     mode: 'cloud', // 'cloud' (managed monthly allowance), 'byok', 'local'
@@ -208,7 +226,7 @@ window.AIProvider = (function() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `my-journey-privacy-audit-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `my-journey-privacy-audit-${getLocalDateStr()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     if (window.App && window.App.showToast) {

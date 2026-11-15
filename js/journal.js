@@ -1,6 +1,25 @@
 window.Journal = (function() {
   const container = document.getElementById('section-journal');
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+
+  function getLocalDateStr(d = new Date()) {
+    if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
+      return window.getLocalDateStr(d);
+    }
+    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
+      return window.Storage.getLocalDateStr(d);
+    }
+    if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
+      return globalThis.getLocalDateStr(d);
+    }
+    const date = (d instanceof Date) ? d : (d ? new Date(d) : new Date());
+    if (isNaN(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   let editingId = null;
 
   const moodIcons = {
@@ -199,7 +218,7 @@ window.Journal = (function() {
   }
 
   function renderForm() {
-    let entry = editingId ? window.Storage.getItem('mj_journal', editingId) : { title: '', content: '', mood: 'okay', date: new Date().toISOString().split('T')[0], tags: [] };
+    let entry = editingId ? window.Storage.getItem('mj_journal', editingId) : { title: '', content: '', mood: 'okay', date: getLocalDateStr(), tags: [] };
     
     const safeTitle = window.escapeHTML(entry.title || '');
     const safeDate = window.escapeHTML(entry.date || '');
