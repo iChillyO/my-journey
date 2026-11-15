@@ -364,3 +364,178 @@ export async function verifyPlayPurchaseWorkflow(input) {
     verificationDetails,
   };
 }
+
+export function base64UrlEncode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function signRsaSha256(content, pemKey) {
+  const cleanKey = pemKey
+    .replace(/-----BEGIN [A-Z ]+-----/g, "")
+    .replace(/-----END [A-Z ]+-----/g, "")
+    .replace(/\s+/g, "");
+
+  const binaryKey = atob(cleanKey);
+  const keyBytes = new Uint8Array(binaryKey.length);
+  for (let i = 0; i < binaryKey.length; i++) {
+    keyBytes[i] = binaryKey.charCodeAt(i);
+  }
+
+  const cryptoKey = await crypto.subtle.importKey(
+    "pkcs8",
+    keyBytes,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+
+  const sigBuf = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    cryptoKey,
+    new TextEncoder().encode(content),
+  );
+
+  let binarySig = "";
+  const sigBytes = new Uint8Array(sigBuf);
+  for (let i = 0; i < sigBytes.length; i++) {
+    binarySig += String.fromCharCode(sigBytes[i]);
+  }
+  return btoa(binarySig).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function getGoogleOAuthToken(sa, fetchImpl) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = { alg: "RS256", typ: "JWT" };
+  const claim = {
+    iss: sa.client_email,
+    scope: "https://www.googleapis.com/auth/androidpublisher",
+    aud: "https://oauth2.googleapis.com/token",
+    exp: now + 3600,
+    iat: now,
+  };
+
+  const b64Header = base64UrlEncode(JSON.stringify(header));
+  const b64Claim = base64UrlEncode(JSON.stringify(claim));
+  const unsignedToken = `${b64Header}.${b64Claim}`;
+
+  const signature = await signRsaSha256(unsignedToken, sa.private_key);
+  const jwt = `${unsignedToken}.${signature}`;
+
+  const tokenRes = await (fetchImpl || fetch)("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: jwt,
+    }),
+  });
+
+  if (!tokenRes.ok) {
+    throw new Error("google_oauth_token_failed");
+  }
+
+  const tokenData = await tokenRes.json();
+  return tokenData.access_token;
+}
+
+export async function verifyWithGooglePlay(params) {
+  const sa = typeof params.serviceAccountJson === "string" ? JSON.parse(params.serviceAccountJson) : params.serviceAccountJson;
+  const accessToken = await getGoogleOAuthToken(sa, params.fetchImpl);
+
+  // 1. Query Subscription Status via Google Play Android Publisher API
+  const getUrl = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(params.packageName)}/purchases/subscriptions/${encodeURIComponent(params.productId)}/tokens/${encodeURIComponent(params.purchaseToken)}`;
+  const getRes = await (params.fetchImpl || fetch)(getUrl, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (!getRes.ok) {
+    throw new Error("google_play_verification_failed");
+  }
+
+  const subData = await getRes.json();
+
+  // Validate paymentState: 1 = Payment received, 2 = Free trial
+  if (subData.paymentState !== 1 && subData.paymentState !== 2) {
+    throw new Error(`Subscription payment is not confirmed (paymentState: ${subData.paymentState})`);
+  }
+
+  // 2. Acknowledge Purchase if not yet acknowledged
+  if (!subData.acknowledgementState || subData.acknowledgementState === 0) {
+    const ackUrl = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(params.packageName)}/purchases/subscriptions/${encodeURIComponent(params.productId)}/tokens/${encodeURIComponent(params.purchaseToken)}:acknowledge`;
+    await (params.fetchImpl || fetch)(ackUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ developerPayload: "my-journey-ack" }),
+    });
+  }
+
+  return {
+    orderId: subData.orderId || `GPA.${Date.now()}`,
+    startTimeMillis: subData.startTimeMillis || String(Date.now()),
+    expiryTimeMillis: subData.expiryTimeMillis || String(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    autoRenewing: subData.autoRenewing !== false,
+    acknowledged: true,
+  };
+}
+
+export async function verifyPlaySubscriptionRenewal(input) {
+  const plan = evaluatePlayVerificationPlan({
+    sandboxEnv: input.sandboxEnv,
+    serviceAccountJson: input.serviceAccountJson,
+    purchaseToken: input.purchaseToken,
+  });
+
+  if (!plan.allowed) {
+    return {
+      ok: false,
+      status: plan.status || 503,
+      error: plan.error,
+      message: plan.message,
+    };
+  }
+
+  if (plan.mode === "sandbox") {
+    if (typeof input.onSandboxWarn === "function") {
+      input.onSandboxWarn("[RTDN Webhook] Processing renewal in sandbox/test mode");
+    }
+    const nowMs = input.nowMs || Date.now();
+    const durationMs = input.productId === "plus_annual" ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
+    return {
+      ok: true,
+      expiryTimeMillis: String(nowMs + durationMs),
+      expiresAt: new Date(nowMs + durationMs).toISOString(),
+    };
+  }
+
+  try {
+    const verification = await (input.verifyWithGooglePlay || verifyWithGooglePlay)({
+      serviceAccountJson: input.serviceAccountJson,
+      packageName: input.packageName,
+      productId: input.productId,
+      purchaseToken: input.purchaseToken,
+      fetchImpl: input.fetchImpl,
+    });
+    const expiryMs = Number(verification.expiryTimeMillis);
+    return {
+      ok: true,
+      expiryTimeMillis: String(verification.expiryTimeMillis),
+      expiresAt: new Date(expiryMs).toISOString(),
+      verification,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 402,
+      error: "verification_failed",
+      message: "Google Play verification failed",
+    };
+  }
+}

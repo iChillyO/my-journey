@@ -222,7 +222,7 @@ it('Service worker cache version was bumped for the changed assets', () => {
 it('Review dialog traps focus and restores it when closed', () => {
   const app = fs.readFileSync('js/app.js', 'utf8');
   assert.ok(app.includes('function trapReviewFocus'));
-  assert.ok(app.includes("topModal.id !== 'modal-ai-writing-preview'"));
+  assert.ok(app.includes('topActiveModal'));
   assert.ok(app.includes('focusStack'));
   assert.ok(app.includes('data-initial-focus'));
 });

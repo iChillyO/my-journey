@@ -4,6 +4,7 @@ const ASSETS = [
   './index.html',
   './privacy.html',
   './privacy-ar.html',
+  './manifest.json',
   './css/variables.css',
   './css/base.css',
   './css/layout.css',
@@ -17,6 +18,7 @@ const ASSETS = [
   './vendor/lucide.min.js',
   './vendor/jszip.min.js',
   './vendor/FileSaver.min.js',
+  './js/supabase-client.js',
   './js/i18n.js',
   './locales/en.json',
   './locales/ar.json',
@@ -57,7 +59,13 @@ const ASSETS = [
   './js/share.js',
   './js/app.js',
   './js/mobile-nav.js',
-  './assets/favicon.svg'
+  './assets/favicon.svg',
+  './assets/banners/cozycats.jpg',
+  './assets/banners/monomoon.jpg',
+  './assets/banners/paperplanes.jpg',
+  './assets/banners/sakura.jpg',
+  './assets/banners/sunflower.jpg',
+  './assets/banners/twilight.jpg'
 ];
 
 // Install Event

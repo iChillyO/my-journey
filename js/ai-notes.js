@@ -134,6 +134,9 @@ window.AINotes = (function() {
     return response.trim().replace(/^["']|["']$/g, '');
   }
 
+  let openDialogFn = null;
+  let closeDialogFn = null;
+
   function init() {
     const fab = document.getElementById('ask-notes-fab');
     const modal = document.getElementById('ask-notes-modal');
@@ -144,13 +147,104 @@ window.AINotes = (function() {
 
     if (!fab || !modal) return;
 
+    function isModalOpen() {
+      if (!modal) return false;
+      const display = modal.style.display || (window.getComputedStyle ? window.getComputedStyle(modal).display : '');
+      return display !== 'none' && display !== '';
+    }
+
+    function openDialog() {
+      modal.style.display = 'flex';
+      modal.setAttribute('aria-hidden', 'false');
+      if (input) input.focus();
+    }
+
+    function closeDialog() {
+      modal.style.display = 'none';
+      modal.setAttribute('aria-hidden', 'true');
+      if (fab && typeof fab.focus === 'function') {
+        fab.focus();
+      }
+    }
+
+    openDialogFn = openDialog;
+    closeDialogFn = closeDialog;
+
+    function getFocusableElements(root) {
+      const selector = [
+        'a[href]',
+        'button:not([disabled])',
+        'textarea:not([disabled])',
+        'input:not([disabled]):not([type="hidden"])',
+        'select:not([disabled])',
+        '[tabindex]:not([tabindex="-1"])'
+      ].join(', ');
+      return Array.from(root.querySelectorAll(selector)).filter((el) => {
+        if (el.disabled || el.getAttribute('aria-hidden') === 'true' || el.tabIndex < 0) return false;
+        let node = el;
+        while (node && node !== document.body) {
+          const style = window.getComputedStyle ? window.getComputedStyle(node) : null;
+          if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+          node = node.parentElement;
+        }
+        return true;
+      });
+    }
+
+    function trapFocus(e) {
+      if (!isModalOpen()) return;
+      const focusable = getFocusableElements(modal);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        if (!modal.hasAttribute('tabindex')) {
+          modal.setAttribute('tabindex', '-1');
+        }
+        modal.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const current = document.activeElement;
+      const outside = !modal.contains(current);
+
+      if (e.shiftKey) {
+        if (current === first || outside) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (current === last || outside) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
     fab.addEventListener('click', () => {
-      modal.style.display = modal.style.display === 'none' ? 'flex' : 'none';
-      if (modal.style.display === 'flex') input.focus();
+      if (isModalOpen()) {
+        closeDialog();
+      } else {
+        openDialog();
+      }
     });
 
-    closeBtn.addEventListener('click', () => {
-      modal.style.display = 'none';
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        closeDialog();
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (!isModalOpen()) return;
+      if (document.querySelector && document.querySelector('.modal-overlay.active')) return;
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeDialog();
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        trapFocus(e);
+      }
     });
 
     form.addEventListener('submit', async (e) => {
@@ -199,6 +293,8 @@ window.AINotes = (function() {
     askMyNotes,
     summarize,
     autoTag,
-    autoTitle
+    autoTitle,
+    openDialog: () => openDialogFn && openDialogFn(),
+    closeDialog: () => closeDialogFn && closeDialogFn()
   };
 })();
