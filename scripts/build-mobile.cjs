@@ -15,7 +15,7 @@ if (fs.existsSync(outDir)) {
 fs.mkdirSync(outDir, { recursive: true });
 
 // Copy root static files
-const rootFiles = ['index.html', 'manifest.json', 'sw.js', 'student_persona_data.json'];
+const rootFiles = ['index.html', 'manifest.json', 'sw.js', 'student_persona_data.json', 'privacy.html', 'privacy-ar.html'];
 rootFiles.forEach(file => {
   const src = path.join(rootDir, file);
   if (fs.existsSync(src)) {
@@ -24,7 +24,7 @@ rootFiles.forEach(file => {
 });
 
 // Copy asset directories
-const assetDirs = ['css', 'js', 'assets', 'vendor'];
+const assetDirs = ['css', 'js', 'assets', 'vendor', 'locales'];
 assetDirs.forEach(dir => {
   const src = path.join(rootDir, dir);
   if (fs.existsSync(src)) {

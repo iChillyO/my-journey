@@ -154,4 +154,14 @@ describe('Privacy Policy Pages & Settings Integration', () => {
     assert.ok(en.includes('dir="ltr"'), 'privacy.html must define dir="ltr"');
     assert.ok(ar.includes('dir="rtl"'), 'privacy-ar.html must define dir="rtl"');
   });
+
+  test('scripts/build-mobile.cjs includes privacy pages and locales in build copy list', () => {
+    const buildScriptPath = path.join(root, 'scripts', 'build-mobile.cjs');
+    assert.ok(fs.existsSync(buildScriptPath), 'scripts/build-mobile.cjs must exist');
+    const content = fs.readFileSync(buildScriptPath, 'utf8');
+
+    assert.ok(content.includes("'privacy.html'"), 'build copy list must include privacy.html');
+    assert.ok(content.includes("'privacy-ar.html'"), 'build copy list must include privacy-ar.html');
+    assert.ok(content.includes("'locales'"), 'build copy list must include locales');
+  });
 });
