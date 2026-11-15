@@ -216,13 +216,13 @@ it('New migration turns confirmApply on without editing the original migration',
 
 it('Service worker cache version was bumped for the changed assets', () => {
   const sw = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v69'"));
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v70'"));
 });
 
 it('Review dialog traps focus and restores it when closed', () => {
   const app = fs.readFileSync('js/app.js', 'utf8');
   assert.ok(app.includes('function trapReviewFocus'));
-  assert.ok(app.includes("topModal.id !== 'modal-ai-writing-preview'"));
+  assert.ok(app.includes('topActiveModal'));
   assert.ok(app.includes('focusStack'));
   assert.ok(app.includes('data-initial-focus'));
 });

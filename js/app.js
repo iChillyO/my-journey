@@ -177,13 +177,16 @@ window.App = (function() {
     })[activeModals.length - 1];
   }
 
-  function trapReviewFocus(e) {
+  function trapModalFocus(e) {
     const topModal = topActiveModal();
-    if (!topModal || (topModal.id !== 'modal-ai-writing-preview' && topModal.id !== 'modal-settings-unsaved')) return;
+    if (!topModal) return;
 
     const focusable = getFocusableElements(topModal);
     if (focusable.length === 0) {
       e.preventDefault();
+      if (!topModal.hasAttribute('tabindex')) {
+        topModal.setAttribute('tabindex', '-1');
+      }
       topModal.focus();
       return;
     }
@@ -203,11 +206,15 @@ window.App = (function() {
     }
   }
 
+  function trapReviewFocus(e) {
+    return trapModalFocus(e);
+  }
+
   function setupModals() {
-    // Escape discards the top dialog. Tab stays inside Review AI changes.
+    // Escape discards the top dialog. Tab stays inside top active modal.
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
-        trapReviewFocus(e);
+        trapModalFocus(e);
         return;
       }
       if (e.key === 'Escape') {

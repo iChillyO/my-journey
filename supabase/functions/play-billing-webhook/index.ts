@@ -11,13 +11,15 @@
 // ====================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
-import { authorizePubSubPush, resolvePurchaseTokenClaim } from "../_shared/billing-security.mjs";
+import { authorizePubSubPush, resolvePurchaseTokenClaim, verifyWithGooglePlay, verifyPlaySubscriptionRenewal } from "../_shared/billing-security.mjs";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
+const DEFAULT_PACKAGE_NAME = "com.myjourney.app";
 
 // Google Play Subscription Notification Types (v3)
 const NOTIFICATION_TYPES: Record<number, string> = {
@@ -259,9 +261,28 @@ Deno.serve(async (req: Request) => {
   };
 
   if (newPlan === "plus" && (notificationType === 2 || notificationType === 1)) {
-    // Extend expiry by 1 month or 1 year
-    const addMs = subscriptionId === "plus_annual" ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
-    updateFields.expires_at = new Date(Date.now() + addMs).toISOString();
+    // Verify token with Google Play Developer API and save Google's real expiryTimeMillis
+    const isSandbox = Deno.env.get("GOOGLE_PLAY_SANDBOX");
+    const googleKeyJson = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON");
+    const renewalResult = await verifyPlaySubscriptionRenewal({
+      sandboxEnv: isSandbox,
+      serviceAccountJson: googleKeyJson,
+      purchaseToken: purchaseToken.trim(),
+      productId: subscriptionId,
+      packageName: notification.packageName || DEFAULT_PACKAGE_NAME,
+      onSandboxWarn: () => console.warn("[RTDN Webhook] Processing renewal in sandbox/test mode"),
+      verifyWithGooglePlay,
+    });
+
+    if (!renewalResult.ok) {
+      console.error("Google Play renewal verification failed");
+      return new Response(JSON.stringify({ error: renewalResult.error }), {
+        status: renewalResult.status,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+      });
+    }
+
+    updateFields.expires_at = renewalResult.expiresAt;
   } else if (newPlan === "free") {
     updateFields.expires_at = new Date().toISOString();
   }
@@ -276,7 +297,7 @@ Deno.serve(async (req: Request) => {
     await supabaseAdmin.rpc("get_or_create_current_period", { p_user_id: userId });
   }
 
-  console.log(`[RTDN Webhook] Successfully updated user ${userId} entitlement to plan: ${newPlan}, status: ${newStatus}`);
+  console.log(`[RTDN Webhook] Successfully updated entitlement to plan: ${newPlan}, status: ${newStatus}`);
 
   return new Response(JSON.stringify({
     success: true,
