@@ -135,6 +135,20 @@ window.Reminders = (function() {
   // ----------------------------------------------------
   // Core Dispatcher
   // ----------------------------------------------------
+  function tagToNumericId(tag) {
+    if (!tag) {
+      return (Date.now() % 2147483647) || 1;
+    }
+    let hash = 0;
+    const str = String(tag);
+    for (let i = 0; i < str.length; i++) {
+      hash = ((hash << 5) - hash) + str.charCodeAt(i);
+      hash |= 0;
+    }
+    const id = Math.abs(hash) % 2147483647;
+    return id === 0 ? 1 : id;
+  }
+
   async function sendNotification({ title, body, tag, section, sound = true, force = false }) {
     if (!force && hasBeenNotifiedToday(tag)) {
       return false;
@@ -147,12 +161,38 @@ window.Reminders = (function() {
     const settings = getSettings();
     let delivered = false;
 
-    // 1. Try Browser / Service Worker Notification
-    if ('Notification' in window && Notification.permission === 'granted') {
+    // 1. Try Native Capacitor LocalNotifications
+    const isNative = typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
+    const localNotifs = typeof window !== 'undefined' && ((window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || window.LocalNotifications);
+
+    if (isNative && localNotifs && typeof localNotifs.schedule === 'function') {
       try {
-        if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+        const notifId = tagToNumericId(tag);
+        await localNotifs.schedule({
+          notifications: [
+            {
+              id: notifId,
+              title: title,
+              body: body,
+              extra: {
+                tag: tag || 'my-journey-alert',
+                section: section || 'dashboard'
+              }
+            }
+          ]
+        });
+        delivered = true;
+      } catch (err) {
+        console.warn('Capacitor LocalNotifications schedule failed', err);
+      }
+    }
+
+    // 2. Try Browser / Service Worker Notification (web browsers)
+    if (!delivered && !isNative && typeof window !== 'undefined' && 'Notification' in window && window.Notification && window.Notification.permission === 'granted') {
+      try {
+        if ('serviceWorker' in navigator && navigator.serviceWorker && navigator.serviceWorker.ready) {
           const reg = await navigator.serviceWorker.ready;
-          if (reg && reg.showNotification) {
+          if (reg && typeof reg.showNotification === 'function') {
             await reg.showNotification(title, {
               body,
               icon: './assets/favicon.svg',
@@ -170,7 +210,7 @@ window.Reminders = (function() {
 
       if (!delivered && window.Notification) {
         try {
-          const notif = new Notification(title, {
+          const notif = new window.Notification(title, {
             body,
             icon: './assets/favicon.svg',
             tag: tag || 'my-journey-alert'
@@ -186,7 +226,7 @@ window.Reminders = (function() {
       }
     }
 
-    // 2. In-App Fallback Toast if not delivered or tab is currently focused
+    // 3. In-App Fallback Toast if not delivered or tab is currently focused
     if (!delivered || !document.hidden) {
       if (window.App && window.App.showToast) {
         window.App.showToast(`${title}: ${body}`, 'info');
@@ -740,6 +780,7 @@ window.Reminders = (function() {
     requestNotificationPermission,
     getTodayStr,
     isTomorrow,
+    tagToNumericId,
     _resetForTest
   };
 })();
