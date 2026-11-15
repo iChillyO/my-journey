@@ -115,7 +115,23 @@ window.Calendar = (function() {
     
     const startOfWeek = window.Settings ? (window.Settings.getNotificationSetting('startOfWeek') || 'monday') : 'monday';
     const isMonday = startOfWeek === 'monday';
-    const dayNames = isMonday ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const dayNames = isMonday ? [
+      t('calendar.day_mon'),
+      t('calendar.day_tue'),
+      t('calendar.day_wed'),
+      t('calendar.day_thu'),
+      t('calendar.day_fri'),
+      t('calendar.day_sat'),
+      t('calendar.day_sun')
+    ] : [
+      t('calendar.day_sun'),
+      t('calendar.day_mon'),
+      t('calendar.day_tue'),
+      t('calendar.day_wed'),
+      t('calendar.day_thu'),
+      t('calendar.day_fri'),
+      t('calendar.day_sat')
+    ];
 
     const rawFirstDay = new Date(year, month, 1).getDay();
     const leadingEmpty = isMonday ? (rawFirstDay + 6) % 7 : rawFirstDay;
@@ -168,6 +184,9 @@ window.Calendar = (function() {
     }
 
     const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const monthDisplay = (window.I18n && typeof window.I18n.formatDate === 'function')
+      ? window.I18n.formatDate(currentDate, { month: 'long', year: 'numeric' })
+      : `${monthNames[month]} ${year}`;
 
     const selectedItems = dateItems[selectedDateStr] || [];
 
@@ -179,7 +198,7 @@ window.Calendar = (function() {
       <div class="calendar-container card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
           <button class="btn-icon prev-month" aria-label="Previous month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-left"></i></button>
-          <h3 style="margin: 0; font-size: 1.5rem; font-family: 'Playfair Display', serif; font-weight: 700;">${monthNames[month]} ${year}</h3>
+          <h3 style="margin: 0; font-size: 1.5rem; font-family: 'Playfair Display', serif; font-weight: 700;">${monthDisplay}</h3>
           <button class="btn-icon next-month" aria-label="Next month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-right"></i></button>
         </div>
         

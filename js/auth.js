@@ -3,6 +3,20 @@
  * Handles login, signup, logout, session management
  * ============================================ */
 window.Auth = (function() {
+  function t(key, fallback, params) {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, params);
+      if (val && val !== key) return val;
+    }
+    if (typeof fallback === 'string') {
+      if (params && typeof params === 'object') {
+        return fallback.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+      }
+      return fallback;
+    }
+    return key;
+  }
+
   function isDeviceOnline() {
     if (typeof window !== 'undefined' && window.navigator && typeof window.navigator.onLine === 'boolean') {
       return window.navigator.onLine;
@@ -451,7 +465,7 @@ window.Auth = (function() {
       selectedFocus.splice(index, 1);
       if (note) note.textContent = '';
     } else if (selectedFocus.length >= 3) {
-      if (note) note.textContent = 'You can choose up to three. Deselect one to choose another.';
+      if (note) note.textContent = t('onboarding.focus_limit_note', 'You can choose up to three. Deselect one to choose another.');
     } else {
       selectedFocus.push(id);
       if (note) note.textContent = '';
@@ -520,7 +534,7 @@ window.Auth = (function() {
   function resetAuthButton(submitBtn, mode) {
     if (!submitBtn) return;
     submitBtn.disabled = false;
-    submitBtn.textContent = mode === 'signup' ? 'Create account' : 'Sign in';
+    submitBtn.textContent = mode === 'signup' ? t('onboarding.signup_btn', 'Create account') : t('onboarding.signin_btn', 'Sign in');
   }
 
   async function handleAuthSubmit(mode) {
@@ -539,26 +553,26 @@ window.Auth = (function() {
       errorEl.textContent = '';
     }
     if (!email || !password) {
-      if (errorEl) errorEl.textContent = 'Please enter email and password.';
+      if (errorEl) errorEl.textContent = t('auth.enter_email_password', 'Please enter email and password.');
       authSubmitInFlight = false;
       return;
     }
     if (password.length < 6) {
-      if (errorEl) errorEl.textContent = 'Password must be at least 6 characters.';
+      if (errorEl) errorEl.textContent = t('auth.password_min_length', 'Password must be at least 6 characters.');
       authSubmitInFlight = false;
       return;
     }
 
     const client = getSupabaseClient();
     if (!client || !client.auth) {
-      if (errorEl) errorEl.textContent = 'Sign-in needs a connection. Your notes stay on this device.';
+      if (errorEl) errorEl.textContent = t('auth.connection_needed', 'Sign-in needs a connection. Your notes stay on this device.');
       authSubmitInFlight = false;
       return;
     }
 
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.textContent = isSignup ? 'Creating account...' : 'Signing in...';
+      submitBtn.textContent = isSignup ? t('auth.creating_account', 'Creating account...') : t('auth.signing_in', 'Signing in...');
     }
 
     try {
@@ -567,7 +581,7 @@ window.Auth = (function() {
         : await client.auth.signInWithPassword({ email, password });
 
       if (result && result.error) {
-        if (errorEl) errorEl.textContent = 'Could not sign in. Check the email and password, or try again when you are online.';
+        if (errorEl) errorEl.textContent = t('auth.signin_failed', 'Could not sign in. Check the email and password, or try again when you are online.');
         resetAuthButton(submitBtn, mode);
         authSubmitInFlight = false;
         return;
@@ -576,7 +590,7 @@ window.Auth = (function() {
       if (isSignup && result && result.data && result.data.user && !result.data.session) {
         if (errorEl) {
           errorEl.style.color = 'var(--accent-success)';
-          errorEl.textContent = 'Check your email to confirm your account, then sign in. You can keep using My Journey on this device.';
+          errorEl.textContent = t('auth.check_email_confirm', 'Check your email to confirm your account, then sign in. You can keep using My Journey on this device.');
         }
         resetAuthButton(submitBtn, mode);
         authSubmitInFlight = false;
@@ -585,7 +599,7 @@ window.Auth = (function() {
 
       currentUser = result && result.data ? result.data.user : null;
       if (!currentUser) {
-        if (errorEl) errorEl.textContent = 'Could not sign in. Your notes stay on this device.';
+        if (errorEl) errorEl.textContent = t('auth.signin_failed_local', 'Could not sign in. Your notes stay on this device.');
         resetAuthButton(submitBtn, mode);
         authSubmitInFlight = false;
         return;
@@ -593,7 +607,7 @@ window.Auth = (function() {
       notifyAuthChanged();
       await onAuthenticated();
     } catch (err) {
-      if (errorEl) errorEl.textContent = 'Sign-in needs a connection. Your notes stay on this device.';
+      if (errorEl) errorEl.textContent = t('auth.connection_needed', 'Sign-in needs a connection. Your notes stay on this device.');
       resetAuthButton(submitBtn, mode);
     } finally {
       authSubmitInFlight = false;
@@ -787,11 +801,11 @@ window.Auth = (function() {
   function resetLogoutDialogText() {
     const desc = document.getElementById('logout-dialog-desc');
     if (desc) {
-      desc.textContent = 'Choose whether content stored on this device stays here. Removing it does not delete your account on the server.';
+      desc.textContent = t('logout.desc', 'Choose whether content stored on this device stays here. Removing it does not delete your account on the server.');
     }
     const keepBtn = document.getElementById('logout-keep-btn');
     if (keepBtn) {
-      keepBtn.textContent = 'Keep data on this device';
+      keepBtn.textContent = t('logout.keep_btn', 'Keep data on this device');
     }
   }
 
@@ -851,13 +865,13 @@ window.Auth = (function() {
       const stayBtn = document.createElement('button');
       stayBtn.id = 'logout-stay-btn';
       stayBtn.className = 'btn btn-primary';
-      stayBtn.textContent = 'Stay signed in';
+      stayBtn.textContent = t('logout.stay_signed_in', 'Stay signed in');
       modal.appendChild(stayBtn);
 
       const anywayBtn = document.createElement('button');
       anywayBtn.id = 'logout-anyway-btn';
       anywayBtn.className = 'btn btn-secondary';
-      anywayBtn.textContent = 'Log out anyway';
+      anywayBtn.textContent = t('logout.logout_anyway', 'Log out anyway');
       modal.appendChild(anywayBtn);
 
       if (document.body && typeof document.body.appendChild === 'function') {
@@ -1031,12 +1045,12 @@ window.Auth = (function() {
       appInitialized = false;
       applyGuestEntitlements();
       updateAccountChrome();
-      updateSyncStatus('local', 'Saved on this device');
+      updateSyncStatus('local', t('sync.saved_on_device', 'Saved on this device'));
       notifyAuthChanged();
       if (window.Settings && window.Settings.updateSyncStatusDisplay) window.Settings.updateSyncStatusDisplay();
       if (window.Dashboard && window.Dashboard.render) window.Dashboard.render();
       if (window.App && window.App.showToast) {
-        window.App.showToast('Signed out. Your notes stay on this device.', 'info');
+        window.App.showToast(t('auth.signed_out_local', 'Signed out. Your notes stay on this device.'), 'info');
       }
       closeLogoutDialog();
       closeUnsyncedWarningDialog();
@@ -1474,45 +1488,45 @@ window.Auth = (function() {
     dot.className = 'sync-status-dot ' + (state === 'local' ? 'offline' : state);
 
     if (state === 'online') {
-      text.textContent = message || 'Online • Synced';
-      indicator.title = 'All notes and changes synchronized. Click to force sync now.';
-      indicator.setAttribute('aria-label', 'Sync status: Online and synchronized. Click to force sync now.');
+      text.textContent = message || t('sync.online_synced', 'Online • Synced');
+      indicator.title = t('sync.tooltip_online', 'All notes and changes synchronized. Click to force sync now.');
+      indicator.setAttribute('aria-label', t('sync.aria_online', 'Sync status: Online and synchronized. Click to force sync now.'));
       if (mainIcon) mainIcon.style.display = 'inline-block';
       if (icon) {
         icon.style.display = 'none';
         icon.classList.remove('spin');
       }
     } else if (state === 'local') {
-      text.textContent = message || 'Saved on this device';
-      indicator.title = 'Saved on this device. An account is optional.';
-      indicator.setAttribute('aria-label', 'Sync status: Saved on this device.');
+      text.textContent = message || t('sync.saved_on_device', 'Saved on this device');
+      indicator.title = t('sync.tooltip_saved_on_device', 'Saved on this device. An account is optional.');
+      indicator.setAttribute('aria-label', t('sync.aria_saved_on_device', 'Sync status: Saved on this device.'));
       if (mainIcon) mainIcon.style.display = 'inline-block';
       if (icon) {
         icon.style.display = 'none';
         icon.classList.remove('spin');
       }
     } else if (state === 'offline') {
-      text.textContent = message || 'Offline • Saved on this device';
-      indicator.title = 'Working offline. Your notes are saved on this device.';
-      indicator.setAttribute('aria-label', 'Sync status: Working offline. Notes saved on this device.');
+      text.textContent = message || t('sync.offline_saved', 'Offline • Saved on this device');
+      indicator.title = t('sync.tooltip_offline', 'Working offline. Your notes are saved on this device.');
+      indicator.setAttribute('aria-label', t('sync.aria_offline', 'Sync status: Working offline. Notes saved on this device.'));
       if (mainIcon) mainIcon.style.display = 'inline-block';
       if (icon) {
         icon.style.display = 'none';
         icon.classList.remove('spin');
       }
     } else if (state === 'syncing') {
-      text.textContent = message || 'Syncing...';
-      indicator.title = 'Synchronizing notes with cloud...';
-      indicator.setAttribute('aria-label', 'Sync status: Synchronizing notes with cloud.');
+      text.textContent = message || t('sync.syncing_short', 'Syncing...');
+      indicator.title = t('sync.tooltip_syncing', 'Synchronizing notes with cloud...');
+      indicator.setAttribute('aria-label', t('sync.aria_syncing', 'Sync status: Synchronizing notes with cloud.'));
       if (mainIcon) mainIcon.style.display = 'none';
       if (icon) {
         icon.style.display = 'inline-block';
         icon.classList.add('spin');
       }
     } else if (state === 'error') {
-      text.textContent = message || 'Sync Warning • Retry';
-      indicator.title = 'Sync encountered an issue. Click to retry.';
-      indicator.setAttribute('aria-label', 'Sync status: Warning. Click to retry.');
+      text.textContent = message || t('sync.warning_retry', 'Sync Warning • Retry');
+      indicator.title = t('sync.tooltip_warning', 'Sync encountered an issue. Click to retry.');
+      indicator.setAttribute('aria-label', t('sync.aria_warning', 'Sync status: Warning. Click to retry.'));
       if (mainIcon) mainIcon.style.display = 'inline-block';
       if (icon) {
         icon.style.display = 'none';
@@ -1524,25 +1538,25 @@ window.Auth = (function() {
   function setupNetworkSyncListeners() {
     window.addEventListener('online', async () => {
       if (!currentUser) {
-        updateSyncStatus('local', 'Saved on this device');
+        updateSyncStatus('local', t('sync.saved_on_device', 'Saved on this device'));
         return;
       }
-      updateSyncStatus('syncing', 'Network restored • Syncing...');
-      window.App?.showToast('Network restored. Synchronizing offline notes with cloud...', 'info');
+      updateSyncStatus('syncing', t('sync.network_restored_syncing', 'Network restored • Syncing...'));
+      window.App?.showToast(t('sync.network_restored_toast', 'Network restored. Synchronizing offline notes with cloud...'), 'info');
       try {
         await processPendingOfflineQueue();
         await syncBidirectional();
-        updateSyncStatus('online', 'Online • Synced');
-        window.App?.showToast('All notes and changes synchronized with cloud.', 'success');
+        updateSyncStatus('online', t('sync.online_synced', 'Online • Synced'));
+        window.App?.showToast(t('sync.sync_success_toast', 'All notes and changes synchronized with cloud.'), 'success');
       } catch (e) {
-        updateSyncStatus('error', 'Sync Retry Needed');
+        updateSyncStatus('error', t('sync.retry_needed', 'Sync Retry Needed'));
       }
     });
 
     window.addEventListener('offline', () => {
-      updateSyncStatus('offline', 'Offline • Saved on this device');
+      updateSyncStatus('offline', t('sync.offline_saved', 'Offline • Saved on this device'));
       if (currentUser) {
-        window.App?.showToast('You are offline. Notes are safely saved on this device.', 'info');
+        window.App?.showToast(t('sync.offline_toast', 'You are offline. Notes are safely saved on this device.'), 'info');
       }
     });
 
@@ -1551,32 +1565,32 @@ window.Auth = (function() {
     if (indicator) {
       indicator.addEventListener('click', async () => {
         if (!currentUser) {
-          window.App?.showToast('Saved on this device.', 'info');
+          window.App?.showToast(t('sync.saved_on_device_toast', 'Saved on this device.'), 'info');
           return;
         }
         if (!navigator.onLine) {
-          window.App?.showToast('You are currently offline. Notes are saved on this device and will sync when you reconnect.', 'info');
+          window.App?.showToast(t('sync.offline_reconnect_toast', 'You are currently offline. Notes are saved on this device and will sync when you reconnect.'), 'info');
           return;
         }
-        updateSyncStatus('syncing', 'Syncing now...');
+        updateSyncStatus('syncing', t('sync.syncing_now', 'Syncing now...'));
         try {
           await processPendingOfflineQueue();
           await syncBidirectional();
-          updateSyncStatus('online', 'Online • Synced');
-          window.App?.showToast('Sync complete.', 'success');
+          updateSyncStatus('online', t('sync.online_synced', 'Online • Synced'));
+          window.App?.showToast(t('sync.sync_complete', 'Sync complete.'), 'success');
         } catch (err) {
-          updateSyncStatus('error', 'Sync Retry Needed');
-          window.App?.showToast('Sync failed: ' + (err.message || 'Network error'), 'error');
+          updateSyncStatus('error', t('sync.retry_needed', 'Sync Retry Needed'));
+          window.App?.showToast(t('sync.sync_failed', 'Sync failed: {error}', { error: err.message || t('sync.network_error', 'Network error') }), 'error');
         }
       });
     }
 
     if (!navigator.onLine) {
-      updateSyncStatus('offline', 'Offline • Saved on this device');
+      updateSyncStatus('offline', t('sync.offline_saved', 'Offline • Saved on this device'));
     } else if (!currentUser) {
-      updateSyncStatus('local', 'Saved on this device');
+      updateSyncStatus('local', t('sync.saved_on_device', 'Saved on this device'));
     } else {
-      updateSyncStatus('online', 'Online • Synced');
+      updateSyncStatus('online', t('sync.online_synced', 'Online • Synced'));
     }
   }
 
@@ -1948,7 +1962,7 @@ window.Auth = (function() {
 
   async function deleteCloudAccountAndData() {
     if (!currentUser || !window.SupabaseClient?.client) {
-      if (window.App?.showToast) window.App.showToast('You are not signed in to a cloud account.', 'info');
+      if (window.App?.showToast) window.App.showToast(t('auth.not_signed_in_cloud', 'You are not signed in to a cloud account.'), 'info');
       return;
     }
 
@@ -1972,16 +1986,16 @@ window.Auth = (function() {
       currentUser = null;
       applyGuestEntitlements();
       updateAccountChrome();
-      updateSyncStatus('local', 'Saved on this device');
+      updateSyncStatus('local', t('sync.saved_on_device', 'Saved on this device'));
       notifyAuthChanged();
 
       if (window.App?.showToast) {
-        window.App.showToast('Your cloud data has been deleted. Local records on this device remain safe.', 'success');
+        window.App.showToast(t('auth.cloud_data_deleted', 'Your cloud data has been deleted. Local records on this device remain safe.'), 'success');
       }
     } catch (err) {
       console.error('Error deleting cloud data:', err);
       if (window.App?.showToast) {
-        window.App.showToast('Could not delete all cloud records. Please try again.', 'error');
+        window.App.showToast(t('auth.cloud_delete_failed', 'Could not delete all cloud records. Please try again.'), 'error');
       }
     }
   }

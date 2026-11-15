@@ -6,6 +6,20 @@
  * ============================================ */
 
 window.Backup = (function() {
+  function t(key, fallback, params) {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, params);
+      if (val && val !== key) return val;
+    }
+    if (typeof fallback === 'string') {
+      if (params && typeof params === 'object') {
+        return fallback.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+      }
+      return fallback;
+    }
+    return key;
+  }
+
   const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits', 'mj_folders'];
   const SETTINGS_KEYS = [
     'mj_theme',
@@ -290,7 +304,7 @@ window.Backup = (function() {
 
     localStorage.setItem('mj_last_export', new Date().toISOString());
     if (window.App && window.App.showToast) {
-      window.App.showToast('Full JSON backup downloaded successfully', 'success');
+      window.App.showToast(t('backup.json_downloaded', 'Full JSON backup downloaded successfully'), 'success');
     }
   }
 
@@ -368,7 +382,7 @@ window.Backup = (function() {
 
     localStorage.setItem('mj_last_export', new Date().toISOString());
     if (window.App && window.App.showToast) {
-      window.App.showToast('Encrypted backup (.mjenc) downloaded successfully', 'success');
+      window.App.showToast(t('backup.encrypted_downloaded', 'Encrypted backup (.mjenc) downloaded successfully'), 'success');
     }
   }
 
@@ -458,7 +472,7 @@ window.Backup = (function() {
     downloadBlob(blob, `my-journey-tasks-${getTodayDateStr()}.csv`);
 
     if (window.App && window.App.showToast) {
-      window.App.showToast(`Exported ${tasks.length} tasks to CSV`, 'success');
+      window.App.showToast(t('backup.tasks_exported_csv', 'Exported {count} tasks to CSV', { count: tasks.length }), 'success');
     }
   }
 
@@ -500,7 +514,7 @@ window.Backup = (function() {
     downloadBlob(blob, `my-journey-goals-${getTodayDateStr()}.csv`);
 
     if (window.App && window.App.showToast) {
-      window.App.showToast(`Exported ${goals.length} goals to CSV`, 'success');
+      window.App.showToast(t('backup.goals_exported_csv', 'Exported {count} goals to CSV', { count: goals.length }), 'success');
     }
   }
 
@@ -534,7 +548,7 @@ window.Backup = (function() {
     downloadBlob(blob, `my-journey-habits-${getTodayDateStr()}.csv`);
 
     if (window.App && window.App.showToast) {
-      window.App.showToast(`Exported ${habits.length} habits to CSV`, 'success');
+      window.App.showToast(t('backup.habits_exported_csv', 'Exported {count} habits to CSV', { count: habits.length }), 'success');
     }
   }
 
@@ -572,7 +586,7 @@ window.Backup = (function() {
     downloadBlob(blob, `my-journey-journal-index-${getTodayDateStr()}.csv`);
 
     if (window.App && window.App.showToast) {
-      window.App.showToast(`Exported ${journals.length} journal entries to CSV`, 'success');
+      window.App.showToast(t('backup.journal_exported_csv', 'Exported {count} journal entries to CSV', { count: journals.length }), 'success');
     }
   }
 
@@ -594,14 +608,14 @@ window.Backup = (function() {
     downloadBlob(blob, `my-journey-calendar-events-${getTodayDateStr()}.csv`);
 
     if (window.App && window.App.showToast) {
-      window.App.showToast(`Exported ${events.length} calendar events to CSV`, 'success');
+      window.App.showToast(t('backup.events_exported_csv', 'Exported {count} calendar events to CSV', { count: events.length }), 'success');
     }
   }
 
   async function exportAllCSVZip() {
     if (!window.JSZip) {
       if (window.App && window.App.showToast) {
-        window.App.showToast('ZIP library not loaded yet', 'error');
+        window.App.showToast(t('backup.zip_not_loaded', 'ZIP library not loaded yet'), 'error');
       }
       return;
     }
@@ -705,7 +719,7 @@ window.Backup = (function() {
     downloadBlob(content, `my-journey-spreadsheets-${getTodayDateStr()}.zip`);
 
     if (window.App && window.App.showToast) {
-      window.App.showToast('Spreadsheets archive downloaded', 'success');
+      window.App.showToast(t('backup.spreadsheets_downloaded', 'Spreadsheets archive downloaded'), 'success');
     }
   }
 
@@ -808,14 +822,14 @@ window.Backup = (function() {
 
     localStorage.setItem('mj_last_export', new Date().toISOString());
     if (window.App && window.App.showToast) {
-      window.App.showToast('Markdown document exported successfully', 'success');
+      window.App.showToast(t('backup.md_exported', 'Markdown document exported successfully'), 'success');
     }
   }
 
   async function exportMarkdownVaultZip() {
     if (!window.JSZip) {
       if (window.App && window.App.showToast) {
-        window.App.showToast('ZIP library not loaded yet', 'error');
+        window.App.showToast(t('backup.zip_not_loaded', 'ZIP library not loaded yet'), 'error');
       }
       return;
     }
@@ -953,7 +967,7 @@ window.Backup = (function() {
 
     localStorage.setItem('mj_last_export', new Date().toISOString());
     if (window.App && window.App.showToast) {
-      window.App.showToast('Obsidian/Logseq Markdown vault downloaded', 'success');
+      window.App.showToast(t('backup.obsidian_downloaded', 'Obsidian/Logseq Markdown vault downloaded'), 'success');
     }
   }
 
@@ -981,7 +995,7 @@ window.Backup = (function() {
     downloadBlob(blob, `${date}_${safeTitle}.md`);
 
     if (window.App && window.App.showToast) {
-      window.App.showToast('Note exported as Markdown', 'success');
+      window.App.showToast(t('backup.note_exported_md', 'Note exported as Markdown'), 'success');
     }
   }
 
@@ -1012,7 +1026,7 @@ window.Backup = (function() {
     downloadBlob(blob, `${date}_${safeTitle}.md`);
 
     if (window.App && window.App.showToast) {
-      window.App.showToast('Journal entry exported as Markdown', 'success');
+      window.App.showToast(t('backup.journal_exported_md', 'Journal entry exported as Markdown'), 'success');
     }
   }
 
@@ -1079,7 +1093,7 @@ window.Backup = (function() {
       localStorage.removeItem(SNAPSHOT_KEY);
 
       if (window.App && window.App.showToast) {
-        window.App.showToast('Workspace reverted to snapshot state', 'success');
+        window.App.showToast(t('backup.snapshot_reverted', 'Workspace reverted to snapshot state'), 'success');
       }
 
       refreshActiveSection();
@@ -1277,10 +1291,10 @@ window.Backup = (function() {
       });
 
       if (window.App && window.App.showToast) {
-        window.App.showToast(`Imported journal entry: ${title}`, 'success');
+        window.App.showToast(t('backup.imported_journal', 'Imported journal entry: {title}', { title: title }), 'success');
       }
     } else {
-      const title = inspected.title || 'Imported Note';
+      const title = inspected.title || t('backup.imported_note_default', 'Imported Note');
       const folder = inspected.frontmatter.folder || '';
       const tags = Array.isArray(inspected.frontmatter.tags) ? inspected.frontmatter.tags : [];
       const pinned = Boolean(inspected.frontmatter.pinned);
@@ -1303,7 +1317,7 @@ window.Backup = (function() {
       });
 
       if (window.App && window.App.showToast) {
-        window.App.showToast(`Imported note: ${title}`, 'success');
+        window.App.showToast(t('backup.imported_note', 'Imported note: {title}', { title: title }), 'success');
       }
     }
 
@@ -1319,7 +1333,7 @@ window.Backup = (function() {
     const titleIdx = headers.indexOf('title');
     if (titleIdx === -1) {
       if (window.App && window.App.showToast) {
-        window.App.showToast('CSV must include a "title" column for tasks', 'error');
+        window.App.showToast(t('backup.csv_title_required', 'CSV must include a "title" column for tasks'), 'error');
       }
       return 0;
     }
@@ -1359,7 +1373,7 @@ window.Backup = (function() {
     }
 
     if (window.App && window.App.showToast) {
-      window.App.showToast(`Successfully imported ${count} tasks from CSV`, 'success');
+      window.App.showToast(t('backup.tasks_imported_csv', 'Successfully imported {count} tasks from CSV', { count: count }), 'success');
     }
 
     refreshActiveSection();
@@ -1426,8 +1440,8 @@ window.Backup = (function() {
 
     const metaEl = modal.querySelector('#restore-inspect-meta');
     if (metaEl) {
-      const expDate = inspected.exportedAt ? new Date(inspected.exportedAt).toLocaleString() : 'Not recorded in file';
-      metaEl.textContent = `File: ${inspected.fileName} | Export Date: ${expDate}`;
+      const expDate = inspected.exportedAt ? new Date(inspected.exportedAt).toLocaleString() : t('backup.not_recorded', 'Not recorded in file');
+      metaEl.textContent = t('backup.meta_info', 'File: {fileName} | Export Date: {expDate}', { fileName: inspected.fileName, expDate });
     }
 
     modal.classList.add('active');
@@ -1444,7 +1458,7 @@ window.Backup = (function() {
     }
 
     const titleEl = modal.querySelector('#md-import-title');
-    if (titleEl) titleEl.textContent = inspected.title || 'Untitled Document';
+    if (titleEl) titleEl.textContent = inspected.title || t('backup.untitled_document', 'Untitled Document');
 
     const snippetEl = modal.querySelector('#md-import-snippet');
     if (snippetEl) {
@@ -1465,7 +1479,7 @@ window.Backup = (function() {
 
       if (!inspected.valid) {
         if (window.App && window.App.showToast) {
-          window.App.showToast(inspected.error || 'Invalid file format', 'error');
+          window.App.showToast(inspected.error || t('backup.invalid_file_format', 'Invalid file format'), 'error');
         }
         return;
       }
@@ -1481,7 +1495,7 @@ window.Backup = (function() {
           importTasksFromCSV(inspected.rawText);
         } else {
           if (window.App && window.App.showToast) {
-            window.App.showToast('CSV file detected. Only Tasks CSV is currently supported for direct import.', 'error');
+            window.App.showToast(t('backup.csv_tasks_only_supported', 'CSV file detected. Only Tasks CSV is currently supported for direct import.'), 'error');
           }
         }
       }
@@ -1500,7 +1514,7 @@ window.Backup = (function() {
     if (!modal) return;
 
     const nameEl = document.getElementById('decrypt-file-name');
-    if (nameEl) nameEl.textContent = fileName || 'Encrypted Backup File';
+    if (nameEl) nameEl.textContent = fileName || t('backup.encrypted_file_default', 'Encrypted Backup File');
 
     const hintBanner = document.getElementById('decrypt-hint-banner');
     const hintText = document.getElementById('decrypt-hint-text');
@@ -1565,7 +1579,7 @@ window.Backup = (function() {
       const dateStr = new Date(snapshot.timestamp).toLocaleDateString();
       const textEl = banner.querySelector('#restore-undo-timestamp');
       if (textEl) {
-        textEl.textContent = `A safety snapshot was saved on ${dateStr} at ${timeStr}.`;
+        textEl.textContent = t('backup.snapshot_saved_at', 'A safety snapshot was saved on {date} at {time}.', { date: dateStr, time: timeStr });
       }
       banner.style.display = 'flex';
     } else {
@@ -1592,7 +1606,7 @@ window.Backup = (function() {
         if (modal) modal.classList.remove('active');
 
         if (window.App && window.App.showToast) {
-          window.App.showToast(`Restored ${res.count} items successfully (mode: ${mode})`, 'success');
+          window.App.showToast(t('backup.restored_success', 'Restored {count} items successfully (mode: {mode})', { count: res.count, mode: mode }), 'success');
         }
         pendingInspectedFile = null;
       });
@@ -1632,14 +1646,14 @@ window.Backup = (function() {
         const password = decryptPassInput ? decryptPassInput.value : '';
         if (!password) {
           if (decryptErrBox) {
-            decryptErrBox.textContent = 'Please enter the backup password.';
+            decryptErrBox.textContent = t('backup.enter_password', 'Please enter the backup password.');
             decryptErrBox.style.display = 'block';
           }
           return;
         }
 
         const btnText = document.getElementById('btn-confirm-decrypt-text');
-        if (btnText) btnText.textContent = 'Decrypting...';
+        if (btnText) btnText.textContent = t('backup.decrypting', 'Decrypting...');
         confirmDecryptBtn.disabled = true;
 
         try {
@@ -1659,16 +1673,16 @@ window.Backup = (function() {
             openRestoreModal(inspected);
           } else {
             if (window.App && window.App.showToast) {
-              window.App.showToast('Decrypted data did not contain valid workspace structure.', 'error');
+              window.App.showToast(t('backup.invalid_decrypted_data', 'Decrypted data did not contain valid workspace structure.'), 'error');
             }
           }
         } catch (err) {
           if (decryptErrBox) {
-            decryptErrBox.textContent = 'Incorrect password or damaged backup. Decryption failed.';
+            decryptErrBox.textContent = t('backup.decrypt_failed', 'Incorrect password or damaged backup. Decryption failed.');
             decryptErrBox.style.display = 'block';
           }
         } finally {
-          if (btnText) btnText.textContent = 'Decrypt & Inspect';
+          if (btnText) btnText.textContent = t('backup.decrypt_inspect', 'Decrypt & Inspect');
           confirmDecryptBtn.disabled = false;
         }
       });
@@ -1698,7 +1712,7 @@ window.Backup = (function() {
 
         if (!pass || pass.length < 6) {
           if (errBox) {
-            errBox.textContent = 'Password must be at least 6 characters long.';
+            errBox.textContent = t('backup.password_length_error', 'Password must be at least 6 characters long.');
             errBox.style.display = 'block';
           }
           return;
@@ -1706,7 +1720,7 @@ window.Backup = (function() {
 
         if (pass !== confirm) {
           if (errBox) {
-            errBox.textContent = 'Passwords do not match. Please verify.';
+            errBox.textContent = t('backup.passwords_not_matching', 'Passwords do not match. Please verify.');
             errBox.style.display = 'block';
           }
           return;
@@ -1725,7 +1739,7 @@ window.Backup = (function() {
           }
         } catch (err) {
           if (errBox) {
-            errBox.textContent = 'Failed to create encrypted backup: ' + (err.message || err);
+            errBox.textContent = t('backup.encrypted_backup_failed', 'Failed to create encrypted backup: {error}', { error: err.message || err });
             errBox.style.display = 'block';
           }
         } finally {

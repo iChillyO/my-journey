@@ -958,7 +958,7 @@ input[type="checkbox"].ms-checkbox:active {
 .toast-container {
   position: fixed;
   bottom: 24px;
-  right: 24px;
+  inset-inline-end: 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -970,19 +970,23 @@ input[type="checkbox"].ms-checkbox:active {
   padding: 1rem 1.5rem;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
-  border-left: 4px solid var(--text-secondary);
+  border-inline-start: 4px solid var(--text-secondary);
   transform: translateX(120%);
   transition: transform var(--transition);
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.toast.show {
+[dir="rtl"] .toast {
+  transform: translateX(-120%);
+}
+.toast.show,
+[dir="rtl"] .toast.show {
   transform: translateX(0);
 }
-.toast-success { border-left-color: var(--accent-success); }
-.toast-error { border-left-color: var(--accent-secondary); }
-.toast-info { border-left-color: var(--accent-primary); }
+.toast-success { border-inline-start-color: var(--accent-success); }
+.toast-error { border-inline-start-color: var(--accent-secondary); }
+.toast-info { border-inline-start-color: var(--accent-primary); }
 
 /* Search Overlay */
 .search-overlay {
