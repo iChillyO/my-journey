@@ -242,3 +242,125 @@ function decodeBase64Url(segment) {
   }
   return bytes;
 }
+
+export function isTestPurchaseRequest(token, orderId) {
+  const t = (token || "").trim().toLowerCase();
+  const o = (orderId || "").trim().toLowerCase();
+  return (
+    t.startsWith("token_sandbox_") ||
+    t.startsWith("test_") ||
+    t.includes("sandbox") ||
+    t.includes("test") ||
+    t.includes("android.test") ||
+    o.startsWith("gpa.sandbox") ||
+    o.includes("sandbox") ||
+    o.includes("test")
+  );
+}
+
+export function evaluatePlayVerificationPlan(input) {
+  const isSandbox = input?.sandboxEnv === "true";
+  const hasSecret = Boolean(
+    input?.serviceAccountJson &&
+    typeof input.serviceAccountJson === "string" &&
+    input.serviceAccountJson.trim().length > 0
+  );
+  const isTest = isTestPurchaseRequest(input?.purchaseToken, input?.orderId);
+
+  if (isSandbox && isTest) {
+    return {
+      allowed: true,
+      mode: "sandbox",
+    };
+  }
+
+  if (!hasSecret) {
+    return {
+      allowed: false,
+      mode: "unavailable",
+      status: 503,
+      error: "play_verification_unavailable",
+      message: "Google Play verification is currently unavailable",
+    };
+  }
+
+  return {
+    allowed: true,
+    mode: "google_play",
+  };
+}
+
+export async function verifyPlayPurchaseWorkflow(input) {
+  const plan = evaluatePlayVerificationPlan({
+    sandboxEnv: input.sandboxEnv,
+    serviceAccountJson: input.serviceAccountJson,
+    purchaseToken: input.purchaseToken,
+    orderId: input.orderId,
+  });
+
+  if (!plan.allowed) {
+    return {
+      ok: false,
+      status: plan.status,
+      error: plan.error,
+      message: plan.message,
+      granted: false,
+    };
+  }
+
+  let verificationDetails;
+  if (plan.mode === "sandbox") {
+    if (typeof input.onSandboxWarn === "function") {
+      input.onSandboxWarn("[VerifyPlayPurchase] Processing purchase in sandbox/test mode");
+    }
+    const nowMs = input.nowMs || Date.now();
+    const durationMs = input.productId === "plus_annual" ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
+    verificationDetails = {
+      orderId: input.orderId || `GPA.SANDBOX-${nowMs}`,
+      startTimeMillis: String(nowMs),
+      expiryTimeMillis: String(nowMs + durationMs),
+      autoRenewing: true,
+      acknowledged: true,
+    };
+  } else {
+    try {
+      verificationDetails = await input.verifyWithGooglePlay({
+        serviceAccountJson: input.serviceAccountJson,
+        packageName: input.packageName,
+        productId: input.productId,
+        purchaseToken: input.purchaseToken,
+      });
+    } catch {
+      return {
+        ok: false,
+        status: 402,
+        error: "verification_failed",
+        message: "Google Play verification failed",
+        granted: false,
+      };
+    }
+  }
+
+  if (typeof input.recordVerifiedPurchase === "function") {
+    const purchaseWrite = await input.recordVerifiedPurchase(verificationDetails);
+    if (!purchaseWrite.ok) {
+      return {
+        ok: false,
+        status: purchaseWrite.status,
+        error: purchaseWrite.error,
+        granted: false,
+      };
+    }
+  }
+
+  if (typeof input.elevateEntitlement === "function") {
+    await input.elevateEntitlement(verificationDetails);
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    granted: true,
+    verificationDetails,
+  };
+}

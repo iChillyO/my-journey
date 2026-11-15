@@ -7,7 +7,7 @@
 // ====================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
-import { resolvePurchaseTokenClaim } from "../_shared/billing-security.mjs";
+import { resolvePurchaseTokenClaim, evaluatePlayVerificationPlan } from "../_shared/billing-security.mjs";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -86,8 +86,23 @@ Deno.serve(async (req: Request) => {
   const tokenHash = await sha256(purchaseToken.trim());
 
   // 6. Verify with Google Play Developer API (or Sandbox Fallback)
-  const isSandbox = Deno.env.get("GOOGLE_PLAY_SANDBOX") === "true";
+  const isSandbox = Deno.env.get("GOOGLE_PLAY_SANDBOX");
   const googleKeyJson = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON");
+
+  const plan = evaluatePlayVerificationPlan({
+    sandboxEnv: isSandbox,
+    serviceAccountJson: googleKeyJson,
+    purchaseToken: purchaseToken.trim(),
+    orderId,
+  });
+
+  if (!plan.allowed) {
+    return jsonResponse({
+      error: plan.error,
+      message: plan.message,
+    }, 503);
+  }
+
   let verificationDetails: {
     orderId: string;
     startTimeMillis: string;
@@ -96,22 +111,9 @@ Deno.serve(async (req: Request) => {
     acknowledged: boolean;
   };
 
-  if (googleKeyJson && !isSandbox) {
-    // Production Verification via Google Play Developer API v3
-    try {
-      verificationDetails = await verifyWithGooglePlay({
-        serviceAccountJson: googleKeyJson,
-        packageName,
-        productId,
-        purchaseToken: purchaseToken.trim(),
-      });
-    } catch {
-      console.error("Google Play Developer API verification failed");
-      return jsonResponse({ error: "verification_failed", message: "Google Play verification failed" }, 402);
-    }
-  } else {
-    // Sandbox / Test Mode verification
-    console.log(`[VerifyPlayPurchase] Processing purchase in sandbox/test mode for user ${user.id}, product: ${productId}`);
+  if (plan.mode === "sandbox") {
+    // Sandbox / Test Mode verification: only when GOOGLE_PLAY_SANDBOX is exactly "true" AND request is clearly a test
+    console.warn("[VerifyPlayPurchase] Processing purchase in sandbox/test mode");
     const nowMs = Date.now();
     const durationMs = productId === "plus_annual" ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
     verificationDetails = {
@@ -121,6 +123,26 @@ Deno.serve(async (req: Request) => {
       autoRenewing: true,
       acknowledged: true,
     };
+  } else {
+    // Production Verification via Google Play Developer API v3 (fail-closed if secret is missing)
+    if (!googleKeyJson || !googleKeyJson.trim()) {
+      return jsonResponse({
+        error: "play_verification_unavailable",
+        message: "Google Play verification is currently unavailable",
+      }, 503);
+    }
+
+    try {
+      verificationDetails = await verifyWithGooglePlay({
+        serviceAccountJson: googleKeyJson.trim(),
+        packageName,
+        productId,
+        purchaseToken: purchaseToken.trim(),
+      });
+    } catch {
+      console.error("Google Play Developer API verification failed");
+      return jsonResponse({ error: "verification_failed", message: "Google Play verification failed" }, 402);
+    }
   }
 
   const startsAt = new Date(parseInt(verificationDetails.startTimeMillis, 10)).toISOString();
