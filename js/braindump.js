@@ -162,29 +162,38 @@ window.BrainDump = (function() {
 
             // Auto-tag & Auto-title in background (if enabled in AI settings)
             const aiSettings = window.AIProvider ? window.AIProvider.getSettings() : null;
-            if (window.AINotes && savedId && (!aiSettings || aiSettings.autoMetadata !== false)) {
-              window.AINotes.autoTag(plainText).then(newTags => {
-                if (newTags && newTags.length > 0) {
-                  const current = window.Storage.getItem('mj_braindump', savedId);
-                  if (current) {
-                    window.Storage.updateItem('mj_braindump', savedId, { tags: newTags });
-                  }
-                }
-              }).catch(err => console.warn('Auto-tagging failed for braindump', err));
-              
+            if (window.AINotes && savedId && aiSettings && aiSettings.autoMetadata === true) {
+              const promises = [];
+              promises.push(window.AINotes.autoTag(plainText).catch(() => []));
               if (!title) {
-                window.AINotes.autoTitle(plainText).then(newTitle => {
-                  if (newTitle) {
-                    const current = window.Storage.getItem('mj_braindump', savedId);
-                    if (current) {
-                      window.Storage.updateItem('mj_braindump', savedId, { title: newTitle });
-                      if (document.getElementById('section-braindump').classList.contains('active')) {
+                promises.push(window.AINotes.autoTitle(plainText).catch(() => ''));
+              } else {
+                promises.push(Promise.resolve(''));
+              }
+              Promise.all(promises).then(([suggestedTags, suggestedTitle]) => {
+                const hasTags = Array.isArray(suggestedTags) && suggestedTags.length > 0;
+                const hasTitle = Boolean(suggestedTitle && String(suggestedTitle).trim());
+                if (!hasTags && !hasTitle) return;
+
+                if (window.AINotes && typeof window.AINotes.previewMetadata === 'function') {
+                  window.AINotes.previewMetadata({
+                    collection: 'mj_braindump',
+                    id: savedId,
+                    title: hasTitle ? String(suggestedTitle).trim() : null,
+                    tags: hasTags ? suggestedTags : null,
+                    onApply: () => {
+                      if (document.getElementById('section-braindump')?.classList.contains('active')) {
                         render();
                       }
+                      if (document.getElementById('section-dashboard')?.classList.contains('active')) {
+                        if (window.Dashboard && typeof window.Dashboard.render === 'function') {
+                          window.Dashboard.render();
+                        }
+                      }
                     }
-                  }
-                }).catch(err => console.warn('Auto-title failed for braindump', err));
-              }
+                  });
+                }
+              }).catch(err => console.warn('Auto-metadata failed for braindump', err));
             }
           })();
         }

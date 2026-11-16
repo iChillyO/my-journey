@@ -108,20 +108,25 @@ window.Journal = (function() {
           editingId = null;
           withTransition(render);
 
-          // Auto-tagging in background if no tags provided
-          if (tags.length === 0 && window.AINotes && savedId) {
+          // Auto-tagging in background if no tags provided and autoMetadata enabled
+          const aiSettings = window.AIProvider ? window.AIProvider.getSettings() : null;
+          if (tags.length === 0 && window.AINotes && savedId && aiSettings && aiSettings.autoMetadata === true) {
              window.AINotes.autoTag(content).then(newTags => {
                if (newTags && newTags.length > 0) {
-                 const current = window.Storage.getItem('mj_journal', savedId);
-                 if (current) {
-                   window.Storage.updateItem('mj_journal', savedId, { tags: newTags });
-                   // Re-render silently if user is still on journal page
-                   if (document.getElementById('section-journal').classList.contains('active')) {
-                     render();
-                   }
+                 if (window.AINotes && typeof window.AINotes.previewMetadata === 'function') {
+                   window.AINotes.previewMetadata({
+                     collection: 'mj_journal',
+                     id: savedId,
+                     tags: newTags,
+                     onApply: () => {
+                       if (document.getElementById('section-journal')?.classList.contains('active')) {
+                         render();
+                       }
+                     }
+                   });
                  }
                }
-             }).catch(err => console.warn('Auto-tagging failed', err));
+             }).catch(err => console.warn('Auto-tagging failed for journal', err));
           }
         })();
       }
