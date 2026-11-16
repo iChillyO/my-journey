@@ -24,6 +24,8 @@ window.AIProvider = (function() {
     return `${year}-${month}-${day}`;
   }
   
+  const CURRENT_CONSENT_VERSION = '2.0';
+
   const DEFAULT_SETTINGS = {
     mode: 'local', // 'cloud' (managed monthly allowance), 'byok', 'local'
     provider: 'openai', // 'openai', 'groq', 'anthropic'
@@ -135,9 +137,55 @@ window.AIProvider = (function() {
 
     const modeSelect = document.getElementById('ai-mode-select');
     if (modeSelect) {
-      modeSelect.addEventListener('change', (e) => {
-        settings.mode = e.target.value;
-        toggleBYOKPanel(e.target.value === 'byok');
+      modeSelect.addEventListener('change', async (e) => {
+        const newMode = e.target.value;
+        if (newMode === 'cloud') {
+          const allowed = await promptCloudConsent();
+          if (allowed) {
+            settings.mode = 'cloud';
+            settings.allowRemote = true;
+
+            let user = window.Auth && window.Auth.getUser ? window.Auth.getUser() : null;
+            if (!user && window.SupabaseClient && window.SupabaseClient.client && window.SupabaseClient.client.auth) {
+              try {
+                const sessRes = await window.SupabaseClient.client.auth.getSession();
+                user = sessRes && sessRes.data && sessRes.data.session ? sessRes.data.session.user : null;
+              } catch (err) {}
+            }
+            if (user && user.id && window.SupabaseClient && window.SupabaseClient.client && typeof window.SupabaseClient.client.from === 'function') {
+              try {
+                await window.SupabaseClient.client
+                  .from('user_ai_settings')
+                  .upsert({
+                    user_id: user.id,
+                    cloud_consent_granted: true,
+                    consent_version: CURRENT_CONSENT_VERSION,
+                    consent_timestamp: new Date().toISOString(),
+                    writing_style_prefs: {
+                      wordingMode: settings.wordingMode || 'clearer',
+                      preserveStyle: settings.preserveStyle !== false,
+                      confirmApply: true
+                    }
+                  });
+              } catch (err) {
+                console.warn('Could not sync user_ai_settings consent:', err);
+              }
+            }
+
+            toggleBYOKPanel(false);
+            saveSettings();
+            syncUIFromSettings();
+          } else {
+            settings.mode = 'local';
+            toggleBYOKPanel(false);
+            saveSettings();
+            syncUIFromSettings();
+          }
+          return;
+        }
+
+        settings.mode = newMode;
+        toggleBYOKPanel(newMode === 'byok');
         saveSettings();
       });
     }
@@ -434,26 +482,30 @@ window.AIProvider = (function() {
       return false;
     }
 
+    if (!window.SupabaseClient || !window.SupabaseClient.client) {
+      return false;
+    }
+
     let user = window.Auth && window.Auth.getUser ? window.Auth.getUser() : null;
-    if (!user && window.SupabaseClient && window.SupabaseClient.client && window.SupabaseClient.client.auth) {
+    if (!user && window.SupabaseClient.client.auth) {
       try {
         const sessRes = await window.SupabaseClient.client.auth.getSession();
         user = sessRes && sessRes.data && sessRes.data.session ? sessRes.data.session.user : null;
       } catch (e) {}
     }
 
-    if (!user || !window.SupabaseClient || !window.SupabaseClient.client || typeof window.SupabaseClient.client.from !== 'function') {
-      return true;
+    if (!user || !user.id || typeof window.SupabaseClient.client.from !== 'function') {
+      return false;
     }
 
     try {
       const { data } = await window.SupabaseClient.client
         .from('user_ai_settings')
-        .select('cloud_consent_granted')
+        .select('cloud_consent_granted, consent_version')
         .eq('user_id', user.id)
         .maybeSingle();
 
-      if (data && data.cloud_consent_granted === true) {
+      if (data && data.cloud_consent_granted === true && data.consent_version === CURRENT_CONSENT_VERSION) {
         return true;
       }
     } catch (e) {
@@ -478,7 +530,7 @@ window.AIProvider = (function() {
         .upsert({
           user_id: user.id,
           cloud_consent_granted: true,
-          consent_version: '1.0',
+          consent_version: CURRENT_CONSENT_VERSION,
           consent_timestamp: new Date().toISOString(),
           writing_style_prefs: {
             wordingMode: settings.wordingMode || 'clearer',
@@ -1367,6 +1419,8 @@ window.AIProvider = (function() {
     autoTag: (text) => dispatchRequest('autotag', text),
     askNotes: (text) => dispatchRequest('asknotes', text),
     getSettings: () => settings,
+    CURRENT_CONSENT_VERSION,
+    getConsentVersion: () => CURRENT_CONSENT_VERSION,
     setConfirmHandler,
     promptBYOKConfirm,
     fallbackToBYOKWithConfirm,

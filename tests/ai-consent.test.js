@@ -46,6 +46,13 @@ function createEnvironment(initialStore = {}) {
               listeners[id].click.forEach(fn => fn({ target: el, preventDefault() {} }));
             }
           },
+          dispatchEvent(event) {
+            const evType = (event && event.type) ? event.type : event;
+            if (listeners[id] && listeners[id][evType]) {
+              const evt = Object.assign({ target: el, preventDefault() {} }, event);
+              listeners[id][evType].forEach(fn => fn(evt));
+            }
+          },
           focus() {
             documentMock.activeElement = el;
           },
@@ -262,6 +269,7 @@ describe('AI Cloud Consent and Safe Defaults', () => {
     assert.ok(windowMock.lastUpsert, 'Upsert must be called after explicit allow');
     assert.strictEqual(windowMock.lastUpsert.table, 'user_ai_settings');
     assert.strictEqual(windowMock.lastUpsert.data.cloud_consent_granted, true);
+    assert.strictEqual(windowMock.lastUpsert.data.consent_version, '2.0');
   });
 
   test('callGateway is not called when consent is missing, allowRemote is false, or mode is local', async () => {
@@ -492,5 +500,219 @@ describe('AI Cloud Consent and Safe Defaults', () => {
       assert.doesNotMatch(content, /console\.log\([^)]*(text|content|plainText|rawText|journal)/i,
         `${relPath} must never log user text or content`);
     }
+  });
+
+  test('Step 2: ensureCloudConsent returns false when there is no signed-in user or Supabase client is missing', async () => {
+    const cloudSettings = JSON.stringify({
+      mode: 'cloud',
+      allowRemote: true,
+      autoMetadata: false
+    });
+
+    // Case A: No signed-in user (Auth.getUser returns null and no session user)
+    {
+      const { windowMock, documentMock } = createEnvironment({ mj_ai_settings: cloudSettings });
+      windowMock.Auth.getUser = () => null;
+      windowMock.SupabaseClient.client.auth.getSession = async () => ({ data: { session: null } });
+
+      global.window = windowMock;
+      global.document = documentMock;
+      global.localStorage = windowMock.localStorage;
+      global.navigator = windowMock.navigator;
+
+      delete require.cache[require.resolve('../js/ai-provider.js')];
+      require('../js/ai-provider.js');
+
+      let consentPromptShown = false;
+      windowMock.AIProvider.setConsentHandler(() => {
+        consentPromptShown = true;
+        return Promise.resolve(true);
+      });
+
+      const res = await windowMock.AIProvider.ensureCloudConsent();
+      assert.strictEqual(res, false, 'ensureCloudConsent must return false when user is not signed in');
+      assert.strictEqual(consentPromptShown, false, 'Must not prompt consent when user is not signed in');
+      assert.strictEqual(windowMock.lastUpsert, undefined, 'Must not write to database when not signed in');
+    }
+
+    // Case B: SupabaseClient is missing
+    {
+      const { windowMock, documentMock } = createEnvironment({ mj_ai_settings: cloudSettings });
+      delete windowMock.SupabaseClient;
+
+      global.window = windowMock;
+      global.document = documentMock;
+      global.localStorage = windowMock.localStorage;
+      global.navigator = windowMock.navigator;
+
+      delete require.cache[require.resolve('../js/ai-provider.js')];
+      require('../js/ai-provider.js');
+
+      const res = await windowMock.AIProvider.ensureCloudConsent();
+      assert.strictEqual(res, false, 'ensureCloudConsent must return false when SupabaseClient is missing');
+    }
+
+    // Case C: SupabaseClient.client is missing
+    {
+      const { windowMock, documentMock } = createEnvironment({ mj_ai_settings: cloudSettings });
+      windowMock.SupabaseClient = {};
+
+      global.window = windowMock;
+      global.document = documentMock;
+      global.localStorage = windowMock.localStorage;
+      global.navigator = windowMock.navigator;
+
+      delete require.cache[require.resolve('../js/ai-provider.js')];
+      require('../js/ai-provider.js');
+
+      const res = await windowMock.AIProvider.ensureCloudConsent();
+      assert.strictEqual(res, false, 'ensureCloudConsent must return false when SupabaseClient.client is missing');
+    }
+
+    // Case D: SupabaseClient.client.from is missing
+    {
+      const { windowMock, documentMock } = createEnvironment({ mj_ai_settings: cloudSettings });
+      delete windowMock.SupabaseClient.client.from;
+
+      global.window = windowMock;
+      global.document = documentMock;
+      global.localStorage = windowMock.localStorage;
+      global.navigator = windowMock.navigator;
+
+      delete require.cache[require.resolve('../js/ai-provider.js')];
+      require('../js/ai-provider.js');
+
+      const res = await windowMock.AIProvider.ensureCloudConsent();
+      assert.strictEqual(res, false, 'ensureCloudConsent must return false when client.from is missing');
+    }
+  });
+
+  test('Step 3: Consent versioning requires fresh Allow for legacy version 1.0 rows and validates against CURRENT_CONSENT_VERSION', async () => {
+    const cloudSettings = JSON.stringify({
+      mode: 'cloud',
+      allowRemote: true,
+      autoMetadata: false
+    });
+
+    const { windowMock, documentMock } = createEnvironment({ mj_ai_settings: cloudSettings });
+    global.window = windowMock;
+    global.document = documentMock;
+    global.localStorage = windowMock.localStorage;
+    global.navigator = windowMock.navigator;
+
+    delete require.cache[require.resolve('../js/ai-provider.js')];
+    require('../js/ai-provider.js');
+
+    const expectedCurrentVersion = '2.0';
+    assert.strictEqual(windowMock.AIProvider.CURRENT_CONSENT_VERSION, expectedCurrentVersion,
+      'CURRENT_CONSENT_VERSION must be incremented to 2.0');
+
+    // Case A: Old consent row written by previous bug (cloud_consent_granted: true, consent_version: "1.0")
+    windowMock.supabaseConsentData = {
+      cloud_consent_granted: true,
+      consent_version: '1.0'
+    };
+
+    let promptCalled = false;
+    windowMock.AIProvider.setConsentHandler(() => {
+      promptCalled = true;
+      return Promise.resolve(false); // User declines fresh consent
+    });
+
+    const declinedRes = await windowMock.AIProvider.ensureCloudConsent();
+    assert.strictEqual(declinedRes, false, 'Old consent row (version 1.0) must not be treated as valid');
+    assert.strictEqual(promptCalled, true, 'Must require a fresh consent prompt for version 1.0 rows');
+    assert.strictEqual(windowMock.AIProvider.getSettings().mode, 'local', 'Mode falls back to local when declined');
+
+    // Case B: User accepts fresh consent on prompt
+    // Reset to cloud mode
+    windowMock.localStorage.setItem('mj_ai_settings', cloudSettings);
+    delete require.cache[require.resolve('../js/ai-provider.js')];
+    require('../js/ai-provider.js');
+
+    promptCalled = false;
+    windowMock.AIProvider.setConsentHandler(() => {
+      promptCalled = true;
+      return Promise.resolve(true); // User allows
+    });
+
+    const allowedRes = await windowMock.AIProvider.ensureCloudConsent();
+    assert.strictEqual(allowedRes, true, 'Returns true after user allows');
+    assert.ok(windowMock.lastUpsert, 'Must write consent to Supabase user_ai_settings');
+    assert.strictEqual(windowMock.lastUpsert.data.cloud_consent_granted, true);
+    assert.strictEqual(windowMock.lastUpsert.data.consent_version, expectedCurrentVersion,
+      'Must write CURRENT_CONSENT_VERSION on allow');
+
+    // Verify only existing columns in user_ai_settings schema are used
+    const allowedColumns = ['user_id', 'cloud_consent_granted', 'consent_version', 'consent_timestamp', 'writing_style_prefs'];
+    for (const key of Object.keys(windowMock.lastUpsert.data)) {
+      assert.ok(allowedColumns.includes(key), `Unexpected column in upsert payload: ${key}`);
+    }
+
+    // Case C: Valid current version consent row (cloud_consent_granted: true, consent_version: "2.0")
+    windowMock.supabaseConsentData = {
+      cloud_consent_granted: true,
+      consent_version: expectedCurrentVersion
+    };
+    promptCalled = false;
+    const validRes = await windowMock.AIProvider.ensureCloudConsent();
+    assert.strictEqual(validRes, true, 'Valid version 2.0 consent must be accepted without prompt');
+    assert.strictEqual(promptCalled, false, 'Prompt must not be shown when valid version 2.0 consent exists');
+  });
+
+  test('Step 4: Settings: picking Cloud mode prompts immediately; on Allow turns on allowRemote; on decline switches back to local', async () => {
+    const { windowMock, documentMock } = createEnvironment();
+    global.window = windowMock;
+    global.document = documentMock;
+    global.localStorage = windowMock.localStorage;
+    global.navigator = windowMock.navigator;
+
+    delete require.cache[require.resolve('../js/ai-provider.js')];
+    require('../js/ai-provider.js');
+
+    windowMock.AIProvider.initUI();
+
+    const modeSelect = documentMock.getElementById('ai-mode-select');
+    const allowRemoteCheckbox = documentMock.getElementById('ai-allow-remote');
+
+    // Case 1: User picks Cloud mode and accepts consent dialog
+    let promptTriggered = false;
+    windowMock.AIProvider.setConsentHandler(() => {
+      promptTriggered = true;
+      return Promise.resolve(true); // User taps Allow
+    });
+
+    modeSelect.value = 'cloud';
+    modeSelect.dispatchEvent({ type: 'change', target: { value: 'cloud' } });
+
+    // Allow microtasks to settle
+    await new Promise(r => setTimeout(r, 20));
+
+    assert.strictEqual(promptTriggered, true, 'Consent dialog must be shown immediately on picking Cloud mode');
+    assert.strictEqual(windowMock.AIProvider.getSettings().mode, 'cloud', 'Mode must become cloud on Allow');
+    assert.strictEqual(windowMock.AIProvider.getSettings().allowRemote, true, 'allowRemote must be turned on on Allow');
+    assert.strictEqual(allowRemoteCheckbox.checked, true, 'Allow Remote checkbox must be checked on Allow');
+    assert.strictEqual(modeSelect.value, 'cloud', 'Mode select must stay cloud on Allow');
+    assert.ok(windowMock.lastUpsert, 'Must write consent to Supabase on Allow');
+    assert.strictEqual(windowMock.lastUpsert.data.consent_version, '2.0');
+    assert.strictEqual(windowMock.lastUpsert.data.cloud_consent_granted, true);
+
+    // Case 2: User picks Cloud mode but declines consent dialog
+    promptTriggered = false;
+    windowMock.lastUpsert = undefined;
+    windowMock.AIProvider.setConsentHandler(() => {
+      promptTriggered = true;
+      return Promise.resolve(false); // User taps Decline
+    });
+
+    modeSelect.value = 'cloud';
+    modeSelect.dispatchEvent({ type: 'change', target: { value: 'cloud' } });
+
+    await new Promise(r => setTimeout(r, 20));
+
+    assert.strictEqual(promptTriggered, true, 'Consent dialog must be shown immediately on picking Cloud mode');
+    assert.strictEqual(windowMock.AIProvider.getSettings().mode, 'local', 'Mode must switch back to local on decline');
+    assert.strictEqual(modeSelect.value, 'local', 'Mode select element must reset to local on decline');
+    assert.strictEqual(windowMock.lastUpsert, undefined, 'Must not write consent to Supabase on decline');
   });
 });

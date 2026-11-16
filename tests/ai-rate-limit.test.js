@@ -225,7 +225,16 @@ describe('AI Gateway Burst Rate Limiting', () => {
           getSession: async () => ({
             data: { session: { access_token: 'fake-jwt-token', user: { id: 'test-user-id' } } }
           })
-        }
+        },
+        from: (table) => ({
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { cloud_consent_granted: true, consent_version: '2.0' }
+              })
+            })
+          })
+        })
       }
     };
 
