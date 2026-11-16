@@ -786,7 +786,7 @@
                       <span class="settings-toggle-desc" data-i18n="settings.ai_auto_metadata_desc">Generate relevant tags and titles for new braindump thoughts</span>
                     </div>
                     <label class="switch">
-                      <input type="checkbox" id="ai-auto-metadata" checked>
+                      <input type="checkbox" id="ai-auto-metadata">
                       <span class="switch-slider"></span>
                     </label>
                   </div>
@@ -802,7 +802,7 @@
                       <span class="settings-toggle-desc" data-i18n="settings.ai_remote_processing_desc">Enable sending text snippets to configured LLM providers</span>
                     </div>
                     <label class="switch">
-                      <input type="checkbox" id="ai-allow-remote" checked>
+                      <input type="checkbox" id="ai-allow-remote">
                       <span class="switch-slider"></span>
                     </label>
                   </div>
@@ -810,8 +810,8 @@
 
                 <label class="settings-label" for="ai-mode-select" data-i18n="settings.ai_provider_mode_label">AI Provider Mode</label>
                 <select id="ai-mode-select" class="select" style="margin-bottom: 0.5rem;">
+                  <option value="local" selected data-i18n="settings.ai_mode_local">Local Only (Basic Grammar - Offline)</option>
                   <option value="cloud" data-i18n="settings.ai_mode_cloud">Smart Cloud (Vercel Edge - Coming Soon)</option>
-                  <option value="local" data-i18n="settings.ai_mode_local">Local Only (Basic Grammar - Offline)</option>
                   <option value="byok" data-i18n="settings.ai_mode_byok">Bring Your Own Key (BYOK)</option>
                 </select>
                 <p class="settings-hint" data-i18n="settings.ai_mode_hint">Choose how AI features are processed. BYOK allows you to use your own API key for maximum privacy.</p>
@@ -2312,6 +2312,64 @@
               <i data-lucide="check" style="width: 14px; height: 14px;"></i> <span>Apply</span>
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Cloud Consent Modal -->
+    <div class="modal-overlay" id="modal-ai-cloud-consent" role="dialog" aria-modal="true" aria-labelledby="ai-cloud-consent-title" aria-describedby="ai-cloud-consent-desc" aria-hidden="true" tabindex="-1">
+      <div class="modal-content modal-sm" style="max-width: 520px; width: 94%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
+        <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <div style="width: 34px; height: 34px; border-radius: 8px; background: var(--accent-subtle); display: flex; align-items: center; justify-content: center; color: var(--accent-primary);">
+              <i data-lucide="cloud" style="width: 18px; height: 18px;" aria-hidden="true"></i>
+            </div>
+            <div>
+              <h3 id="ai-cloud-consent-title" style="margin: 0; font-size: 1.15rem;" data-i18n="ai.cloud_consent_title">Enable Cloud AI Processing?</h3>
+            </div>
+          </div>
+          <button type="button" class="modal-close" data-close-modal="modal-ai-cloud-consent" aria-label="Close" id="ai-cloud-consent-close-btn"><i data-lucide="x" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary);">
+          <p id="ai-cloud-consent-desc" style="margin: 0; line-height: 1.6; color: var(--text-secondary);" data-i18n="ai.cloud_consent_body">
+            To provide advanced suggestions, your note or journal text snippet is sent securely to our cloud AI gateway. Cloud AI is completely optional. If you decline, all writing tools stay local on this device with zero data transmitted.
+          </p>
+        </div>
+        <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.5rem;">
+          <button type="button" class="btn btn-secondary" id="ai-cloud-consent-decline-btn" data-initial-focus data-close-modal="modal-ai-cloud-consent" data-i18n="ai.cloud_consent_decline">Keep Local</button>
+          <button type="button" class="btn btn-primary" id="ai-cloud-consent-allow-btn" data-i18n="ai.cloud_consent_allow">Allow Cloud AI</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Auto Metadata Preview Modal -->
+    <div class="modal-overlay" id="modal-ai-metadata-preview" role="dialog" aria-modal="true" aria-labelledby="ai-metadata-preview-title" aria-describedby="ai-metadata-preview-subtitle" aria-hidden="true" tabindex="-1">
+      <div class="modal-content" style="max-width: 520px; width: 94%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
+        <div class="modal-header" style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <div style="width: 34px; height: 34px; border-radius: 8px; background: var(--accent-subtle); display: flex; align-items: center; justify-content: center; color: var(--accent-primary);">
+              <i data-lucide="sparkles" style="width: 18px; height: 18px;" aria-hidden="true"></i>
+            </div>
+            <div>
+              <h3 id="ai-metadata-preview-title" style="margin: 0; font-size: 1.15rem;" data-i18n="ai.metadata_preview_title">Suggested Title &amp; Tags</h3>
+              <div id="ai-metadata-preview-subtitle" style="font-size: 0.775rem; color: var(--text-secondary); margin-top: 2px;" data-i18n="ai.metadata_preview_subtitle">Review suggestions before applying them. Nothing is changed until you tap Apply.</div>
+            </div>
+          </div>
+          <button type="button" class="modal-close" data-close-modal="modal-ai-metadata-preview" aria-label="Dismiss" id="btn-ai-metadata-close"><i data-lucide="x" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary); display: flex; flex-direction: column; gap: 1rem;">
+          <div id="ai-metadata-preview-title-group" class="ai-metadata-preview-card" style="display: none;">
+            <div class="ai-metadata-label" data-i18n="ai.metadata_preview_title_label">Suggested Title</div>
+            <div id="ai-metadata-preview-title-val" class="ai-metadata-title-value"></div>
+          </div>
+          <div id="ai-metadata-preview-tags-group" class="ai-metadata-preview-card" style="display: none;">
+            <div class="ai-metadata-label" data-i18n="ai.metadata_preview_tags_label">Suggested Tags</div>
+            <div id="ai-metadata-preview-tags-val" class="ai-metadata-tags-list"></div>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.5rem;">
+          <button type="button" class="btn btn-secondary" id="btn-ai-metadata-dismiss" data-initial-focus data-close-modal="modal-ai-metadata-preview" data-i18n="ai.metadata_preview_dismiss">Dismiss</button>
+          <button type="button" class="btn btn-primary" id="btn-ai-metadata-apply" data-i18n="ai.metadata_preview_apply">Apply</button>
         </div>
       </div>
     </div>

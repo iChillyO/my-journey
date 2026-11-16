@@ -136,6 +136,256 @@ window.AINotes = (function() {
 
   let openDialogFn = null;
   let closeDialogFn = null;
+  let customPreviewHandler = null;
+
+  function setPreviewHandler(fn) {
+    customPreviewHandler = fn;
+  }
+
+  function ensureMetadataPreviewModal() {
+    if (typeof document === 'undefined') return null;
+    let modal = document.getElementById('modal-ai-metadata-preview');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modal-ai-metadata-preview';
+      modal.className = 'modal-overlay';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'ai-metadata-preview-title');
+      modal.setAttribute('aria-describedby', 'ai-metadata-preview-subtitle');
+      modal.setAttribute('aria-hidden', 'true');
+      modal.setAttribute('tabindex', '-1');
+
+      const content = document.createElement('div');
+      content.className = 'modal-content modal-sm';
+      content.style.maxWidth = '520px';
+      content.style.width = '94%';
+      content.style.borderRadius = 'var(--radius-lg)';
+      content.style.overflow = 'hidden';
+      content.style.padding = '0';
+
+      const header = document.createElement('div');
+      header.className = 'modal-header';
+      header.style.padding = '1.25rem 1.5rem';
+      header.style.borderBottom = '1px solid var(--border)';
+
+      const headerLeft = document.createElement('div');
+      headerLeft.style.display = 'flex';
+      headerLeft.style.alignItems = 'center';
+      headerLeft.style.gap = '0.6rem';
+      headerLeft.innerHTML = `
+        <div style="width: 34px; height: 34px; border-radius: 8px; background: var(--accent-subtle); display: flex; align-items: center; justify-content: center; color: var(--accent-primary);">
+          <i data-lucide="sparkles" style="width: 18px; height: 18px;" aria-hidden="true"></i>
+        </div>
+        <div>
+          <h3 id="ai-metadata-preview-title" style="margin: 0; font-size: 1.15rem;" data-i18n="ai.metadata_preview_title">Suggested Title &amp; Tags</h3>
+          <div id="ai-metadata-preview-subtitle" style="font-size: 0.775rem; color: var(--text-secondary); margin-top: 2px;" data-i18n="ai.metadata_preview_subtitle">Review suggestions before applying them. Nothing is changed until you tap Apply.</div>
+        </div>
+      `;
+      header.appendChild(headerLeft);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'modal-close';
+      closeBtn.id = 'btn-ai-metadata-close';
+      closeBtn.setAttribute('data-close-modal', 'modal-ai-metadata-preview');
+      closeBtn.setAttribute('aria-label', 'Dismiss');
+      closeBtn.innerHTML = '<i data-lucide="x" aria-hidden="true"></i>';
+      header.appendChild(closeBtn);
+      content.appendChild(header);
+
+      const body = document.createElement('div');
+      body.className = 'modal-body';
+      body.style.padding = '1.5rem';
+      body.style.background = 'var(--bg-primary)';
+      body.style.display = 'flex';
+      body.style.flexDirection = 'column';
+      body.style.gap = '1rem';
+      body.innerHTML = `
+        <div id="ai-metadata-preview-title-group" class="ai-metadata-preview-card" style="display: none;">
+          <div class="ai-metadata-label" data-i18n="ai.metadata_preview_title_label">Suggested Title</div>
+          <div id="ai-metadata-preview-title-val" class="ai-metadata-title-value"></div>
+        </div>
+        <div id="ai-metadata-preview-tags-group" class="ai-metadata-preview-card" style="display: none;">
+          <div class="ai-metadata-label" data-i18n="ai.metadata_preview_tags_label">Suggested Tags</div>
+          <div id="ai-metadata-preview-tags-val" class="ai-metadata-tags-list"></div>
+        </div>
+      `;
+      content.appendChild(body);
+
+      const footer = document.createElement('div');
+      footer.className = 'modal-footer';
+      footer.style.padding = '1rem 1.5rem';
+      footer.style.background = 'var(--bg-secondary)';
+      footer.style.borderTop = '1px solid var(--border)';
+      footer.style.display = 'flex';
+      footer.style.justifyContent = 'flex-end';
+      footer.style.gap = '0.5rem';
+
+      const dismissBtn = document.createElement('button');
+      dismissBtn.type = 'button';
+      dismissBtn.className = 'btn btn-secondary';
+      dismissBtn.id = 'btn-ai-metadata-dismiss';
+      dismissBtn.setAttribute('data-initial-focus', '');
+      dismissBtn.setAttribute('data-close-modal', 'modal-ai-metadata-preview');
+      dismissBtn.setAttribute('data-i18n', 'ai.metadata_preview_dismiss');
+      dismissBtn.textContent = 'Dismiss';
+      footer.appendChild(dismissBtn);
+
+      const applyBtn = document.createElement('button');
+      applyBtn.type = 'button';
+      applyBtn.className = 'btn btn-primary';
+      applyBtn.id = 'btn-ai-metadata-apply';
+      applyBtn.setAttribute('data-i18n', 'ai.metadata_preview_apply');
+      applyBtn.textContent = 'Apply';
+      footer.appendChild(applyBtn);
+
+      content.appendChild(footer);
+      modal.appendChild(content);
+
+      if (document.body && typeof document.body.appendChild === 'function') {
+        document.body.appendChild(modal);
+      }
+    }
+    return modal;
+  }
+
+  function previewMetadata(options) {
+    const { collection, id, title, tags, onApply } = options || {};
+    if (!collection || !id || (!title && (!tags || tags.length === 0))) {
+      return Promise.resolve(false);
+    }
+
+    if (typeof customPreviewHandler === 'function') {
+      return Promise.resolve(customPreviewHandler(options)).then((applied) => {
+        if (applied && typeof onApply === 'function') {
+          try { onApply(); } catch (e) {}
+        }
+        return Boolean(applied);
+      });
+    }
+
+    return new Promise((resolve) => {
+      if (typeof document === 'undefined' || typeof document.getElementById !== 'function') {
+        return resolve(false);
+      }
+
+      const modal = ensureMetadataPreviewModal();
+      if (!modal) return resolve(false);
+
+      const titleGroup = document.getElementById('ai-metadata-preview-title-group');
+      const titleVal = document.getElementById('ai-metadata-preview-title-val');
+      const tagsGroup = document.getElementById('ai-metadata-preview-tags-group');
+      const tagsVal = document.getElementById('ai-metadata-preview-tags-val');
+      const applyBtn = document.getElementById('btn-ai-metadata-apply');
+      const dismissBtn = document.getElementById('btn-ai-metadata-dismiss');
+      const closeBtn = document.getElementById('btn-ai-metadata-close');
+
+      if (title && titleGroup && titleVal) {
+        titleGroup.style.display = 'block';
+        titleVal.textContent = title;
+      } else if (titleGroup) {
+        titleGroup.style.display = 'none';
+      }
+
+      if (tags && tags.length > 0 && tagsGroup && tagsVal) {
+        tagsGroup.style.display = 'block';
+        tagsVal.innerHTML = tags
+          .map(t => `<span class="ai-metadata-tag-chip"><i data-lucide="tag" style="width:12px;height:12px;" aria-hidden="true"></i>#${window.escapeHTML ? window.escapeHTML(t) : t}</span>`)
+          .join('');
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons({ root: tagsVal });
+        }
+      } else if (tagsGroup) {
+        tagsGroup.style.display = 'none';
+      }
+
+      if (typeof window.I18n !== 'undefined' && typeof window.I18n.translateDOM === 'function') {
+        window.I18n.translateDOM(modal);
+      }
+
+      let settled = false;
+
+      function finish(applied) {
+        if (settled) return;
+        settled = true;
+
+        if (applyBtn) applyBtn.removeEventListener('click', onApplyClick);
+        if (dismissBtn) dismissBtn.removeEventListener('click', onDismissClick);
+        if (closeBtn) closeBtn.removeEventListener('click', onDismissClick);
+        modal.removeEventListener('click', onBackdrop);
+        document.removeEventListener('keydown', onKeyDown);
+
+        if (applied) {
+          if (window.Storage && typeof window.Storage.getItem === 'function') {
+            const current = window.Storage.getItem(collection, id);
+            if (current) {
+              const updates = {};
+              if (title) updates.title = title;
+              if (tags && tags.length > 0) updates.tags = tags;
+              window.Storage.updateItem(collection, id, updates);
+            }
+          }
+          if (typeof onApply === 'function') {
+            onApply();
+          }
+          if (window.App && typeof window.App.showToast === 'function') {
+            const msg = (window.I18n && typeof window.I18n.t === 'function')
+              ? window.I18n.t('ai.metadata_applied_toast')
+              : 'Applied suggestions to entry.';
+            window.App.showToast(msg, 'success');
+          }
+        }
+
+        if (window.App && typeof window.App.closeModal === 'function') {
+          window.App.closeModal('modal-ai-metadata-preview');
+        } else {
+          modal.classList.remove('active');
+          modal.setAttribute('aria-hidden', 'true');
+        }
+
+        resolve(Boolean(applied));
+      }
+
+      function onApplyClick(e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        finish(true);
+      }
+
+      function onDismissClick(e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        finish(false);
+      }
+
+      function onBackdrop(e) {
+        if (e && e.target === modal) {
+          finish(false);
+        }
+      }
+
+      function onKeyDown(e) {
+        if (e && e.key === 'Escape') {
+          finish(false);
+        }
+      }
+
+      if (applyBtn) applyBtn.addEventListener('click', onApplyClick);
+      if (dismissBtn) dismissBtn.addEventListener('click', onDismissClick);
+      if (closeBtn) closeBtn.addEventListener('click', onDismissClick);
+      modal.addEventListener('click', onBackdrop);
+      document.addEventListener('keydown', onKeyDown);
+
+      if (window.App && typeof window.App.openModal === 'function') {
+        window.App.openModal('modal-ai-metadata-preview');
+      } else {
+        modal.classList.add('active');
+        modal.setAttribute('aria-hidden', 'false');
+        if (dismissBtn && typeof dismissBtn.focus === 'function') {
+          dismissBtn.focus();
+        }
+      }
+    });
+  }
 
   function init() {
     const fab = document.getElementById('ask-notes-fab');
@@ -294,6 +544,8 @@ window.AINotes = (function() {
     summarize,
     autoTag,
     autoTitle,
+    previewMetadata,
+    setPreviewHandler,
     openDialog: () => openDialogFn && openDialogFn(),
     closeDialog: () => closeDialogFn && closeDialogFn()
   };
