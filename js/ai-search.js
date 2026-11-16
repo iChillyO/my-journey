@@ -15,8 +15,25 @@ window.AISearch = (function() {
     try {
       if (statusCallback) statusCallback('Downloading Local AI model (~25MB)... This only happens once.');
       
-      // Dynamically import transformers to not block initial page load
-      const transformers = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.6.0');
+      // Dynamically import transformers from local vendor folder without fetching from a CDN
+      let transformers = null;
+      try {
+        transformers = await import('../vendor/transformers.min.js');
+      } catch (e) {
+        try {
+          transformers = await import('./vendor/transformers.min.js');
+        } catch (e2) {
+          transformers = null;
+        }
+      }
+
+      if (!transformers || !transformers.pipeline) {
+        console.warn('Local transformers library unavailable; falling back to keyword search.');
+        isDownloading = false;
+        isReady = false;
+        if (statusCallback) statusCallback('Local AI search unavailable (using keyword search)');
+        return;
+      }
       
       transformers.env.allowLocalModels = false;
       transformers.env.useBrowserCache = true;

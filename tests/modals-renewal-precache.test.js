@@ -275,9 +275,9 @@ describe('Service Worker precache assets and cache bump', () => {
     './assets/banners/twilight.jpg',
   ];
 
-  test('sw.js defines CACHE_NAME as my-journey-v72', () => {
+  test('sw.js defines CACHE_NAME as my-journey-v73', () => {
     const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-    assert.match(sw, /const\s+CACHE_NAME\s*=\s*['"]my-journey-v72['"]/, 'sw.js must define CACHE_NAME as my-journey-v72');
+    assert.match(sw, /const\s+CACHE_NAME\s*=\s*['"]my-journey-v73['"]/, 'sw.js must define CACHE_NAME as my-journey-v73');
   });
 
   test('sw.js ASSETS includes js/supabase-client.js, manifest.json and all share card banner images', () => {

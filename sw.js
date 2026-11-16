@@ -1,10 +1,11 @@
-const CACHE_NAME = 'my-journey-v72';
+const CACHE_NAME = 'my-journey-v73';
 const ASSETS = [
   './',
   './index.html',
   './privacy.html',
   './privacy-ar.html',
   './manifest.json',
+  './css/fonts.css',
   './css/variables.css',
   './css/base.css',
   './css/layout.css',
@@ -65,7 +66,16 @@ const ASSETS = [
   './assets/banners/paperplanes.jpg',
   './assets/banners/sakura.jpg',
   './assets/banners/sunflower.jpg',
-  './assets/banners/twilight.jpg'
+  './assets/banners/twilight.jpg',
+  './fonts/inter-400.woff2',
+  './fonts/inter-500.woff2',
+  './fonts/inter-600.woff2',
+  './fonts/jetbrains-mono-400.woff2',
+  './fonts/jetbrains-mono-500.woff2',
+  './fonts/lora-400-italic.woff2',
+  './fonts/lora-400.woff2',
+  './fonts/lora-500.woff2',
+  './fonts/playfair-display-700.woff2'
 ];
 
 // Install Event
@@ -120,21 +130,7 @@ self.addEventListener('fetch', event => {
           return cachedResponse;
         }
 
-        return fetch(event.request).then(response => {
-          if (!response || response.status !== 200 || response.type !== 'basic') {
-            return response;
-          }
-
-          const responseToCache = response.clone();
-          caches.open(CACHE_NAME)
-            .then(cache => {
-              if (event.request.url.includes('unpkg') || event.request.url.includes('cdn.quilljs')) {
-                cache.put(event.request, responseToCache);
-              }
-            });
-
-          return response;
-        });
+        return fetch(event.request);
       })
   );
 });

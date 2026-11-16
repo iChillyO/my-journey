@@ -1,0 +1,5 @@
+SIL OPEN FONT LICENSE Version 1.1
+
+This font software is licensed under the SIL Open Font License, Version 1.1.
+Copyright (c) 2010-2012 Claus Eggers Sorensen (https://github.com/clauseggers/Playfair-Display)
+License details: http://scripts.sil.org/OFL
