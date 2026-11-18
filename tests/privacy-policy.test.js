@@ -95,9 +95,10 @@ describe('Privacy Policy Pages & Settings Integration', () => {
     assert.ok(!en.includes('anonymous'), 'Must not describe purchase token as anonymous');
     assert.ok(!ar.includes('مجهول الهوية'), 'Arabic must not describe purchase token as anonymous');
 
-    // Hosting & CDNs
+    // Hosting & Zero CDNs
     assert.ok(en.includes('Vercel'), 'Must disclose Vercel hosting');
-    assert.ok(en.includes('Google Fonts') && en.includes('jsDelivr') && en.includes('cdnjs') && en.includes('unpkg') && en.includes('Quill'), 'Must disclose CDNs and IP visibility');
+    assert.ok(!en.includes('Google Fonts') && !en.includes('jsDelivr') && !en.includes('cdnjs') && !en.includes('unpkg'), 'Must not reference third-party CDNs');
+    assert.ok(!ar.includes('Google Fonts') && !ar.includes('jsDelivr') && !ar.includes('cdnjs') && !ar.includes('unpkg'), 'Arabic must not reference third-party CDNs');
     assert.ok(!en.includes('fonts.googleapis.com'), 'Standalone privacy.html must not load Google Fonts');
     assert.ok(!ar.includes('fonts.googleapis.com'), 'Standalone privacy-ar.html must not load Google Fonts');
 

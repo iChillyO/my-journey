@@ -1411,27 +1411,27 @@ window.Backup = (function() {
       countContainer.innerHTML = `
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.6rem; margin-bottom: 1rem;">
           <div style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 0.75rem; color: var(--text-secondary);">Notes</div>
+            <div style="font-size: 0.75rem; color: var(--text-secondary);">${t('backup.notes_count_label', 'Notes')}</div>
             <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary);">${counts.braindump || 0}</div>
           </div>
           <div style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 0.75rem; color: var(--text-secondary);">Journal Entries</div>
+            <div style="font-size: 0.75rem; color: var(--text-secondary);">${t('backup.journal_count_label', 'Journal Entries')}</div>
             <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary);">${counts.journal || 0}</div>
           </div>
           <div style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 0.75rem; color: var(--text-secondary);">Tasks</div>
+            <div style="font-size: 0.75rem; color: var(--text-secondary);">${t('backup.tasks_count_label', 'Tasks')}</div>
             <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary);">${counts.tasks || 0}</div>
           </div>
           <div style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 0.75rem; color: var(--text-secondary);">Goals</div>
+            <div style="font-size: 0.75rem; color: var(--text-secondary);">${t('backup.goals_count_label', 'Goals')}</div>
             <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary);">${counts.goals || 0}</div>
           </div>
           <div style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 0.75rem; color: var(--text-secondary);">Habits</div>
+            <div style="font-size: 0.75rem; color: var(--text-secondary);">${t('backup.habits_count_label', 'Habits')}</div>
             <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary);">${counts.habits || 0}</div>
           </div>
           <div style="background: var(--bg-tertiary); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 0.75rem; color: var(--text-secondary);">Events</div>
+            <div style="font-size: 0.75rem; color: var(--text-secondary);">${t('backup.events_count_label', 'Events')}</div>
             <div style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary);">${counts.events || 0}</div>
           </div>
         </div>

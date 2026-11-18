@@ -74,8 +74,8 @@
   background-color: var(--bg-secondary) !important;
   color: var(--text-primary) !important;
   border: 1px solid var(--border) !important;
-  border-left-width: 5px !important;
-  border-left-style: solid !important;
+  border-inline-start-width: 5px !important;
+  border-inline-start-style: solid !important;
   border-radius: var(--radius-md) !important;
   box-shadow: none !important;
   transform: none !important;
@@ -87,6 +87,10 @@
   transform: translateX(3px) !important;
   box-shadow: var(--shadow-sm) !important;
   border-color: var(--border-hover, var(--accent-primary)) !important;
+}
+
+[dir="rtl"] .braindump-grid.braindump-list-view .braindump-card.braindump-list-item:hover {
+  transform: translateX(-3px) !important;
 }
 
 .braindump-card.braindump-list-item p,
@@ -1063,7 +1067,7 @@
   background: transparent;
   border: none;
   width: 100%;
-  text-align: left;
+  text-align: start;
   transition: all var(--transition-fast);
 }
 
@@ -1198,7 +1202,7 @@
     gap: 0.6rem !important;
   }
   .task-main-row > div:last-child {
-    margin-left: auto !important;
+    margin-inline-start: auto !important;
   }
 
   /* Journal entry mobile adaptation */
@@ -1210,7 +1214,7 @@
     gap: 0.75rem !important;
   }
   .journal-entry-header > div:last-child {
-    margin-left: 0 !important;
+    margin-inline-start: 0 !important;
     width: 100%;
     justify-content: flex-end;
   }

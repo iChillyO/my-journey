@@ -197,20 +197,20 @@ window.Calendar = (function() {
 
       <div class="calendar-container card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-          <button class="btn-icon prev-month" aria-label="Previous month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-left"></i></button>
+          <button class="btn-icon prev-month" aria-label="${t('calendar.prev_month', 'Previous month')}" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-left"></i></button>
           <h3 style="margin: 0; font-size: 1.5rem; font-family: 'Playfair Display', serif; font-weight: 700;">${monthDisplay}</h3>
-          <button class="btn-icon next-month" aria-label="Next month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-right"></i></button>
+          <button class="btn-icon next-month" aria-label="${t('calendar.next_month', 'Next month')}" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-right"></i></button>
         </div>
         
         <div class="calendar-grid">
-          ${dayNames.map(day => `<div style="text-align: right; padding-right: 0.75rem; font-weight: 600; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary);">${day}</div>`).join('')}
+          ${dayNames.map(day => `<div style="text-align: center; font-weight: 600; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary);">${day}</div>`).join('')}
           ${calendarDaysHtml}
         </div>
       </div>
 
       <div class="detail-panel card" style="padding: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-          <h3 style="margin: 0;">Events for ${window.escapeHTML(selectedDate.toLocaleDateString())}</h3>
+          <h3 style="margin: 0;">${t('calendar.events_for', 'Events for {date}', { date: window.escapeHTML(selectedDate.toLocaleDateString()) })}</h3>
           <button id="add-event-btn" class="btn btn-primary btn-sm">${t('calendar.add_event')}</button>
         </div>
 
@@ -236,8 +236,8 @@ window.Calendar = (function() {
           ${selectedItems.length === 0 ? `<p class="empty-state">${t('calendar.no_events')}</p>` : selectedItems.map(item => {
             let icon = 'calendar';
             let subtitle = '';
-            if (item._itemType === 'task') { icon = 'check-square'; subtitle = 'Task'; }
-            if (item._itemType === 'goal') { icon = 'target'; subtitle = 'Goal Deadline'; }
+            if (item._itemType === 'task') { icon = 'check-square'; subtitle = t('calendar.task_event', 'Task'); }
+            if (item._itemType === 'goal') { icon = 'target'; subtitle = t('calendar.goal_deadline_event', 'Goal Deadline'); }
             
             const safeId = window.escapeHTML(item.id || '');
             const safeColor = window.escapeHTML(item.color || (item._itemType === 'task' ? 'var(--accent-warning)' : 'var(--accent-success)'));
@@ -254,7 +254,7 @@ window.Calendar = (function() {
                   <div style="font-size: 0.8rem; color: var(--text-secondary);" dir="auto">${safeSubtitle}</div>
                 </div>
               </div>
-              ${item._itemType === 'event' ? `<button class="btn-icon delete-event-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>` : `<button class="btn btn-sm btn-secondary cal-view-item-btn" data-target="${safeItemType}s">View</button>`}
+              ${item._itemType === 'event' ? `<button class="btn-icon delete-event-btn" aria-label="${t('common.delete', 'Delete')}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>` : `<button class="btn btn-sm btn-secondary cal-view-item-btn" data-target="${safeItemType}s">${t('common.view', 'View')}</button>`}
             </div>
             `;
           }).join('')}

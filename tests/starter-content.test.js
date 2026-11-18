@@ -814,5 +814,5 @@ test('index.html loads starter-content.js and sw.js precaches it with bumped CAC
 
   assert.ok(html.includes('<script src="js/starter-content.js"></script>'), 'index.html must include script tag');
   assert.ok(sw.includes("'./js/starter-content.js'"), 'sw.js ASSETS must include ./js/starter-content.js');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v73';"), 'sw.js CACHE_NAME must be my-journey-v73');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v74';"), 'sw.js CACHE_NAME must be my-journey-v74');
 });

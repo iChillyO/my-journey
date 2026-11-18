@@ -181,8 +181,9 @@ describe('Google Play Billing Webhook real renewal expiry and fail-closed securi
       private_key: 'dummy',
     });
 
-    const expectedExpiryMillis = '1795000000000';
-    const expectedIso = new Date(1795000000000).toISOString();
+    const futureExpiry = Date.now() + 365 * 24 * 60 * 60 * 1000;
+    const expectedExpiryMillis = String(futureExpiry);
+    const expectedIso = new Date(futureExpiry).toISOString();
     let apiCalled = false;
 
     const res = await verifyPlaySubscriptionRenewal({
@@ -275,9 +276,9 @@ describe('Service Worker precache assets and cache bump', () => {
     './assets/banners/twilight.jpg',
   ];
 
-  test('sw.js defines CACHE_NAME as my-journey-v73', () => {
+  test('sw.js defines CACHE_NAME as my-journey-v74', () => {
     const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-    assert.match(sw, /const\s+CACHE_NAME\s*=\s*['"]my-journey-v73['"]/, 'sw.js must define CACHE_NAME as my-journey-v73');
+    assert.match(sw, /const\s+CACHE_NAME\s*=\s*['"]my-journey-v74['"]/, 'sw.js must define CACHE_NAME as my-journey-v74');
   });
 
   test('sw.js ASSETS includes js/supabase-client.js, manifest.json and all share card banner images', () => {
