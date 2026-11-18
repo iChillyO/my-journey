@@ -263,9 +263,7 @@
   "braindump.summarize": "Summarize",
   "braindump.extract_tasks": "Extract Tasks",
   "calendar.title": "Calendar",
-  "calendar.previous_month": "Previous month",
   "calendar.next_month": "Next month",
-  "calendar.events_for_date": "Events for {date}",
   "calendar.add_event": "Add Event",
   "calendar.event_title_placeholder": "Event Title",
   "calendar.event_notes_placeholder": "Notes",
@@ -1010,5 +1008,14 @@
   "feedback.diagnostics_title": "System Diagnostics",
   "feedback.submit_btn": "Submit Feedback",
   "braindump.export_md": "Export .md",
-  "braindump.related_notes": "Related Notes"
+  "braindump.related_notes": "Related Notes",
+  "reminders.modal_subtitle": "Active habits, tasks, and goal deadlines for today",
+  "reminders.test_alert_tone": "Test Alert Tone",
+  "challenge.maybe_later": "Maybe Later",
+  "challenge.accept_challenge": "Accept Challenge",
+  "calendar.event_title_aria": "Event title",
+  "calendar.event_date_aria": "Event date",
+  "calendar.event_type_aria": "Event type",
+  "calendar.event_notes_aria": "Event notes",
+  "paywall.loading_price": "Loading price"
 }

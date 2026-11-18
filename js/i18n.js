@@ -275,9 +275,7 @@
     "braindump.summarize": "Summarize",
     "braindump.extract_tasks": "Extract Tasks",
     "calendar.title": "Calendar",
-    "calendar.previous_month": "Previous month",
     "calendar.next_month": "Next month",
-    "calendar.events_for_date": "Events for {date}",
     "calendar.add_event": "Add Event",
     "calendar.event_title_placeholder": "Event Title",
     "calendar.event_notes_placeholder": "Notes",
@@ -1022,7 +1020,16 @@
     "feedback.diagnostics_title": "System Diagnostics",
     "feedback.submit_btn": "Submit Feedback",
     "braindump.export_md": "Export .md",
-    "braindump.related_notes": "Related Notes"
+    "braindump.related_notes": "Related Notes",
+    "reminders.modal_subtitle": "Active habits, tasks, and goal deadlines for today",
+    "reminders.test_alert_tone": "Test Alert Tone",
+    "challenge.maybe_later": "Maybe Later",
+    "challenge.accept_challenge": "Accept Challenge",
+    "calendar.event_title_aria": "Event title",
+    "calendar.event_date_aria": "Event date",
+    "calendar.event_type_aria": "Event type",
+    "calendar.event_notes_aria": "Event notes",
+    "paywall.loading_price": "Loading price"
   };
 
   const AR = {
@@ -1290,9 +1297,7 @@
     "braindump.summarize": "تلخيص",
     "braindump.extract_tasks": "استخراج المهام",
     "calendar.title": "التقويم",
-    "calendar.previous_month": "الشهر السابق",
     "calendar.next_month": "الشهر القادم",
-    "calendar.events_for_date": "أحداث يوم {date}",
     "calendar.add_event": "إضافة حدث",
     "calendar.event_title_placeholder": "عنوان الحدث",
     "calendar.event_notes_placeholder": "ملاحظات",
@@ -2037,7 +2042,16 @@
     "feedback.diagnostics_title": "تشخيص النظام",
     "feedback.submit_btn": "إرسال الملاحظات",
     "braindump.export_md": "تصدير .md",
-    "braindump.related_notes": "ملاحظات ذات صلة"
+    "braindump.related_notes": "ملاحظات ذات صلة",
+    "reminders.modal_subtitle": "العادات النشطة والمهام والمواعيد النهائية للأهداف لليوم",
+    "reminders.test_alert_tone": "اختبار نغمة التنبيه",
+    "challenge.maybe_later": "ربما لاحقاً",
+    "challenge.accept_challenge": "قبول التحدي",
+    "calendar.event_title_aria": "عنوان الحدث",
+    "calendar.event_date_aria": "تاريخ الحدث",
+    "calendar.event_type_aria": "نوع الحدث",
+    "calendar.event_notes_aria": "ملاحظات الحدث",
+    "paywall.loading_price": "جارٍ تحميل السعر"
   };
 
   const locales = {

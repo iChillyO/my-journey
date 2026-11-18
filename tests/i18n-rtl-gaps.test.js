@@ -150,4 +150,72 @@ describe('Arabic translation and RTL gaps verification', () => {
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v74';"), 'sw.js CACHE_NAME must be my-journey-v74');
   });
+
+  test('Calendar events heading renders real date without "{date}" placeholder', () => {
+    const calendarCode = fs.readFileSync(path.join(ROOT, 'js', 'calendar.js'), 'utf8');
+    const vm = require('vm');
+
+    function renderCalendarWith(locale, withI18n = true) {
+      const containerEl = { innerHTML: '' };
+      const doc = {
+        getElementById(id) {
+          if (id === 'section-calendar') return containerEl;
+          return null;
+        }
+      };
+      const win = {
+        document: doc,
+        escapeHTML: (str) => String(str || ''),
+        getLocalDateStr: () => '2026-11-18',
+        parseLocalDate: (s) => new Date(s),
+        Storage: {
+          getData: () => [],
+          getItems: () => [],
+          getLocalDateStr: () => '2026-11-18',
+          parseLocalDate: (s) => new Date(s)
+        }
+      };
+
+      if (withI18n) {
+        I18n.setLocale(locale);
+        win.I18n = I18n;
+      }
+
+      const ctx = vm.createContext({
+        window: win,
+        document: doc,
+        Date: globalThis.Date,
+        isNaN: globalThis.isNaN,
+        Number: globalThis.Number,
+        String: globalThis.String
+      });
+      vm.runInContext(calendarCode, ctx);
+
+      ctx.window.Calendar.render();
+      return containerEl.innerHTML;
+    }
+
+    // 1. English rendering
+    const enHtml = renderCalendarWith('en', true);
+    assert.ok(!enHtml.includes('{date}'), 'English calendar heading must not contain "{date}" placeholder');
+    assert.ok(enHtml.includes('Events for '), 'English calendar heading should contain "Events for "');
+    assert.ok(enHtml.includes('aria-label="Event title"'), 'English calendar form must have localized event title aria-label');
+    assert.ok(enHtml.includes('aria-label="Event date"'), 'English calendar form must have localized event date aria-label');
+    assert.ok(enHtml.includes('aria-label="Event type"'), 'English calendar form must have localized event type aria-label');
+    assert.ok(enHtml.includes('aria-label="Event notes"'), 'English calendar form must have localized event notes aria-label');
+
+    // 2. Arabic rendering
+    const arHtml = renderCalendarWith('ar', true);
+    assert.ok(!arHtml.includes('{date}'), 'Arabic calendar heading must not contain "{date}" placeholder');
+    assert.ok(arHtml.includes('أحداث '), 'Arabic calendar heading should contain "أحداث "');
+    assert.ok(arHtml.includes('aria-label="عنوان الحدث"'), 'Arabic calendar form must have localized event title aria-label');
+    assert.ok(arHtml.includes('aria-label="تاريخ الحدث"'), 'Arabic calendar form must have localized event date aria-label');
+    assert.ok(arHtml.includes('aria-label="نوع الحدث"'), 'Arabic calendar form must have localized event type aria-label');
+    assert.ok(arHtml.includes('aria-label="ملاحظات الحدث"'), 'Arabic calendar form must have localized event notes aria-label');
+
+    // 3. Fallback without I18n
+    const fallbackHtml = renderCalendarWith('en', false);
+    assert.ok(!fallbackHtml.includes('{date}'), 'Fallback calendar heading must not contain "{date}" placeholder');
+    assert.ok(fallbackHtml.includes('Events for '), 'Fallback calendar heading should contain "Events for "');
+  });
 });

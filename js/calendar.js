@@ -1,6 +1,18 @@
 window.Calendar = (function() {
   const container = document.getElementById('section-calendar');
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+  function t(key, fallback, params) {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, params);
+      if (val && val !== key) return val;
+    }
+    if (typeof fallback === 'string') {
+      if (params && typeof params === 'object') {
+        return fallback.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+      }
+      return fallback;
+    }
+    return key;
+  }
 
   function getLocalDateStr(d = new Date()) {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
@@ -216,15 +228,15 @@ window.Calendar = (function() {
 
         <div id="event-form-panel" style="display: none; margin-bottom: 1rem; padding: 1rem; background: var(--bg-tertiary); border-radius: var(--radius-md);">
           <div class="responsive-form-grid-pair">
-            <input type="text" id="ev-title" class="input" placeholder="${t('calendar.event_title_placeholder')}" aria-label="Event title" style="grid-column: 1 / -1;">
-            <input type="date" id="ev-date" class="input" aria-label="Event date" value="${window.escapeHTML(selectedDateStr)}">
-            <select id="ev-type" class="select" aria-label="Event type">
+            <input type="text" id="ev-title" class="input" placeholder="${t('calendar.event_title_placeholder')}" aria-label="${t('calendar.event_title_aria', 'Event title')}" style="grid-column: 1 / -1;">
+            <input type="date" id="ev-date" class="input" aria-label="${t('calendar.event_date_aria', 'Event date')}" value="${window.escapeHTML(selectedDateStr)}">
+            <select id="ev-type" class="select" aria-label="${t('calendar.event_type_aria', 'Event type')}">
               <option value="event">${t('calendar.type_event')}</option>
               <option value="deadline">${t('calendar.type_deadline')}</option>
               <option value="reminder">${t('calendar.type_reminder')}</option>
             </select>
             <input type="color" id="ev-color" value="#5B7FFF" aria-label="Event accent color" style="width: 100%; height: 40px;">
-            <input type="text" id="ev-notes" class="input" placeholder="${t('calendar.event_notes_placeholder')}" aria-label="Event notes" style="grid-column: 1 / -1;">
+            <input type="text" id="ev-notes" class="input" placeholder="${t('calendar.event_notes_placeholder')}" aria-label="${t('calendar.event_notes_aria', 'Event notes')}" style="grid-column: 1 / -1;">
           </div>
           <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem;">
             <button id="cancel-event" class="btn btn-secondary">${t('calendar.cancel')}</button>

@@ -533,7 +533,7 @@ window.Billing = (function() {
       if (el.classList) el.classList.add('price-skeleton');
       if (el.setAttribute) {
         el.setAttribute('aria-busy', 'true');
-        el.setAttribute('aria-label', 'Loading price');
+        el.setAttribute('aria-label', t('paywall.loading_price', 'Loading price'));
       }
       return;
     }
