@@ -478,7 +478,31 @@ Capacitor wraps the existing web app in a native Android WebView. All existing f
 ### Build Pipeline
 1. `npm run build` runs `scripts/build-mobile.cjs`, which copies `index.html`, `sw.js`, `manifest.json`, `student_persona_data.json`, and `css/`, `js/`, `assets/` directories into `www/`.
 2. `npx cap sync android` copies `www/` into `android/app/src/main/assets/public/`.
-3. `gradlew.bat assembleDebug` compiles the debug APK.
+3. `npm run cap:build` compiles the debug APK.
+4. `npm run cap:bundle` compiles the release Android App Bundle (AAB).
+
+### Release Signing and App Bundle
+
+To sign release builds for Google Play without checking secrets into the repository:
+
+1. Copy the example properties file locally:
+   ```bash
+   cp android/keystore.properties.example android/keystore.properties
+   ```
+2. Update `android/keystore.properties` with your local upload key details:
+   ```properties
+   storeFile=path/to/upload-keystore.jks
+   storePassword=YOUR_KEYSTORE_PASSWORD
+   keyAlias=YOUR_KEY_ALIAS
+   keyPassword=YOUR_KEY_PASSWORD
+   ```
+3. Run the bundle script:
+   ```bash
+   npm run cap:bundle
+   ```
+   This packages web assets into `www/`, syncs Capacitor Android assets, and compiles the signed release bundle to `android/app/build/outputs/bundle/release/app-release.aab`.
+
+Note: `android/keystore.properties` and keystore files (`*.jks`, `*.keystore`) are git-ignored. If `android/keystore.properties` is not present, debug builds and unsigned CI builds continue to work normally.
 
 ### Android SDK Requirement
 Building the APK requires the Android SDK. The SDK location must be set via `ANDROID_HOME` environment variable or `android/local.properties` (`sdk.dir=...`). The current development machine does not have the Android SDK installed (only standalone `adb` platform-tools at `C:\platform-tools`).
