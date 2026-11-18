@@ -118,7 +118,11 @@ describe('Security Hardening', () => {
     assert.strictEqual(headerMap['referrer-policy'], 'strict-origin-when-cross-origin');
 
     // 4. Permissions-Policy
-    assert.strictEqual(headerMap['permissions-policy'], 'camera=(), microphone=(), geolocation=()');
+    const permPolicy = headerMap['permissions-policy'];
+    assert.strictEqual(permPolicy, 'camera=(), microphone=(self), geolocation=(self)');
+    assert.ok(permPolicy.includes('microphone=(self)'), 'microphone must be allowed for self in Permissions-Policy');
+    assert.ok(permPolicy.includes('geolocation=(self)'), 'geolocation must be allowed for self in Permissions-Policy');
+    assert.ok(permPolicy.includes('camera=()'), 'camera must be disabled in Permissions-Policy');
   });
 
   test('index.html has no inline event handler attributes and no inline script with code', () => {
