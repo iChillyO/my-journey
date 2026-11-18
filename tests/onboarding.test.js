@@ -142,7 +142,7 @@ require('../js/auth.js');
 const Auth = global.window.Auth;
 const Entitlements = global.window.Entitlements;
 const Billing = global.window.Billing;
-const Storage = global.window.Storage;
+const Storage = global.window.MJStorage;
 
 let passed = 0;
 let total = 0;
@@ -200,7 +200,7 @@ queue.push(it('Welcome copy, Skip controls, and Sync entry are in the page', () 
   assert.ok(css.includes('[dir="rtl"] .onboard-choice'));
   assert.ok(css.includes('[dir="rtl"] .getting-started-item'));
   assert.ok(css.includes('margin-inline-start: auto'));
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v74'"));
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v75'"));
   assert.ok(!appJs.includes('Welcome to My Journey!'), 'silent signup journal entry is gone');
   assert.ok(!authJs.includes('data: { name'), 'display name is not sent to the account');
 }));

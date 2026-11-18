@@ -37,8 +37,8 @@ window.Backup = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);
@@ -258,7 +258,7 @@ window.Backup = (function() {
   function getBackupData() {
     const data = {};
     KEYS.forEach(key => {
-      data[key] = (window.Storage && window.Storage.getData(key)) || [];
+      data[key] = (window.MJStorage && window.MJStorage.getData(key)) || [];
     });
 
     const settings = {};
@@ -443,7 +443,7 @@ window.Backup = (function() {
   // CSV Exporters
   // ----------------------------------------------------
   function exportTasksCSV() {
-    const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
+    const tasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
     const headers = [
       'id',
       'title',
@@ -477,7 +477,7 @@ window.Backup = (function() {
   }
 
   function exportGoalsCSV() {
-    const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
+    const goals = (window.MJStorage && window.MJStorage.getData('mj_goals')) || [];
     const headers = [
       'id',
       'title',
@@ -519,7 +519,7 @@ window.Backup = (function() {
   }
 
   function exportHabitsCSV() {
-    const habits = (window.Storage && window.Storage.getData('mj_habits')) || [];
+    const habits = (window.MJStorage && window.MJStorage.getData('mj_habits')) || [];
     const headers = [
       'id',
       'name',
@@ -553,7 +553,7 @@ window.Backup = (function() {
   }
 
   function exportJournalCSV() {
-    const journals = (window.Storage && window.Storage.getData('mj_journal')) || [];
+    const journals = (window.MJStorage && window.MJStorage.getData('mj_journal')) || [];
     const headers = [
       'id',
       'date',
@@ -591,7 +591,7 @@ window.Backup = (function() {
   }
 
   function exportCalendarCSV() {
-    const events = (window.Storage && window.Storage.getData('mj_events')) || [];
+    const events = (window.MJStorage && window.MJStorage.getData('mj_events')) || [];
     const headers = ['id', 'title', 'date', 'type', 'color', 'notes', 'createdAt'];
     const rows = events.map(e => ({
       id: e.id || '',
@@ -623,7 +623,7 @@ window.Backup = (function() {
     const zip = new JSZip();
 
     // 1. Tasks
-    const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
+    const tasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
     const taskHeaders = ['id', 'title', 'description', 'status', 'priority', 'dueDate', 'category', 'createdAt', 'updatedAt'];
     const taskRows = tasks.map(t => ({
       id: t.id || '',
@@ -639,7 +639,7 @@ window.Backup = (function() {
     zip.file('Tasks.csv', generateCSV(taskHeaders, taskRows));
 
     // 2. Goals
-    const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
+    const goals = (window.MJStorage && window.MJStorage.getData('mj_goals')) || [];
     const goalHeaders = ['id', 'title', 'category', 'deadline', 'status', 'progressPercent', 'milestonesTotal', 'milestonesCompleted', 'description', 'createdAt'];
     const goalRows = goals.map(g => {
       const milestones = g.milestones || [];
@@ -661,7 +661,7 @@ window.Backup = (function() {
     zip.file('Goals.csv', generateCSV(goalHeaders, goalRows));
 
     // 3. Habits
-    const habits = (window.Storage && window.Storage.getData('mj_habits')) || [];
+    const habits = (window.MJStorage && window.MJStorage.getData('mj_habits')) || [];
     const habitHeaders = ['id', 'name', 'color', 'currentStreak', 'totalCompletions', 'completedDates', 'createdAt'];
     const habitRows = habits.map(h => {
       const history = h.history || {};
@@ -679,7 +679,7 @@ window.Backup = (function() {
     zip.file('Habits.csv', generateCSV(habitHeaders, habitRows));
 
     // 4. Journal
-    const journals = (window.Storage && window.Storage.getData('mj_journal')) || [];
+    const journals = (window.MJStorage && window.MJStorage.getData('mj_journal')) || [];
     const journalHeaders = ['id', 'date', 'title', 'mood', 'tags', 'wordCount', 'characterCount', 'createdAt', 'content'];
     const journalRows = journals.map(j => {
       const cleanContent = (j.content || '').replace(/\\n/g, '\n');
@@ -699,7 +699,7 @@ window.Backup = (function() {
     zip.file('Journal.csv', generateCSV(journalHeaders, journalRows));
 
     // 5. Calendar
-    const events = (window.Storage && window.Storage.getData('mj_events')) || [];
+    const events = (window.MJStorage && window.MJStorage.getData('mj_events')) || [];
     const eventHeaders = ['id', 'title', 'date', 'type', 'color', 'notes', 'createdAt'];
     const eventRows = events.map(e => ({
       id: e.id || '',
@@ -727,10 +727,10 @@ window.Backup = (function() {
   // Markdown Exporters
   // ----------------------------------------------------
   function exportUnifiedMarkdown() {
-    const thoughts = (window.Storage && window.Storage.getData('mj_braindump')) || [];
-    const journals = (window.Storage && window.Storage.getData('mj_journal')) || [];
-    const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
-    const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
+    const thoughts = (window.MJStorage && window.MJStorage.getData('mj_braindump')) || [];
+    const journals = (window.MJStorage && window.MJStorage.getData('mj_journal')) || [];
+    const goals = (window.MJStorage && window.MJStorage.getData('mj_goals')) || [];
+    const tasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
 
     const dateStr = getTodayDateStr();
     let md = `# My Journey Workspace Export\n\n`;
@@ -838,7 +838,7 @@ window.Backup = (function() {
 
     // Notes Folder
     const notesFolder = zip.folder('Notes');
-    const thoughts = (window.Storage && window.Storage.getData('mj_braindump')) || [];
+    const thoughts = (window.MJStorage && window.MJStorage.getData('mj_braindump')) || [];
     thoughts.forEach((b, idx) => {
       const date = b.createdAt ? b.createdAt.split('T')[0] : getTodayDateStr();
       const safeTitle = sanitizeFilename(b.title, `note_${idx + 1}`);
@@ -864,7 +864,7 @@ window.Backup = (function() {
 
     // Journal Folder
     const journalFolder = zip.folder('Journal');
-    const journals = (window.Storage && window.Storage.getData('mj_journal')) || [];
+    const journals = (window.MJStorage && window.MJStorage.getData('mj_journal')) || [];
     journals.forEach((j, idx) => {
       const date = j.date || (j.createdAt ? j.createdAt.split('T')[0] : getTodayDateStr());
       const safeTitle = sanitizeFilename(j.title, `entry_${idx + 1}`);
@@ -892,7 +892,7 @@ window.Backup = (function() {
 
     // Goals Folder
     const goalsFolder = zip.folder('Goals');
-    const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
+    const goals = (window.MJStorage && window.MJStorage.getData('mj_goals')) || [];
     goals.forEach((g, idx) => {
       const safeTitle = sanitizeFilename(g.title, `goal_${idx + 1}`);
       const filename = `${safeTitle}.md`;
@@ -926,7 +926,7 @@ window.Backup = (function() {
     });
 
     // Tasks Markdown Checklist
-    const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
+    const tasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
     let tasksMd = `# Tasks & Checklists\n\n`;
     tasksMd += `*Generated on ${new Date().toLocaleDateString()}*\n\n`;
 
@@ -972,7 +972,7 @@ window.Backup = (function() {
   }
 
   function exportSingleNoteMarkdown(id) {
-    const item = window.Storage && window.Storage.getItem('mj_braindump', id);
+    const item = window.MJStorage && window.MJStorage.getItem('mj_braindump', id);
     if (!item) return;
 
     const date = item.createdAt ? item.createdAt.split('T')[0] : getTodayDateStr();
@@ -1000,7 +1000,7 @@ window.Backup = (function() {
   }
 
   function exportSingleJournalMarkdown(id) {
-    const item = window.Storage && window.Storage.getItem('mj_journal', id);
+    const item = window.MJStorage && window.MJStorage.getItem('mj_journal', id);
     if (!item) return;
 
     const date = item.date || (item.createdAt ? item.createdAt.split('T')[0] : getTodayDateStr());
@@ -1040,7 +1040,7 @@ window.Backup = (function() {
         keys: {}
       };
       KEYS.forEach(key => {
-        snapshot.keys[key] = (window.Storage && window.Storage.getData(key)) || [];
+        snapshot.keys[key] = (window.MJStorage && window.MJStorage.getData(key)) || [];
       });
       SETTINGS_KEYS.forEach(sKey => {
         snapshot.keys[sKey] = localStorage.getItem(sKey);
@@ -1050,8 +1050,8 @@ window.Backup = (function() {
       } catch (err) {
         // Ignore localStorage quota limit, IndexedDB snapshot will store it below
       }
-      if (window.Storage && window.Storage.saveSnapshot) {
-        window.Storage.saveSnapshot('Pre-restore safety snapshot').catch(() => {});
+      if (window.MJStorage && window.MJStorage.saveSnapshot) {
+        window.MJStorage.saveSnapshot('Pre-restore safety snapshot').catch(() => {});
       }
       return true;
     } catch (e) {
@@ -1078,8 +1078,8 @@ window.Backup = (function() {
       KEYS.forEach(key => {
         if (snapshot.keys[key] !== undefined) {
           const list = Array.isArray(snapshot.keys[key]) ? snapshot.keys[key] : [];
-          if (window.Storage && typeof window.Storage.setData === 'function') {
-            window.Storage.setData(key, list);
+          if (window.MJStorage && typeof window.MJStorage.setData === 'function') {
+            window.MJStorage.setData(key, list);
           }
         }
       });
@@ -1217,14 +1217,14 @@ window.Backup = (function() {
 
       if (mode === 'overwrite') {
         const listToSet = incomingList || [];
-        if (window.Storage && typeof window.Storage.setData === 'function') {
-          window.Storage.setData(key, listToSet);
+        if (window.MJStorage && typeof window.MJStorage.setData === 'function') {
+          window.MJStorage.setData(key, listToSet);
         }
         totalRestored += listToSet.length;
       } else {
         // Safe non-destructive merge
         if (!incomingList) return;
-        const existingList = ((window.Storage && window.Storage.getData(key)) || []).slice();
+        const existingList = ((window.MJStorage && window.MJStorage.getData(key)) || []).slice();
         const existingMap = new Map();
         existingList.forEach((item, idx) => {
           if (item && item.id) existingMap.set(item.id, idx);
@@ -1246,8 +1246,8 @@ window.Backup = (function() {
           }
         });
 
-        if (window.Storage && typeof window.Storage.setData === 'function') {
-          window.Storage.setData(key, existingList);
+        if (window.MJStorage && typeof window.MJStorage.setData === 'function') {
+          window.MJStorage.setData(key, existingList);
         }
         totalRestored += incomingList.length;
       }
@@ -1282,7 +1282,7 @@ window.Backup = (function() {
       const mood = inspected.frontmatter.mood || 'okay';
       const tags = Array.isArray(inspected.frontmatter.tags) ? inspected.frontmatter.tags : [];
 
-      window.Storage.addItem('mj_journal', {
+      window.MJStorage.addItem('mj_journal', {
         title,
         date,
         content: inspected.body,
@@ -1306,7 +1306,7 @@ window.Backup = (function() {
         text = text.replace(headingRegex, '');
       }
 
-      window.Storage.addItem('mj_braindump', {
+      window.MJStorage.addItem('mj_braindump', {
         title,
         text,
         folder,
@@ -1360,7 +1360,7 @@ window.Backup = (function() {
       const dueDate = dueIdx !== -1 ? (row[dueIdx] || '').trim() : '';
       const category = catIdx !== -1 ? (row[catIdx] || '').trim() : '';
 
-      window.Storage.addItem('mj_tasks', {
+      window.MJStorage.addItem('mj_tasks', {
         title,
         description,
         status,

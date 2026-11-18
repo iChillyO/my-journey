@@ -29,7 +29,7 @@ function getStorageModule() {
   mockWindow.window = mockWindow;
 
   // Run in Function to bind window
-  const fn = new Function('window', 'globalThis', code + '\nreturn { window, Storage: window.Storage, getLocalDateStr: window.getLocalDateStr, formatLocalDate: window.formatLocalDate, parseLocalDate: window.parseLocalDate };');
+  const fn = new Function('window', 'globalThis', code + '\nreturn { window, Storage: window.MJStorage, getLocalDateStr: window.getLocalDateStr, formatLocalDate: window.formatLocalDate, parseLocalDate: window.parseLocalDate };');
   return fn(mockWindow, mockGlobal);
 }
 

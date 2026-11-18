@@ -1017,5 +1017,6 @@
   "calendar.event_date_aria": "Event date",
   "calendar.event_type_aria": "Event type",
   "calendar.event_notes_aria": "Event notes",
+  "calendar.event_color_aria": "Event accent color",
   "paywall.loading_price": "Loading price"
 }

@@ -63,7 +63,7 @@ window.Folders = (function() {
     }
 
     // Update notes in Brain Dump
-    const thoughts = window.Storage.getData('mj_braindump');
+    const thoughts = window.MJStorage.getData('mj_braindump');
     let updated = false;
     thoughts.forEach(t => {
       if (t.folder === oldName) {
@@ -71,7 +71,7 @@ window.Folders = (function() {
         updated = true;
       }
     });
-    if (updated) window.Storage.setData('mj_braindump', thoughts);
+    if (updated) window.MJStorage.setData('mj_braindump', thoughts);
   }
 
   function deleteFolder(name) {
@@ -79,7 +79,7 @@ window.Folders = (function() {
     saveFolders(folders);
 
     // Reset notes that belonged to this folder to general/unfiled
-    const thoughts = window.Storage.getData('mj_braindump');
+    const thoughts = window.MJStorage.getData('mj_braindump');
     let updated = false;
     thoughts.forEach(t => {
       if (t.folder === name) {
@@ -87,7 +87,7 @@ window.Folders = (function() {
         updated = true;
       }
     });
-    if (updated) window.Storage.setData('mj_braindump', thoughts);
+    if (updated) window.MJStorage.setData('mj_braindump', thoughts);
   }
 
   return {

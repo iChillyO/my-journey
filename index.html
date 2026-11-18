@@ -1,45 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script>
-      (function () {
-        try {
-          var savedLocale = localStorage.getItem('mj_locale') || localStorage.getItem('mj_language');
-          var lang = savedLocale;
-          if (!lang) {
-            var navLang = (navigator.language || (navigator.languages && navigator.languages[0]) || '');
-            if (navLang.toLowerCase().startsWith('ar')) lang = 'ar';
-          }
-          if (lang === 'ar') {
-            document.documentElement.setAttribute('lang', 'ar');
-            document.documentElement.setAttribute('dir', 'rtl');
-          } else {
-            document.documentElement.setAttribute('lang', 'en');
-            document.documentElement.setAttribute('dir', 'ltr');
-          }
-        } catch (e) {}
-        try {
-          var savedTheme = localStorage.getItem('mj_theme') || 'system';
-          var effectiveTheme = savedTheme;
-          if (savedTheme === 'system') {
-            effectiveTheme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-          }
-          document.documentElement.dataset.theme = effectiveTheme;
-        } catch (e) {}
-        try {
-          var done = localStorage.getItem('mj_onboarding_complete') === '1'
-            || localStorage.getItem('mj_onboarding_done') === 'true'
-            || localStorage.getItem('mj_onboarding_done') === '1';
-          var hasData = false;
-          var keys = ['mj_tasks', 'mj_habits', 'mj_goals', 'mj_journal', 'mj_braindump', 'mj_events'];
-          for (var i = 0; i < keys.length; i++) {
-            var raw = localStorage.getItem(keys[i]);
-            if (raw && raw !== '[]') { hasData = true; break; }
-          }
-          if (done || hasData) document.documentElement.classList.add('mj-local-app');
-        } catch (err) {}
-      })();
-    </script>
+    <script src="js/early-theme.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Journey</title>
@@ -339,7 +301,7 @@
       </div>
       <div class="chat-input-area" style="padding: 1rem 1.25rem; background: var(--bg-primary); border-top: 1px solid rgba(0,0,0,0.05);">
         <form id="ask-notes-form" style="display: flex; gap: 0.5rem; align-items: center; margin: 0;">
-          <input type="text" id="ask-notes-input" placeholder="Message..." data-i18n-placeholder="ai_notes.input_placeholder" style="flex: 1; border-radius: 24px; padding: 0.75rem 1.25rem; border: 1px solid var(--border-strong); background: var(--bg-secondary); color: var(--text-primary); outline: none; font-family: var(--font-body); font-size: 0.95rem;" autocomplete="off" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-strong)'">
+          <input type="text" id="ask-notes-input" placeholder="Message..." data-i18n-placeholder="ai_notes.input_placeholder" style="flex: 1; border-radius: 24px; padding: 0.75rem 1.25rem; border: 1px solid var(--border-strong); background: var(--bg-secondary); color: var(--text-primary); outline: none; font-family: var(--font-body); font-size: 0.95rem;" autocomplete="off">
           <button type="submit" aria-label="Send" data-i18n-aria="ai_notes.send_aria" style="background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; box-shadow: 0 2px 6px rgba(var(--accent-primary-rgb, 0,0,0), 0.2);"><i data-lucide="send" style="width: 18px; height: 18px; margin-right: 2px;"></i></button>
         </form>
       </div>
@@ -362,7 +324,7 @@
               </div>
               <div style="display: flex; gap: 0.5rem;">
                 <button id="plugin-export-md" class="btn btn-primary btn-sm" data-i18n="plugins.export_zip_md">ZIP (Markdown)</button>
-                <button id="plugin-export-json" class="btn btn-secondary btn-sm" onclick="document.getElementById('export-btn').click();" data-i18n="plugins.export_raw_json">Raw JSON</button>
+                <button id="plugin-export-json" class="btn btn-secondary btn-sm" data-i18n="plugins.export_raw_json">Raw JSON</button>
               </div>
             </div>
             
@@ -2060,7 +2022,7 @@
           <!-- Dynamically populated by Reminders.renderRemindersModal() -->
         </div>
         <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-test-reminder" onclick="window.Reminders.sendTestNotification();">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-test-reminder">
             <i data-lucide="bell-ring" style="width: 14px; height: 14px;"></i>
             <span data-i18n="reminders.test_alert_tone">Test Alert Tone</span>
           </button>
@@ -2671,38 +2633,7 @@
     <script src="vendor/quill.min.js"></script>
     <script src="js/app.js"></script>
     <script src="js/mobile-nav.js"></script>
-    <script>
-      document.addEventListener('DOMContentLoaded', () => {
-        // Theme needs to init early for auth screen colors
-        if (window.I18n) window.I18n.init();
-        window.Theme.init();
-        if (window.Entitlements) window.Entitlements.init();
-        if (window.Billing) window.Billing.init();
-        if (window.Settings) window.Settings.init();
-        if (window.Plugins) window.Plugins.init();
-        if (window.AINotes) window.AINotes.init();
-        if (window.AIAssistant) window.AIAssistant.init();
-        if (window.Voice) window.Voice.init();
-        if (window.Share) window.Share.init();
-        if (window.Backup) window.Backup.init();
-        if (window.Reminders) window.Reminders.init();
-        // Local-first boot: welcome on a fresh install, otherwise the dashboard.
-        // Sign-in is optional and never blocks core features.
-        window.Auth.init();
-
-        const planLink = document.getElementById('link-view-all-plans');
-        if (planLink) {
-          planLink.addEventListener('click', (e) => {
-            e.preventDefault();
-            if (window.Settings && window.Settings.switchTab) {
-              window.Settings.switchTab('plan');
-            }
-          });
-        }
-
-        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
-      });
-    </script>
+    <script src="js/boot.js"></script>
 </body>
 </html>
 

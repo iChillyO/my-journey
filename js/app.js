@@ -34,7 +34,7 @@ window.App = (function() {
 
     // Auto-fix any corrupted literal '\n' in stored journal entries
     try {
-      const journals = window.Storage.getData('mj_journal');
+      const journals = window.MJStorage.getData('mj_journal');
       let updated = false;
       journals.forEach(j => {
         if (j.content && j.content.includes('\\n')) {
@@ -43,7 +43,7 @@ window.App = (function() {
         }
       });
       if (updated) {
-        window.Storage.setData('mj_journal', journals);
+        window.MJStorage.setData('mj_journal', journals);
       }
     } catch (e) {
       console.warn('Journal migration error:', e);
@@ -126,7 +126,7 @@ window.App = (function() {
         } else {
           const reader = new FileReader();
           reader.onload = (event) => {
-            const success = window.Storage.importAll(event.target.result);
+            const success = window.MJStorage.importAll(event.target.result);
             if (success) {
               showToast('Data imported successfully', 'success');
               const activeNav = document.querySelector('.nav-item.active');
@@ -262,7 +262,7 @@ window.App = (function() {
       if (e.target.closest('#modal-share-braindump')) {
         const modal = document.getElementById('modal-view-braindump');
         const id = modal.dataset.id;
-        const item = window.Storage.getItem('mj_braindump', id);
+        const item = window.MJStorage.getItem('mj_braindump', id);
         const title = modal.querySelector('#view-braindump-title') ? modal.querySelector('#view-braindump-title').value.trim() : '';
         const editor = modal.querySelector('#view-braindump-editor');
         const text = window.modalQuillInstance ? window.modalQuillInstance.root.innerHTML : (editor ? editor.innerHTML : (item ? item.text : ''));
@@ -290,7 +290,7 @@ window.App = (function() {
         const folder = folderEl ? folderEl.value : '';
         
         if (id && plainText) {
-          window.Storage.updateItem('mj_braindump', id, { title, text, folder });
+          window.MJStorage.updateItem('mj_braindump', id, { title, text, folder });
           showToast('Note updated!', 'success');
           closeModal('modal-view-braindump');
           

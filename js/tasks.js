@@ -6,8 +6,8 @@ window.Tasks = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);
@@ -65,10 +65,10 @@ window.Tasks = (function() {
         if (!title) return window.App.showToast(t('tasks.title_required'), 'error');
 
         if (editingId) {
-            window.Storage.updateItem('mj_tasks', editingId, { title, description, category, dueDate, priority });
+            window.MJStorage.updateItem('mj_tasks', editingId, { title, description, category, dueDate, priority });
             window.App.showToast(t('tasks.task_updated'), 'success');
         } else {
-            window.Storage.addItem('mj_tasks', { title, description, category, dueDate, priority, status: 'todo', tags: [] });
+            window.MJStorage.addItem('mj_tasks', { title, description, category, dueDate, priority, status: 'todo', tags: [] });
             window.App.showToast(t('tasks.task_created'), 'success');
         }
         editingId = null;
@@ -83,7 +83,7 @@ window.Tasks = (function() {
         e.stopPropagation();
         const id = e.target.closest('.task-item').dataset.id;
         window.App.confirmDelete(() => {
-          window.Storage.deleteItem('mj_tasks', id);
+          window.MJStorage.deleteItem('mj_tasks', id);
           withTransition(render);
         });
       }
@@ -96,9 +96,9 @@ window.Tasks = (function() {
       if (e.target.closest('.status-badge')) {
         e.stopPropagation();
         const id = e.target.closest('.task-item').dataset.id;
-        const task = window.Storage.getItem('mj_tasks', id);
+        const task = window.MJStorage.getItem('mj_tasks', id);
         const cycle = { 'todo': 'in-progress', 'in-progress': 'done', 'done': 'todo' };
-        window.Storage.updateItem('mj_tasks', id, { status: cycle[task.status] });
+        window.MJStorage.updateItem('mj_tasks', id, { status: cycle[task.status] });
         withTransition(render);
       }
     });
@@ -110,15 +110,15 @@ window.Tasks = (function() {
       }
       if (e.target.classList.contains('task-checkbox')) {
         const id = e.target.closest('.task-item').dataset.id;
-        const task = window.Storage.getItem('mj_tasks', id);
-        window.Storage.updateItem('mj_tasks', id, { status: e.target.checked ? 'done' : 'todo' });
+        const task = window.MJStorage.getItem('mj_tasks', id);
+        window.MJStorage.updateItem('mj_tasks', id, { status: e.target.checked ? 'done' : 'todo' });
         withTransition(render);
       }
     });
   }
 
   function renderForm() {
-    let task = editingId ? window.Storage.getItem('mj_tasks', editingId) : { title: '', description: '', category: '', dueDate: '', priority: 'medium' };
+    let task = editingId ? window.MJStorage.getItem('mj_tasks', editingId) : { title: '', description: '', category: '', dueDate: '', priority: 'medium' };
     
     const safeTitle = window.escapeHTML(task.title || '');
     const safeDesc = window.escapeHTML(task.description || '');
@@ -165,7 +165,7 @@ window.Tasks = (function() {
   }
 
   function render() {
-    const tasks = window.Storage.getData('mj_tasks');
+    const tasks = window.MJStorage.getData('mj_tasks');
     let filtered = tasks;
     if (currentFilter !== 'all') {
       filtered = tasks.filter(t => t.status === currentFilter);

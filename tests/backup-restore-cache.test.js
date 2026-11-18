@@ -200,7 +200,7 @@ function setupTestEnvironment() {
   require('../js/storage.js');
   require('../js/backup.js');
 
-  return { localStorage, idb, Storage: global.window.Storage, Backup: global.window.Backup };
+  return { localStorage, idb, Storage: global.window.MJStorage, Backup: global.window.Backup };
 }
 
 test('restoreFromJSON and restoreSafetySnapshot source no longer do raw localStorage.setItem for KEYS', () => {
@@ -220,8 +220,8 @@ test('restoreFromJSON and restoreSafetySnapshot source no longer do raw localSto
     'restoreSafetySnapshot must not write KEYS collections with raw localStorage.setItem'
   );
   assert.ok(
-    snapFnBody.includes('Storage.setData(key,'),
-    'restoreSafetySnapshot must write KEYS collections via Storage.setData'
+    snapFnBody.includes('MJStorage.setData(key,'),
+    'restoreSafetySnapshot must write KEYS collections via MJStorage.setData'
   );
 
   // Find restoreFromJSON function body
@@ -238,8 +238,8 @@ test('restoreFromJSON and restoreSafetySnapshot source no longer do raw localSto
     'restoreFromJSON must not write KEYS collections with raw localStorage.setItem'
   );
   assert.ok(
-    restoreFnBody.includes('Storage.setData(key,'),
-    'restoreFromJSON must write KEYS collections via Storage.setData'
+    restoreFnBody.includes('MJStorage.setData(key,'),
+    'restoreFromJSON must write KEYS collections via MJStorage.setData'
   );
 });
 

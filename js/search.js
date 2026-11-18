@@ -233,7 +233,7 @@ window.Search = (function() {
     if (!query || !query.trim()) return { groups: [], counts: {} };
 
     const lowerQuery = query.toLowerCase().trim();
-    const allData = window.Storage.getAllItems ? window.Storage.getAllItems() : {};
+    const allData = window.MJStorage.getAllItems ? window.MJStorage.getAllItems() : {};
 
     const braindump = allData.braindump || [];
     const habits = allData.habits || [];

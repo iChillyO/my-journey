@@ -6,8 +6,8 @@ window.Journal = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);
@@ -98,10 +98,10 @@ window.Journal = (function() {
 
           let savedId = editingId;
           if (editingId) {
-              window.Storage.updateItem('mj_journal', editingId, { title, date, content, mood, tags });
+              window.MJStorage.updateItem('mj_journal', editingId, { title, date, content, mood, tags });
               window.App.showToast(t('journal.entry_updated'), 'success');
           } else {
-              const newItem = window.Storage.addItem('mj_journal', { title, date, content, mood, tags });
+              const newItem = window.MJStorage.addItem('mj_journal', { title, date, content, mood, tags });
               savedId = newItem.id;
               window.App.showToast(t('journal.entry_saved'), 'success');
           }
@@ -134,7 +134,7 @@ window.Journal = (function() {
         const btn = e.target.closest('.journal-summarize-btn');
         const entryCard = btn.closest('.journal-entry');
         const id = entryCard.dataset.id;
-        const entry = window.Storage.getItem('mj_journal', id);
+        const entry = window.MJStorage.getItem('mj_journal', id);
         if (entry && window.AINotes) {
           btn.disabled = true;
           btn.innerHTML = '<i data-lucide="loader" class="spin"></i> Summarizing...';
@@ -165,7 +165,7 @@ window.Journal = (function() {
           if (relatedContainer && relatedContainer.dataset.loaded !== 'true' && window.AINotes) {
             relatedContainer.innerHTML = '<span style="font-size: 0.85rem; opacity: 0.7;">Searching vault...</span>';
             const id = entryCard.dataset.id;
-            const entry = window.Storage.getItem('mj_journal', id);
+            const entry = window.MJStorage.getItem('mj_journal', id);
             window.AINotes.findRelated(entry.content, id, 3).then(related => {
               relatedContainer.dataset.loaded = 'true';
               if (related.length > 0) {
@@ -193,7 +193,7 @@ window.Journal = (function() {
       if (e.target.closest('.share-journal-btn')) {
         e.stopPropagation();
         const id = e.target.closest('.journal-entry').dataset.id;
-        const entry = window.Storage.getItem('mj_journal', id);
+        const entry = window.MJStorage.getItem('mj_journal', id);
         if (entry && window.Share) {
           const dateObj = new Date(entry.date);
           const dateStr = isNaN(dateObj) ? entry.date : dateObj.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
@@ -215,7 +215,7 @@ window.Journal = (function() {
         e.stopPropagation();
         const id = e.target.closest('.journal-entry').dataset.id;
         window.App.confirmDelete(() => {
-          window.Storage.deleteItem('mj_journal', id);
+          window.MJStorage.deleteItem('mj_journal', id);
           withTransition(render);
         });
       }
@@ -223,7 +223,7 @@ window.Journal = (function() {
   }
 
   function renderForm() {
-    let entry = editingId ? window.Storage.getItem('mj_journal', editingId) : { title: '', content: '', mood: 'okay', date: getLocalDateStr(), tags: [] };
+    let entry = editingId ? window.MJStorage.getItem('mj_journal', editingId) : { title: '', content: '', mood: 'okay', date: getLocalDateStr(), tags: [] };
     
     const safeTitle = window.escapeHTML(entry.title || '');
     const safeDate = window.escapeHTML(entry.date || '');
@@ -305,7 +305,7 @@ window.Journal = (function() {
   }
 
   function render() {
-    const entries = window.Storage.getData('mj_journal');
+    const entries = window.MJStorage.getData('mj_journal');
     
     entries.sort((a, b) => new Date(b.date) - new Date(a.date));
 

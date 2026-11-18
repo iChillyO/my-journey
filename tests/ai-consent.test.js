@@ -367,7 +367,7 @@ describe('AI Cloud Consent and Safe Defaults', () => {
 
     // Mock storage
     const testEntry = { id: 'entry-123', title: 'Old Title', tags: ['original'] };
-    windowMock.Storage = {
+    windowMock.MJStorage = {
       getItem: (coll, id) => ({ ...testEntry }),
       updateItem: (coll, id, updates) => {
         Object.assign(testEntry, updates);

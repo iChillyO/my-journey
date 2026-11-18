@@ -21,8 +21,8 @@ window.Progress = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(dateObj);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(dateObj);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(dateObj);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(dateObj);
@@ -77,7 +77,7 @@ window.Progress = (function() {
         const name = container.querySelector('#habit-name').value.trim();
         if (!name) return window.App.showToast(t('progress.name_required'), 'error');
 
-        window.Storage.addItem('mj_habits', { name, color: selectedColor, entries: {} });
+        window.MJStorage.addItem('mj_habits', { name, color: selectedColor, entries: {} });
         window.App.showToast(t('progress.habit_added'), 'success');
         withTransition(render);
       }
@@ -88,7 +88,7 @@ window.Progress = (function() {
         if (dateStr > localTodayStr) return;
         
         const habitId = e.target.closest('.habit-grid-container').dataset.id;
-        const habit = window.Storage.getItem('mj_habits', habitId);
+        const habit = window.MJStorage.getItem('mj_habits', habitId);
         
         // Optimistic visual update for instant feel
         const isNowCompleted = !habit.entries[dateStr];
@@ -109,14 +109,14 @@ window.Progress = (function() {
           delete habit.entries[dateStr];
         }
         
-        window.Storage.updateItem('mj_habits', habitId, { entries: habit.entries });
+        window.MJStorage.updateItem('mj_habits', habitId, { entries: habit.entries });
         
         // Render without heavy ViewTransition to keep it snappy
         render();
       }
       if (e.target.closest('.share-challenge-btn')) {
         const id = e.target.closest('.habit-item').dataset.id;
-        const habit = window.Storage.getItem('mj_habits', id);
+        const habit = window.MJStorage.getItem('mj_habits', id);
         if (habit && window.Share) {
           window.Share.shareChallenge({
             type: 'habit',
@@ -130,13 +130,13 @@ window.Progress = (function() {
       if (e.target.closest('.delete-habit-btn')) {
         const id = e.target.closest('.habit-item').dataset.id;
         window.App.confirmDelete(() => {
-          window.Storage.deleteItem('mj_habits', id);
+          window.MJStorage.deleteItem('mj_habits', id);
           withTransition(render);
         });
       }
       if (e.target.closest('#btn-generate-trend-insights')) {
-        const habits = window.Storage.getData('mj_habits');
-        const goals = window.Storage.getData('mj_goals');
+        const habits = window.MJStorage.getData('mj_habits');
+        const goals = window.MJStorage.getData('mj_goals');
         const todayObj = getLocalToday();
 
         let bestStreak = 0;
@@ -222,8 +222,8 @@ window.Progress = (function() {
   }
 
   function render() {
-    const habits = window.Storage.getData('mj_habits');
-    const goals = window.Storage.getData('mj_goals');
+    const habits = window.MJStorage.getData('mj_habits');
+    const goals = window.MJStorage.getData('mj_goals');
     
     // Stats calculation
     const totalHabits = habits.length;

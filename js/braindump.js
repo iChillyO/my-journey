@@ -146,7 +146,7 @@ window.BrainDump = (function() {
 
             let savedId = null;
             update(() => {
-              const newItem = window.Storage.addItem('mj_braindump', {
+              const newItem = window.MJStorage.addItem('mj_braindump', {
                 title: title || '', text: textHTML, color: selectedColor, pinned: false, archived: false, folder: folder, tags: []
               });
               savedId = newItem.id;
@@ -260,7 +260,7 @@ window.BrainDump = (function() {
       if (e.target.closest('.share-card-btn')) {
         e.stopPropagation();
         const id = e.target.closest('.braindump-card').dataset.id;
-        const item = window.Storage.getItem('mj_braindump', id);
+        const item = window.MJStorage.getItem('mj_braindump', id);
         if (item && window.Share) {
           window.Share.openCardModal({
             title: item.title || '',
@@ -275,8 +275,8 @@ window.BrainDump = (function() {
         e.stopPropagation();
         update(() => {
           const id = e.target.closest('.braindump-card').dataset.id;
-          const item = window.Storage.getItem('mj_braindump', id);
-          window.Storage.updateItem('mj_braindump', id, { pinned: !item.pinned });
+          const item = window.MJStorage.getItem('mj_braindump', id);
+          window.MJStorage.updateItem('mj_braindump', id, { pinned: !item.pinned });
         });
         return;
       }
@@ -284,8 +284,8 @@ window.BrainDump = (function() {
         e.stopPropagation();
         update(() => {
           const id = e.target.closest('.braindump-card').dataset.id;
-          const item = window.Storage.getItem('mj_braindump', id);
-          window.Storage.updateItem('mj_braindump', id, { archived: !item.archived });
+          const item = window.MJStorage.getItem('mj_braindump', id);
+          window.MJStorage.updateItem('mj_braindump', id, { archived: !item.archived });
         });
         return;
       }
@@ -296,12 +296,12 @@ window.BrainDump = (function() {
         if (shouldConfirm) {
           window.App.confirmDelete(() => {
             update(() => {
-              window.Storage.deleteItem('mj_braindump', id);
+              window.MJStorage.deleteItem('mj_braindump', id);
             });
           });
         } else {
           update(() => {
-            window.Storage.deleteItem('mj_braindump', id);
+            window.MJStorage.deleteItem('mj_braindump', id);
           });
           window.App.showToast(t('braindump.note_deleted', 'Note deleted'), 'info');
         }
@@ -461,7 +461,7 @@ window.BrainDump = (function() {
   }
 
   function openThoughtModal(id) {
-    const item = window.Storage.getItem('mj_braindump', id);
+    const item = window.MJStorage.getItem('mj_braindump', id);
     if (!item) return;
     
     const modal = document.getElementById('modal-view-braindump');
@@ -604,7 +604,7 @@ window.BrainDump = (function() {
 
   function render() {
     const folders = window.Folders ? window.Folders.getFolders() : ['Ideas', 'Work', 'Personal'];
-    const allThoughts = window.Storage.getData('mj_braindump');
+    const allThoughts = window.MJStorage.getData('mj_braindump');
     
     // Preserve draft if form is open before rebuilding HTML
     const draftTitle = isFormVisible && container.querySelector('#thought-title') ? container.querySelector('#thought-title').value : '';

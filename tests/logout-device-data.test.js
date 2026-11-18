@@ -545,7 +545,7 @@ test('online sync then logout', async () => {
   env.localStorage.setItem('mj_tasks', JSON.stringify([{ id: 'queued-1', title: 'Buy milk' }]));
 
   loadModules(env.window);
-  await env.window.Storage.ready();
+  await env.window.MJStorage.ready();
   env.window.Entitlements.init();
   await env.window.Auth.init();
 
@@ -561,7 +561,7 @@ test('online sync then logout', async () => {
   assert.strictEqual(env.signOutCalls.length, 1);
   assert.strictEqual(env.window.Auth.getUser(), null);
   // Local notes remain
-  assert.strictEqual(env.window.Storage.getData('mj_tasks').length, 1);
+  assert.strictEqual(env.window.MJStorage.getData('mj_tasks').length, 1);
   // Offline queue was flushed to cloud
   const remainingQueue = JSON.parse(env.localStorage.getItem('mj_pending_offline_sync') || '[]');
   assert.strictEqual(remainingQueue.length, 0);
@@ -575,7 +575,7 @@ test('offline shows the warning', async () => {
   ]));
 
   loadModules(env.window);
-  await env.window.Storage.ready();
+  await env.window.MJStorage.ready();
   env.window.Entitlements.init();
   await env.window.Auth.init();
 
@@ -597,7 +597,7 @@ test('"Stay signed in" cancels logout', async () => {
   ]));
 
   loadModules(env.window);
-  await env.window.Storage.ready();
+  await env.window.MJStorage.ready();
   env.window.Entitlements.init();
   await env.window.Auth.init();
 
@@ -627,7 +627,7 @@ test('"Log out anyway" keeps notes and the queue', async () => {
   ]));
 
   loadModules(env.window);
-  await env.window.Storage.ready();
+  await env.window.MJStorage.ready();
   env.window.Entitlements.init();
   await env.window.Auth.init();
 
@@ -644,8 +644,8 @@ test('"Log out anyway" keeps notes and the queue', async () => {
   assert.strictEqual(env.signOutCalls.length, 1);
   assert.strictEqual(env.window.Auth.getUser(), null);
   // Notes are kept on this device
-  assert.strictEqual(env.window.Storage.getData('mj_braindump').length, 1);
-  assert.strictEqual(env.window.Storage.getData('mj_braindump')[0].id, 'note-1');
+  assert.strictEqual(env.window.MJStorage.getData('mj_braindump').length, 1);
+  assert.strictEqual(env.window.MJStorage.getData('mj_braindump')[0].id, 'note-1');
   // Pending queue is kept on this device
   const queue = JSON.parse(env.localStorage.getItem('mj_pending_offline_sync') || '[]');
   assert.strictEqual(queue.length, 2);
@@ -666,12 +666,12 @@ test('"Delete data" clears everything', async () => {
   env.localStorage.setItem(AUTH_TOKEN_KEY, 'session-token');
 
   loadModules(env.window);
-  await env.window.Storage.ready();
+  await env.window.MJStorage.ready();
   env.window.Entitlements.init();
   await env.window.Auth.init();
 
   assert.strictEqual(env.window.Auth.getUser().id, 'user-a');
-  assert.strictEqual(env.window.Storage.getData('mj_braindump').length, 1);
+  assert.strictEqual(env.window.MJStorage.getData('mj_braindump').length, 1);
 
   clickElement(env.logoutBtn);
   clickElement(env.removeBtn);
@@ -679,7 +679,7 @@ test('"Delete data" clears everything', async () => {
 
   assert.strictEqual(env.getReloadCount(), 1);
   assert.strictEqual(env.window.Auth.getUser(), null);
-  assert.strictEqual(env.window.Storage.getData('mj_braindump').length, 0);
+  assert.strictEqual(env.window.MJStorage.getData('mj_braindump').length, 0);
   assert.strictEqual(env.localStorage.getItem('mj_braindump'), null);
   assert.strictEqual(env.localStorage.getItem('mj_theme'), null);
   assert.strictEqual(env.localStorage.getItem('mj_deleted_ids'), null);
@@ -689,7 +689,7 @@ test('"Delete data" clears everything', async () => {
   assert.strictEqual(env.localStorage.getItem(AUTH_TOKEN_KEY), null);
   assert.strictEqual(env.localStorage.getItem('unrelated_vendor'), 'leave-this');
   assert.strictEqual(env.idb.storeMaps.collections.size, 0);
-  assert.deepStrictEqual(env.window.Storage.getTombstones(), {});
+  assert.deepStrictEqual(env.window.MJStorage.getTombstones(), {});
 });
 
 test('keep leaves device content, remove clears it, and Esc cancels', async () => {
@@ -702,7 +702,7 @@ test('keep leaves device content, remove clears it, and Esc cancels', async () =
   env.localStorage.setItem(AUTH_TOKEN_KEY, 'session-token');
 
   loadModules(env.window);
-  await env.window.Storage.ready();
+  await env.window.MJStorage.ready();
   env.window.Entitlements.init();
   await env.window.Auth.init();
 
@@ -749,7 +749,7 @@ test('keep leaves device content, remove clears it, and Esc cancels', async () =
   assert.strictEqual(env.document.activeElement, env.logoutBtn);
   assert.strictEqual(env.signOutCalls.length, 0);
   assert.strictEqual(env.getReloadCount(), 0);
-  assert.strictEqual(env.window.Storage.getData('mj_braindump')[0].id, 'n1');
+  assert.strictEqual(env.window.MJStorage.getData('mj_braindump')[0].id, 'n1');
 
   // When keep is clicked with 0 pending items, it signs out and keeps device content
   env.logoutBtn.focus();
@@ -761,7 +761,7 @@ test('keep leaves device content, remove clears it, and Esc cancels', async () =
   assert.strictEqual(env.signOutCalls[0].scope, 'local');
   assert.strictEqual(env.getReloadCount(), 0);
   assert.strictEqual(env.window.Auth.getUser(), null);
-  assert.strictEqual(env.window.Storage.getData('mj_braindump')[0].id, 'n1');
+  assert.strictEqual(env.window.MJStorage.getData('mj_braindump')[0].id, 'n1');
   assert.strictEqual(env.localStorage.getItem('mj_theme'), 'dark');
   assert.strictEqual(env.localStorage.getItem(AUTH_TOKEN_KEY), null);
 });
