@@ -1,6 +1,18 @@
 window.Calendar = (function() {
   const container = document.getElementById('section-calendar');
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+  function t(key, fallback, params) {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, params);
+      if (val && val !== key) return val;
+    }
+    if (typeof fallback === 'string') {
+      if (params && typeof params === 'object') {
+        return fallback.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+      }
+      return fallback;
+    }
+    return key;
+  }
 
   function getLocalDateStr(d = new Date()) {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
@@ -197,34 +209,34 @@ window.Calendar = (function() {
 
       <div class="calendar-container card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-          <button class="btn-icon prev-month" aria-label="Previous month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-left"></i></button>
+          <button class="btn-icon prev-month" aria-label="${t('calendar.prev_month', 'Previous month')}" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-left"></i></button>
           <h3 style="margin: 0; font-size: 1.5rem; font-family: 'Playfair Display', serif; font-weight: 700;">${monthDisplay}</h3>
-          <button class="btn-icon next-month" aria-label="Next month" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-right"></i></button>
+          <button class="btn-icon next-month" aria-label="${t('calendar.next_month', 'Next month')}" style="background:var(--bg-tertiary);border:none;cursor:pointer; border-radius:50%; width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i data-lucide="chevron-right"></i></button>
         </div>
         
         <div class="calendar-grid">
-          ${dayNames.map(day => `<div style="text-align: right; padding-right: 0.75rem; font-weight: 600; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary);">${day}</div>`).join('')}
+          ${dayNames.map(day => `<div style="text-align: center; font-weight: 600; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary);">${day}</div>`).join('')}
           ${calendarDaysHtml}
         </div>
       </div>
 
       <div class="detail-panel card" style="padding: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-          <h3 style="margin: 0;">Events for ${window.escapeHTML(selectedDate.toLocaleDateString())}</h3>
+          <h3 style="margin: 0;">${t('calendar.events_for', 'Events for {date}', { date: window.escapeHTML(selectedDate.toLocaleDateString()) })}</h3>
           <button id="add-event-btn" class="btn btn-primary btn-sm">${t('calendar.add_event')}</button>
         </div>
 
         <div id="event-form-panel" style="display: none; margin-bottom: 1rem; padding: 1rem; background: var(--bg-tertiary); border-radius: var(--radius-md);">
           <div class="responsive-form-grid-pair">
-            <input type="text" id="ev-title" class="input" placeholder="${t('calendar.event_title_placeholder')}" aria-label="Event title" style="grid-column: 1 / -1;">
-            <input type="date" id="ev-date" class="input" aria-label="Event date" value="${window.escapeHTML(selectedDateStr)}">
-            <select id="ev-type" class="select" aria-label="Event type">
+            <input type="text" id="ev-title" class="input" placeholder="${t('calendar.event_title_placeholder')}" aria-label="${t('calendar.event_title_aria', 'Event title')}" style="grid-column: 1 / -1;">
+            <input type="date" id="ev-date" class="input" aria-label="${t('calendar.event_date_aria', 'Event date')}" value="${window.escapeHTML(selectedDateStr)}">
+            <select id="ev-type" class="select" aria-label="${t('calendar.event_type_aria', 'Event type')}">
               <option value="event">${t('calendar.type_event')}</option>
               <option value="deadline">${t('calendar.type_deadline')}</option>
               <option value="reminder">${t('calendar.type_reminder')}</option>
             </select>
             <input type="color" id="ev-color" value="#5B7FFF" aria-label="Event accent color" style="width: 100%; height: 40px;">
-            <input type="text" id="ev-notes" class="input" placeholder="${t('calendar.event_notes_placeholder')}" aria-label="Event notes" style="grid-column: 1 / -1;">
+            <input type="text" id="ev-notes" class="input" placeholder="${t('calendar.event_notes_placeholder')}" aria-label="${t('calendar.event_notes_aria', 'Event notes')}" style="grid-column: 1 / -1;">
           </div>
           <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem;">
             <button id="cancel-event" class="btn btn-secondary">${t('calendar.cancel')}</button>
@@ -236,8 +248,8 @@ window.Calendar = (function() {
           ${selectedItems.length === 0 ? `<p class="empty-state">${t('calendar.no_events')}</p>` : selectedItems.map(item => {
             let icon = 'calendar';
             let subtitle = '';
-            if (item._itemType === 'task') { icon = 'check-square'; subtitle = 'Task'; }
-            if (item._itemType === 'goal') { icon = 'target'; subtitle = 'Goal Deadline'; }
+            if (item._itemType === 'task') { icon = 'check-square'; subtitle = t('calendar.task_event', 'Task'); }
+            if (item._itemType === 'goal') { icon = 'target'; subtitle = t('calendar.goal_deadline_event', 'Goal Deadline'); }
             
             const safeId = window.escapeHTML(item.id || '');
             const safeColor = window.escapeHTML(item.color || (item._itemType === 'task' ? 'var(--accent-warning)' : 'var(--accent-success)'));
@@ -254,7 +266,7 @@ window.Calendar = (function() {
                   <div style="font-size: 0.8rem; color: var(--text-secondary);" dir="auto">${safeSubtitle}</div>
                 </div>
               </div>
-              ${item._itemType === 'event' ? `<button class="btn-icon delete-event-btn" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>` : `<button class="btn btn-sm btn-secondary cal-view-item-btn" data-target="${safeItemType}s">View</button>`}
+              ${item._itemType === 'event' ? `<button class="btn-icon delete-event-btn" aria-label="${t('common.delete', 'Delete')}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>` : `<button class="btn btn-sm btn-secondary cal-view-item-btn" data-target="${safeItemType}s">${t('common.view', 'View')}</button>`}
             </div>
             `;
           }).join('')}

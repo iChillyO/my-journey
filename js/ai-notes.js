@@ -5,6 +5,21 @@
  * by combining AISearch embeddings with AIProvider LLM
  * ============================================ */
 window.AINotes = (function() {
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key || '';
+  }
 
   /**
    * Find notes related to the given text.
@@ -57,7 +72,7 @@ window.AINotes = (function() {
    * @returns {Promise<string>} The AI-generated answer
    */
   async function askMyNotes(question) {
-    if (!question.trim()) throw new Error('Please type a question.');
+    if (!question.trim()) throw new Error(t('ai_notes.empty_question', 'Please type a question.'));
 
     // Step 1: Find relevant notes via semantic search
     let relevantNotes = [];
@@ -74,6 +89,10 @@ window.AINotes = (function() {
         ...all.journal.map(j => ({ type: 'journal', text: `${j.title || ''}: ${j.content}` }))
       ].slice(0, 5);
       relevantNotes = recent;
+    }
+
+    if (relevantNotes.length === 0) {
+      return t('ai_notes.no_notes_found', 'No notes found in your workspace yet. Create some notes or journals first, then ask questions about them!');
     }
 
     // Step 2: Build context from relevant notes
@@ -189,7 +208,8 @@ window.AINotes = (function() {
       closeBtn.className = 'modal-close';
       closeBtn.id = 'btn-ai-metadata-close';
       closeBtn.setAttribute('data-close-modal', 'modal-ai-metadata-preview');
-      closeBtn.setAttribute('aria-label', 'Dismiss');
+      closeBtn.setAttribute('aria-label', t('common.dismiss', 'Dismiss'));
+      closeBtn.setAttribute('data-i18n-aria-label', 'common.dismiss');
       closeBtn.innerHTML = '<i data-lucide="x" aria-hidden="true"></i>';
       header.appendChild(closeBtn);
       content.appendChild(header);
@@ -229,7 +249,7 @@ window.AINotes = (function() {
       dismissBtn.setAttribute('data-initial-focus', '');
       dismissBtn.setAttribute('data-close-modal', 'modal-ai-metadata-preview');
       dismissBtn.setAttribute('data-i18n', 'ai.metadata_preview_dismiss');
-      dismissBtn.textContent = 'Dismiss';
+      dismissBtn.textContent = t('ai.metadata_preview_dismiss', 'Dismiss');
       footer.appendChild(dismissBtn);
 
       const applyBtn = document.createElement('button');
@@ -237,7 +257,7 @@ window.AINotes = (function() {
       applyBtn.className = 'btn btn-primary';
       applyBtn.id = 'btn-ai-metadata-apply';
       applyBtn.setAttribute('data-i18n', 'ai.metadata_preview_apply');
-      applyBtn.textContent = 'Apply';
+      applyBtn.textContent = t('ai.metadata_preview_apply', 'Apply');
       footer.appendChild(applyBtn);
 
       content.appendChild(footer);
@@ -512,7 +532,7 @@ window.AINotes = (function() {
       // Add loading state
       const loadingBubble = document.createElement('div');
       loadingBubble.style.cssText = 'background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02); display: flex; align-items: center; gap: 0.5rem;';
-      loadingBubble.innerHTML = '<i data-lucide="loader" class="rotating" style="width: 16px; height: 16px; color: var(--accent-primary);"></i> <span>Thinking...</span>';
+      loadingBubble.innerHTML = `<i data-lucide="loader" class="rotating" style="width: 16px; height: 16px; color: var(--accent-primary);"></i> <span>${t('ai_notes.thinking', 'Thinking...')}</span>`;
       chat.appendChild(loadingBubble);
       if (window.lucide) window.lucide.createIcons({ root: loadingBubble });
       chat.scrollTop = chat.scrollHeight;
@@ -529,7 +549,7 @@ window.AINotes = (function() {
         loadingBubble.remove();
         const errBubble = document.createElement('div');
         errBubble.style.cssText = 'background: #FEE2E2; color: #991B1B; padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; border: 1px solid rgba(153, 27, 27, 0.2); word-break: break-word;';
-        errBubble.textContent = 'Error: ' + err.message;
+        errBubble.textContent = t('ai_notes.error_prefix', 'Error: ') + (err && err.message ? err.message : String(err));
         chat.appendChild(errBubble);
       }
       chat.scrollTop = chat.scrollHeight;

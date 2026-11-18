@@ -85,7 +85,7 @@ window.SettingsSecurity = (function() {
     let remaining = seconds;
     const updateDesc = () => {
       if (desc) {
-        desc.textContent = `Too many failed attempts. Try again in ${remaining}s...`;
+        desc.textContent = t('lock.attempts_exceeded', 'Too many failed attempts. Try again in {seconds}s...', { seconds: remaining });
         desc.style.color = '#ef4444';
       }
     };
@@ -102,7 +102,7 @@ window.SettingsSecurity = (function() {
         }
         if (submitBtn) submitBtn.disabled = false;
         if (desc) {
-          desc.textContent = 'Enter your 4-digit privacy PIN to access your workspace.';
+          desc.textContent = t('lock.enter_pin_desc', 'Enter your 4-digit privacy PIN to access your workspace.');
           desc.style.color = 'var(--text-secondary)';
         }
       } else {
@@ -132,7 +132,7 @@ window.SettingsSecurity = (function() {
         }
         if (submitBtn) submitBtn.disabled = false;
         if (desc) {
-          desc.textContent = 'Enter your 4-digit privacy PIN to access your workspace.';
+          desc.textContent = t('lock.enter_pin_desc', 'Enter your 4-digit privacy PIN to access your workspace.');
           desc.style.color = 'var(--text-secondary)';
         }
       }
@@ -154,7 +154,7 @@ window.SettingsSecurity = (function() {
     const remainingLockout = checkLockoutStatus();
     if (remainingLockout > 0) {
       if (window.App && window.App.showToast) {
-        window.App.showToast(`Too many failed attempts. Locked for ${remainingLockout} seconds.`, 'error');
+        window.App.showToast(t('lock.locked_seconds', 'Too many failed attempts. Locked for {seconds} seconds.', { seconds: remainingLockout }), 'error');
       }
       return;
     }
@@ -167,7 +167,7 @@ window.SettingsSecurity = (function() {
       if (lockScreen) lockScreen.style.display = 'none';
       resetInactivityTimer();
       if (window.App && window.App.showToast) {
-        window.App.showToast('Workspace unlocked.', 'success');
+        window.App.showToast(t('lock.unlocked', 'Workspace unlocked.'), 'success');
       }
     } else {
       let failedAttempts = parseInt(localStorage.getItem('mj_pin_failed_attempts') || '0', 10) + 1;
@@ -177,13 +177,13 @@ window.SettingsSecurity = (function() {
         const penaltySeconds = Math.min(900, 30 * Math.pow(2, failedAttempts - 5)); // 30s, 60s, 120s... max 15m
         localStorage.setItem('mj_pin_lockout_until', (Date.now() + penaltySeconds * 1000).toString());
         if (window.App && window.App.showToast) {
-          window.App.showToast(`Too many failed attempts. Locked for ${penaltySeconds} seconds.`, 'error');
+          window.App.showToast(t('lock.locked_seconds', 'Too many failed attempts. Locked for {seconds} seconds.', { seconds: penaltySeconds }), 'error');
         }
         startLockoutCountdown(penaltySeconds);
       } else {
         const attemptsLeft = 5 - failedAttempts;
         if (window.App && window.App.showToast) {
-          window.App.showToast(`Incorrect PIN. ${attemptsLeft} attempt${attemptsLeft === 1 ? '' : 's'} remaining.`, 'error');
+          window.App.showToast(t('lock.incorrect_pin', 'Incorrect PIN. {attempts} attempt(s) remaining.', { attempts: attemptsLeft }), 'error');
         }
       }
 
@@ -354,7 +354,7 @@ window.SettingsSecurity = (function() {
             window.AISearch.updateEmbeddings();
           }
           if (window.App && window.App.showToast) {
-            window.App.showToast('Local search and query cache purged.', 'success');
+            window.App.showToast(t('settings.cache_purged', 'Local search and query cache purged.'), 'success');
           }
         } catch (err) {
           console.warn('Cache purge error', err);

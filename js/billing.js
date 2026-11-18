@@ -213,12 +213,12 @@ window.Billing = (function() {
     const yearAtMonthlyRate = monthly.priceAmountMicros * 12;
     if (yearAtMonthlyRate > annual.priceAmountMicros) {
       const percent = Math.round((1 - (annual.priceAmountMicros / yearAtMonthlyRate)) * 100);
-      if (percent > 0) annual.savingsBadge = 'Save ' + percent + '%';
+      if (percent > 0) annual.savingsBadge = t('billing.save_percent', 'Save {percent}%', { percent: percent });
     }
 
     const perMonthMicros = Math.round(annual.priceAmountMicros / 12);
     const formatted = formatFromMicros(perMonthMicros, annual.currency);
-    if (formatted) annual.monthlyEquivalent = formatted + ' / mo';
+    if (formatted) annual.monthlyEquivalent = formatted + ' ' + t('billing.per_month_short', '/ mo');
   }
 
   /**
@@ -327,7 +327,11 @@ window.Billing = (function() {
       } else {
         // Web Staging / Sandbox Flow
         const confirmed = window.confirm(
-          `Google Play Billing Confirmation:\n\nSubscribe to ${product.name} for ${product.priceText}${product.billingText}?\n\nThis will activate 100 monthly AI credits and Plus features.`
+          t('billing.confirm_subscribe', 'Google Play Billing Confirmation:\n\nSubscribe to {product} for {price}{billing}?\n\nThis will activate 100 monthly AI credits and Plus features.', {
+            product: product.name,
+            price: product.priceText,
+            billing: product.billingText
+          })
         );
         if (!confirmed) {
           isProcessing = false;
@@ -529,7 +533,7 @@ window.Billing = (function() {
       if (el.classList) el.classList.add('price-skeleton');
       if (el.setAttribute) {
         el.setAttribute('aria-busy', 'true');
-        el.setAttribute('aria-label', 'Loading price');
+        el.setAttribute('aria-label', t('paywall.loading_price', 'Loading price'));
       }
       return;
     }
