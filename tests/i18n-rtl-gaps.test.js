@@ -146,9 +146,9 @@ describe('Arabic translation and RTL gaps verification', () => {
     assert.ok(!privacyAr.includes('Google Fonts'), 'privacy-ar.html should not state fonts are loaded from Google Fonts');
   });
 
-  test('Service worker cache is bumped to my-journey-v74', () => {
+  test('Service worker cache is bumped to my-journey-v75', () => {
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v74';"), 'sw.js CACHE_NAME must be my-journey-v74');
+    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v75';"), 'sw.js CACHE_NAME must be my-journey-v75');
   });
 
   test('Calendar events heading renders real date without "{date}" placeholder', () => {
@@ -168,7 +168,7 @@ describe('Arabic translation and RTL gaps verification', () => {
         escapeHTML: (str) => String(str || ''),
         getLocalDateStr: () => '2026-11-18',
         parseLocalDate: (s) => new Date(s),
-        Storage: {
+        MJStorage: {
           getData: () => [],
           getItems: () => [],
           getLocalDateStr: () => '2026-11-18',
@@ -202,6 +202,7 @@ describe('Arabic translation and RTL gaps verification', () => {
     assert.ok(enHtml.includes('aria-label="Event title"'), 'English calendar form must have localized event title aria-label');
     assert.ok(enHtml.includes('aria-label="Event date"'), 'English calendar form must have localized event date aria-label');
     assert.ok(enHtml.includes('aria-label="Event type"'), 'English calendar form must have localized event type aria-label');
+    assert.ok(enHtml.includes('aria-label="Event accent color"'), 'English calendar form must have localized event color aria-label');
     assert.ok(enHtml.includes('aria-label="Event notes"'), 'English calendar form must have localized event notes aria-label');
 
     // 2. Arabic rendering
@@ -211,6 +212,7 @@ describe('Arabic translation and RTL gaps verification', () => {
     assert.ok(arHtml.includes('aria-label="عنوان الحدث"'), 'Arabic calendar form must have localized event title aria-label');
     assert.ok(arHtml.includes('aria-label="تاريخ الحدث"'), 'Arabic calendar form must have localized event date aria-label');
     assert.ok(arHtml.includes('aria-label="نوع الحدث"'), 'Arabic calendar form must have localized event type aria-label');
+    assert.ok(arHtml.includes('aria-label="لون تمييز الحدث"'), 'Arabic calendar form must have localized event color aria-label');
     assert.ok(arHtml.includes('aria-label="ملاحظات الحدث"'), 'Arabic calendar form must have localized event notes aria-label');
 
     // 3. Fallback without I18n

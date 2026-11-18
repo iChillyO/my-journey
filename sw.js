@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-journey-v74';
+const CACHE_NAME = 'my-journey-v75';
 const ASSETS = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const ASSETS = [
   './vendor/lucide.min.js',
   './vendor/jszip.min.js',
   './vendor/FileSaver.min.js',
+  './js/early-theme.js',
   './js/supabase-client.js',
   './js/i18n.js',
   './locales/en.json',
@@ -60,6 +61,8 @@ const ASSETS = [
   './js/share.js',
   './js/app.js',
   './js/mobile-nav.js',
+  './js/privacy.js',
+  './js/boot.js',
   './assets/favicon.svg',
   './assets/banners/cozycats.jpg',
   './assets/banners/monomoon.jpg',

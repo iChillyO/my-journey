@@ -59,7 +59,7 @@ test('every settings section file exists in js/settings/', () => {
 
 test('every settings section file is listed in sw.js ASSETS', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v74';"), 'sw.js CACHE_NAME must be my-journey-v74');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v75';"), 'sw.js CACHE_NAME must be my-journey-v75');
   for (const file of SECTION_FILES) {
     const expected = `./js/settings/${file}`;
     assert.ok(sw.includes(`'${expected}'`), 'sw.js ASSETS must include ' + expected);
@@ -487,8 +487,10 @@ test('unsaved changes modal markup, i18n keys, and exit interception', () => {
   assert.ok(appJs.includes('hasUnsavedChanges'), 'app.js must check hasUnsavedChanges before closing modal-settings');
 });
 
-test('index.html includes early inline theme resolution script in head', () => {
+test('index.html includes early theme resolution script in head', () => {
   const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.ok(indexHtml.includes("var savedTheme = localStorage.getItem('mj_theme')"));
-  assert.ok(indexHtml.includes("document.documentElement.dataset.theme = effectiveTheme;"));
+  assert.ok(indexHtml.includes('<script src="js/early-theme.js"></script>'));
+  const earlyThemeJs = fs.readFileSync(path.join(root, 'js', 'early-theme.js'), 'utf8');
+  assert.ok(earlyThemeJs.includes("var savedTheme = localStorage.getItem('mj_theme')"));
+  assert.ok(earlyThemeJs.includes("document.documentElement.dataset.theme = effectiveTheme;"));
 });

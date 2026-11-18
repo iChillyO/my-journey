@@ -61,7 +61,7 @@ window.Goals = (function() {
       }
       if (e.target.closest('#add-milestone-btn')) {
         const msContainer = container.querySelector('#milestones-container');
-        const id = window.Storage.generateId();
+        const id = window.MJStorage.generateId();
         const div = document.createElement('div');
         div.style.display = 'flex';
         div.style.gap = '0.5rem';
@@ -87,16 +87,16 @@ window.Goals = (function() {
 
         let milestones = [];
         if (editingId) {
-            const existing = window.Storage.getItem('mj_goals', editingId);
+            const existing = window.MJStorage.getItem('mj_goals', editingId);
             milestones = msInputs.map(input => {
                 const ex = existing.milestones.find(m => m.id === input.dataset.id);
-                return { id: input.dataset.id || window.Storage.generateId(), text: input.value.trim(), completed: ex ? ex.completed : false };
+                return { id: input.dataset.id || window.MJStorage.generateId(), text: input.value.trim(), completed: ex ? ex.completed : false };
             }).filter(m => m.text);
-            window.Storage.updateItem('mj_goals', editingId, { title, description, pitfalls, category, deadline, status, milestones });
+            window.MJStorage.updateItem('mj_goals', editingId, { title, description, pitfalls, category, deadline, status, milestones });
             window.App.showToast(t('goals.goal_updated'), 'success');
         } else {
-            milestones = msInputs.map(input => ({ id: window.Storage.generateId(), text: input.value.trim(), completed: false })).filter(m => m.text);
-            window.Storage.addItem('mj_goals', { title, description, pitfalls, category, deadline, status, milestones, tags: [] });
+            milestones = msInputs.map(input => ({ id: window.MJStorage.generateId(), text: input.value.trim(), completed: false })).filter(m => m.text);
+            window.MJStorage.addItem('mj_goals', { title, description, pitfalls, category, deadline, status, milestones, tags: [] });
             window.App.showToast(t('goals.goal_created'), 'success');
         }
         editingId = null;
@@ -104,7 +104,7 @@ window.Goals = (function() {
       }
       if (e.target.closest('.share-goal-btn')) {
         const id = e.target.closest('.goal-card').dataset.id;
-        const goal = window.Storage.getItem('mj_goals', id);
+        const goal = window.MJStorage.getItem('mj_goals', id);
         if (goal && window.Share) {
           window.Share.shareChallenge({
             type: 'goal',
@@ -121,7 +121,7 @@ window.Goals = (function() {
       if (e.target.closest('.delete-btn')) {
         const id = e.target.closest('.goal-card').dataset.id;
         window.App.confirmDelete(() => {
-          window.Storage.deleteItem('mj_goals', id);
+          window.MJStorage.deleteItem('mj_goals', id);
           withTransition(render);
         });
       }
@@ -133,12 +133,12 @@ window.Goals = (function() {
         if (!goalCard) return;
         const goalId = goalCard.dataset.id;
         const msId = e.target.dataset.id;
-        const goal = window.Storage.getItem('mj_goals', goalId);
+        const goal = window.MJStorage.getItem('mj_goals', goalId);
         if (!goal || !goal.milestones) return;
         const ms = goal.milestones.find(m => m.id === msId);
         if (ms) {
           ms.completed = e.target.checked;
-          window.Storage.updateItem('mj_goals', goalId, { milestones: goal.milestones });
+          window.MJStorage.updateItem('mj_goals', goalId, { milestones: goal.milestones });
 
           // Smooth milestone text strike-through
           const label = e.target.closest('label');
@@ -193,7 +193,7 @@ window.Goals = (function() {
           const statusBadge = goalCard.querySelector('.status-badge');
           if (newPercent === 100 && goal.status === 'active') {
             goal.status = 'completed';
-            window.Storage.updateItem('mj_goals', goalId, { status: 'completed' });
+            window.MJStorage.updateItem('mj_goals', goalId, { status: 'completed' });
             if (statusBadge) {
               statusBadge.className = 'status-badge completed';
               statusBadge.textContent = 'completed';
@@ -203,7 +203,7 @@ window.Goals = (function() {
             }
           } else if (newPercent < 100 && goal.status === 'completed') {
             goal.status = 'active';
-            window.Storage.updateItem('mj_goals', goalId, { status: 'active' });
+            window.MJStorage.updateItem('mj_goals', goalId, { status: 'active' });
             if (statusBadge) {
               statusBadge.className = 'status-badge active';
               statusBadge.textContent = 'active';
@@ -335,7 +335,7 @@ window.Goals = (function() {
             selectedMsIndices.forEach(idx => {
               const ms = activePlan.milestones[idx];
               if (!ms) return;
-              const id = window.Storage.generateId();
+              const id = window.MJStorage.generateId();
               const div = document.createElement('div');
               div.style.display = 'flex';
               div.style.gap = '0.5rem';
@@ -345,7 +345,7 @@ window.Goals = (function() {
             });
           }
 
-          const existingTasks = window.Storage.getData('mj_tasks');
+          const existingTasks = window.MJStorage.getData('mj_tasks');
           const existingTaskTitles = new Set(existingTasks.map(t => (t.title || '').trim().toLowerCase()));
 
           let tasksCreated = 0;
@@ -357,7 +357,7 @@ window.Goals = (function() {
 
             const cleanTaskText = taskText.trim();
             if (!existingTaskTitles.has(cleanTaskText.toLowerCase())) {
-              window.Storage.addItem('mj_tasks', {
+              window.MJStorage.addItem('mj_tasks', {
                 title: cleanTaskText,
                 description: `Generated for goal: ${updatedTitle}`,
                 category: 'Personal',
@@ -413,7 +413,7 @@ window.Goals = (function() {
   }
 
   function renderForm() {
-    let goal = editingId ? window.Storage.getItem('mj_goals', editingId) : { title: '', description: '', pitfalls: '', category: '', deadline: '', status: 'active', milestones: [] };
+    let goal = editingId ? window.MJStorage.getItem('mj_goals', editingId) : { title: '', description: '', pitfalls: '', category: '', deadline: '', status: 'active', milestones: [] };
     
     const safeTitle = window.escapeHTML(goal.title || '');
     const safeDesc = window.escapeHTML(goal.description || '');
@@ -495,7 +495,7 @@ window.Goals = (function() {
   }
 
   function render() {
-    const goals = window.Storage.getData('mj_goals');
+    const goals = window.MJStorage.getData('mj_goals');
     let filtered = goals;
     if (currentFilter !== 'all') {
       filtered = goals.filter(g => g.status === currentFilter);

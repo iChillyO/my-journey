@@ -437,7 +437,7 @@ window.AIAssistant = (function() {
     }
 
     selected.forEach(t => {
-      window.Storage.addItem('mj_tasks', {
+      window.MJStorage.addItem('mj_tasks', {
         title: t.title.trim(),
         description: 'Extracted from notes via Personal AI Writing Assistant',
         category: t.category.trim() || 'Personal',
@@ -737,7 +737,7 @@ window.AIAssistant = (function() {
     selected.forEach(item => {
       const title = item.title.trim();
       if (item.type === 'task') {
-        window.Storage.addItem('mj_tasks', {
+        window.MJStorage.addItem('mj_tasks', {
           title: title,
           description: 'Organized from brain dump',
           category: 'Personal',
@@ -748,7 +748,7 @@ window.AIAssistant = (function() {
         });
         createdCount++;
       } else if (item.type === 'goal') {
-        window.Storage.addItem('mj_goals', {
+        window.MJStorage.addItem('mj_goals', {
           title: title,
           description: 'Goal organized from brain dump',
           pitfalls: 'Maintain consistency and focus on initial milestones.',
@@ -760,14 +760,14 @@ window.AIAssistant = (function() {
         });
         createdCount++;
       } else if (item.type === 'habit') {
-        window.Storage.addItem('mj_habits', {
+        window.MJStorage.addItem('mj_habits', {
           name: title,
           color: '#3B82F6',
           entries: {}
         });
         createdCount++;
       } else if (item.type === 'idea') {
-        window.Storage.addItem('mj_tasks', {
+        window.MJStorage.addItem('mj_tasks', {
           title: `Idea: ${title}`,
           description: 'Captured idea from brain dump',
           category: 'Personal',

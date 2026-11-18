@@ -6,8 +6,8 @@ window.Dashboard = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);
@@ -24,8 +24,8 @@ window.Dashboard = (function() {
     if (typeof window !== 'undefined' && typeof window.parseLocalDate === 'function') {
       return window.parseLocalDate(str);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.parseLocalDate === 'function') {
-      return window.Storage.parseLocalDate(str);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.parseLocalDate === 'function') {
+      return window.MJStorage.parseLocalDate(str);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.parseLocalDate === 'function') {
       return globalThis.parseLocalDate(str);
@@ -144,7 +144,7 @@ window.Dashboard = (function() {
     const items = order.map(id => {
       const item = meta[id];
       if (!item) return '';
-      const list = window.Storage.getData(item.key) || [];
+      const list = window.MJStorage.getData(item.key) || [];
       const done = list.length > 0;
       return `
         <li>
@@ -188,11 +188,11 @@ window.Dashboard = (function() {
   }
 
   function render() {
-    const goals = window.Storage.getData('mj_goals');
-    const tasks = window.Storage.getData('mj_tasks');
-    const braindump = window.Storage.getData('mj_braindump');
-    const journal = window.Storage.getData('mj_journal');
-    const habits = window.Storage.getData('mj_habits');
+    const goals = window.MJStorage.getData('mj_goals');
+    const tasks = window.MJStorage.getData('mj_tasks');
+    const braindump = window.MJStorage.getData('mj_braindump');
+    const journal = window.MJStorage.getData('mj_journal');
+    const habits = window.MJStorage.getData('mj_habits');
 
     const totalGoals = goals.length;
     const pendingTasks = tasks.filter(t => t.status !== 'done').length;

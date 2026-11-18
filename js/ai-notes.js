@@ -83,7 +83,7 @@ window.AINotes = (function() {
 
     if (relevantNotes.length === 0) {
       // Fallback: grab the most recent notes if AI search isn't ready
-      const all = window.Storage.getAllItems();
+      const all = window.MJStorage.getAllItems();
       const recent = [
         ...all.braindump.map(b => ({ type: 'braindump', text: `${b.title || ''}: ${b.text}` })),
         ...all.journal.map(j => ({ type: 'journal', text: `${j.title || ''}: ${j.content}` }))
@@ -337,13 +337,13 @@ window.AINotes = (function() {
         document.removeEventListener('keydown', onKeyDown);
 
         if (applied) {
-          if (window.Storage && typeof window.Storage.getItem === 'function') {
-            const current = window.Storage.getItem(collection, id);
+          if (window.MJStorage && typeof window.MJStorage.getItem === 'function') {
+            const current = window.MJStorage.getItem(collection, id);
             if (current) {
               const updates = {};
               if (title) updates.title = title;
               if (tags && tags.length > 0) updates.tags = tags;
-              window.Storage.updateItem(collection, id, updates);
+              window.MJStorage.updateItem(collection, id, updates);
             }
           }
           if (typeof onApply === 'function') {

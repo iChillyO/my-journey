@@ -9,8 +9,8 @@ window.SettingsBackup = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);
@@ -60,10 +60,10 @@ window.SettingsBackup = (function() {
   }
 
   function exportNotesToMarkdown() {
-    const thoughts = (window.Storage && window.Storage.getData('mj_braindump')) || [];
-    const journals = (window.Storage && window.Storage.getData('mj_journal')) || [];
-    const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
-    const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
+    const thoughts = (window.MJStorage && window.MJStorage.getData('mj_braindump')) || [];
+    const journals = (window.MJStorage && window.MJStorage.getData('mj_journal')) || [];
+    const goals = (window.MJStorage && window.MJStorage.getData('mj_goals')) || [];
+    const tasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
 
     const dateStr = getLocalDateStr();
     let md = `# My Journey Workspace Export\n\n`;
@@ -160,9 +160,9 @@ window.SettingsBackup = (function() {
   }
 
   function exportNotesToTxt() {
-    const thoughts = (window.Storage && window.Storage.getData('mj_braindump')) || [];
-    const journals = (window.Storage && window.Storage.getData('mj_journal')) || [];
-    const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
+    const thoughts = (window.MJStorage && window.MJStorage.getData('mj_braindump')) || [];
+    const journals = (window.MJStorage && window.MJStorage.getData('mj_journal')) || [];
+    const tasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
 
     const dateStr = getLocalDateStr();
     let txt = `MY JOURNEY - WORKSPACE ARCHIVE\n`;
@@ -231,9 +231,9 @@ window.SettingsBackup = (function() {
       engineBadge.textContent = isIDB ? t('settings.storage_engine_idb') : t('settings.storage_engine_local');
     }
 
-    if (window.Storage && window.Storage.isPersisted) {
+    if (window.MJStorage && window.MJStorage.isPersisted) {
       try {
-        const persisted = await window.Storage.isPersisted();
+        const persisted = await window.MJStorage.isPersisted();
         if (persistBadge) {
           if (persisted) {
             persistBadge.textContent = t('settings.storage_persist_active');
@@ -415,8 +415,8 @@ window.SettingsBackup = (function() {
     const reqPersistBtn = document.getElementById('btn-request-persistence');
     if (reqPersistBtn) {
       reqPersistBtn.addEventListener('click', async () => {
-        if (window.Storage && window.Storage.requestPersistence) {
-          const granted = await window.Storage.requestPersistence();
+        if (window.MJStorage && window.MJStorage.requestPersistence) {
+          const granted = await window.MJStorage.requestPersistence();
           updateStorageDisplay();
           if (window.App && window.App.showToast) {
             if (granted) {

@@ -58,7 +58,7 @@ window.AISearch = (function() {
 
   async function updateEmbeddings() {
     if (!extractor) return;
-    const allData = window.Storage.getAllItems();
+    const allData = window.MJStorage.getAllItems();
     
     const newCache = [];
     

@@ -18,8 +18,8 @@ window.Calendar = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);
@@ -36,8 +36,8 @@ window.Calendar = (function() {
     if (typeof window !== 'undefined' && typeof window.parseLocalDate === 'function') {
       return window.parseLocalDate(str);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.parseLocalDate === 'function') {
-      return window.Storage.parseLocalDate(str);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.parseLocalDate === 'function') {
+      return window.MJStorage.parseLocalDate(str);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.parseLocalDate === 'function') {
       return globalThis.parseLocalDate(str);
@@ -96,14 +96,14 @@ window.Calendar = (function() {
 
         if (!title) return window.App.showToast(t('calendar.title_required'), 'error');
 
-        window.Storage.addItem('mj_events', { title, date, type, color, notes });
+        window.MJStorage.addItem('mj_events', { title, date, type, color, notes });
         window.App.showToast(t('calendar.event_saved'), 'success');
         withTransition(render);
       }
       if (e.target.closest('.delete-event-btn')) {
         const id = e.target.closest('.event-item').dataset.id;
         window.App.confirmDelete(() => {
-          window.Storage.deleteItem('mj_events', id);
+          window.MJStorage.deleteItem('mj_events', id);
           withTransition(render);
         });
       }
@@ -152,9 +152,9 @@ window.Calendar = (function() {
     const todayStr = getLocalDateStr();
     const selectedDateStr = getLocalDateStr(selectedDate);
     
-    const events = window.Storage.getData('mj_events');
-    const tasks = window.Storage.getData('mj_tasks').filter(t => t.dueDate);
-    const goals = window.Storage.getData('mj_goals').filter(g => g.deadline);
+    const events = window.MJStorage.getData('mj_events');
+    const tasks = window.MJStorage.getData('mj_tasks').filter(t => t.dueDate);
+    const goals = window.MJStorage.getData('mj_goals').filter(g => g.deadline);
 
     const dateItems = {}; // map of date string to array of items
 
@@ -235,7 +235,7 @@ window.Calendar = (function() {
               <option value="deadline">${t('calendar.type_deadline')}</option>
               <option value="reminder">${t('calendar.type_reminder')}</option>
             </select>
-            <input type="color" id="ev-color" value="#5B7FFF" aria-label="Event accent color" style="width: 100%; height: 40px;">
+            <input type="color" id="ev-color" value="#5B7FFF" aria-label="${t('calendar.event_color_aria', 'Event accent color')}" style="width: 100%; height: 40px;">
             <input type="text" id="ev-notes" class="input" placeholder="${t('calendar.event_notes_placeholder')}" aria-label="${t('calendar.event_notes_aria', 'Event notes')}" style="grid-column: 1 / -1;">
           </div>
           <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem;">

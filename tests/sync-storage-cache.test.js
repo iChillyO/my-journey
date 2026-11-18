@@ -193,7 +193,7 @@ test('sync merge updates Storage cache, IndexedDB, and the active module', async
   }
 
   require('../js/storage.js');
-  await global.window.Storage.ready();
+  await global.window.MJStorage.ready();
 
   const localOnly = {
     id: 'local-only',
@@ -213,7 +213,7 @@ test('sync merge updates Storage cache, IndexedDB, and the active module', async
     createdAt: '2024-01-01T00:00:00.000Z',
     updatedAt: '2024-08-01T00:00:00.000Z'
   };
-  global.window.Storage.setLocalData('mj_tasks', [localOnly, sharedLocal, localNewer]);
+  global.window.MJStorage.setLocalData('mj_tasks', [localOnly, sharedLocal, localNewer]);
   localStorage.setItem('mj_deleted_ids', JSON.stringify({
     mj_tasks: { 'deleted-local': 1714521600000 }
   }));
@@ -338,7 +338,7 @@ test('sync merge updates Storage cache, IndexedDB, and the active module', async
   await global.window.Auth.init();
   assert.ok(global.window.Auth.getUser(), 'expected a signed-in user');
 
-  const tasks = global.window.Storage.getData('mj_tasks');
+  const tasks = global.window.MJStorage.getData('mj_tasks');
   assert.deepEqual(idsOf(tasks), ['local-newer', 'local-only', 'remote-1', 'shared']);
 
   const byId = Object.fromEntries(tasks.map(item => [item.id, item]));
@@ -357,18 +357,18 @@ test('sync merge updates Storage cache, IndexedDB, and the active module', async
   const taskUploads = ops.upserts.filter(op => op.table === 'tasks');
   assert.deepEqual(taskUploads.map(op => op.ids.slice().sort()), [['local-newer', 'local-only']]);
   assert.ok(ops.deletes.some(op => op.table === 'tasks' && op.ids.includes('deleted-local')));
-  assert.equal(global.window.Storage.getTombstones('mj_tasks')['deleted-local'], undefined);
+  assert.equal(global.window.MJStorage.getTombstones('mj_tasks')['deleted-local'], undefined);
 
   assert.deepEqual(rendered, ['tasks']);
   assert.equal(queryAllCount, 0);
 
   const upsertsAfterMerge = ops.upserts.length;
-  global.window.Storage.setLocalData('mj_tasks', global.window.Storage.getData('mj_tasks'));
+  global.window.MJStorage.setLocalData('mj_tasks', global.window.MJStorage.getData('mj_tasks'));
   assert.equal(ops.upserts.length, upsertsAfterMerge);
 
-  global.window.Storage.updateItem('mj_tasks', 'local-only', { title: 'Edited local' });
+  global.window.MJStorage.updateItem('mj_tasks', 'local-only', { title: 'Edited local' });
   await new Promise(resolve => setTimeout(resolve, 0));
-  const afterSave = global.window.Storage.getData('mj_tasks');
+  const afterSave = global.window.MJStorage.getData('mj_tasks');
   assert.ok(afterSave.some(item => item.id === 'remote-1'));
   assert.ok(afterSave.some(item => item.id === 'local-only' && item.title === 'Edited local'));
   assert.ok(ops.upserts.length > upsertsAfterMerge);
@@ -377,5 +377,5 @@ test('sync merge updates Storage cache, IndexedDB, and the active module', async
   navigatorMock.onLine = false;
   const offline = await global.window.Auth.syncBidirectional();
   assert.equal(offline.success, false);
-  assert.ok(global.window.Storage.getData('mj_tasks').some(item => item.id === 'remote-1'));
+  assert.ok(global.window.MJStorage.getData('mj_tasks').some(item => item.id === 'remote-1'));
 });

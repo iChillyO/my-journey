@@ -1754,6 +1754,10 @@ textarea::placeholder {
   font-family: var(--font-body);
 }
 
+#ask-notes-input:focus {
+  border-color: var(--accent-primary) !important;
+}
+
 @media (max-width: 768px) {
   .ask-notes-fab {
     bottom: 1.5rem;

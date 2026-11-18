@@ -1029,6 +1029,7 @@
     "calendar.event_date_aria": "Event date",
     "calendar.event_type_aria": "Event type",
     "calendar.event_notes_aria": "Event notes",
+    "calendar.event_color_aria": "Event accent color",
     "paywall.loading_price": "Loading price"
   };
 
@@ -2051,6 +2052,7 @@
     "calendar.event_date_aria": "تاريخ الحدث",
     "calendar.event_type_aria": "نوع الحدث",
     "calendar.event_notes_aria": "ملاحظات الحدث",
+    "calendar.event_color_aria": "لون تمييز الحدث",
     "paywall.loading_price": "جارٍ تحميل السعر"
   };
 

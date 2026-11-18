@@ -251,8 +251,8 @@ window.Auth = (function() {
     let total = 0;
     SAVED_ITEM_KEYS.forEach(key => {
       try {
-        if (window.Storage && window.Storage.getData) {
-          const list = window.Storage.getData(key);
+        if (window.MJStorage && window.MJStorage.getData) {
+          const list = window.MJStorage.getData(key);
           if (Array.isArray(list)) {
             total += list.filter(item => !item || !item.isStarter).length;
             return;
@@ -1085,8 +1085,8 @@ window.Auth = (function() {
         currentUser = null;
         appInitialized = false;
         try { localStorage.removeItem(OFFLINE_QUEUE_KEY); } catch (e) {}
-        if (window.Storage && typeof window.Storage.wipeDeviceData === 'function') {
-          await window.Storage.wipeDeviceData();
+        if (window.MJStorage && typeof window.MJStorage.wipeDeviceData === 'function') {
+          await window.MJStorage.wipeDeviceData();
         }
         if (window.Entitlements && typeof window.Entitlements.clearLocalCache === 'function') {
           window.Entitlements.clearLocalCache();
@@ -1419,8 +1419,8 @@ window.Auth = (function() {
 
           // Skip soft-delete when cloud updated_at is newer than the queue op timestamp
           if (cloudRow && cloudTime > opDeleteTime) {
-            if (window.Storage?.clearTombstone) {
-              window.Storage.clearTombstone(op.key, op.id);
+            if (window.MJStorage?.clearTombstone) {
+              window.MJStorage.clearTombstone(op.key, op.id);
             }
             continue;
           }
@@ -1436,8 +1436,8 @@ window.Auth = (function() {
             if (op.retryCount < 3) {
               remaining.push(op);
             }
-          } else if (window.Storage?.clearTombstone) {
-            window.Storage.clearTombstone(op.key, op.id);
+          } else if (window.MJStorage?.clearTombstone) {
+            window.MJStorage.clearTombstone(op.key, op.id);
           }
         }
       } catch (err) {
@@ -1596,8 +1596,8 @@ window.Auth = (function() {
 
   function readLocalCollection(localKey) {
     try {
-      if (window.Storage && typeof window.Storage.getData === 'function') {
-        const data = window.Storage.getData(localKey);
+      if (window.MJStorage && typeof window.MJStorage.getData === 'function') {
+        const data = window.MJStorage.getData(localKey);
         if (Array.isArray(data)) return data;
       }
     } catch (e) {}
@@ -1610,12 +1610,12 @@ window.Auth = (function() {
   }
 
   function applyMergedLocal(localKey, merged) {
-    if (window.Storage && typeof window.Storage.setLocalData === 'function') {
-      window.Storage.setLocalData(localKey, merged);
+    if (window.MJStorage && typeof window.MJStorage.setLocalData === 'function') {
+      window.MJStorage.setLocalData(localKey, merged);
       return;
     }
-    if (window.Storage && typeof window.Storage.replaceLocal === 'function') {
-      window.Storage.replaceLocal(localKey, merged);
+    if (window.MJStorage && typeof window.MJStorage.replaceLocal === 'function') {
+      window.MJStorage.replaceLocal(localKey, merged);
       return;
     }
     try {
@@ -1775,7 +1775,7 @@ window.Auth = (function() {
 
     let localChanged = false;
     let cloudHasRealData = false;
-    const tombstones = window.Storage.getTombstones ? window.Storage.getTombstones() : {};
+    const tombstones = window.MJStorage.getTombstones ? window.MJStorage.getTombstones() : {};
 
     for (const [localKey, table] of Object.entries(KEY_TO_TABLE)) {
       try {
@@ -1812,8 +1812,8 @@ window.Auth = (function() {
         const toUpload = excludeStarter(mergedResult.toUpload);
 
         // 3. Clear local tombstones that have been superseded or reconciled
-        if (window.Storage?.clearTombstone && Array.isArray(mergedResult.tombstonesToClear)) {
-          mergedResult.tombstonesToClear.forEach(id => window.Storage.clearTombstone(localKey, id));
+        if (window.MJStorage?.clearTombstone && Array.isArray(mergedResult.tombstonesToClear)) {
+          mergedResult.tombstonesToClear.forEach(id => window.MJStorage.clearTombstone(localKey, id));
         }
 
         // 4. Soft-delete cloud rows whose local delete is newer than cloud
@@ -1822,8 +1822,8 @@ window.Auth = (function() {
             deleted: true,
             updated_at: new Date().toISOString()
           }).eq('id', id).eq('user_id', currentUser.id);
-          if (!delErr && window.Storage?.clearTombstone) {
-            window.Storage.clearTombstone(localKey, id);
+          if (!delErr && window.MJStorage?.clearTombstone) {
+            window.MJStorage.clearTombstone(localKey, id);
           }
         }
 
@@ -1928,8 +1928,8 @@ window.Auth = (function() {
       if (error) {
         console.error(`Sync delete error (${table}):`, error);
         queueOfflineOperation('delete', localKey, id, null);
-      } else if (window.Storage && window.Storage.clearTombstone) {
-        window.Storage.clearTombstone(localKey, id);
+      } else if (window.MJStorage && window.MJStorage.clearTombstone) {
+        window.MJStorage.clearTombstone(localKey, id);
       }
     }).catch(err => {
       queueOfflineOperation('delete', localKey, id, null);

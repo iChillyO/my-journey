@@ -29,7 +29,7 @@ test('mobile files are registered in sw.js ASSETS', () => {
   // Verify CACHE_NAME bumped
   const cacheNameMatch = sw.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheNameMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheNameMatch[1], 'my-journey-v74', 'sw.js CACHE_NAME must be bumped to my-journey-v74');
+  assert.equal(cacheNameMatch[1], 'my-journey-v75', 'sw.js CACHE_NAME must be bumped to my-journey-v75');
 });
 
 test('mobile assets and markup exist in index.html', () => {
@@ -251,7 +251,7 @@ test('desktop render path in dashboard.js is unchanged above 768px', () => {
       innerWidth: 1024,
       escapeHTML: (str) => String(str || ''),
       sanitizeHTML: (str) => String(str || ''),
-      Storage: {
+      MJStorage: {
         getData: (key) => {
           if (key === 'mj_tasks') {
             return [

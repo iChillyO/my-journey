@@ -80,7 +80,7 @@ function setupTestEnv(options = {}) {
     },
     window: {
       localStorage: mockLocalStorage,
-      Storage: {
+      MJStorage: {
         getData: (k) => collections[k] || [],
         getItem: (k, id) => (collections[k] || []).find(item => item.id === id) || null,
         updateItem: (k, id, updates) => {

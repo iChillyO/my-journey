@@ -64,13 +64,13 @@ window.StarterContent = (function() {
   }
 
   function areCoreCollectionsEmpty() {
-    if (!window.Storage || typeof window.Storage.getData !== 'function') return false;
-    const notes = window.Storage.getData('mj_braindump');
-    const goals = window.Storage.getData('mj_goals');
-    const tasks = window.Storage.getData('mj_tasks');
-    const habits = window.Storage.getData('mj_habits');
-    const journal = window.Storage.getData('mj_journal');
-    const events = window.Storage.getData('mj_events');
+    if (!window.MJStorage || typeof window.MJStorage.getData !== 'function') return false;
+    const notes = window.MJStorage.getData('mj_braindump');
+    const goals = window.MJStorage.getData('mj_goals');
+    const tasks = window.MJStorage.getData('mj_tasks');
+    const habits = window.MJStorage.getData('mj_habits');
+    const journal = window.MJStorage.getData('mj_journal');
+    const events = window.MJStorage.getData('mj_events');
 
     return (
       (!Array.isArray(notes) || notes.length === 0) &&
@@ -83,9 +83,9 @@ window.StarterContent = (function() {
   }
 
   function hasStarterItems() {
-    if (!window.Storage || typeof window.Storage.getData !== 'function') return false;
+    if (!window.MJStorage || typeof window.MJStorage.getData !== 'function') return false;
     for (const key of STARTER_COLLECTIONS) {
-      const items = window.Storage.getData(key);
+      const items = window.MJStorage.getData(key);
       if (Array.isArray(items) && items.some(item => item && item.isStarter === true)) {
         return true;
       }
@@ -112,8 +112,8 @@ window.StarterContent = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);
@@ -139,14 +139,14 @@ window.StarterContent = (function() {
   }
 
   function generateMilestoneId(prefix) {
-    if (window.Storage && typeof window.Storage.generateId === 'function') {
-      return window.Storage.generateId();
+    if (window.MJStorage && typeof window.MJStorage.generateId === 'function') {
+      return window.MJStorage.generateId();
     }
     return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).substr(2, 5);
   }
 
   function seed() {
-    if (!window.Storage || typeof window.Storage.addItem !== 'function') return false;
+    if (!window.MJStorage || typeof window.MJStorage.addItem !== 'function') return false;
 
     const todayStr = getLocalDateStr();
     const tomorrowStr = getTomorrowDateString();
@@ -186,7 +186,7 @@ window.StarterContent = (function() {
     ];
 
     starterNotes.forEach(note => {
-      window.Storage.addItem('mj_braindump', note);
+      window.MJStorage.addItem('mj_braindump', note);
     });
 
     // 2. Goal - 1 goal with 3 milestones (one done, two not done)
@@ -205,7 +205,7 @@ window.StarterContent = (function() {
       ],
       isStarter: true
     };
-    window.Storage.addItem('mj_goals', starterGoal);
+    window.MJStorage.addItem('mj_goals', starterGoal);
 
     // 3. Tasks - 4 tasks (one already completed)
     const starterTasks = [
@@ -252,7 +252,7 @@ window.StarterContent = (function() {
     ];
 
     starterTasks.forEach(task => {
-      window.Storage.addItem('mj_tasks', task);
+      window.MJStorage.addItem('mj_tasks', task);
     });
 
     // 4. Habits - 2 habits
@@ -272,7 +272,7 @@ window.StarterContent = (function() {
     ];
 
     starterHabits.forEach(habit => {
-      window.Storage.addItem('mj_habits', habit);
+      window.MJStorage.addItem('mj_habits', habit);
     });
 
     // 5. Journal - 1 entry
@@ -284,7 +284,7 @@ window.StarterContent = (function() {
       tags: ['reflection'],
       isStarter: true
     };
-    window.Storage.addItem('mj_journal', starterJournal);
+    window.MJStorage.addItem('mj_journal', starterJournal);
 
     // 6. Calendar - 1 event tomorrow
     const starterEvent = {
@@ -295,28 +295,28 @@ window.StarterContent = (function() {
       notes: t('starter.event_notes'),
       isStarter: true
     };
-    window.Storage.addItem('mj_events', starterEvent);
+    window.MJStorage.addItem('mj_events', starterEvent);
 
     markSeeded();
     return true;
   }
 
   function removeStarterContent() {
-    if (!window.Storage || typeof window.Storage.getData !== 'function') return 0;
+    if (!window.MJStorage || typeof window.MJStorage.getData !== 'function') return 0;
     let removedCount = 0;
 
     STARTER_COLLECTIONS.forEach(key => {
-      const items = window.Storage.getData(key) || [];
+      const items = window.MJStorage.getData(key) || [];
       const nonStarters = items.filter(item => !item || item.isStarter !== true);
       const diff = items.length - nonStarters.length;
       if (diff > 0) {
         removedCount += diff;
-        if (typeof window.Storage.setLocalData === 'function') {
-          window.Storage.setLocalData(key, nonStarters);
-        } else if (typeof window.Storage.replaceLocal === 'function') {
-          window.Storage.replaceLocal(key, nonStarters);
-        } else if (typeof window.Storage.setData === 'function') {
-          window.Storage.setData(key, nonStarters);
+        if (typeof window.MJStorage.setLocalData === 'function') {
+          window.MJStorage.setLocalData(key, nonStarters);
+        } else if (typeof window.MJStorage.replaceLocal === 'function') {
+          window.MJStorage.replaceLocal(key, nonStarters);
+        } else if (typeof window.MJStorage.setData === 'function') {
+          window.MJStorage.setData(key, nonStarters);
         }
       }
     });
@@ -335,17 +335,17 @@ window.StarterContent = (function() {
       return false;
     }
 
-    if (!window.Storage) {
+    if (!window.MJStorage) {
       return false;
     }
 
-    if (typeof window.Storage.ready === 'function') {
+    if (typeof window.MJStorage.ready === 'function') {
       try {
-        await window.Storage.ready();
+        await window.MJStorage.ready();
       } catch (e) {
         return false;
       }
-    } else if (typeof window.Storage.isReady === 'function' && !window.Storage.isReady()) {
+    } else if (typeof window.MJStorage.isReady === 'function' && !window.MJStorage.isReady()) {
       if (typeof window.addEventListener === 'function') {
         await new Promise(resolve => {
           const onReady = () => {
@@ -360,7 +360,7 @@ window.StarterContent = (function() {
       }
     }
 
-    if (typeof window.Storage.isReady === 'function' && !window.Storage.isReady()) {
+    if (typeof window.MJStorage.isReady === 'function' && !window.MJStorage.isReady()) {
       return false;
     }
 

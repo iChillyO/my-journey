@@ -10,8 +10,8 @@ window.AIProvider = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);
@@ -263,7 +263,7 @@ window.AIProvider = (function() {
   }
 
   function exportPrivacyAudit() {
-    const allData = window.Storage ? window.Storage.getAllItems() : {};
+    const allData = window.MJStorage ? window.MJStorage.getAllItems() : {};
     const audit = {
       title: "My Journey — Privacy & Data Audit Report",
       generatedAt: new Date().toISOString(),
@@ -566,7 +566,7 @@ window.AIProvider = (function() {
     }
 
     const gatewayUrl = 'https://nikgaqbtuahtncbujgsn.supabase.co/functions/v1/ai-gateway';
-    const idempotencyKey = window.Storage && window.Storage.generateId ? window.Storage.generateId() : crypto.randomUUID();
+    const idempotencyKey = window.MJStorage && window.MJStorage.generateId ? window.MJStorage.generateId() : crypto.randomUUID();
 
     const res = await fetch(gatewayUrl, {
       method: 'POST',

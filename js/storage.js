@@ -77,7 +77,7 @@ window.sanitizeHTML = function(html) {
   return template.innerHTML;
 };
 
-window.Storage = (function() {
+window.MJStorage = (function() {
   const DB_NAME = 'MyJourneyDB';
   const DB_VERSION = 1;
   const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits', 'mj_folders'];
@@ -849,7 +849,7 @@ window.Storage = (function() {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    ...(typeof window !== 'undefined' ? window.Storage : {}),
+    ...(typeof window !== 'undefined' ? window.MJStorage : {}),
     formatLocalDate,
     getLocalDateStr,
     parseLocalDate

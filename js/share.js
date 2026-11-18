@@ -295,7 +295,7 @@ window.Share = (function() {
         const challenge = window.pendingChallenge;
 
         if (challenge.t === 'habit') {
-          window.Storage.addItem('mj_habits', {
+          window.MJStorage.addItem('mj_habits', {
             name: challenge.n,
             color: challenge.c || '#3B82F6',
             entries: {},
@@ -307,7 +307,7 @@ window.Share = (function() {
           window.App.closeModal('modal-accept-challenge');
           window.App.navigate('progress');
         } else if (challenge.t === 'goal') {
-          window.Storage.addItem('mj_goals', {
+          window.MJStorage.addItem('mj_goals', {
             title: challenge.n,
             description: `Partner accountability challenge (${challenge.d || 30} days).`,
             category: 'Challenge',
@@ -344,8 +344,8 @@ window.Share = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);

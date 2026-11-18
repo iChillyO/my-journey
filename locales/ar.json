@@ -1017,5 +1017,6 @@
   "calendar.event_date_aria": "تاريخ الحدث",
   "calendar.event_type_aria": "نوع الحدث",
   "calendar.event_notes_aria": "ملاحظات الحدث",
+  "calendar.event_color_aria": "لون تمييز الحدث",
   "paywall.loading_price": "جارٍ تحميل السعر"
 }

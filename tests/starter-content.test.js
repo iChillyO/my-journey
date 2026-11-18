@@ -105,7 +105,7 @@ function createEnvironment() {
 
   const windowMock = {
     localStorage: localStorageMock,
-    Storage: storageMock,
+    MJStorage: storageMock,
     I18n: null,
     Auth: null,
     SupabaseClient: null,
@@ -263,7 +263,7 @@ test('init does not seed when a session exists before init', async () => {
 test('if Storage is missing or not ready, do NOT set starterSeeded', async () => {
   // Case A: Storage is missing
   const envA = createEnvironment();
-  envA.windowMock.Storage = null;
+  envA.windowMock.MJStorage = null;
   global.window = envA.windowMock;
   global.localStorage = envA.localStorageMock;
   global.document = envA.documentMock;
@@ -660,7 +660,7 @@ test('editing a starter item clears isStarter', async () => {
 
   delete require.cache[require.resolve('../js/storage.js')];
   require('../js/storage.js');
-  const Storage = global.window.Storage;
+  const Storage = global.window.MJStorage;
   await Storage.ready();
 
   const starter = Storage.addItem('mj_tasks', {
@@ -814,5 +814,5 @@ test('index.html loads starter-content.js and sw.js precaches it with bumped CAC
 
   assert.ok(html.includes('<script src="js/starter-content.js"></script>'), 'index.html must include script tag');
   assert.ok(sw.includes("'./js/starter-content.js'"), 'sw.js ASSETS must include ./js/starter-content.js');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v74';"), 'sw.js CACHE_NAME must be my-journey-v74');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v75';"), 'sw.js CACHE_NAME must be my-journey-v75');
 });

@@ -9,8 +9,8 @@ window.Plugins = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);
@@ -64,6 +64,14 @@ window.Plugins = (function() {
     if (exportBtn) {
       exportBtn.addEventListener('click', exportToObsidian);
     }
+
+    const exportJsonBtn = document.getElementById('plugin-export-json');
+    if (exportJsonBtn) {
+      exportJsonBtn.addEventListener('click', () => {
+        const target = document.getElementById('export-btn');
+        if (target) target.click();
+      });
+    }
   }
 
   function loadConfig() {
@@ -93,7 +101,7 @@ window.Plugins = (function() {
     
     // Braindump Folder
     const braindumpFolder = zip.folder("Brain_Dump");
-    const braindumps = window.Storage.getData('mj_braindump') || [];
+    const braindumps = window.MJStorage.getData('mj_braindump') || [];
     braindumps.forEach(b => {
       // Create a safe filename
       const title = b.title ? b.title.replace(/[^a-z0-9]/gi, '_').toLowerCase() : 'untitled';
@@ -115,7 +123,7 @@ window.Plugins = (function() {
 
     // Journal Folder
     const journalFolder = zip.folder("Journal");
-    const journals = window.Storage.getData('mj_journal') || [];
+    const journals = window.MJStorage.getData('mj_journal') || [];
     journals.forEach(j => {
       const title = j.title ? j.title.replace(/[^a-z0-9]/gi, '_').toLowerCase() : 'entry';
       const date = j.date;

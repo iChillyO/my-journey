@@ -31,8 +31,8 @@ window.Reminders = (function() {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
     }
-    if (typeof window !== 'undefined' && window.Storage && typeof window.Storage.getLocalDateStr === 'function') {
-      return window.Storage.getLocalDateStr(d);
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.getLocalDateStr === 'function') {
+      return window.MJStorage.getLocalDateStr(d);
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.getLocalDateStr === 'function') {
       return globalThis.getLocalDateStr(d);
@@ -276,7 +276,7 @@ window.Reminders = (function() {
   // ----------------------------------------------------
   function checkHabitReminders(todayStr, nowTimeStr) {
     const settings = getSettings();
-    const habits = (window.Storage && window.Storage.getData('mj_habits')) || [];
+    const habits = (window.MJStorage && window.MJStorage.getData('mj_habits')) || [];
     if (habits.length === 0) return;
 
     // Daily reflection & habits reminder
@@ -323,7 +323,7 @@ window.Reminders = (function() {
     const settings = getSettings();
     if (settings.dueReminders === false) return;
 
-    const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
+    const goals = (window.MJStorage && window.MJStorage.getData('mj_goals')) || [];
     goals.forEach(g => {
       if (g.status === 'completed' || !g.deadline) return;
 
@@ -357,7 +357,7 @@ window.Reminders = (function() {
     const settings = getSettings();
     if (settings.dueReminders === false) return;
 
-    const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
+    const tasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
     tasks.forEach(tItem => {
       if (tItem.status === 'done' || !tItem.dueDate) return;
 
@@ -396,9 +396,9 @@ window.Reminders = (function() {
   // ----------------------------------------------------
   function getTodayAlertsSummary() {
     const todayStr = getTodayStr();
-    const habits = (window.Storage && window.Storage.getData('mj_habits')) || [];
-    const tasks = (window.Storage && window.Storage.getData('mj_tasks')) || [];
-    const goals = (window.Storage && window.Storage.getData('mj_goals')) || [];
+    const habits = (window.MJStorage && window.MJStorage.getData('mj_habits')) || [];
+    const tasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
+    const goals = (window.MJStorage && window.MJStorage.getData('mj_goals')) || [];
 
     const pendingHabits = habits.filter(h => !isHabitCompletedToday(h, todayStr));
     const dueTasks = tasks.filter(t => t.status !== 'done' && t.dueDate && t.dueDate <= todayStr);
@@ -710,6 +710,14 @@ window.Reminders = (function() {
       });
     }
 
+    const testReminderBtn = document.getElementById('btn-modal-test-reminder');
+    if (testReminderBtn) {
+      testReminderBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        sendTestNotification();
+      });
+    }
+
     // Connect test notification buttons
     const testNotifBtn = document.getElementById('btn-test-notification');
     if (testNotifBtn) {
@@ -730,7 +738,7 @@ window.Reminders = (function() {
         if (habitBtn && habitBtn.dataset.habitId) {
           const habitId = habitBtn.dataset.habitId;
           const todayStr = getTodayStr();
-          const habit = window.Storage.getItem('mj_habits', habitId);
+          const habit = window.MJStorage.getItem('mj_habits', habitId);
           if (habit) {
             const entries = habit.entries || {};
             entries[todayStr] = true;
@@ -748,7 +756,7 @@ window.Reminders = (function() {
                 break;
               }
             }
-            window.Storage.updateItem('mj_habits', habitId, { entries, history, streak });
+            window.MJStorage.updateItem('mj_habits', habitId, { entries, history, streak });
             if (window.App && window.App.showToast) {
               window.App.showToast(t('reminders.habit_logged', 'Logged habit: {name}', { name: habit.name }), 'success');
             }
@@ -765,7 +773,7 @@ window.Reminders = (function() {
         const taskBtn = e.target.closest('.btn-quick-check-task');
         if (taskBtn && taskBtn.dataset.taskId) {
           const taskId = taskBtn.dataset.taskId;
-          window.Storage.updateItem('mj_tasks', taskId, { status: 'done' });
+          window.MJStorage.updateItem('mj_tasks', taskId, { status: 'done' });
           if (window.App && window.App.showToast) {
             window.App.showToast(t('reminders.task_completed_toast', 'Task marked as completed'), 'success');
           }
