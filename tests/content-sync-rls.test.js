@@ -79,6 +79,7 @@ const keyToTable = parseKeyToTable(authSource);
 const tableColumns = parseTableColumns(authSource);
 const storageKeys = parseStorageKeys(storageSource);
 const migration = migrationSql();
+const checklistMigration = read('supabase/migrations/20261121120000_braindump_checklist.sql');
 const contentTables = Object.values(keyToTable);
 
 const EXPECTED_BODIES = {
@@ -156,6 +157,19 @@ describe('synced content tables', () => {
       );
 
       for (const column of columns) {
+        if (table === 'braindump' && ['type', 'items', 'folder'].includes(column)) {
+          assert.match(
+            checklistMigration,
+            new RegExp(`\\b${column}\\s+(TEXT|JSONB)\\b`, 'i'),
+            `${table}.${column} is defined in checklist migration`
+          );
+          assert.match(
+            checklistMigration,
+            new RegExp(`ADD COLUMN IF NOT EXISTS ${column}\\b`, 'i'),
+            `${table}.${column} is added idempotently in checklist migration`
+          );
+          continue;
+        }
         assert.match(
           section,
           new RegExp(`\\b${column}\\s+(TEXT|UUID|TIMESTAMPTZ|BOOLEAN|JSONB)\\b`, 'i'),

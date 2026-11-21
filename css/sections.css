@@ -1343,3 +1343,72 @@
   flex-direction: column;
   min-height: 0;
 }
+
+/* Brain Dump Checklist Styles */
+.checklist-progress-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding-inline: 6px;
+  padding-block: 2px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.08);
+  display: inline-flex;
+  align-items: center;
+}
+
+.braindump-checklist-preview {
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.braindump-checklist-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.braindump-checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.25rem;
+  width: 100%;
+}
+
+.braindump-checklist-item.is-completed .checklist-item-input {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.composer-type-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 2px;
+  padding-block: 2px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  margin-bottom: 0.75rem;
+}
+
+.composer-type-btn {
+  padding-inline: 10px;
+  padding-block: 4px;
+  border: none;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.composer-type-btn.active {
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+}

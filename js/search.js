@@ -248,7 +248,8 @@ window.Search = (function() {
       const txt = stripHtml(item.text || '').toLowerCase();
       const folder = (item.folder || '').toLowerCase();
       const tags = (item.tags || []).join(' ').toLowerCase();
-      return t.includes(lowerQuery) || txt.includes(lowerQuery) || folder.includes(lowerQuery) || tags.includes(lowerQuery);
+      const itemTexts = (Array.isArray(item.items) ? item.items.map(it => (it.text || '').toLowerCase()).join(' ') : '');
+      return t.includes(lowerQuery) || txt.includes(lowerQuery) || folder.includes(lowerQuery) || tags.includes(lowerQuery) || itemTexts.includes(lowerQuery);
     });
 
     // 2. Habits
@@ -479,7 +480,12 @@ window.Search = (function() {
 
         if (group.key === 'braindump') {
           titleRaw = item.title || t('search.untitled_note', 'Untitled Note');
-          snippetRaw = item.text || '';
+          if (item.type === 'checklist' && Array.isArray(item.items) && item.items.length > 0) {
+            const matchingItem = item.items.find(it => (it.text || '').toLowerCase().includes(lowerQuery));
+            snippetRaw = matchingItem ? matchingItem.text : item.items.map(it => it.text).join(' ');
+          } else {
+            snippetRaw = item.text || '';
+          }
           if (item.folder) metaBadge = `<span class="search-meta-pill"><i data-lucide="folder" style="width:11px;height:11px;"></i> ${escapeHTML(item.folder)}</span>`;
         } else if (group.key === 'habits') {
           titleRaw = item.name || t('search.habit', 'Habit');

@@ -756,7 +756,12 @@ window.Backup = (function() {
 
         md += `### ${title}\n`;
         if (meta) md += `*${meta}*\n\n`;
-        md += `${htmlToMarkdown(item.text || '')}\n\n`;
+        if (item.type === 'checklist' && Array.isArray(item.items)) {
+          const taskLines = item.items.map(it => `- [${it.completed ? 'x' : ' '}] ${it.text || ''}`).join('\n');
+          md += `${taskLines}\n\n`;
+        } else {
+          md += `${htmlToMarkdown(item.text || '')}\n\n`;
+        }
         md += `---\n\n`;
       });
     }
@@ -858,7 +863,10 @@ window.Backup = (function() {
         ''
       ].filter(line => line !== null).join('\n');
 
-      const body = `# ${b.title || 'Thought'}\n\n${htmlToMarkdown(b.text || '')}\n`;
+      const noteContent = (b.type === 'checklist' && Array.isArray(b.items))
+        ? b.items.map(it => `- [${it.completed ? 'x' : ' '}] ${it.text || ''}`).join('\n')
+        : htmlToMarkdown(b.text || '');
+      const body = `# ${b.title || 'Thought'}\n\n${noteContent}\n`;
       notesFolder.file(filename, frontmatter + body);
     });
 
@@ -990,7 +998,10 @@ window.Backup = (function() {
       ''
     ].filter(Boolean).join('\n');
 
-    const body = `# ${item.title || 'Note'}\n\n${htmlToMarkdown(item.text || '')}\n`;
+    const noteContent = (item.type === 'checklist' && Array.isArray(item.items))
+      ? item.items.map(it => `- [${it.completed ? 'x' : ' '}] ${it.text || ''}`).join('\n')
+      : htmlToMarkdown(item.text || '');
+    const body = `# ${item.title || 'Note'}\n\n${noteContent}\n`;
     const blob = new Blob([frontmatter + body], { type: 'text/markdown;charset=utf-8' });
     downloadBlob(blob, `${date}_${safeTitle}.md`);
 
