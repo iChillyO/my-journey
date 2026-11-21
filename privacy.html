@@ -324,7 +324,7 @@
         My Journey is a calm, local-first companion for your thoughts, habits, and personal growth.
         We believe personal reflection requires complete privacy, trust, and absolute transparency.
       </p>
-      <span class="effective-date">Effective Date: 12 November 2026</span>
+      <span class="effective-date">Effective Date: 21 November 2026</span>
     </div>
 
     <!-- 1. Local-First Architecture -->
@@ -365,14 +365,22 @@
     <div class="policy-card">
       <h2><span class="section-num">3</span> Writing Assistance &amp; AI Privacy</h2>
       <p>
-        <strong>Cloud Mode by Default:</strong> By default, the app is set to Cloud mode with remote processing allowed.
+        <strong>Local Only by Default:</strong> AI features use the on-device engine by default and send nothing. Cloud mode is optional: when you choose it in Settings, a consent dialog explains what is sent, and nothing is sent unless you agree. You can switch back to Local Only at any time.
       </p>
       <p>
         <strong>Local On-Device Engine:</strong> A local on-device engine runs inside your browser with no remote calls when you choose <strong>Local Only</strong> in Settings, when your device is offline, or when <strong>Bring Your Own Key (BYOK)</strong> is selected without a saved API key.
       </p>
       <p>
-        <strong>Scope of Cloud Processing:</strong> Both Managed Cloud AI (available for signed-in users) and BYOK send only the specific text excerpt you choose to submit (for example, refining a sentence, summarizing a note, or generating a goal plan).
+        <strong>Scope of Cloud Processing:</strong> Applies only in Cloud mode or BYOK and only when the feature is used:
       </p>
+      <ul>
+        <li><strong>Writing tools</strong> (grammar, refine, improve, rewrite, structure, expand, summarize): the text you select;</li>
+        <li><strong>Auto title and auto tags:</strong> the note text (only when you run them or turn on automatic suggestions);</li>
+        <li><strong>Extract tasks and organize brain dump:</strong> the note text;</li>
+        <li><strong>Goal plan:</strong> the goal title and details you enter;</li>
+        <li><strong>Insights:</strong> computed progress numbers (streaks, completion rates), not your notes;</li>
+        <li><strong>Ask My Notes:</strong> your question plus excerpts of up to 5 of your notes that match it.</li>
+      </ul>
       <p>
         <strong>Third-Party AI Providers:</strong> Using BYOK sends your submitted excerpt directly from your browser to your chosen provider (OpenAI, Groq, or Anthropic). Using our managed AI gateway forwards the excerpt to our configured model provider. Those third-party providers operate under their own respective privacy policies.
       </p>

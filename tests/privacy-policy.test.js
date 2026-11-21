@@ -46,12 +46,12 @@ describe('Privacy Policy Pages & Settings Integration', () => {
     assert.ok(sw.includes("'./privacy-ar.html'"), 'sw.js ASSETS must include ./privacy-ar.html');
   });
 
-  test('effective date is set to 12 November 2026 in both policies', () => {
+  test('effective date is set to 21 November 2026 in both policies', () => {
     const en = fs.readFileSync(enPath, 'utf8');
     const ar = fs.readFileSync(arPath, 'utf8');
 
-    assert.ok(en.includes('Effective Date: 12 November 2026'), 'privacy.html must specify Effective Date: 12 November 2026');
-    assert.ok(ar.includes('12 نوفمبر 2026'), 'privacy-ar.html must specify effective date 12 نوفمبر 2026');
+    assert.ok(en.includes('Effective Date: 21 November 2026'), 'privacy.html must specify Effective Date: 21 November 2026');
+    assert.ok(ar.includes('21 نوفمبر 2026'), 'privacy-ar.html must specify effective date 21 نوفمبر 2026');
     assert.ok(!en.includes('TODO'), 'privacy.html must not contain TODO');
     assert.ok(!ar.includes('TODO'), 'privacy-ar.html must not contain TODO');
   });
@@ -82,7 +82,12 @@ describe('Privacy Policy Pages & Settings Integration', () => {
     assert.ok(!ar.includes('البيانات التالية فقط'), 'Arabic policy must not say only the listed items are stored');
 
     // Cloud AI & third-party provider disclosure
-    assert.ok(en.includes('Cloud mode'), 'Must disclose Cloud mode is the default');
+    assert.ok(en.includes('Local Only by Default'), 'Must state Local Only by Default');
+    assert.ok(!en.includes('Cloud Mode by Default'), 'Must not state Cloud Mode by Default');
+    assert.ok(!ar.includes('الوضع السحابي افتراضيا'), 'Arabic must not state Cloud mode by default');
+    assert.ok(en.includes('Ask My Notes'), 'Must include Ask My Notes');
+    assert.ok(en.includes('up to 5'), 'Must include up to 5');
+    assert.ok(en.includes('Cloud mode'), 'Must disclose Cloud mode option');
     assert.ok(en.includes('Local Only'), 'Must disclose Local Only option');
     assert.ok(en.includes('OpenAI') && en.includes('Groq') && en.includes('Anthropic'), 'Must disclose third-party BYOK providers');
     assert.ok(en.includes('own respective privacy policies'), 'Must disclose third-party provider privacy policies');
