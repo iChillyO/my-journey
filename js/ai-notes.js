@@ -85,8 +85,11 @@ window.AINotes = (function() {
       // Fallback: grab the most recent notes if AI search isn't ready
       const all = window.MJStorage.getAllItems();
       const recent = [
-        ...all.braindump.map(b => ({ type: 'braindump', text: `${b.title || ''}: ${b.text}` })),
-        ...all.journal.map(j => ({ type: 'journal', text: `${j.title || ''}: ${j.content}` }))
+        ...all.braindump.map(b => {
+          const itemTexts = (Array.isArray(b.items) ? b.items.map(it => it.text || '').join(' ') : '');
+          return { type: 'braindump', text: `${b.title || ''}: ${b.text || ''} ${itemTexts}`.trim(), rawItem: b };
+        }),
+        ...all.journal.map(j => ({ type: 'journal', text: `${j.title || ''}: ${j.content}`, rawItem: j }))
       ].slice(0, 5);
       relevantNotes = recent;
     }
@@ -97,7 +100,11 @@ window.AINotes = (function() {
 
     // Step 2: Build context from relevant notes
     const context = relevantNotes.map((n, i) => {
-      const noteText = n.text || n.rawItem?.text || n.rawItem?.content || '';
+      let noteText = n.text || '';
+      if (!noteText && n.rawItem) {
+        const itemTexts = (Array.isArray(n.rawItem.items) ? n.rawItem.items.map(it => it.text || '').join(' ') : '');
+        noteText = `${n.rawItem.title || ''}: ${n.rawItem.text || n.rawItem.content || ''} ${itemTexts}`.trim();
+      }
       // Strip HTML tags for cleaner context
       const clean = noteText.replace(/<[^>]*>?/gm, '').trim();
       return `[Note ${i + 1} (${n.type || 'note'})]: ${clean}`;

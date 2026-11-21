@@ -63,7 +63,8 @@ window.AISearch = (function() {
     const newCache = [];
     
     allData.braindump.forEach(item => {
-      const text = `${item.title || ''} ${item.text || ''}`.trim();
+      const itemTexts = (Array.isArray(item.items) ? item.items.map(it => it.text || '').join(' ') : '');
+      const text = `${item.title || ''} ${item.text || ''} ${itemTexts}`.trim();
       if(text) newCache.push({ id: item.id, type: 'braindump', text, rawItem: item });
     });
     allData.goals.forEach(item => {

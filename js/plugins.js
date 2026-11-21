@@ -109,13 +109,18 @@ window.Plugins = (function() {
       const filename = `${date}_${title}_${b.id.substring(0,4)}.md`;
       
       // Convert HTML back to basic Markdown (very rough conversion for now)
-      let text = b.text
-        .replace(/<p><br><\/p>/g, '\n\n')
-        .replace(/<p>(.*?)<\/p>/g, '$1\n\n')
-        .replace(/<strong>(.*?)<\/strong>/g, '**$1**')
-        .replace(/<em>(.*?)<\/em>/g, '*$1*')
-        .replace(/<br>/g, '\n')
-        .replace(/<[^>]*>?/gm, ''); // strip remaining HTML
+      let text = '';
+      if (b.type === 'checklist' && Array.isArray(b.items)) {
+        text = b.items.map(it => `- [${it.completed ? 'x' : ' '}] ${it.text || ''}`).join('\n');
+      } else {
+        text = (b.text || '')
+          .replace(/<p><br><\/p>/g, '\n\n')
+          .replace(/<p>(.*?)<\/p>/g, '$1\n\n')
+          .replace(/<strong>(.*?)<\/strong>/g, '**$1**')
+          .replace(/<em>(.*?)<\/em>/g, '*$1*')
+          .replace(/<br>/g, '\n')
+          .replace(/<[^>]*>?/gm, ''); // strip remaining HTML
+      }
       
       const content = `---\nid: ${b.id}\ndate: ${date}\ntags: [braindump${b.pinned ? ', pinned' : ''}]\n---\n\n# ${b.title || 'Thought'}\n\n${text}`;
       braindumpFolder.file(filename, content);

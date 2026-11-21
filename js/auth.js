@@ -36,7 +36,7 @@ window.Auth = (function() {
 
   // Explicit allowed column definitions per table in Supabase schema
   const TABLE_COLUMNS = {
-    braindump: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'text', 'color', 'pinned', 'archived', 'tags']),
+    braindump: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'text', 'color', 'pinned', 'archived', 'tags', 'type', 'items', 'folder']),
     goals: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'tags', 'status', 'category', 'deadline', 'milestones']),
     tasks: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'tags', 'due_date', 'status', 'priority', 'category']),
     events: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'notes', 'color', 'date', 'type']),

@@ -282,12 +282,28 @@ window.App = (function() {
       if (e.target.closest('#modal-save-braindump')) {
         const modal = document.getElementById('modal-view-braindump');
         const id = modal.dataset.id;
+        const currentItem = id && window.MJStorage ? window.MJStorage.getItem('mj_braindump', id) : null;
+        const isChecklist = currentItem && currentItem.type === 'checklist';
         const title = modal.querySelector('#view-braindump-title') ? modal.querySelector('#view-braindump-title').value.trim() : '';
+        const folderEl = modal.querySelector('#view-braindump-folder');
+        const folder = folderEl ? folderEl.value : '';
+
+        if (isChecklist) {
+          if (window.BrainDump && typeof window.BrainDump.saveModalChecklist === 'function') {
+            const saved = window.BrainDump.saveModalChecklist(id, title, folder);
+            if (saved) {
+              showToast('Note updated!', 'success');
+              closeModal('modal-view-braindump');
+              if (window.BrainDump) window.BrainDump.render();
+              if (window.Dashboard) window.Dashboard.render();
+            }
+          }
+          return;
+        }
+
         const editor = modal.querySelector('#view-braindump-editor');
         const text = window.modalQuillInstance ? window.modalQuillInstance.root.innerHTML : (editor ? editor.innerHTML : '');
         const plainText = window.modalQuillInstance ? window.modalQuillInstance.getText().trim() : (editor ? editor.innerText.trim() : '');
-        const folderEl = modal.querySelector('#view-braindump-folder');
-        const folder = folderEl ? folderEl.value : '';
         
         if (id && plainText) {
           window.MJStorage.updateItem('mj_braindump', id, { title, text, folder });

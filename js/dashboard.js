@@ -474,10 +474,36 @@ window.Dashboard = (function() {
       })()}
       <div class="braindump-grid">
         ${recentThoughts.length === 0 ? `<p class="empty-state">${t('dashboard.no_recent_thoughts')}</p>` : recentThoughts.map(b => {
+          const isChecklist = b.type === 'checklist' && Array.isArray(b.items);
+          const doneCount = isChecklist ? b.items.filter(i => i.completed).length : 0;
+          const totalCount = isChecklist ? b.items.length : 0;
+          const progressStr = isChecklist ? t('braindump.checklist_progress', '{done}/{total}', { done: doneCount, total: totalCount }) : '';
+          
+          let previewHtml = '';
+          if (isChecklist) {
+            const previewItems = b.items.slice(0, 3);
+            previewHtml = `
+              <div class="braindump-checklist-preview" style="margin-bottom: 1rem; display: flex; flex-direction: column; gap: 4px;">
+                <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.8; margin-bottom: 4px;">
+                  <span class="checklist-progress-badge" style="background: rgba(0,0,0,0.08); padding-inline: 6px; padding-block: 2px; border-radius: 4px;">${progressStr}</span>
+                </div>
+                ${previewItems.map(it => `
+                  <div style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; opacity: ${it.completed ? '0.6' : '0.9'}; text-decoration: ${it.completed ? 'line-through' : 'none'};">
+                    <span style="font-family: monospace; font-size: 0.8rem;">${it.completed ? '[x]' : '[ ]'}</span>
+                    <span dir="auto" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${window.escapeHTML(it.text || '')}</span>
+                  </div>
+                `).join('')}
+                ${b.items.length > 3 ? `<div style="font-size: 0.75rem; opacity: 0.6;">+${b.items.length - 3}</div>` : ''}
+              </div>
+            `;
+          } else {
+            previewHtml = `<div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${window.sanitizeHTML(b.text)}</div>`;
+          }
+
           return `
           <div class="braindump-card card" data-id="${window.escapeHTML(b.id)}" style="background-color: ${window.escapeHTML(b.color)}; cursor: pointer;">
-            ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;">${window.escapeHTML(b.title)}</h3>` : ''}
-            <div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${window.sanitizeHTML(b.text)}</div>
+            ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${window.escapeHTML(b.title)}</h3>` : ''}
+            ${previewHtml}
             <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
               <span style="opacity: 0.7;">${new Date(b.createdAt).toLocaleDateString()}</span>
               ${b.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(b.folder)}</span>` : ''}
