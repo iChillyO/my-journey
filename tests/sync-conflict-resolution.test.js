@@ -676,9 +676,9 @@ describe('Multi-device sync conflict resolution', () => {
     }
   });
 
-  test('Service worker cache is bumped to my-journey-v76', () => {
+  test('Service worker cache is bumped to my-journey-v77', () => {
     const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v76';"), 'sw.js CACHE_NAME must be my-journey-v76');
+    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v77';"), 'sw.js CACHE_NAME must be my-journey-v77');
   });
 
 });

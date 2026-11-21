@@ -23,14 +23,23 @@ window.Entitlements = (function() {
     plus: 100
   };
 
+  // The server is the authority and this copy is display only.
   const OPERATION_COSTS = {
     grammar: 1,
     refine: 1,
+    improve: 1,
+    rewrite: 1,
+    mystyle: 1,
+    structured: 1,
     summarize: 1,
     expand: 1,
+    autotitle: 1,
+    autotag: 1,
+    extract_tasks: 1,
     organize_dump: 2,
     goal_plan: 2,
-    insights: 1
+    insights: 1,
+    asknotes: 2
   };
 
   const PLUS_FEATURES = {
