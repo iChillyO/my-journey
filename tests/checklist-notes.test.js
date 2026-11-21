@@ -415,6 +415,190 @@ describe('Checklist Notes in Brain Dump', () => {
     assert.match(migration, /ALTER TABLE public\.braindump ADD COLUMN IF NOT EXISTS folder TEXT;/i);
   });
 
+  test('Quill HTML "<p>[ ] Milk</p><p>[x] Bread</p>" converts to 2 items with the right completed states', () => {
+    const mockWin = createMockWindow();
+    const globalBackup = global.window;
+    global.window = mockWin;
+
+    try {
+      eval(read('js/braindump.js'));
+      const bd = mockWin.BrainDump;
+
+      const html = '<p>[ ] Milk</p><p>[x] Bread</p>';
+      const items = bd.plainTextToItems(html);
+
+      assert.equal(items.length, 2);
+      assert.equal(items[0].text, 'Milk');
+      assert.equal(items[0].completed, false);
+      assert.equal(items[1].text, 'Bread');
+      assert.equal(items[1].completed, true);
+    } finally {
+      global.window = globalBackup;
+    }
+  });
+
+  test('"<p>a</p><p>b</p>" and "a<br>b" give 2 items', () => {
+    const mockWin = createMockWindow();
+    const globalBackup = global.window;
+    global.window = mockWin;
+
+    try {
+      eval(read('js/braindump.js'));
+      const bd = mockWin.BrainDump;
+
+      const itemsFromP = bd.plainTextToItems('<p>a</p><p>b</p>');
+      assert.equal(itemsFromP.length, 2);
+      assert.equal(itemsFromP[0].text, 'a');
+      assert.equal(itemsFromP[0].completed, false);
+      assert.equal(itemsFromP[1].text, 'b');
+      assert.equal(itemsFromP[1].completed, false);
+
+      const itemsFromBr = bd.plainTextToItems('a<br>b');
+      assert.equal(itemsFromBr.length, 2);
+      assert.equal(itemsFromBr[0].text, 'a');
+      assert.equal(itemsFromBr[0].completed, false);
+      assert.equal(itemsFromBr[1].text, 'b');
+      assert.equal(itemsFromBr[1].completed, false);
+    } finally {
+      global.window = globalBackup;
+    }
+  });
+
+  test('"- [ ] a" and "- [x] b" parse correctly', () => {
+    const mockWin = createMockWindow();
+    const globalBackup = global.window;
+    global.window = mockWin;
+
+    try {
+      eval(read('js/braindump.js'));
+      const bd = mockWin.BrainDump;
+
+      const items = bd.plainTextToItems('- [ ] a\n- [x] b');
+      assert.equal(items.length, 2);
+      assert.equal(items[0].text, 'a');
+      assert.equal(items[0].completed, false);
+      assert.equal(items[1].text, 'b');
+      assert.equal(items[1].completed, true);
+
+      const singleUnchecked = bd.plainTextToItems('- [ ] a');
+      assert.equal(singleUnchecked.length, 1);
+      assert.equal(singleUnchecked[0].text, 'a');
+      assert.equal(singleUnchecked[0].completed, false);
+
+      const singleChecked = bd.plainTextToItems('- [x] b');
+      assert.equal(singleChecked.length, 1);
+      assert.equal(singleChecked[0].text, 'b');
+      assert.equal(singleChecked[0].completed, true);
+    } finally {
+      global.window = globalBackup;
+    }
+  });
+
+  test('fromDbFormat parses a string items value and turns null into []', () => {
+    const mockWin = createMockWindow();
+    mockWin.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    mockWin.document = { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, addEventListener: () => {} };
+    const globalBackup = global.window;
+    global.window = mockWin;
+
+    try {
+      eval(read('js/auth.js'));
+      const auth = mockWin.Auth;
+
+      // 1. JSON string items is parsed into an array
+      const parsed = auth.fromDbFormat({
+        id: 'chk-1',
+        type: 'checklist',
+        items: '[{"id":"i1","text":"Eggs","completed":true}]'
+      });
+      assert.equal(parsed.id, 'chk-1');
+      assert.equal(parsed.type, 'checklist');
+      assert.ok(Array.isArray(parsed.items));
+      assert.equal(parsed.items.length, 1);
+      assert.equal(parsed.items[0].id, 'i1');
+      assert.equal(parsed.items[0].text, 'Eggs');
+      assert.equal(parsed.items[0].completed, true);
+
+      // 2. Null items is turned into []
+      const nullItems = auth.fromDbFormat({
+        id: 'chk-2',
+        title: 'Plain Note',
+        items: null
+      });
+      assert.equal(nullItems.id, 'chk-2');
+      assert.ok(Array.isArray(nullItems.items));
+      assert.equal(nullItems.items.length, 0);
+
+      // 3. Null or missing type remains null/missing (plain note)
+      assert.equal(nullItems.type, undefined);
+
+      const nullType = auth.fromDbFormat({
+        id: 'chk-3',
+        type: null,
+        items: null
+      });
+      assert.equal(nullType.type, null);
+      assert.ok(Array.isArray(nullType.items));
+      assert.equal(nullType.items.length, 0);
+    } finally {
+      global.window = globalBackup;
+    }
+  });
+
+  test('A checklist with empty items but [ ]/[x] text rebuilds items on open', () => {
+    const mockWin = createMockWindow();
+    mockWin.document = {
+      getElementById(id) {
+        if (id === 'modal-view-braindump') {
+          return {
+            dataset: {},
+            querySelector(sel) {
+              if (sel === '#view-braindump-title') return { value: '' };
+              return null;
+            },
+            querySelectorAll() { return []; }
+          };
+        }
+        if (id === 'view-braindump-editor-container') return { style: {} };
+        if (id === 'view-braindump-checklist-container') return { style: {}, innerHTML: '' };
+        if (id === 'view-braindump-ai-toolbar') return { style: {} };
+        if (id === 'modal-convert-type-btn') return { setAttribute() {}, querySelector() { return null; } };
+        if (id === 'modal-convert-type-label') return { textContent: '' };
+        return null;
+      }
+    };
+    const globalBackup = global.window;
+    global.window = mockWin;
+
+    try {
+      eval(read('js/braindump.js'));
+      const bd = mockWin.BrainDump;
+
+      // Note with type 'checklist', items empty [], but text has [ ] / [x] lines
+      const note = mockWin.MJStorage.addItem('mj_braindump', {
+        title: 'Restored Checklist',
+        type: 'checklist',
+        items: [],
+        text: '[ ] Apples\n[x] Oranges'
+      });
+
+      assert.equal(mockWin.MJStorage.getItem('mj_braindump', note.id).items.length, 0);
+
+      // Opening the thought modal rebuilds items from text
+      bd.openThoughtModal(note.id);
+
+      const updated = mockWin.MJStorage.getItem('mj_braindump', note.id);
+      assert.ok(Array.isArray(updated.items));
+      assert.equal(updated.items.length, 2);
+      assert.equal(updated.items[0].text, 'Apples');
+      assert.equal(updated.items[0].completed, false);
+      assert.equal(updated.items[1].text, 'Oranges');
+      assert.equal(updated.items[1].completed, true);
+    } finally {
+      global.window = globalBackup;
+    }
+  });
+
   test('zero emojis in touched files', () => {
     const touchedFiles = [
       'supabase/migrations/20261121120000_braindump_checklist.sql',

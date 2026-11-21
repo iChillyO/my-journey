@@ -94,7 +94,8 @@ window.Auth = (function() {
     return snakeObj;
   }
 
-  function fromDbFormat(row) {
+  function fromDbFormat(row, table) {
+    if (!row || typeof row !== 'object') return {};
     const result = {};
     for (const [key, val] of Object.entries(row)) {
       result[SNAKE_TO_CAMEL[key] || key] = val;
@@ -105,6 +106,20 @@ window.Auth = (function() {
     if (row.deleted !== undefined) {
       result.deleted = Boolean(row.deleted);
     }
+
+    if (table === 'braindump' || 'items' in row || 'items' in result || result.type === 'checklist' || row.type === 'checklist') {
+      if (typeof result.items === 'string') {
+        try {
+          result.items = JSON.parse(result.items);
+        } catch (e) {
+          result.items = [];
+        }
+      }
+      if (!Array.isArray(result.items)) {
+        result.items = [];
+      }
+    }
+
     return result;
   }
 
@@ -1791,7 +1806,7 @@ window.Auth = (function() {
         const validRows = Array.isArray(cloudRows) ? cloudRows : [];
         if (!cloudHasRealData) {
           const hasReal = validRows.some(row => {
-            const it = fromDbFormat(row);
+            const it = fromDbFormat(row, table);
             return it && !it.deleted && !isStarterItem(it);
           });
           if (hasReal) cloudHasRealData = true;
@@ -1799,7 +1814,7 @@ window.Auth = (function() {
 
         const cloudMap = new Map();
         validRows.forEach(row => {
-          const item = fromDbFormat(row);
+          const item = fromDbFormat(row, table);
           if (item && item.id != null) {
             cloudMap.set(item.id, item);
           }
@@ -2027,6 +2042,8 @@ window.Auth = (function() {
     processPendingOfflineQueue,
     updateSyncStatus,
     excludeStarter,
-    isStarterItem
+    isStarterItem,
+    fromDbFormat,
+    toDbFormat
   };
 })();
