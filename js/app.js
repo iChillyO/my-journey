@@ -1,3 +1,16 @@
+if (typeof window === 'undefined') {
+  global.window = global;
+}
+if (typeof document === 'undefined') {
+  global.document = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementById: () => null
+  };
+}
+
 window.App = (function() {
   let confirmCallback = null;
 
@@ -26,6 +39,7 @@ window.App = (function() {
     setupSidebarNav();
     setupExportImport();
     setupModals();
+    setupBackButtonListener();
     if (window.Backup) window.Backup.init();
     if (window.Reminders) window.Reminders.init();
     if (window.Referrals && typeof window.Referrals.init === 'function') {
@@ -49,7 +63,7 @@ window.App = (function() {
       console.warn('Journal migration error:', e);
     }
 
-    navigate('dashboard');
+    navigate('dashboard', { isInitial: true });
 
     if (window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons();
@@ -93,6 +107,7 @@ window.App = (function() {
       mobileMenuBtn.addEventListener('click', () => {
         if (sidebar) sidebar.classList.add('mobile-open');
         if (backdrop) backdrop.classList.add('active');
+        pushUiState('sidebar');
       });
     }
 
@@ -282,8 +297,9 @@ window.App = (function() {
       if (e.target.closest('#modal-save-braindump')) {
         const modal = document.getElementById('modal-view-braindump');
         const id = modal.dataset.id;
+        const isNew = modal.dataset.isNew === 'true' || !id;
         const currentItem = id && window.MJStorage ? window.MJStorage.getItem('mj_braindump', id) : null;
-        const isChecklist = currentItem && currentItem.type === 'checklist';
+        const isChecklist = (modal.dataset.type === 'checklist') || (currentItem && currentItem.type === 'checklist');
         const title = modal.querySelector('#view-braindump-title') ? modal.querySelector('#view-braindump-title').value.trim() : '';
         const folderEl = modal.querySelector('#view-braindump-folder');
         const folder = folderEl ? folderEl.value : '';
@@ -292,7 +308,7 @@ window.App = (function() {
           if (window.BrainDump && typeof window.BrainDump.saveModalChecklist === 'function') {
             const saved = window.BrainDump.saveModalChecklist(id, title, folder);
             if (saved) {
-              showToast('Note updated!', 'success');
+              showToast(isNew ? 'Thought saved!' : 'Note updated!', 'success');
               closeModal('modal-view-braindump');
               if (window.BrainDump) window.BrainDump.render();
               if (window.Dashboard) window.Dashboard.render();
@@ -305,14 +321,29 @@ window.App = (function() {
         const text = window.modalQuillInstance ? window.modalQuillInstance.root.innerHTML : (editor ? editor.innerHTML : '');
         const plainText = window.modalQuillInstance ? window.modalQuillInstance.getText().trim() : (editor ? editor.innerText.trim() : '');
         
-        if (id && plainText) {
+        if (isNew && (plainText || title)) {
+          window.MJStorage.addItem('mj_braindump', {
+            title: title || '',
+            text: text,
+            folder: folder || '',
+            type: 'note',
+            color: '#FFF9C4',
+            pinned: false,
+            archived: false,
+            tags: []
+          });
+          showToast('Thought saved!', 'success');
+          closeModal('modal-view-braindump');
+          if (window.BrainDump) window.BrainDump.render();
+          if (window.Dashboard) window.Dashboard.render();
+        } else if (id && plainText) {
           window.MJStorage.updateItem('mj_braindump', id, { title, text, folder });
           showToast('Note updated!', 'success');
           closeModal('modal-view-braindump');
           
           if (window.BrainDump) window.BrainDump.render();
           if (window.Dashboard) window.Dashboard.render();
-        } else if (!plainText) {
+        } else if (!plainText && !title) {
           showToast('Note cannot be empty', 'error');
         }
         return;
@@ -400,22 +431,171 @@ window.App = (function() {
     renderSection(section);
   }
 
-  function navigate(section) {
+  let sectionStack = ['dashboard'];
+  let openModalsStack = [];
+  let backListenerAttached = false;
+
+  function pushUiState(type, data = {}) {
+    if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+      try {
+        window.history.pushState({ type, ...data }, '');
+      } catch (e) {}
+    }
+  }
+
+  function handleBack(options = {}) {
+    // 1. Close create menu if open
+    if (window.MobileNav && typeof window.MobileNav.isCreateMenuOpen === 'function' && window.MobileNav.isCreateMenuOpen()) {
+      window.MobileNav.closeCreateMenu();
+      return { handled: true, action: 'close_create_menu' };
+    }
+    const createMenuEl = typeof document !== 'undefined' ? document.getElementById('mobile-create-menu') : null;
+    if (createMenuEl && (createMenuEl.classList.contains('active') || createMenuEl.style.display !== 'none')) {
+      if (window.MobileNav && typeof window.MobileNav.closeCreateMenu === 'function') {
+        window.MobileNav.closeCreateMenu();
+      } else {
+        createMenuEl.classList.remove('active');
+        createMenuEl.style.display = 'none';
+      }
+      return { handled: true, action: 'close_create_menu' };
+    }
+
+    // 2. Close top open modal via App.closeModal
+    let topModal = null;
+    if (openModalsStack.length > 0) {
+      topModal = openModalsStack[openModalsStack.length - 1];
+    } else if (typeof document !== 'undefined') {
+      const activeModals = document.querySelectorAll('.modal-overlay.active');
+      if (activeModals.length > 0) {
+        topModal = activeModals[activeModals.length - 1].id;
+      }
+    }
+    if (topModal) {
+      closeModal(topModal);
+      return { handled: true, action: 'close_modal', modalId: topModal };
+    }
+
+    // 3. Close #search-overlay
+    const searchOverlay = typeof document !== 'undefined' ? document.getElementById('search-overlay') : null;
+    if (searchOverlay && searchOverlay.classList.contains('active')) {
+      if (window.Search && typeof window.Search.close === 'function') {
+        window.Search.close();
+      } else {
+        searchOverlay.classList.remove('active');
+      }
+      return { handled: true, action: 'close_search' };
+    }
+
+    // 4. Close mobile sidebar
+    const sidebar = typeof document !== 'undefined' ? document.getElementById('sidebar') : null;
+    if (sidebar && sidebar.classList.contains('mobile-open')) {
+      sidebar.classList.remove('mobile-open');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (backdrop) backdrop.classList.remove('active');
+      return { handled: true, action: 'close_sidebar' };
+    }
+
+    // 5. Go to previous section
+    if (sectionStack.length > 1) {
+      sectionStack.pop();
+      const prevSection = sectionStack[sectionStack.length - 1];
+      navigate(prevSection, { fromBack: true });
+      return { handled: true, action: 'navigate_section', section: prevSection };
+    }
+    const currentSection = getActiveSection();
+    if (currentSection !== 'dashboard') {
+      sectionStack = ['dashboard'];
+      navigate('dashboard', { fromBack: true });
+      return { handled: true, action: 'navigate_section', section: 'dashboard' };
+    }
+
+    // 6. At root (dashboard, no overlays): exit on native Android, let browser leave on web
+    const CapApp = (typeof window !== 'undefined' && window.Capacitor?.Plugins?.App);
+    if (CapApp && typeof CapApp.exitApp === 'function') {
+      try {
+        CapApp.exitApp();
+      } catch (e) {}
+      return { handled: true, action: 'exit', native: true };
+    }
+    return { handled: false, action: 'exit', native: false };
+  }
+
+  function setupBackButtonListener() {
+    if (backListenerAttached || typeof window === 'undefined') return;
+    backListenerAttached = true;
+
+    window.addEventListener('popstate', () => {
+      handleBack({ fromPopstate: true });
+    });
+
+    const CapApp = window.Capacitor?.Plugins?.App;
+    if (CapApp && typeof CapApp.addListener === 'function') {
+      try {
+        CapApp.addListener('backButton', () => {
+          handleBack({ fromCapacitor: true });
+        });
+      } catch (e) {}
+    }
+  }
+
+  function createBackStackHandler(env = {}) {
+    return function handler() {
+      if (typeof env.isCreateMenuOpen === 'function' && env.isCreateMenuOpen()) {
+        if (typeof env.closeCreateMenu === 'function') env.closeCreateMenu();
+        return { handled: true, action: 'close_create_menu' };
+      }
+      if (Array.isArray(env.openModals) && env.openModals.length > 0) {
+        const top = env.openModals.pop();
+        if (typeof env.closeModal === 'function') env.closeModal(top);
+        return { handled: true, action: 'close_modal', modalId: top };
+      }
+      if (env.isSearchOpen === true || (typeof env.isSearchOpen === 'function' && env.isSearchOpen())) {
+        if (typeof env.closeSearch === 'function') env.closeSearch();
+        return { handled: true, action: 'close_search' };
+      }
+      if (env.isSidebarOpen === true || (typeof env.isSidebarOpen === 'function' && env.isSidebarOpen())) {
+        if (typeof env.closeSidebar === 'function') env.closeSidebar();
+        return { handled: true, action: 'close_sidebar' };
+      }
+      if (Array.isArray(env.sectionStack) && env.sectionStack.length > 1) {
+        env.sectionStack.pop();
+        const prev = env.sectionStack[env.sectionStack.length - 1];
+        if (typeof env.navigate === 'function') env.navigate(prev);
+        return { handled: true, action: 'navigate_section', section: prev };
+      }
+      if (typeof env.exitApp === 'function') {
+        env.exitApp();
+        return { handled: true, action: 'exit', native: true };
+      }
+      return { handled: false, action: 'exit', native: false };
+    };
+  }
+
+  function navigate(section, options = {}) {
+    const fromBack = options && options.fromBack === true;
+    const isInitial = options && options.isInitial === true;
+    const currentSection = getActiveSection();
+
+    // Prevent duplicate navigation and duplicate history push
+    if (!isInitial && currentSection === section) {
+      return;
+    }
+
     // Hide all sections
-    const sections = document.querySelectorAll('.section');
+    const sections = typeof document !== 'undefined' ? document.querySelectorAll('.section') : [];
     sections.forEach(s => s.classList.remove('active'));
 
     // Update nav active state
-    const navItems = document.querySelectorAll('.sidebar-nav .nav-item');
+    const navItems = typeof document !== 'undefined' ? document.querySelectorAll('.sidebar-nav .nav-item') : [];
     navItems.forEach(n => {
       n.classList.remove('active');
       n.removeAttribute('aria-current');
     });
 
-    const targetSection = document.getElementById(`section-${section}`);
+    const targetSection = typeof document !== 'undefined' ? document.getElementById(`section-${section}`) : null;
     if (targetSection) targetSection.classList.add('active');
 
-    const targetNav = document.querySelector(`.sidebar-nav .nav-item[data-section="${section}"]`);
+    const targetNav = typeof document !== 'undefined' ? document.querySelector(`.sidebar-nav .nav-item[data-section="${section}"]`) : null;
     if (targetNav) {
       targetNav.classList.add('active');
       targetNav.setAttribute('aria-current', 'page');
@@ -430,13 +610,33 @@ window.App = (function() {
       'progress': 'Progress',
       'journal': 'Journal'
     };
-    if (titleMap[section]) {
+    if (titleMap[section] && typeof document !== 'undefined') {
       document.title = `My Journey - ${titleMap[section]}`;
+    }
+
+    // Manage section back stack
+    if (isInitial) {
+      sectionStack = ['dashboard'];
+      if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+        try {
+          window.history.replaceState({ type: 'section', section: 'dashboard' }, '', '#dashboard');
+        } catch (e) {}
+      }
+    } else if (!fromBack) {
+      if (sectionStack[sectionStack.length - 1] !== section) {
+        sectionStack.push(section);
+        if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+          try {
+            window.history.pushState({ type: 'section', section: section }, '', '#' + section);
+          } catch (e) {}
+        }
+      }
     }
 
     renderSection(section);
 
-    if (section === 'braindump' && window.BrainDump && window.BrainDump.openForm) {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    if (!isMobile && section === 'braindump' && window.BrainDump && window.BrainDump.openForm) {
       window.BrainDump.openForm();
     }
 
@@ -484,6 +684,12 @@ window.App = (function() {
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
     const id = typeof modalId === 'string' ? modalId : (modal ? modal.id : '');
+    if (id) {
+      if (!openModalsStack.includes(id)) {
+        openModalsStack.push(id);
+      }
+      pushUiState('modal', { id });
+    }
     if (id === 'modal-settings' && window.Referrals && typeof window.Referrals.onSettingsOpened === 'function') {
       window.Referrals.onSettingsOpened();
     }
@@ -504,6 +710,9 @@ window.App = (function() {
 
     modal.classList.remove('active');
     const id = typeof modalId === 'string' ? modalId : (modal.id || '');
+    if (id) {
+      openModalsStack = openModalsStack.filter(m => m !== id);
+    }
     if (id === 'modal-confirm') {
       confirmCallback = null; // Reset on close/cancel
     }
@@ -530,7 +739,7 @@ window.App = (function() {
     openModal('modal-confirm');
   }
 
-  return {
+  const AppApi = {
     init,
     navigate,
     refreshActive,
@@ -538,6 +747,20 @@ window.App = (function() {
     openModal,
     closeModal,
     confirmDelete,
-    getActiveSection
+    getActiveSection,
+    handleBack,
+    getBackStack: () => ({ sectionStack: [...sectionStack], openModalsStack: [...openModalsStack] }),
+    resetBackStack: (sections = ['dashboard'], modals = []) => {
+      sectionStack = Array.isArray(sections) ? [...sections] : ['dashboard'];
+      openModalsStack = Array.isArray(modals) ? [...modals] : [];
+    },
+    pushUiState,
+    createBackStackHandler
   };
+
+  return AppApi;
 })();
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = window.App;
+}

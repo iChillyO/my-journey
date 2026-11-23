@@ -559,8 +559,12 @@ window.Reminders = (function() {
 
   function openRemindersModal() {
     renderRemindersModal();
-    const modal = document.getElementById('modal-today-reminders');
-    if (modal) modal.classList.add('active');
+    if (window.App && typeof window.App.openModal === 'function') {
+      window.App.openModal('modal-today-reminders');
+    } else {
+      const modal = document.getElementById('modal-today-reminders');
+      if (modal) modal.classList.add('active');
+    }
   }
 
   // ----------------------------------------------------

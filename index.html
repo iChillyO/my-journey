@@ -4,6 +4,7 @@
     <script src="js/early-theme.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>My Journey</title>
     <meta name="theme-color" content="#2A59FF">
     <link rel="manifest" href="manifest.json">
@@ -246,9 +247,29 @@
     </nav>
 
     <!-- ========== MOBILE FLOATING ACTION BUTTON ========== -->
-    <button type="button" class="mobile-fab" id="mobile-fab" aria-label="Add new item" data-i18n-aria-label="mobile.add_new" style="display: none;">
+    <button type="button" class="mobile-fab" id="mobile-fab" aria-label="Add new item" data-i18n-aria-label="mobile.add_new" aria-haspopup="menu" aria-expanded="false" style="display: none;">
       <i data-lucide="plus"></i>
     </button>
+
+    <!-- Mobile Create Menu -->
+    <div class="mobile-create-menu" id="mobile-create-menu" role="menu" aria-label="Create new item" data-i18n-aria-label="mobile.create_menu_aria" style="display: none;">
+      <button type="button" class="create-menu-item" data-action="note" role="menuitem">
+        <i data-lucide="file-text"></i>
+        <span data-i18n="mobile.new_note">Note</span>
+      </button>
+      <button type="button" class="create-menu-item" data-action="list" role="menuitem">
+        <i data-lucide="check-square"></i>
+        <span data-i18n="mobile.new_list">List</span>
+      </button>
+      <button type="button" class="create-menu-item" data-action="task" role="menuitem">
+        <i data-lucide="check-circle"></i>
+        <span data-i18n="mobile.new_task">Task</span>
+      </button>
+      <button type="button" class="create-menu-item" data-action="goal" role="menuitem">
+        <i data-lucide="target"></i>
+        <span data-i18n="mobile.new_goal">Goal</span>
+      </button>
+    </div>
 
     <!-- Search Overlay -->
     <div class="search-overlay" id="search-overlay" role="dialog" aria-modal="true" aria-label="Universal Search">
@@ -1847,7 +1868,7 @@
           </div>
           <div id="view-braindump-editor-container" style="margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 200px; overflow: hidden;"><div id="view-braindump-editor" dir="auto" style="min-height: 180px; font-family: var(--font-body); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;"></div></div>
           <div id="view-braindump-checklist-container" style="display: none; margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); padding: 1rem; flex-direction: column; flex: 1 1 auto; min-height: 200px; max-height: 50vh; overflow-y: auto;"></div>
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+          <div class="note-modal-actions-row" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; flex-wrap: wrap; gap: 0.5rem;">
             <div style="display: flex; align-items: center; gap: 0.75rem;">
               <div id="view-braindump-date" style="opacity: 0.6; font-size: 0.8rem;"></div>
               <div class="custom-folder-dropdown" id="view-folder-dropdown-container">

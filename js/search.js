@@ -128,6 +128,9 @@ window.Search = (function() {
     const searchResults = document.getElementById('search-results');
 
     if (searchOverlay) searchOverlay.classList.add('active');
+    if (window.App && typeof window.App.pushUiState === 'function') {
+      window.App.pushUiState('search');
+    }
     if (searchInput) {
       searchInput.value = '';
       setTimeout(() => searchInput.focus(), 50);

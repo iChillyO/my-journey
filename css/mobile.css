@@ -19,13 +19,14 @@
   }
 
   .mobile-header {
-    height: 56px;
-    padding: 0 1rem;
+    height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 1rem 0 1rem;
     position: sticky;
     top: 0;
     z-index: 90;
     background: var(--bg-secondary);
     border-bottom: 1px solid var(--border);
+    box-sizing: border-box;
   }
 
   .main-content {
@@ -324,7 +325,7 @@
    * -------------------------------------------- */
   .section.active > .section-header {
     position: sticky;
-    top: 56px;
+    top: calc(56px + env(safe-area-inset-top, 0px));
     z-index: 25;
     background: var(--bg-primary);
     padding-top: 0.5rem;
@@ -536,5 +537,168 @@
   [dir="rtl"] .mobile-group-header.collapsed i,
   [dir="rtl"] .mobile-group-header.collapsed svg {
     transform: rotate(90deg);
+  }
+
+  /* --------------------------------------------
+   * 10. Mobile Sheet & Modal Refinements
+   * -------------------------------------------- */
+
+  /* Reminders Modal as sheet under mobile-header */
+  #modal-today-reminders {
+    padding: 0 !important;
+    align-items: flex-start !important;
+  }
+
+  #modal-today-reminders .modal-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-top: calc(56px + env(safe-area-inset-top, 0px));
+    margin-bottom: auto;
+    border-radius: 0 0 16px 16px !important;
+    max-height: calc(100dvh - 56px - env(safe-area-inset-top, 0px) - 20px) !important;
+  }
+
+  /* Full-Screen Note View Modal on Mobile */
+  #modal-view-braindump {
+    padding: 0 !important;
+  }
+
+  #modal-view-braindump .braindump-view-modal-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow-x: hidden !important;
+    box-sizing: border-box !important;
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+
+  #modal-view-braindump .modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: inherit;
+    padding: 0.75rem 1rem 0.5rem 1rem !important;
+  }
+
+  #modal-view-braindump .modal-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding: 0 1rem 1rem 1rem !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  #modal-view-braindump #view-braindump-editor-container {
+    min-height: 140px !important;
+    flex: 1 1 auto !important;
+  }
+
+  #modal-view-braindump #view-braindump-editor {
+    min-height: 120px !important;
+  }
+
+  #modal-view-braindump #view-braindump-ai-toolbar {
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100% !important;
+  }
+
+  #modal-view-braindump #view-braindump-ai-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  #modal-view-braindump .ql-toolbar {
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 6px 4px !important;
+  }
+
+  #modal-view-braindump .ql-toolbar .ql-formats {
+    margin-right: 8px !important;
+    margin-bottom: 4px !important;
+  }
+
+  #modal-view-braindump .note-modal-actions-row {
+    position: sticky;
+    bottom: 0;
+    background: inherit;
+    padding-top: 0.75rem;
+    padding-bottom: 0.5rem;
+    z-index: 10;
+  }
+
+  /* Hide header Add buttons and inline composer on mobile */
+  #add-checklist-btn,
+  #toggle-form-btn,
+  #add-task-btn,
+  #add-goal-btn,
+  .braindump-quick-add-card {
+    display: none !important;
+  }
+
+  /* Mobile Create Menu */
+  .mobile-create-menu {
+    position: fixed;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 72px);
+    inset-inline-end: 16px;
+    z-index: 96;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-strong, var(--border));
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 140px;
+    transform-origin: bottom right;
+    transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease;
+  }
+
+  [dir="rtl"] .mobile-create-menu {
+    transform-origin: bottom left;
+  }
+
+  .create-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: start;
+    width: 100%;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.12s ease;
+  }
+
+  .create-menu-item:active,
+  .create-menu-item:hover {
+    background-color: var(--bg-hover, rgba(255, 255, 255, 0.08));
+  }
+
+  .create-menu-item i,
+  .create-menu-item svg {
+    width: 18px;
+    height: 18px;
+    color: var(--accent-primary);
+    flex-shrink: 0;
   }
 }
