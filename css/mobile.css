@@ -561,34 +561,72 @@
   /* Full-Screen Note View Modal on Mobile */
   #modal-view-braindump {
     padding: 0 !important;
+    align-items: stretch !important;
   }
 
   #modal-view-braindump .braindump-view-modal-content {
     width: 100% !important;
     max-width: 100% !important;
-    height: 100dvh !important;
-    max-height: 100dvh !important;
+    margin: 0 !important;
+    height: var(--vvh, 100dvh) !important;
+    max-height: var(--vvh, 100dvh) !important;
     border-radius: 0 !important;
+    border: none !important;
+    border-left: none !important;
+    border-inline-start: none !important;
     display: flex !important;
     flex-direction: column !important;
-    overflow-x: hidden !important;
+    overflow: hidden !important;
     box-sizing: border-box !important;
     padding-top: env(safe-area-inset-top, 0px) !important;
-    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+    padding-bottom: 0 !important;
+  }
+
+  .note-color-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(0, 0, 0, 0.16);
   }
 
   #modal-view-braindump .modal-header {
+    min-height: 56px;
     position: sticky;
     top: 0;
     z-index: 10;
     background: inherit;
     padding: 0.75rem 1rem 0.5rem 1rem !important;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  #modal-view-braindump .modal-close {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  #view-braindump-title {
+    font: 600 20px/28px var(--font-body) !important;
+    min-height: 44px;
+  }
+
+  #view-braindump-date {
+    font-size: 13px;
+    color: var(--text-secondary);
   }
 
   #modal-view-braindump .modal-body {
     flex: 1 1 auto !important;
     min-height: 0 !important;
-    padding: 0 1rem 1rem 1rem !important;
+    padding: 0 0.75rem !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;
     display: flex !important;
@@ -598,10 +636,119 @@
   #modal-view-braindump #view-braindump-editor-container {
     min-height: 140px !important;
     flex: 1 1 auto !important;
+    margin-bottom: 0.5rem;
   }
 
   #modal-view-braindump #view-braindump-editor {
     min-height: 120px !important;
+  }
+
+  #modal-view-braindump #view-braindump-editor .ql-editor {
+    min-height: 120px !important;
+    max-height: none !important;
+    flex: 1 1 auto;
+  }
+
+  #modal-view-braindump #view-braindump-checklist-container {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto;
+    padding: 0.5rem 0.25rem !important;
+    border: none !important;
+    background: transparent !important;
+  }
+
+  #modal-view-braindump .braindump-checklist-item {
+    min-height: 48px;
+    gap: 0.25rem !important;
+  }
+
+  #modal-view-braindump .checklist-item-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 44px;
+    font-size: 16px;
+    padding-inline: 8px !important;
+  }
+
+  #modal-view-braindump .checklist-item-check {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    background: transparent !important;
+    border: none !important;
+    cursor: pointer !important;
+    position: relative !important;
+    flex-shrink: 0 !important;
+    touch-action: manipulation;
+  }
+
+  #modal-view-braindump .checklist-item-check::before {
+    content: '' !important;
+    display: block !important;
+    width: 22px !important;
+    height: 22px !important;
+    border: 2px solid var(--border-strong, #8A8278) !important;
+    border-radius: 6px !important;
+    background: var(--bg-primary) !important;
+    box-sizing: border-box !important;
+    transition: all 0.15s ease !important;
+  }
+
+  #modal-view-braindump .checklist-item-check:checked::before {
+    background: var(--accent-solid, var(--accent-primary)) !important;
+    border-color: var(--accent-solid, var(--accent-primary)) !important;
+  }
+
+  #modal-view-braindump .checklist-item-check::after {
+    content: '' !important;
+    position: absolute !important;
+    width: 6px !important;
+    height: 10px !important;
+    border: solid var(--accent-contrast, #ffffff) !important;
+    border-width: 0 2px 2px 0 !important;
+    transform: rotate(45deg) scale(0) !important;
+    transition: transform 0.15s ease !important;
+    margin-top: -2px !important;
+    box-sizing: border-box !important;
+  }
+
+  #modal-view-braindump .checklist-item-check:checked::after {
+    transform: rotate(45deg) scale(1) !important;
+  }
+
+  #modal-view-braindump .move-item-up-btn,
+  #modal-view-braindump .move-item-down-btn,
+  #modal-view-braindump .checklist-move-btn {
+    display: none !important;
+  }
+
+  #modal-view-braindump.reorder-mode .move-item-up-btn,
+  #modal-view-braindump.reorder-mode .move-item-down-btn,
+  #modal-view-braindump.reorder-mode .checklist-move-btn {
+    display: inline-flex !important;
+  }
+
+  #modal-toggle-reorder-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 0.75rem;
+  }
+
+  #modal-view-braindump .checklist-add-item {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+    margin-top: 0.5rem;
   }
 
   #modal-view-braindump #view-braindump-ai-toolbar {
@@ -629,13 +776,64 @@
     margin-bottom: 4px !important;
   }
 
-  #modal-view-braindump .note-modal-actions-row {
-    position: sticky;
-    bottom: 0;
-    background: inherit;
-    padding-top: 0.75rem;
-    padding-bottom: 0.5rem;
+  .note-sheet-footer {
+    flex: 0 0 auto;
+    min-height: 56px;
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+    background: var(--bg-secondary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
     z-index: 10;
+  }
+
+  .kb-open .note-sheet-footer {
+    padding-bottom: 6px;
+  }
+
+  #view-folder-dropdown-trigger {
+    min-height: 44px;
+    padding: 6px 12px;
+  }
+
+  #note-more-actions-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #modal-save-braindump {
+    height: 44px;
+    min-width: 96px;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 0 1rem;
+  }
+
+  #note-actions-sheet {
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 8px);
+    inset-inline-end: 12px;
+    min-width: 272px;
+  }
+
+  .kb-open #note-actions-sheet {
+    bottom: calc(56px + 8px);
+  }
+
+  #note-actions-sheet .create-menu-item,
+  #note-actions-sheet .note-action-item {
+    min-height: 48px;
+  }
+
+  #note-color-picker .color-dot {
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 
   /* Hide header Add buttons and inline composer on mobile */

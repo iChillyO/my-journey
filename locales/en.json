@@ -1038,5 +1038,15 @@
   "calendar.event_type_aria": "Event type",
   "calendar.event_notes_aria": "Event notes",
   "calendar.event_color_aria": "Event accent color",
-  "paywall.loading_price": "Loading price"
+  "paywall.loading_price": "Loading price",
+  "braindump.more_actions": "More actions",
+  "braindump.note_title_aria": "Note title",
+  "braindump.saved": "Saved",
+  "braindump.reorder": "Reorder",
+  "braindump.color_yellow": "Yellow",
+  "braindump.color_blue": "Blue",
+  "braindump.color_green": "Green",
+  "braindump.color_pink": "Pink",
+  "braindump.color_purple": "Purple",
+  "braindump.color_orange": "Orange"
 }
