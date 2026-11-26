@@ -218,9 +218,9 @@ test('Intl formatting for numbers and dates conforms to current locale', () => {
   assert.ok(arDate.length > 0);
 });
 
-test('service worker cache is bumped to my-journey-v78 and precaches i18n and locales', () => {
+test('service worker cache is bumped to my-journey-v79 and precaches i18n and locales', () => {
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v78';"), 'sw.js must be v78');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v79';"), 'sw.js must be v79');
   assert.ok(sw.includes("'./js/i18n.js'"), 'sw.js must precache js/i18n.js');
   assert.ok(sw.includes("'./locales/en.json'"), 'sw.js must precache locales/en.json');
   assert.ok(sw.includes("'./locales/ar.json'"), 'sw.js must precache locales/ar.json');
