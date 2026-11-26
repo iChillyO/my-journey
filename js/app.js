@@ -332,10 +332,18 @@ window.App = (function() {
         const id = modal.dataset.id;
         const isNew = modal.dataset.isNew === 'true' || !id;
 
+        const tSafe = (key, fallback) => {
+          if (window.I18n && typeof window.I18n.t === 'function') {
+            const val = window.I18n.t(key);
+            if (val && val !== key) return val;
+          }
+          return fallback;
+        };
+
         if (window.BrainDump && typeof window.BrainDump.saveCurrentModal === 'function') {
           if (window.BrainDump.saveCurrentModal()) {
             modal.dataset.dirty = '';
-            showToast(isNew ? 'Thought saved!' : 'Note updated!', 'success');
+            showToast(isNew ? tSafe('braindump.thought_saved', 'Thought saved!') : tSafe('braindump.note_updated', 'Note updated!'), 'success');
             closeModal('modal-view-braindump');
           }
           return;
@@ -356,7 +364,7 @@ window.App = (function() {
                 window.MJStorage.updateItem('mj_braindump', id, { color });
               }
               modal.dataset.dirty = '';
-              showToast(isNew ? 'Thought saved!' : 'Note updated!', 'success');
+              showToast(isNew ? tSafe('braindump.thought_saved', 'Thought saved!') : tSafe('braindump.note_updated', 'Note updated!'), 'success');
               closeModal('modal-view-braindump');
               if (window.BrainDump) window.BrainDump.render();
               if (window.Dashboard) window.Dashboard.render();
@@ -381,20 +389,20 @@ window.App = (function() {
             tags: []
           });
           modal.dataset.dirty = '';
-          showToast('Thought saved!', 'success');
+          showToast(tSafe('braindump.thought_saved', 'Thought saved!'), 'success');
           closeModal('modal-view-braindump');
           if (window.BrainDump) window.BrainDump.render();
           if (window.Dashboard) window.Dashboard.render();
         } else if (id && (plainText || title)) {
           window.MJStorage.updateItem('mj_braindump', id, { title, text, folder, color });
           modal.dataset.dirty = '';
-          showToast('Note updated!', 'success');
+          showToast(tSafe('braindump.note_updated', 'Note updated!'), 'success');
           closeModal('modal-view-braindump');
 
           if (window.BrainDump) window.BrainDump.render();
           if (window.Dashboard) window.Dashboard.render();
         } else if (!plainText && !title) {
-          showToast('Note cannot be empty', 'error');
+          showToast(tSafe('braindump.note_empty', 'Note cannot be empty'), 'error');
         }
         return;
       }
