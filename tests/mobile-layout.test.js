@@ -429,21 +429,21 @@ test('ask-notes-fab is stacked above mobile-fab on mobile to avoid overlap', () 
   );
 });
 
-test('section-braindump grid renders Keep-style 2-column masonry on mobile while keeping list view single-column', () => {
-  const cssPath = path.join(ROOT, 'css', 'mobile.css');
-  const css = fs.readFileSync(cssPath, 'utf8');
+test('section-braindump grid renders Keep-style 2-column row-first grid on mobile and left-to-right CSS Grid on desktop', () => {
+  const mobileCss = fs.readFileSync(path.join(ROOT, 'css', 'mobile.css'), 'utf8');
+  const sectionsCss = fs.readFileSync(path.join(ROOT, 'css', 'sections.css'), 'utf8');
 
   assert.ok(
-    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*\{[^}]*columns:\s*2\s*!important/m.test(css),
-    '#section-braindump .braindump-grid:not(.braindump-list-view) must have columns: 2 !important on mobile'
+    /\.braindump-grid\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(280px,\s*1fr\)\)/m.test(sectionsCss),
+    '.braindump-grid in css/sections.css must use row-first CSS Grid so wrapped cards land bottom-left instead of balancing right'
   );
   assert.ok(
-    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*>\s*\*\s*\{[^}]*width:\s*100%\s*!important/m.test(css),
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*\{[^}]*display:\s*grid\s*!important;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)\s*!important/m.test(mobileCss),
+    '#section-braindump .braindump-grid:not(.braindump-list-view) must use 2-column CSS Grid on mobile'
+  );
+  assert.ok(
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*>\s*\*\s*\{[^}]*width:\s*100%\s*!important/m.test(mobileCss),
     '#section-braindump .braindump-grid:not(.braindump-list-view) > * must have width: 100% !important'
-  );
-  assert.ok(
-    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*>\s*\*\s*\{[^}]*break-inside:\s*avoid\s*!important/m.test(css),
-    '#section-braindump .braindump-grid:not(.braindump-list-view) > * must avoid column breaks inside cards'
   );
 });
 

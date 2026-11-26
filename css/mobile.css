@@ -301,31 +301,29 @@
     box-sizing: border-box;
   }
 
-  /* Main Notes section: Keep-style 2-column masonry (list view stays single-column) */
+  /* Main Notes section: Keep-style 2-column row-first grid (list view stays single-column) */
   #section-braindump .braindump-grid:not(.braindump-list-view) {
-    display: block !important;
-    columns: 2 !important;
-    column-gap: 0.625rem !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.625rem !important;
+    align-items: start !important;
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) > * {
-    display: inline-block !important;
+    display: block !important;
     width: 100% !important;
     max-width: 100% !important;
-    break-inside: avoid !important;
-    -webkit-column-break-inside: avoid !important;
-    page-break-inside: avoid !important;
-    margin: 0 0 0.625rem 0 !important;
+    min-width: 0 !important;
+    margin: 0 !important;
     box-sizing: border-box !important;
-    vertical-align: top;
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) > .empty-state {
     display: block !important;
-    column-span: all;
+    grid-column: 1 / -1 !important;
     width: 100% !important;
   }
 
