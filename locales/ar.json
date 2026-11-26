@@ -247,6 +247,8 @@
   "braindump.view_list": "قائمة",
   "braindump.no_thoughts_found": "لم يتم العثور على أي أفكار.",
   "braindump.pinned": "مثبت",
+  "braindump.section_pinned": "المثبّتة",
+  "braindump.section_others": "أخرى",
   "braindump.pin": "تثبيت",
   "braindump.unpin": "إلغاء التثبيت",
   "braindump.archive": "أرشفة",
