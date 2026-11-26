@@ -1997,11 +1997,11 @@ window.BrainDump = (function() {
 
           return `
           <div class="braindump-card card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}" style="background-color: ${window.escapeHTML(thought.color)}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+            <div class="braindump-card-top" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
               <div>
                 ${thought.pinned ? `<div style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.08); padding-inline: 8px; padding-block: 4px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem;"><i data-lucide="pin" style="width: 12px; height: 12px; fill: currentColor;"></i> Pinned</div>` : ''}
               </div>
-              <div style="display: flex; gap: 0.5rem;">
+              <div class="braindump-card-actions" style="display: flex; gap: 0.5rem;">
                 <button class="btn-icon share-card-btn" title="Share as card" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
                 <button class="btn-icon pin-btn" title="${thought.pinned ? 'Unpin' : 'Pin'}" style="${thought.pinned ? 'background: var(--text-primary); color: var(--bg-primary);' : ''}"><i data-lucide="pin" style="${thought.pinned ? 'fill: currentColor;' : ''}"></i></button>
                 <button class="btn-icon archive-btn" title="Archive note"><i data-lucide="archive" style="color: ${thought.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>

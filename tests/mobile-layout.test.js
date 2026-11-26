@@ -429,16 +429,42 @@ test('ask-notes-fab is stacked above mobile-fab on mobile to avoid overlap', () 
   );
 });
 
-test('section-braindump grid is full width vertical stack on mobile', () => {
+test('section-braindump grid renders Keep-style 2-column masonry on mobile while keeping list view single-column', () => {
   const cssPath = path.join(ROOT, 'css', 'mobile.css');
   const css = fs.readFileSync(cssPath, 'utf8');
 
   assert.ok(
-    /#section-braindump\s+\.braindump-grid\s*\{[^}]*columns:\s*1\s*!important/m.test(css),
-    '#section-braindump .braindump-grid must have columns: 1 !important on mobile'
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*\{[^}]*columns:\s*2\s*!important/m.test(css),
+    '#section-braindump .braindump-grid:not(.braindump-list-view) must have columns: 2 !important on mobile'
   );
   assert.ok(
-    /#section-braindump\s+\.braindump-grid\s*>\s*\*\s*\{[^}]*width:\s*100%\s*!important/m.test(css),
-    '#section-braindump .braindump-grid > * must have width: 100% !important'
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*>\s*\*\s*\{[^}]*width:\s*100%\s*!important/m.test(css),
+    '#section-braindump .braindump-grid:not(.braindump-list-view) > * must have width: 100% !important'
+  );
+  assert.ok(
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*>\s*\*\s*\{[^}]*break-inside:\s*avoid\s*!important/m.test(css),
+    '#section-braindump .braindump-grid:not(.braindump-list-view) > * must avoid column breaks inside cards'
+  );
+});
+
+test('settings dialog keeps consistent size across tabs and mobile theme choices sit side by side', () => {
+  const cssPath = path.join(ROOT, 'css', 'components.css');
+  const css = fs.readFileSync(cssPath, 'utf8');
+
+  assert.ok(
+    /\.modal-settings-dialog\s*\{[^}]*height:\s*85vh;/m.test(css),
+    '.modal-settings-dialog must set explicit height so shorter tabs like Sync do not resize the dialog'
+  );
+  assert.ok(
+    /\.settings-layout\s*\{[^}]*min-height:\s*0;/m.test(css),
+    '.settings-layout must allow flex shrinking inside fixed modal height'
+  );
+  assert.ok(
+    /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*\.theme-choice-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/m.test(css),
+    '@media (max-width: 640px) .theme-choice-grid must place Light, Dark, and System side by side'
+  );
+  assert.ok(
+    /#onboard-theme-group\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/m.test(css),
+    '#onboard-theme-group must place Light, Dark, and System side by side'
   );
 });
