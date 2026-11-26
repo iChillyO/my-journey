@@ -1961,6 +1961,368 @@ window.BrainDump = (function() {
     }
   }
 
+  function isRtlDocument() {
+    if (typeof document === 'undefined' || !document.documentElement || typeof document.documentElement.getAttribute !== 'function') return false;
+    return document.documentElement.getAttribute('dir') === 'rtl';
+  }
+
+  function masonryMeasureOptions() {
+    let compact = false;
+    if (typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.getAttribute === 'function') {
+      compact = document.documentElement.getAttribute('data-density') === 'compact';
+    }
+    return {
+      narrowMax: 300,
+      mobileMax: 768,
+      minCol: compact ? 240 : 280,
+      gap: compact ? 12 : 24
+    };
+  }
+
+  function masonryAvailableWidth() {
+    if (container && typeof container.querySelector === 'function') {
+      const grid = container.querySelector('.braindump-grid');
+      if (grid && grid.clientWidth) return grid.clientWidth;
+    }
+    if (container && container.clientWidth) return container.clientWidth;
+    if (typeof window !== 'undefined' && window.innerWidth) return window.innerWidth;
+    return 0;
+  }
+
+  function masonryColumnCount(width, options) {
+    const opts = options || {};
+    const w = Math.max(0, Number(width) || 0);
+    const narrowMax = opts.narrowMax != null ? opts.narrowMax : 300;
+    const mobileMax = opts.mobileMax != null ? opts.mobileMax : 768;
+    const minCol = opts.minCol != null ? opts.minCol : 280;
+    const gap = opts.gap != null ? opts.gap : 24;
+    if (w < narrowMax) return 1;
+    if (w < mobileMax) return 2;
+    const count = Math.floor((w + gap) / (minCol + gap));
+    return Math.max(1, count);
+  }
+
+  function distributeMasonry(heights, columnCount) {
+    const n = Math.max(1, columnCount | 0);
+    const columns = [];
+    const colHeights = [];
+    for (let c = 0; c < n; c++) {
+      columns.push([]);
+      colHeights.push(0);
+    }
+    const list = Array.isArray(heights) ? heights : [];
+    for (let i = 0; i < list.length; i++) {
+      let target = 0;
+      for (let c = 1; c < n; c++) {
+        if (colHeights[c] < colHeights[target]) target = c;
+      }
+      columns[target].push(i);
+      const raw = Number(list[i]);
+      colHeights[target] += Number.isFinite(raw) && raw > 0 ? raw : 1;
+    }
+    return columns;
+  }
+
+  function mirrorMasonryColumns(columns) {
+    return (Array.isArray(columns) ? columns : []).map(col => (Array.isArray(col) ? col.slice() : [])).reverse();
+  }
+
+  function buildMasonryMarkup(cardMarkupList, options) {
+    const opts = options || {};
+    const viewMode = opts.viewMode || 'grid';
+    const items = Array.isArray(cardMarkupList) ? cardMarkupList : [];
+    if (viewMode === 'list') {
+      return `<div class="braindump-grid braindump-list-view">${items.join('')}</div>`;
+    }
+    if (!items.length) {
+      return `<div class="braindump-grid">${opts.emptyHtml || ''}</div>`;
+    }
+    const width = Number(opts.width);
+    const measured = Number.isFinite(width) ? width : masonryAvailableWidth();
+    const count = masonryColumnCount(measured, opts);
+    const heights = Array.isArray(opts.heights) && opts.heights.length === items.length
+      ? opts.heights
+      : items.map(() => 0);
+    const columns = distributeMasonry(heights, count);
+    const rtlAttr = opts.rtl ? ' data-masonry-rtl="true"' : '';
+    const cols = columns.map((idxs, colIndex) => {
+      const inner = idxs.map(i => items[i]).join('');
+      return `<div class="braindump-masonry-col" data-masonry-col="${colIndex}">${inner}</div>`;
+    }).join('');
+    return `<div class="braindump-grid braindump-masonry"${rtlAttr}>${cols}</div>`;
+  }
+
+  function renderThoughtCard(thought, index, viewMode, showPreview, showTimestamps) {
+    const isChecklist = thought.type === 'checklist' && Array.isArray(thought.items);
+    const progressStr = isChecklist ? formatProgress(thought.items) : '';
+    const orderAttr = ` data-masonry-index="${index}"`;
+
+    if (viewMode === 'list') {
+      const cleanSnippet = isChecklist
+        ? thought.items.map(it => `${it.completed ? '[x]' : '[ ]'} ${it.text}`).join(' ')
+        : (thought.text || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+      const displayTitle = thought.title ? window.escapeHTML(thought.title) : (cleanSnippet ? window.escapeHTML(cleanSnippet.slice(0, 45)) : 'Untitled Note');
+      const snippetText = thought.title ? cleanSnippet : cleanSnippet.slice(45);
+      return `
+            <div class="braindump-card braindump-list-item card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} style="border-left-color: ${window.escapeHTML(thought.color || '#FFF9C4')}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
+              <div class="list-item-left">
+                ${thought.pinned ? `<span class="list-pin-indicator" title="Pinned note"><i data-lucide="pin" style="width: 13px; height: 13px; fill: currentColor;"></i></span>` : ''}
+                <span class="list-item-title" dir="auto">${displayTitle}</span>
+                ${isChecklist ? `<span class="checklist-progress-badge" style="margin-inline: 4px;">${progressStr}</span>` : ''}
+                ${snippetText ? `
+                  <span class="list-item-separator">-</span>
+                  <span class="list-item-snippet" dir="auto">${window.escapeHTML(snippetText)}</span>
+                ` : ''}
+              </div>
+              <div class="list-item-right">
+                ${thought.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(thought.folder)}</span>` : ''}
+                ${showTimestamps ? `<span class="list-item-date">${new Date(thought.createdAt).toLocaleDateString()}</span>` : ''}
+                <div class="list-item-actions">
+                  <button class="btn-icon share-card-btn" title="Share as card" aria-label="Share note as card" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
+                  <button class="btn-icon pin-btn ${thought.pinned ? 'is-pinned' : ''}" title="${thought.pinned ? 'Unpin' : 'Pin'}" aria-label="${thought.pinned ? 'Unpin note' : 'Pin note'}" aria-pressed="${!!thought.pinned}" style="background:none;border:none;cursor:pointer;"><i data-lucide="pin" style="${thought.pinned ? 'fill: currentColor;' : ''}"></i></button>
+                  <button class="btn-icon archive-btn ${thought.archived ? 'is-archived' : ''}" title="Archive note" aria-label="${thought.archived ? 'Unarchive note' : 'Archive note'}" aria-pressed="${!!thought.archived}" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" style="color: ${thought.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+                  <button class="btn-icon delete-btn" title="Delete note" aria-label="Delete note" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                </div>
+              </div>
+            </div>
+            `;
+    }
+
+    let cardContentHtml = '';
+    if (isChecklist) {
+      const previewItems = thought.items.slice(0, 3);
+      cardContentHtml = `
+              <div class="braindump-checklist-preview" style="margin-bottom: 1rem; display: flex; flex-direction: column; gap: 4px;">
+                <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.8; margin-bottom: 4px;">
+                  <span class="checklist-progress-badge">${progressStr}</span>
+                </div>
+                ${previewItems.map(it => `
+                  <div style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; opacity: ${it.completed ? '0.6' : '0.9'}; text-decoration: ${it.completed ? 'line-through' : 'none'};">
+                    <span style="font-family: monospace; font-size: 0.8rem;">${it.completed ? '[x]' : '[ ]'}</span>
+                    <span dir="auto" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${window.escapeHTML(it.text || '')}</span>
+                  </div>
+                `).join('')}
+                ${thought.items.length > 3 ? `<div style="font-size: 0.75rem; opacity: 0.6;">+${thought.items.length - 3}</div>` : ''}
+              </div>
+            `;
+    } else if (showPreview) {
+      cardContentHtml = `<div class="braindump-content quill-content" style="margin-bottom: 1rem;" dir="auto">${window.sanitizeHTML(thought.text)}</div>`;
+    }
+
+    const moreLabel = window.escapeHTML(t('braindump.more_actions', 'More actions'));
+    const shareLabel = window.escapeHTML(t('braindump.share_card', 'Share as card'));
+    const pinLabel = window.escapeHTML(thought.pinned ? t('braindump.unpin', 'Unpin') : t('braindump.pin', 'Pin'));
+    const archiveLabel = window.escapeHTML(thought.archived ? t('braindump.unarchive', 'Unarchive') : t('braindump.archive', 'Archive'));
+    const deleteLabel = window.escapeHTML(t('common.delete', 'Delete'));
+    const menuId = 'card-menu-' + window.escapeHTML(thought.id);
+    return `
+          <div class="braindump-card card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} style="background-color: ${window.escapeHTML(thought.color)}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
+            <div class="braindump-card-top" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+              ${thought.pinned ? `<div class="braindump-pin-badge" style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.08); padding-inline: 8px; padding-block: 4px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem;"><i data-lucide="pin" style="width: 12px; height: 12px; fill: currentColor;"></i> ${window.escapeHTML(t('braindump.pinned', 'Pinned'))}</div>` : ''}
+              <div class="braindump-card-actions" style="display: flex; gap: 0.5rem; margin-inline-start: auto;">
+                <button type="button" class="btn-icon card-more-btn" aria-label="${moreLabel}" title="${moreLabel}" aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}"><i data-lucide="more-horizontal" aria-hidden="true"></i></button>
+                <div class="card-actions-menu" id="${menuId}" role="menu" aria-label="${moreLabel}" hidden>
+                  <button type="button" class="card-action-item share-card-btn" role="menuitem" tabindex="-1"><i data-lucide="share-2" aria-hidden="true"></i><span>${shareLabel}</span></button>
+                  <button type="button" class="card-action-item pin-btn" role="menuitem" tabindex="-1" aria-pressed="${thought.pinned ? 'true' : 'false'}"><i data-lucide="pin" aria-hidden="true"></i><span>${pinLabel}</span></button>
+                  <button type="button" class="card-action-item archive-btn" role="menuitem" tabindex="-1" aria-pressed="${thought.archived ? 'true' : 'false'}"><i data-lucide="archive" aria-hidden="true"></i><span>${archiveLabel}</span></button>
+                  <button type="button" class="card-action-item delete-btn" role="menuitem" tabindex="-1"><i data-lucide="trash-2" aria-hidden="true"></i><span>${deleteLabel}</span></button>
+                </div>
+                <button type="button" class="btn-icon card-action-icon share-card-btn" title="${shareLabel}" aria-label="${shareLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2" aria-hidden="true"></i></button>
+                <button type="button" class="btn-icon card-action-icon pin-btn" title="${pinLabel}" aria-label="${pinLabel}" aria-pressed="${thought.pinned ? 'true' : 'false'}" style="${thought.pinned ? 'background: var(--text-primary); color: var(--bg-primary);' : 'background:none;border:none;cursor:pointer;'}"><i data-lucide="pin" aria-hidden="true" style="${thought.pinned ? 'fill: currentColor;' : ''}"></i></button>
+                <button type="button" class="btn-icon card-action-icon archive-btn" title="${archiveLabel}" aria-label="${archiveLabel}" aria-pressed="${thought.archived ? 'true' : 'false'}" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" aria-hidden="true" style="color: ${thought.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+                <button type="button" class="btn-icon card-action-icon delete-btn" title="${deleteLabel}" aria-label="${deleteLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+              </div>
+            </div>
+            ${thought.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${window.escapeHTML(thought.title)}</h3>` : ''}
+            ${cardContentHtml}
+            <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
+              ${showTimestamps ? `<span style="opacity: 0.7;">${new Date(thought.createdAt).toLocaleDateString()}</span>` : '<span></span>'}
+              ${thought.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(thought.folder)}</span>` : ''}
+            </div>
+          </div>
+        `;
+  }
+
+  function renderNotesArea(thoughts, viewMode, showPreview, showTimestamps) {
+    const list = Array.isArray(thoughts) ? thoughts : [];
+    if (!list.length) {
+      const listClass = viewMode === 'list' ? ' braindump-list-view' : '';
+      const empty = `<p class="empty-state" style="grid-column: 1 / -1; width: 100%; text-align: center;">${t('braindump.no_thoughts_found')}</p>`;
+      return `<div class="braindump-grid${listClass}">${empty}</div>`;
+    }
+    const pinned = list.filter(thought => thought && thought.pinned);
+    const others = list.filter(thought => thought && !thought.pinned);
+    const groups = (pinned.length && others.length)
+      ? [
+          { label: t('braindump.section_pinned', 'Pinned'), items: pinned },
+          { label: t('braindump.section_others', 'Others'), items: others }
+        ]
+      : [{ label: '', items: list }];
+    const markup = groups.map(group => {
+      const cards = group.items.map((thought, index) => renderThoughtCard(thought, index, viewMode, showPreview, showTimestamps));
+      const grid = buildMasonryMarkup(cards, Object.assign({
+        viewMode,
+        width: masonryAvailableWidth(),
+        rtl: isRtlDocument()
+      }, masonryMeasureOptions()));
+      if (!group.label) return grid;
+      return `<h3 class="braindump-section-heading">${window.escapeHTML(group.label)}</h3>${grid}`;
+    }).join('');
+    if (groups.length > 1) return `<div class="braindump-note-sections">${markup}</div>`;
+    return markup;
+  }
+
+  let masonryResizeBound = false;
+  let masonryFontBound = false;
+  let masonryObserver = null;
+  let masonryFrame = 0;
+  let masonryApplying = false;
+  const masonryPasses = new Map();
+
+  function cardMasonryIndex(card) {
+    if (!card || typeof card.getAttribute !== 'function') return 0;
+    const value = Number(card.getAttribute('data-masonry-index'));
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  function cardOffsetHeight(card) {
+    if (!card) return 0;
+    const h = Number(card.offsetHeight);
+    if (Number.isFinite(h) && h > 0) return h;
+    if (typeof card.getBoundingClientRect === 'function') {
+      const rect = card.getBoundingClientRect();
+      if (rect && Number(rect.height) > 0) return Number(rect.height);
+    }
+    return 0;
+  }
+
+  function masonryColumnsOf(grid) {
+    return Array.from(grid.children || []).filter(el => el.classList && el.classList.contains('braindump-masonry-col'));
+  }
+
+  function readMasonryAssignment(grid) {
+    return masonryColumnsOf(grid).map(col => {
+      return Array.from(col.children || [])
+        .filter(el => el.classList && el.classList.contains('braindump-card'))
+        .map(cardMasonryIndex);
+    });
+  }
+
+  function assignmentKey(columns) {
+    return columns.map(col => col.join('.')).join('|');
+  }
+
+  function syncMasonryRtlFlag(grid) {
+    if (!grid || typeof grid.setAttribute !== 'function') return;
+    if (isRtlDocument()) grid.setAttribute('data-masonry-rtl', 'true');
+    else if (typeof grid.removeAttribute === 'function') grid.removeAttribute('data-masonry-rtl');
+  }
+
+  function applyMasonryColumns(grid, cards, columns) {
+    const doc = (grid && grid.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+    let cols = masonryColumnsOf(grid);
+    while (cols.length < columns.length) {
+      if (!doc || typeof doc.createElement !== 'function') return;
+      const col = doc.createElement('div');
+      col.className = 'braindump-masonry-col';
+      if (typeof col.setAttribute === 'function') col.setAttribute('data-masonry-col', String(cols.length));
+      grid.appendChild(col);
+      cols.push(col);
+    }
+    while (cols.length > columns.length) {
+      const extra = cols.pop();
+      Array.from(extra.children || []).forEach(child => {
+        if (cols[0] && typeof cols[0].appendChild === 'function') cols[0].appendChild(child);
+      });
+      if (extra.parentElement && typeof extra.parentElement.removeChild === 'function') {
+        extra.parentElement.removeChild(extra);
+      }
+    }
+    columns.forEach((idxs, colIndex) => {
+      const col = cols[colIndex];
+      if (!col) return;
+      if (typeof col.setAttribute === 'function') col.setAttribute('data-masonry-col', String(colIndex));
+      idxs.forEach(index => {
+        const card = cards[index];
+        if (card && typeof col.appendChild === 'function') col.appendChild(card);
+      });
+    });
+    syncMasonryRtlFlag(grid);
+  }
+
+  function rebalanceGrid(grid) {
+    if (!grid || !grid.classList || !grid.classList.contains('braindump-masonry')) return;
+    if (grid.classList.contains('braindump-list-view')) return;
+    const cards = [];
+    masonryColumnsOf(grid).forEach(col => {
+      Array.from(col.children || []).forEach(child => {
+        if (child.classList && child.classList.contains('braindump-card')) cards.push(child);
+      });
+    });
+    if (!cards.length) return;
+    cards.sort((a, b) => cardMasonryIndex(a) - cardMasonryIndex(b));
+    const width = grid.clientWidth || masonryAvailableWidth();
+    const widthKey = String(Math.round(Number(width) || 0));
+    const heights = cards.map(cardOffsetHeight);
+    const columns = distributeMasonry(heights, masonryColumnCount(width, masonryMeasureOptions()));
+    syncMasonryRtlFlag(grid);
+    const nextKey = widthKey + ':' + assignmentKey(columns);
+    const sameShape = masonryColumnsOf(grid).length === columns.length
+      && assignmentKey(readMasonryAssignment(grid)) === assignmentKey(columns);
+    if (sameShape) {
+      masonryPasses.delete(nextKey);
+      return;
+    }
+    const passes = masonryPasses.get(nextKey) || 0;
+    if (passes >= 3) return;
+    masonryPasses.set(nextKey, passes + 1);
+    applyMasonryColumns(grid, cards, columns);
+  }
+
+  function rebalanceMasonryGrids() {
+    if (masonryApplying || !container || typeof container.querySelectorAll !== 'function') return;
+    masonryApplying = true;
+    try {
+      const grids = container.querySelectorAll('.braindump-grid.braindump-masonry');
+      const list = grids && typeof grids.forEach === 'function' ? grids : Array.from(grids || []);
+      list.forEach(rebalanceGrid);
+    } finally {
+      masonryApplying = false;
+    }
+  }
+
+  function scheduleMasonry() {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      if (masonryFrame) return;
+      masonryFrame = window.requestAnimationFrame(() => {
+        masonryFrame = 0;
+        rebalanceMasonryGrids();
+      });
+      return;
+    }
+    rebalanceMasonryGrids();
+  }
+
+  function bindMasonryWatchers() {
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !masonryResizeBound) {
+      masonryResizeBound = true;
+      window.addEventListener('resize', scheduleMasonry);
+    }
+    if (typeof document !== 'undefined' && document.fonts && !masonryFontBound) {
+      masonryFontBound = true;
+      if (typeof document.fonts.addEventListener === 'function') {
+        document.fonts.addEventListener('loadingdone', scheduleMasonry);
+      }
+      if (document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+        document.fonts.ready.then(() => scheduleMasonry()).catch(() => {});
+      }
+    }
+    if (typeof ResizeObserver === 'function' && container && !masonryObserver) {
+      masonryObserver = new ResizeObserver(() => scheduleMasonry());
+      masonryObserver.observe(container);
+    }
+  }
+
   function render() {
     if (!container) return;
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
@@ -2146,103 +2508,12 @@ window.BrainDump = (function() {
         </div>
       </div>
 
-      <div class="braindump-grid ${viewMode === 'list' ? 'braindump-list-view' : ''}">
-        ${filtered.length === 0 ? `<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">${t('braindump.no_thoughts_found')}</p>` : filtered.map(thought => {
-          const isChecklist = thought.type === 'checklist' && Array.isArray(thought.items);
-          const doneCount = isChecklist ? thought.items.filter(i => i.completed).length : 0;
-          const totalCount = isChecklist ? thought.items.length : 0;
-          const progressStr = isChecklist ? formatProgress(thought.items) : '';
-
-          if (viewMode === 'list') {
-            const cleanSnippet = isChecklist
-              ? thought.items.map(it => `${it.completed ? '[x]' : '[ ]'} ${it.text}`).join(' ')
-              : (thought.text || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
-            const displayTitle = thought.title ? window.escapeHTML(thought.title) : (cleanSnippet ? window.escapeHTML(cleanSnippet.slice(0, 45)) : 'Untitled Note');
-            const snippetText = thought.title ? cleanSnippet : cleanSnippet.slice(45);
-            return `
-            <div class="braindump-card braindump-list-item card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}" style="border-left-color: ${window.escapeHTML(thought.color || '#FFF9C4')}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
-              <div class="list-item-left">
-                ${thought.pinned ? `<span class="list-pin-indicator" title="Pinned note"><i data-lucide="pin" style="width: 13px; height: 13px; fill: currentColor;"></i></span>` : ''}
-                <span class="list-item-title" dir="auto">${displayTitle}</span>
-                ${isChecklist ? `<span class="checklist-progress-badge" style="margin-inline: 4px;">${progressStr}</span>` : ''}
-                ${snippetText ? `
-                  <span class="list-item-separator">-</span>
-                  <span class="list-item-snippet" dir="auto">${window.escapeHTML(snippetText)}</span>
-                ` : ''}
-              </div>
-              <div class="list-item-right">
-                ${thought.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(thought.folder)}</span>` : ''}
-                ${showTimestamps ? `<span class="list-item-date">${new Date(thought.createdAt).toLocaleDateString()}</span>` : ''}
-                <div class="list-item-actions">
-                  <button class="btn-icon share-card-btn" title="Share as card" aria-label="Share note as card" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
-                  <button class="btn-icon pin-btn ${thought.pinned ? 'is-pinned' : ''}" title="${thought.pinned ? 'Unpin' : 'Pin'}" aria-label="${thought.pinned ? 'Unpin note' : 'Pin note'}" aria-pressed="${!!thought.pinned}" style="background:none;border:none;cursor:pointer;"><i data-lucide="pin" style="${thought.pinned ? 'fill: currentColor;' : ''}"></i></button>
-                  <button class="btn-icon archive-btn ${thought.archived ? 'is-archived' : ''}" title="Archive note" aria-label="${thought.archived ? 'Unarchive note' : 'Archive note'}" aria-pressed="${!!thought.archived}" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" style="color: ${thought.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-                  <button class="btn-icon delete-btn" title="Delete note" aria-label="Delete note" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
-                </div>
-              </div>
-            </div>
-            `;
-          }
-
-          let cardContentHtml = '';
-          if (isChecklist) {
-            const previewItems = thought.items.slice(0, 3);
-            cardContentHtml = `
-              <div class="braindump-checklist-preview" style="margin-bottom: 1rem; display: flex; flex-direction: column; gap: 4px;">
-                <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.8; margin-bottom: 4px;">
-                  <span class="checklist-progress-badge">${progressStr}</span>
-                </div>
-                ${previewItems.map(it => `
-                  <div style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; opacity: ${it.completed ? '0.6' : '0.9'}; text-decoration: ${it.completed ? 'line-through' : 'none'};">
-                    <span style="font-family: monospace; font-size: 0.8rem;">${it.completed ? '[x]' : '[ ]'}</span>
-                    <span dir="auto" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${window.escapeHTML(it.text || '')}</span>
-                  </div>
-                `).join('')}
-                ${thought.items.length > 3 ? `<div style="font-size: 0.75rem; opacity: 0.6;">+${thought.items.length - 3}</div>` : ''}
-              </div>
-            `;
-          } else if (showPreview) {
-            cardContentHtml = `<div class="braindump-content quill-content" style="margin-bottom: 1rem;" dir="auto">${window.sanitizeHTML(thought.text)}</div>`;
-          }
-
-          const moreLabel = window.escapeHTML(t('braindump.more_actions', 'More actions'));
-          const shareLabel = window.escapeHTML(t('braindump.share_card', 'Share as card'));
-          const pinLabel = window.escapeHTML(thought.pinned ? t('braindump.unpin', 'Unpin') : t('braindump.pin', 'Pin'));
-          const archiveLabel = window.escapeHTML(thought.archived ? t('braindump.unarchive', 'Unarchive') : t('braindump.archive', 'Archive'));
-          const deleteLabel = window.escapeHTML(t('common.delete', 'Delete'));
-          const menuId = 'card-menu-' + window.escapeHTML(thought.id);
-          return `
-          <div class="braindump-card card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}" style="background-color: ${window.escapeHTML(thought.color)}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
-            <div class="braindump-card-top" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
-              <div>
-                ${thought.pinned ? `<div style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.08); padding-inline: 8px; padding-block: 4px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem;"><i data-lucide="pin" style="width: 12px; height: 12px; fill: currentColor;"></i> ${window.escapeHTML(t('braindump.pinned', 'Pinned'))}</div>` : ''}
-              </div>
-              <div class="braindump-card-actions" style="display: flex; gap: 0.5rem;">
-                <button type="button" class="btn-icon card-more-btn" aria-label="${moreLabel}" title="${moreLabel}" aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}"><i data-lucide="more-horizontal" aria-hidden="true"></i></button>
-                <div class="card-actions-menu" id="${menuId}" role="menu" aria-label="${moreLabel}" hidden>
-                  <button type="button" class="card-action-item share-card-btn" role="menuitem" tabindex="-1"><i data-lucide="share-2" aria-hidden="true"></i><span>${shareLabel}</span></button>
-                  <button type="button" class="card-action-item pin-btn" role="menuitem" tabindex="-1" aria-pressed="${thought.pinned ? 'true' : 'false'}"><i data-lucide="pin" aria-hidden="true"></i><span>${pinLabel}</span></button>
-                  <button type="button" class="card-action-item archive-btn" role="menuitem" tabindex="-1" aria-pressed="${thought.archived ? 'true' : 'false'}"><i data-lucide="archive" aria-hidden="true"></i><span>${archiveLabel}</span></button>
-                  <button type="button" class="card-action-item delete-btn" role="menuitem" tabindex="-1"><i data-lucide="trash-2" aria-hidden="true"></i><span>${deleteLabel}</span></button>
-                </div>
-                <button type="button" class="btn-icon card-action-icon share-card-btn" title="${shareLabel}" aria-label="${shareLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2" aria-hidden="true"></i></button>
-                <button type="button" class="btn-icon card-action-icon pin-btn" title="${pinLabel}" aria-label="${pinLabel}" aria-pressed="${thought.pinned ? 'true' : 'false'}" style="${thought.pinned ? 'background: var(--text-primary); color: var(--bg-primary);' : 'background:none;border:none;cursor:pointer;'}"><i data-lucide="pin" aria-hidden="true" style="${thought.pinned ? 'fill: currentColor;' : ''}"></i></button>
-                <button type="button" class="btn-icon card-action-icon archive-btn" title="${archiveLabel}" aria-label="${archiveLabel}" aria-pressed="${thought.archived ? 'true' : 'false'}" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" aria-hidden="true" style="color: ${thought.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-                <button type="button" class="btn-icon card-action-icon delete-btn" title="${deleteLabel}" aria-label="${deleteLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2" aria-hidden="true"></i></button>
-              </div>
-            </div>
-            ${thought.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${window.escapeHTML(thought.title)}</h3>` : ''}
-            ${cardContentHtml}
-            <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
-              ${showTimestamps ? `<span style="opacity: 0.7;">${new Date(thought.createdAt).toLocaleDateString()}</span>` : '<span></span>'}
-              ${thought.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(thought.folder)}</span>` : ''}
-            </div>
-          </div>
-        `}).join('')}
-      </div>
+      ${renderNotesArea(filtered, viewMode, showPreview, showTimestamps)}
     `;
 
     container.innerHTML = html;
+    rebalanceMasonryGrids();
+    bindMasonryWatchers();
     lastAddedNoteId = null;
     if (window.lucide) window.lucide.createIcons();
 
@@ -2456,6 +2727,10 @@ window.BrainDump = (function() {
     plainTextToItems,
     reorderOnToggle,
     formatProgress,
+    masonryColumnCount,
+    distributeMasonry,
+    mirrorMasonryColumns,
+    buildMasonryMarkup,
     saveModalChecklist,
     saveCurrentModal,
     commitModalIfDirty

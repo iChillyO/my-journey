@@ -2540,7 +2540,7 @@ test('Batch B CSS & Geometry: mobile.css rules, RTL logical props, 390px checkli
   assert.equal(reducedMotionCount, 3, 'Pre-existing prefers-reduced-motion rules in css/components.css must not be duplicated');
 });
 
-test('Batch A+B i18n parity, sw.js CACHE_NAME v79, pre-caching, and zero emojis', () => {
+test('Batch A+B i18n parity, sw.js CACHE_NAME v80, pre-caching, and zero emojis', () => {
   const enJson = JSON.parse(readRel('locales/en.json'));
   const arJson = JSON.parse(readRel('locales/ar.json'));
   const i18nSrc = readRel('js/i18n.js');
@@ -2581,11 +2581,11 @@ test('Batch A+B i18n parity, sw.js CACHE_NAME v79, pre-caching, and zero emojis'
     assert.ok(/[\u0600-\u06FF]/.test(arJson[key]), `AR translation for ${key} must contain Arabic script`);
   }
 
-  // sw.js CACHE_NAME stays my-journey-v79 and all scripts in index.html are precached
+  // sw.js CACHE_NAME stays my-journey-v80 and all scripts in index.html are precached
   const swSrc = readRel('sw.js');
   const cacheMatch = swSrc.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheMatch[1], 'my-journey-v79', 'sw.js CACHE_NAME must stay my-journey-v79');
+  assert.equal(cacheMatch[1], 'my-journey-v80', 'sw.js CACHE_NAME must stay my-journey-v80');
 
   const scriptTags = [...INDEX_HTML.matchAll(/<script\s+src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   assert.ok(scriptTags.length > 0);

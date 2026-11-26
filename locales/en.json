@@ -247,6 +247,8 @@
   "braindump.view_list": "List",
   "braindump.no_thoughts_found": "No thoughts found.",
   "braindump.pinned": "Pinned",
+  "braindump.section_pinned": "Pinned",
+  "braindump.section_others": "Others",
   "braindump.pin": "Pin",
   "braindump.unpin": "Unpin",
   "braindump.archive": "Archive",

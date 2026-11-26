@@ -845,8 +845,15 @@ window.App = (function() {
     const container = document.getElementById('toast-container');
     if (!container) return;
 
+    const rtl = document.documentElement && typeof document.documentElement.getAttribute === 'function'
+      && document.documentElement.getAttribute('dir') === 'rtl';
+    if (container.classList) {
+      container.classList.add('toast-inline-start');
+      container.classList.toggle('toast-rtl', !!rtl);
+    }
+
     const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
+    toast.className = `toast toast-${type}` + (rtl ? ' toast-rtl' : '');
     toast.textContent = message;
 
     container.appendChild(toast);

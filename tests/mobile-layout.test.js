@@ -30,7 +30,7 @@ test('mobile files are registered in sw.js ASSETS', () => {
   // Verify CACHE_NAME bumped
   const cacheNameMatch = sw.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheNameMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheNameMatch[1], 'my-journey-v79', 'sw.js CACHE_NAME must be bumped to my-journey-v79');
+  assert.equal(cacheNameMatch[1], 'my-journey-v80', 'sw.js CACHE_NAME must be bumped to my-journey-v80');
 });
 
 test('mobile assets and markup exist in index.html', () => {
@@ -430,25 +430,33 @@ test('ask-notes-fab is stacked above mobile-fab on mobile to avoid overlap', () 
   );
 });
 
-test('section-braindump grid renders Keep-style 2-column row-first grid on mobile and left-to-right CSS Grid on desktop', () => {
+test('section-braindump grid packs Keep-style masonry columns on phone and desktop', () => {
   const mobileCss = fs.readFileSync(path.join(ROOT, 'css', 'mobile.css'), 'utf8');
   const sectionsCss = fs.readFileSync(path.join(ROOT, 'css', 'sections.css'), 'utf8');
 
   assert.ok(
-    /\.braindump-grid\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(280px,\s*1fr\)\)/m.test(sectionsCss),
-    '.braindump-grid in css/sections.css must use row-first CSS Grid so wrapped cards land bottom-left instead of balancing right'
+    /#section-braindump\s+\.braindump-grid\.braindump-masonry\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*row/m.test(sectionsCss),
+    '#section-braindump masonry lays columns out in a row so the first column is inline-start'
   );
   assert.ok(
-    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*\{[^}]*display:\s*grid\s*!important;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)\s*!important/m.test(mobileCss),
-    '#section-braindump .braindump-grid:not(.braindump-list-view) must use 2-column CSS Grid on mobile'
+    /#section-braindump\s+\.braindump-masonry-col\s*\{[^}]*flex-direction:\s*column/m.test(sectionsCss),
+    'each masonry column stacks its own cards'
   );
   assert.ok(
-    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*>\s*\*\s*\{[^}]*width:\s*100%\s*!important/m.test(mobileCss),
-    '#section-braindump .braindump-grid:not(.braindump-list-view) > * must have width: 100% !important'
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*\{[^}]*display:\s*flex\s*!important;[^}]*flex-direction:\s*row\s*!important/m.test(mobileCss),
+    '#section-braindump .braindump-grid:not(.braindump-list-view) must use a row of columns on mobile'
   );
   assert.ok(
-    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*>\s*\.empty-state\s*\{[^}]*grid-column:\s*1\s*\/\s*-1\s*!important/m.test(mobileCss),
-    'empty state must span both mobile note columns'
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s+\.braindump-masonry-col\s*>\s*\.braindump-card\s*\{[^}]*width:\s*100%\s*!important/m.test(mobileCss),
+    'cards inside a masonry column fill that column'
+  );
+  assert.ok(
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*>\s*\.empty-state\s*\{[^}]*width:\s*100%\s*!important/m.test(mobileCss),
+    'empty state must span the full notes width'
+  );
+  assert.ok(
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s+\.braindump-card-actions\s*\{[^}]*position:\s*absolute\s*!important;[^}]*inset-inline-end:\s*0/m.test(mobileCss),
+    'the compact More button is taken out of flow at the inline-end corner'
   );
   assert.equal(mobileCss.includes('columns: 2'), false, 'mobile notes must not use CSS columns');
   assert.equal(mobileCss.includes('26px'), false, 'compact note actions must not use 26px hit areas');

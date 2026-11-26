@@ -62,6 +62,16 @@
     pointer-events: none;
   }
 
+  /* Toasts and in-app reminder fallbacks sit above the tab bar, on inline-start. */
+  .toast-container,
+  .toast-container.toast-inline-start {
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 12px) !important;
+    inset-inline-start: 12px !important;
+    inset-inline-end: auto !important;
+    z-index: 1010 !important;
+    max-width: calc(100% - 24px);
+  }
+
   .mobile-tab-bar .tab-item {
     flex: 1;
     display: flex;
@@ -301,18 +311,30 @@
     box-sizing: border-box;
   }
 
-  /* Main Notes section: Keep-style 2-column row-first grid (list view stays single-column) */
+  /* Main Notes section: Keep-style columns. List view stays a single column. */
   #section-braindump .braindump-grid:not(.braindump-list-view) {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-start !important;
     gap: 0.625rem !important;
-    align-items: start !important;
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
-  #section-braindump .braindump-grid:not(.braindump-list-view) > * {
+  #section-braindump .braindump-grid:not(.braindump-list-view) > .braindump-masonry-col {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    gap: 0.625rem !important;
+    box-sizing: border-box !important;
+  }
+
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-masonry-col > .braindump-card {
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -323,6 +345,7 @@
 
   #section-braindump .braindump-grid:not(.braindump-list-view) > .empty-state {
     display: block !important;
+    flex: 1 1 100% !important;
     grid-column: 1 / -1 !important;
     width: 100% !important;
   }
@@ -343,12 +366,23 @@
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-top {
     flex-wrap: wrap;
     gap: 0.25rem;
-    margin-bottom: 0.35rem !important;
+    margin-bottom: 0 !important;
+    min-height: 0;
+  }
+
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-top:not(:has(.braindump-pin-badge)) {
+    height: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions {
+    position: absolute !important;
+    top: 0;
+    inset-inline-end: 0;
+    z-index: 3;
     gap: 0 !important;
-    margin-inline-start: auto;
+    margin-inline-start: 0 !important;
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions .card-action-icon {
@@ -383,6 +417,13 @@
     height: 44px !important;
     min-width: 44px !important;
     min-height: 44px !important;
+  }
+
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card h3,
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card .braindump-content,
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card .braindump-checklist-preview,
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-pin-badge {
+    padding-inline-end: 40px;
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card h3 {
