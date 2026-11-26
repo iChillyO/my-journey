@@ -1420,16 +1420,18 @@ html.mj-local-app #main-content {
   margin-bottom: 0.75rem;
 }
 
-#onboard-theme-group {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
+@media (max-width: 640px) {
+  #onboard-theme-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
 
-#onboard-theme-group .onboard-choice {
-  justify-content: center;
-  text-align: center;
-  padding: 0.65rem 0.4rem;
+  #onboard-theme-group .onboard-choice {
+    justify-content: center;
+    text-align: center;
+    padding: 0.65rem 0.4rem;
+  }
 }
 
 .onboard-choice {
@@ -2444,6 +2446,84 @@ body[data-contrast="high"][data-theme="dark"] {
   width: 18px;
   height: 18px;
   color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.braindump-card-actions {
+  position: relative;
+}
+
+.braindump-card-actions .card-more-btn {
+  display: none;
+  flex: 0 0 auto;
+}
+
+.card-actions-menu {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 4px);
+  inset-inline-end: 0;
+  min-width: min(220px, calc(100vw - 16px));
+  max-width: min(260px, calc(100vw - 16px));
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card-actions-menu[hidden] {
+  display: none !important;
+}
+
+.card-actions-menu.open-up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.braindump-card:not(.braindump-list-item) .card-actions-menu,
+.braindump-card:not(.braindump-list-item) .card-actions-menu span,
+.braindump-card:not(.braindump-list-item) .card-actions-menu i,
+.braindump-card:not(.braindump-list-item) .card-actions-menu svg,
+.braindump-card:not(.braindump-list-item) .card-actions-menu button {
+  color: var(--text-primary) !important;
+}
+
+.card-action-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  min-width: 44px;
+  width: 100%;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.card-action-item:hover,
+.card-action-item:focus-visible {
+  background: var(--bg-tertiary);
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.card-action-item i,
+.card-action-item svg {
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
 }
 

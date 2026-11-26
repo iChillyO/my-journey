@@ -347,22 +347,42 @@
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions {
-    gap: 2px !important;
+    gap: 0 !important;
     margin-inline-start: auto;
   }
 
-  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions .btn-icon {
-    min-width: 26px !important;
-    min-height: 26px !important;
-    width: 26px !important;
-    height: 26px !important;
-    padding: 0 !important;
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions .card-action-icon {
+    display: none !important;
   }
 
-  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions .btn-icon svg,
-  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions .btn-icon i {
-    width: 14px !important;
-    height: 14px !important;
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions .card-more-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    padding: 0 !important;
+    flex: 0 0 auto;
+  }
+
+  #section-braindump .braindump-grid:not(.braindump-list-view) .card-more-btn svg,
+  #section-braindump .braindump-grid:not(.braindump-list-view) .card-more-btn i {
+    width: 20px !important;
+    height: 20px !important;
+  }
+
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card:has(.card-actions-menu:not([hidden])) {
+    overflow: visible;
+    z-index: 6;
+  }
+
+  #section-braindump .braindump-list-view .list-item-actions .btn-icon {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card h3 {

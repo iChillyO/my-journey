@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -29,7 +30,7 @@ test('mobile files are registered in sw.js ASSETS', () => {
   // Verify CACHE_NAME bumped
   const cacheNameMatch = sw.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheNameMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheNameMatch[1], 'my-journey-v78', 'sw.js CACHE_NAME must be bumped to my-journey-v78');
+  assert.equal(cacheNameMatch[1], 'my-journey-v79', 'sw.js CACHE_NAME must be bumped to my-journey-v79');
 });
 
 test('mobile assets and markup exist in index.html', () => {
@@ -445,6 +446,23 @@ test('section-braindump grid renders Keep-style 2-column row-first grid on mobil
     /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*>\s*\*\s*\{[^}]*width:\s*100%\s*!important/m.test(mobileCss),
     '#section-braindump .braindump-grid:not(.braindump-list-view) > * must have width: 100% !important'
   );
+  assert.ok(
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*>\s*\.empty-state\s*\{[^}]*grid-column:\s*1\s*\/\s*-1\s*!important/m.test(mobileCss),
+    'empty state must span both mobile note columns'
+  );
+  assert.equal(mobileCss.includes('columns: 2'), false, 'mobile notes must not use CSS columns');
+  assert.equal(mobileCss.includes('26px'), false, 'compact note actions must not use 26px hit areas');
+  assert.ok(
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s+\.braindump-card-actions\s+\.card-more-btn\s*\{[^}]*width:\s*44px\s*!important;[^}]*height:\s*44px\s*!important/m.test(mobileCss),
+    'compact mobile notes must expose a 44px More button'
+  );
+  assert.ok(
+    /#section-braindump\s+\.braindump-list-view\s+\.list-item-actions\s+\.btn-icon\s*\{[^}]*min-width:\s*44px\s*!important;[^}]*min-height:\s*44px\s*!important/m.test(mobileCss),
+    'list view actions stay single-column targets at 44px'
+  );
+  const gridRule = mobileCss.match(/#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s*\{[^}]*\}/);
+  assert.ok(gridRule, 'mobile note grid rule must exist');
+  assert.equal(/direction:\s*ltr/.test(gridRule[0]), false, 'note grid must follow writing direction in LTR and RTL');
 });
 
 test('settings dialog keeps consistent size across tabs and mobile theme choices sit side by side', () => {
@@ -460,11 +478,490 @@ test('settings dialog keeps consistent size across tabs and mobile theme choices
     '.settings-layout must allow flex shrinking inside fixed modal height'
   );
   assert.ok(
+    /\.settings-content\s*\{[^}]*min-height:\s*0;/m.test(css),
+    '.settings-content must allow flex shrinking inside fixed modal height'
+  );
+  assert.ok(
+    /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.modal-settings-dialog\s*\{[^}]*height:\s*min\(88dvh,\s*calc\(var\(--vvh,\s*100dvh\)\s*-\s*1\.5rem\)\)/m.test(css),
+    'mobile settings dialog must keep an explicit visual-viewport height'
+  );
+  assert.ok(
     /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*\.theme-choice-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/m.test(css),
     '@media (max-width: 640px) .theme-choice-grid must place Light, Dark, and System side by side'
   );
   assert.ok(
-    /#onboard-theme-group\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/m.test(css),
-    '#onboard-theme-group must place Light, Dark, and System side by side'
+    /@media\s*\(max-width:\s*640px\)\s*\{\s*#onboard-theme-group\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/m.test(css),
+    '#onboard-theme-group three-up layout is limited to the narrow breakpoint'
   );
+});
+
+function createTestElement(tag) {
+  const el = {
+    tagName: String(tag || 'div').toUpperCase(),
+    id: '',
+    parentElement: null,
+    children: [],
+    dataset: {},
+    style: {},
+    _attrs: {},
+    _text: '',
+    _html: '',
+    _listeners: [],
+    _classSet: new Set()
+  };
+  el.classList = {
+    add(...names) { names.forEach((name) => name && el._classSet.add(name)); el._attrs.class = [...el._classSet].join(' '); },
+    remove(...names) { names.forEach((name) => el._classSet.delete(name)); el._attrs.class = [...el._classSet].join(' '); },
+    contains(name) { return el._classSet.has(name); },
+    toggle(name, force) {
+      const has = el._classSet.has(name);
+      const next = force === undefined ? !has : !!force;
+      if (next) el._classSet.add(name); else el._classSet.delete(name);
+      el._attrs.class = [...el._classSet].join(' ');
+      return next;
+    }
+  };
+  el.setAttribute = (name, value) => {
+    const key = String(name).toLowerCase();
+    el._attrs[key] = String(value);
+    if (key === 'id') el.id = String(value);
+    if (key === 'class') {
+      el._classSet.clear();
+      String(value).split(/\s+/).filter(Boolean).forEach((cls) => el._classSet.add(cls));
+    }
+    if (key.startsWith('data-')) {
+      const dataKey = key.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+      el.dataset[dataKey] = String(value);
+    }
+  };
+  el.getAttribute = (name) => {
+    const key = String(name).toLowerCase();
+    return Object.prototype.hasOwnProperty.call(el._attrs, key) ? el._attrs[key] : null;
+  };
+  el.hasAttribute = (name) => Object.prototype.hasOwnProperty.call(el._attrs, String(name).toLowerCase());
+  el.removeAttribute = (name) => {
+    const key = String(name).toLowerCase();
+    delete el._attrs[key];
+    if (key === 'class') el._classSet.clear();
+    if (key === 'id') el.id = '';
+    if (key.startsWith('data-')) {
+      const dataKey = key.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+      delete el.dataset[dataKey];
+    }
+  };
+  Object.defineProperty(el, 'hidden', {
+    get() { return el.hasAttribute('hidden'); },
+    set(value) { if (value) el.setAttribute('hidden', ''); else el.removeAttribute('hidden'); }
+  });
+  el.appendChild = (child) => {
+    child.parentElement = el;
+    el.children.push(child);
+    return child;
+  };
+  el.addEventListener = (type, fn, capture) => {
+    el._listeners.push({ type, fn, capture: capture === true });
+  };
+  el.removeEventListener = (type, fn, capture) => {
+    const cap = capture === true;
+    el._listeners = el._listeners.filter((rec) => !(rec.type === type && rec.fn === fn && rec.capture === cap));
+  };
+  el.focus = () => { if (el.ownerDocument) el.ownerDocument.activeElement = el; };
+  el.closest = (selector) => {
+    let current = el;
+    while (current && current.classList) {
+      if (matchesCompound(current, selector)) return current;
+      current = current.parentElement;
+    }
+    return null;
+  };
+  el.contains = (node) => {
+    let current = node;
+    while (current) {
+      if (current === el) return true;
+      current = current.parentElement;
+    }
+    return false;
+  };
+  el.getBoundingClientRect = () => {
+    if (el.classList.contains('card-more-btn')) {
+      return { top: 80, bottom: 124, left: 20, right: 64, width: 44, height: 44 };
+    }
+    if (el.classList.contains('card-actions-menu')) {
+      return { top: 0, bottom: 200, left: 0, right: 220, width: 220, height: 200 };
+    }
+    return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+  };
+  return el;
+}
+
+function matchesCompound(el, selector) {
+  const re = /:not\(([^)]+)\)|\[([^\]]+)\]|\.([A-Za-z0-9_-]+)|#([A-Za-z0-9_-]+)|([A-Za-z0-9]+)/g;
+  let saw = false;
+  let match;
+  while ((match = re.exec(selector))) {
+    saw = true;
+    if (match[1]) {
+      if (matchesCompound(el, match[1])) return false;
+    } else if (match[2]) {
+      const eq = match[2].indexOf('=');
+      if (eq === -1) {
+        if (!el.hasAttribute(match[2])) return false;
+      } else {
+        const name = match[2].slice(0, eq).trim();
+        const value = match[2].slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+        if (el.getAttribute(name) !== value) return false;
+      }
+    } else if (match[3]) {
+      if (!el.classList.contains(match[3])) return false;
+    } else if (match[4]) {
+      if (el.id !== match[4]) return false;
+    } else if (match[5] && el.tagName !== match[5].toUpperCase()) {
+      return false;
+    }
+  }
+  return saw;
+}
+
+function queryAll(root, selector) {
+  const out = [];
+  const parts = selector.trim().split(/\s+/);
+  function walk(el, startAt) {
+    for (const child of el.children) {
+      let idx = startAt;
+      if (matchesCompound(child, parts[idx])) idx += 1;
+      if (idx === parts.length) out.push(child);
+      if (idx < parts.length) walk(child, matchesCompound(child, parts[startAt]) ? startAt + 1 : startAt);
+    }
+  }
+  walk(root, 0);
+  return out;
+}
+
+function parseHTML(parent, html) {
+  const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+  const re = /<!--[\s\S]*?-->|<\/([A-Za-z0-9]+)\s*>|<([A-Za-z0-9]+)([^>]*?)(\/?)>/g;
+  const attrRe = /([^\s=\/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
+  const stack = [parent];
+  let last = 0;
+  let match;
+  while ((match = re.exec(html))) {
+    const top = stack[stack.length - 1];
+    const text = html.slice(last, match.index);
+    if (text) top._text += text;
+    last = re.lastIndex;
+    if (match[0].startsWith('<!--')) continue;
+    if (match[1]) {
+      const name = match[1].toUpperCase();
+      for (let i = stack.length - 1; i > 0; i--) {
+        if (stack[i].tagName === name) {
+          stack.length = i;
+          break;
+        }
+      }
+      continue;
+    }
+    const el = createTestElement(match[2]);
+    el.ownerDocument = parent.ownerDocument;
+    const rawAttrs = match[3] || '';
+    attrRe.lastIndex = 0;
+    let attr;
+    while ((attr = attrRe.exec(rawAttrs))) {
+      el.setAttribute(attr[1], attr[2] ?? attr[3] ?? attr[4] ?? '');
+    }
+    top.appendChild(el);
+    const selfClosing = match[4] === '/' || VOID.has(match[2].toLowerCase());
+    if (!selfClosing) stack.push(el);
+  }
+  if (stack.length !== 1) {
+    throw new Error('Unbalanced markup while rendering notes (' + stack.map((node) => node.tagName).join('>') + ')');
+  }
+}
+
+function dispatchOn(target, type, extra) {
+  const event = {
+    type,
+    target,
+    key: extra && extra.key,
+    defaultPrevented: false,
+    stopped: false,
+    preventDefault() { this.defaultPrevented = true; },
+    stopPropagation() { this.stopped = true; }
+  };
+  const path = [];
+  let node = target;
+  while (node) {
+    path.push(node);
+    node = node.parentElement;
+  }
+  const doc = target.ownerDocument || target;
+  if (path[path.length - 1] !== doc) path.push(doc);
+  const fire = (nodeToFire, capture) => {
+    const list = (nodeToFire._listeners || []).slice();
+    for (const rec of list) {
+      if (rec.type === type && rec.capture === capture) rec.fn.call(nodeToFire, event);
+      if (event.stopped) return;
+    }
+  };
+  for (let i = path.length - 1; i >= 0 && !event.stopped; i--) fire(path[i], true);
+  for (let i = 0; i < path.length && !event.stopped; i++) fire(path[i], false);
+  return event;
+}
+
+test('compact note card More menu reuses actions and follows row order in both directions', async () => {
+  const doc = {
+    _listeners: [],
+    activeElement: null,
+    addEventListener(type, fn, capture) { this._listeners.push({ type, fn, capture: capture === true }); },
+    removeEventListener(type, fn, capture) {
+      const cap = capture === true;
+      this._listeners = this._listeners.filter((rec) => !(rec.type === type && rec.fn === fn && rec.capture === cap));
+    }
+  };
+  const root = createTestElement('html');
+  const body = createTestElement('body');
+  const section = createTestElement('section');
+  root.ownerDocument = doc;
+  body.ownerDocument = doc;
+  section.ownerDocument = doc;
+  section.id = 'section-braindump';
+  section.setAttribute('id', 'section-braindump');
+  root.appendChild(body);
+  body.appendChild(section);
+  Object.defineProperty(section, 'innerHTML', {
+    get() { return section._html; },
+    set(value) {
+      section._html = String(value);
+      section.children.forEach((child) => { child.parentElement = null; });
+      section.children = [];
+      parseHTML(section, section._html);
+    }
+  });
+  doc.documentElement = root;
+  doc.body = body;
+  doc.activeElement = body;
+  const walkAll = (el, out = []) => {
+    out.push(el);
+    el.children.forEach((child) => walkAll(child, out));
+    return out;
+  };
+  doc.getElementById = (id) => walkAll(root).find((el) => el.id === id) || null;
+  doc.querySelector = (selector) => queryAll(root, selector)[0] || null;
+  doc.querySelectorAll = (selector) => queryAll(root, selector);
+  section.querySelector = (selector) => queryAll(section, selector)[0] || null;
+  section.querySelectorAll = (selector) => queryAll(section, selector);
+  const wireQuery = (el) => {
+    el.querySelector = (selector) => queryAll(el, selector)[0] || null;
+    el.querySelectorAll = (selector) => queryAll(el, selector);
+  };
+  const origAppend = section.appendChild;
+  section.appendChild = (child) => {
+    wireQuery(child);
+    return origAppend(child);
+  };
+  // Newly parsed elements also need querySelector. Patch create path via parseHTML append.
+  const origCreateAppend = createTestElement('div').appendChild;
+  // Rebind appendChild on the prototype-like factory by wrapping parseHTML's append through element method.
+  const patchAppend = (el) => {
+    if (el._patched) return el;
+    const append = el.appendChild;
+    el.appendChild = (child) => {
+      patchAppend(child);
+      child.querySelector = (selector) => queryAll(child, selector)[0] || null;
+      child.querySelectorAll = (selector) => queryAll(child, selector);
+      return append(child);
+    };
+    el.querySelector = (selector) => queryAll(el, selector)[0] || null;
+    el.querySelectorAll = (selector) => queryAll(el, selector);
+    el._patched = true;
+    return el;
+  };
+  patchAppend(root);
+  patchAppend(body);
+  patchAppend(section);
+  void origCreateAppend;
+  void wireQuery;
+
+  const storage = {};
+  const localStorage = {
+    getItem(key) { return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null; },
+    setItem(key, value) { storage[key] = String(value); },
+    removeItem(key) { delete storage[key]; }
+  };
+  const sandbox = vm.createContext({
+    console,
+    setTimeout,
+    clearTimeout,
+    document: doc,
+    localStorage,
+    navigator: { language: 'en-US', languages: ['en-US'] },
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    String,
+    Number,
+    Boolean,
+    Promise,
+    Error
+  });
+  sandbox.window = sandbox;
+  sandbox.global = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.innerWidth = 400;
+  sandbox.innerHeight = 700;
+  sandbox.escapeHTML = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  sandbox.sanitizeHTML = (value) => String(value ?? '');
+  sandbox.lucide = { createIcons() {} };
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'i18n.js'), 'utf8'), sandbox, { filename: 'js/i18n.js' });
+  const notes = [
+    { id: 'a', title: 'Alpha', text: 'one', color: '#FFF9C4', pinned: false, archived: false, createdAt: '2026-02-02T00:00:00.000Z', folder: '' },
+    { id: 'b', title: 'Beta', text: 'two', color: '#B3E5FC', pinned: false, archived: false, createdAt: '2026-01-01T00:00:00.000Z', folder: '' }
+  ];
+  sandbox.MJStorage = {
+    getData() { return notes.filter((note) => !note._deleted); },
+    getItem(_col, id) { return notes.find((note) => note.id === id && !note._deleted) || null; },
+    updateItem(_col, id, patch) {
+      const note = notes.find((item) => item.id === id);
+      Object.assign(note, patch);
+      return note;
+    },
+    deleteItem(_col, id) {
+      const note = notes.find((item) => item.id === id);
+      if (note) note._deleted = true;
+    }
+  };
+  let viewMode = 'grid';
+  sandbox.Settings = {
+    getNoteSetting(key) {
+      if (key === 'defaultView') return viewMode;
+      if (key === 'showTimestamps') return false;
+      if (key === 'showPreview') return true;
+      if (key === 'confirmDelete') return true;
+      return undefined;
+    }
+  };
+  const layers = [];
+  sandbox.App = {
+    openLayer(id, close) {
+      const existing = layers.find((layer) => layer.id === id);
+      if (existing) { existing.close = close; return; }
+      layers.push({ id, close });
+    },
+    closeLayer(id) {
+      const idx = layers.findIndex((layer) => layer.id === id);
+      if (idx < 0) return false;
+      const [layer] = layers.splice(idx, 1);
+      if (typeof layer.close === 'function') layer.close();
+      return true;
+    },
+    hasLayer(id) { return layers.some((layer) => layer.id === id); },
+    replaceLayer(oldId, newId, close) {
+      const idx = layers.findIndex((layer) => layer.id === oldId);
+      if (idx >= 0) {
+        const [old] = layers.splice(idx, 1);
+        if (typeof old.close === 'function') old.close();
+      }
+      this.openLayer(newId, close);
+    },
+    openModal(id) { this.openLayer(id, () => {}); },
+    showToast() {}
+  };
+  const shareCalls = [];
+  sandbox.Share = {
+    openCardModal(opts) {
+      shareCalls.push(opts.title || '');
+      sandbox.App.openModal('modal-share-card');
+    }
+  };
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'braindump.js'), 'utf8'), sandbox, { filename: 'js/braindump.js' });
+  const { BrainDump, I18n } = sandbox;
+
+  BrainDump.init();
+  BrainDump.render();
+
+  const cardIds = () => section.querySelectorAll('.braindump-card').map((card) => card.dataset.id);
+  assert.deepEqual(cardIds(), ['a', 'b'], 'notes stay in DOM row order');
+  root.setAttribute('dir', 'rtl');
+  BrainDump.render();
+  assert.deepEqual(cardIds(), ['a', 'b'], 'RTL keeps the same DOM row order');
+  root.setAttribute('dir', 'ltr');
+  BrainDump.render();
+
+  const more = section.querySelector('.card-more-btn');
+  const menu = section.querySelector('.card-actions-menu');
+  assert.ok(more, 'grid cards render a More button');
+  assert.equal(more.getAttribute('aria-haspopup'), 'menu');
+  assert.equal(menu.getAttribute('role'), 'menu');
+  assert.equal(menu.hidden, true);
+  assert.equal(menu.querySelectorAll('[role="menuitem"]').length, 4);
+  assert.equal(section.querySelectorAll('.card-action-icon').length, 8, 'desktop icon buttons stay in the card');
+
+  dispatchOn(more, 'click');
+  assert.equal(more.getAttribute('aria-expanded'), 'true');
+  assert.equal(menu.hidden, false);
+  assert.equal(layers[0] && layers[0].id, 'note-card-menu');
+  assert.equal(menu.style.position, 'fixed');
+  assert.equal(menu.style.left, '8px', 'LTR menu is kept inside the viewport');
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const items = menu.querySelectorAll('[role="menuitem"]');
+  assert.equal(doc.activeElement, items[0], 'opening the menu focuses the first action');
+  dispatchOn(items[0], 'keydown', { key: 'ArrowDown' });
+  assert.equal(doc.activeElement, items[1]);
+  dispatchOn(items[1], 'keydown', { key: 'Escape' });
+  assert.equal(menu.hidden, true);
+  assert.equal(layers.length, 0);
+  assert.equal(doc.activeElement, more, 'Escape restores focus to More');
+
+  dispatchOn(more, 'click');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const outside = createTestElement('button');
+  outside.ownerDocument = doc;
+  body.appendChild(outside);
+  dispatchOn(outside, 'click');
+  assert.equal(menu.hidden, true, 'outside tap closes the menu');
+  assert.equal(layers.length, 0);
+
+  root.setAttribute('dir', 'rtl');
+  dispatchOn(more, 'click');
+  assert.equal(menu.style.left, '20px', 'RTL menu anchors to the trigger');
+  dispatchOn(items[0], 'keydown', { key: 'Escape' });
+
+  root.setAttribute('dir', 'ltr');
+  dispatchOn(more, 'click');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const pinItem = menu.querySelector('.pin-btn');
+  dispatchOn(pinItem, 'click');
+  assert.equal(notes[0].pinned, true);
+  assert.equal(layers.length, 0);
+  assert.match(section._html, /Unpin/);
+
+  dispatchOn(section.querySelector('.card-more-btn'), 'click');
+  const shareItem = section.querySelector('.card-actions-menu .share-card-btn');
+  dispatchOn(shareItem, 'click');
+  assert.deepEqual(shareCalls, ['Alpha']);
+  assert.equal(layers.length, 1);
+  assert.equal(layers[0].id, 'modal-share-card');
+
+  I18n.setLocale('ar', false);
+  BrainDump.render();
+  assert.match(section._html, /مزيد من الإجراءات/);
+  assert.match(section._html, /مشاركة كبطاقة/);
+  assert.match(section._html, /حذف/);
+
+  I18n.setLocale('en', false);
+  viewMode = 'list';
+  BrainDump.render();
+  assert.equal(section._html.includes('braindump-list-view'), true);
+  assert.equal(section._html.includes('card-more-btn'), false, 'list view keeps the icon actions');
+  assert.equal(section.querySelectorAll('.list-item-actions .btn-icon').length, 8);
+
+  notes.forEach((note) => { note._deleted = true; });
+  viewMode = 'grid';
+  BrainDump.render();
+  const empty = section.querySelector('.empty-state');
+  assert.ok(empty, 'empty state is rendered');
+  assert.match(section._html, /empty-state/);
 });
