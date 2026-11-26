@@ -392,6 +392,7 @@ window.AINotes = (function() {
 
       function onKeyDown(e) {
         if (e && e.key === 'Escape') {
+          if (e.preventDefault) e.preventDefault();
           finish(false);
         }
       }
@@ -431,16 +432,29 @@ window.AINotes = (function() {
     }
 
     function openDialog() {
+      if (isModalOpen()) return;
       modal.style.display = 'flex';
       modal.setAttribute('aria-hidden', 'false');
+      if (window.App && typeof window.App.openLayer === 'function') {
+        window.App.openLayer('ask-notes', closeDialogDOM);
+      }
       if (input) input.focus();
     }
 
-    function closeDialog() {
+    function closeDialogDOM() {
       modal.style.display = 'none';
       modal.setAttribute('aria-hidden', 'true');
       if (fab && typeof fab.focus === 'function') {
         fab.focus();
+      }
+    }
+
+    function closeDialog(options) {
+      if (window.App && typeof window.App.closeLayer === 'function') {
+        const closed = window.App.closeLayer('ask-notes', options);
+        if (!closed) closeDialogDOM();
+      } else {
+        closeDialogDOM();
       }
     }
 
@@ -511,7 +525,12 @@ window.AINotes = (function() {
 
     document.addEventListener('keydown', (e) => {
       if (!isModalOpen()) return;
+      if (e.defaultPrevented) return;
       if (document.querySelector && document.querySelector('.modal-overlay.active')) return;
+      if (window.App && typeof window.App.getLayers === 'function') {
+        const currentLayers = window.App.getLayers();
+        if (currentLayers.length > 0 && currentLayers[currentLayers.length - 1].id !== 'ask-notes') return;
+      }
 
       if (e.key === 'Escape') {
         e.preventDefault();

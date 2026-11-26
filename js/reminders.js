@@ -793,9 +793,33 @@ window.Reminders = (function() {
         const navLink = e.target.closest('.btn-goto-section');
         if (navLink && navLink.dataset.section) {
           e.preventDefault();
-          modalReminders.classList.remove('active');
-          if (window.App && window.App.navigate) {
-            window.App.navigate(navLink.dataset.section);
+          const targetSection = navLink.dataset.section;
+          const currentSection = (window.App && typeof window.App.getActiveSection === 'function')
+            ? window.App.getActiveSection()
+            : null;
+          if (currentSection && currentSection === targetSection) {
+            if (window.App && typeof window.App.closeModal === 'function') {
+              window.App.closeModal('modal-today-reminders');
+            } else {
+              modalReminders.classList.remove('active');
+              modalReminders.setAttribute('aria-hidden', 'true');
+            }
+            return;
+          }
+          if (window.App && typeof window.App.closeLayer === 'function') {
+            const closed = window.App.closeLayer('modal-today-reminders', { consumeOnly: true });
+            if (!closed) {
+              modalReminders.classList.remove('active');
+              modalReminders.setAttribute('aria-hidden', 'true');
+            }
+          } else if (window.App && typeof window.App.closeModal === 'function') {
+            window.App.closeModal('modal-today-reminders');
+          } else {
+            modalReminders.classList.remove('active');
+            modalReminders.setAttribute('aria-hidden', 'true');
+          }
+          if (window.App && typeof window.App.navigate === 'function') {
+            window.App.navigate(targetSection, { replaceHistory: true });
           }
           return;
         }

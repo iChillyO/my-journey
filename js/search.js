@@ -40,9 +40,9 @@ window.Search = (function() {
     const searchInput = document.getElementById('search-input');
     const filterPillsContainer = document.getElementById('search-filter-pills');
 
-    if (searchBtn) searchBtn.addEventListener('click', open);
-    if (mobileSearchBtn) mobileSearchBtn.addEventListener('click', open);
-    if (searchClose) searchClose.addEventListener('click', close);
+    if (searchBtn) searchBtn.addEventListener('click', () => open());
+    if (mobileSearchBtn) mobileSearchBtn.addEventListener('click', () => open());
+    if (searchClose) searchClose.addEventListener('click', () => close());
 
     if (searchOverlay) {
       searchOverlay.addEventListener('click', (e) => {
@@ -52,7 +52,17 @@ window.Search = (function() {
 
     // Keyboard shortcuts & navigation
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        if (!searchOverlay || !searchOverlay.classList.contains('active')) return;
+        if (window.App && typeof window.App.getLayers === 'function') {
+          const currentLayers = window.App.getLayers();
+          if (currentLayers.length > 0 && currentLayers[currentLayers.length - 1].id !== 'search') return;
+        }
+        e.preventDefault();
+        close();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
         open();
@@ -122,19 +132,8 @@ window.Search = (function() {
     }
   }
 
-  function open() {
-    const searchOverlay = document.getElementById('search-overlay');
-    const searchInput = document.getElementById('search-input');
+  function renderInitialHint() {
     const searchResults = document.getElementById('search-results');
-
-    if (searchOverlay) searchOverlay.classList.add('active');
-    if (window.App && typeof window.App.pushUiState === 'function') {
-      window.App.pushUiState('search');
-    }
-    if (searchInput) {
-      searchInput.value = '';
-      setTimeout(() => searchInput.focus(), 50);
-    }
     if (searchResults) {
       searchResults.innerHTML = `
         <div class="search-initial-hint" style="text-align: center; padding: 3rem 1.5rem; color: var(--text-secondary);">
@@ -147,17 +146,43 @@ window.Search = (function() {
       `;
       if (window.lucide) window.lucide.createIcons();
     }
+  }
+
+  function open() {
+    const searchOverlay = document.getElementById('search-overlay');
+    if (searchOverlay && searchOverlay.classList.contains('active')) return;
+
+    const searchInput = document.getElementById('search-input');
+
+    if (searchOverlay) searchOverlay.classList.add('active');
+    if (window.App && typeof window.App.openLayer === 'function') {
+      window.App.openLayer('search', closeDOM);
+    }
+    if (searchInput) {
+      searchInput.value = '';
+      setTimeout(() => searchInput.focus(), 50);
+    }
+    renderInitialHint();
     activeFilter = 'all';
     updatePillVisuals();
     selectedResultIndex = -1;
     activeResultsFlat = [];
   }
 
-  function close() {
+  function closeDOM() {
     const searchOverlay = document.getElementById('search-overlay');
     if (searchOverlay) searchOverlay.classList.remove('active');
     selectedResultIndex = -1;
     activeResultsFlat = [];
+  }
+
+  function close(options) {
+    if (window.App && typeof window.App.closeLayer === 'function') {
+      const closed = window.App.closeLayer('search', options);
+      if (!closed) closeDOM();
+    } else {
+      closeDOM();
+    }
   }
 
   function setFilter(filter) {
@@ -376,35 +401,54 @@ window.Search = (function() {
 
   function activateResult(result) {
     if (!result) return;
-    close();
-
     const type = result.type;
     const item = result.item;
 
+    let targetSection = null;
+    let openThoughtId = null;
+
     if (type === 'braindump') {
-      window.App.navigate('braindump');
-      if (window.BrainDump && typeof window.BrainDump.openThoughtModal === 'function') {
-        setTimeout(() => window.BrainDump.openThoughtModal(item.id), 120);
-      }
+      targetSection = 'braindump';
+      openThoughtId = item.id;
     } else if (type === 'habits') {
-      window.App.navigate('progress');
+      targetSection = 'progress';
     } else if (type === 'goals') {
-      window.App.navigate('goals');
+      targetSection = 'goals';
     } else if (type === 'projects') {
       if (item.projectSource === 'note') {
-        window.App.navigate('braindump');
-        if (window.BrainDump && typeof window.BrainDump.openThoughtModal === 'function') {
-          setTimeout(() => window.BrainDump.openThoughtModal(item.id), 120);
-        }
+        targetSection = 'braindump';
+        openThoughtId = item.id;
       } else {
-        window.App.navigate('goals');
+        targetSection = 'goals';
       }
     } else if (type === 'tasks') {
-      window.App.navigate('tasks');
+      targetSection = 'tasks';
     } else if (type === 'journal') {
-      window.App.navigate('journal');
+      targetSection = 'journal';
     } else if (type === 'events') {
-      window.App.navigate('calendar');
+      targetSection = 'calendar';
+    }
+
+    const searchOverlay = document.getElementById('search-overlay');
+    const isActive = Boolean(searchOverlay && searchOverlay.classList.contains('active'));
+    const currentSection = (window.App && typeof window.App.getActiveSection === 'function')
+      ? window.App.getActiveSection()
+      : null;
+
+    if (isActive && targetSection && currentSection && targetSection !== currentSection) {
+      close({ consumeOnly: true });
+      if (window.App && typeof window.App.navigate === 'function') {
+        window.App.navigate(targetSection, { replaceHistory: true });
+      }
+    } else {
+      close();
+      if (targetSection && window.App && typeof window.App.navigate === 'function') {
+        window.App.navigate(targetSection);
+      }
+    }
+
+    if (openThoughtId && window.BrainDump && typeof window.BrainDump.openThoughtModal === 'function') {
+      setTimeout(() => window.BrainDump.openThoughtModal(openThoughtId), 120);
     }
   }
 
@@ -414,7 +458,9 @@ window.Search = (function() {
     if (!searchResults) return;
 
     if (!query.trim()) {
-      open();
+      renderInitialHint();
+      selectedResultIndex = -1;
+      activeResultsFlat = [];
       return;
     }
 

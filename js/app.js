@@ -74,23 +74,43 @@ window.App = (function() {
     }
   }
 
+  function closeDrawerDOM() {
+    const sidebar = typeof document !== 'undefined' ? document.getElementById('sidebar') : null;
+    const backdrop = typeof document !== 'undefined' ? document.getElementById('sidebar-backdrop') : null;
+    if (sidebar) sidebar.classList.remove('mobile-open');
+    if (backdrop) backdrop.classList.remove('active');
+  }
+
+  function openDrawer() {
+    const sidebar = typeof document !== 'undefined' ? document.getElementById('sidebar') : null;
+    const backdrop = typeof document !== 'undefined' ? document.getElementById('sidebar-backdrop') : null;
+    if (sidebar) sidebar.classList.add('mobile-open');
+    if (backdrop) backdrop.classList.add('active');
+    openLayer('drawer', closeDrawerDOM);
+  }
+
   function setupSidebarNav() {
     const sidebarNav = document.getElementById('sidebar-nav');
     const sidebar = document.getElementById('sidebar');
     const backdrop = document.getElementById('sidebar-backdrop');
-    
-    const closeMobileMenu = () => {
-      if (sidebar) sidebar.classList.remove('mobile-open');
-      if (backdrop) backdrop.classList.remove('active');
-    };
 
     if (sidebarNav) {
       sidebarNav.addEventListener('click', (e) => {
         const navItem = e.target.closest('.nav-item');
         if (navItem && navItem.dataset.section) {
           e.preventDefault();
-          navigate(navItem.dataset.section);
-          closeMobileMenu(); // Close menu after navigating on mobile
+          const targetSection = navItem.dataset.section;
+          if (hasLayer('drawer')) {
+            if (targetSection === getActiveSection()) {
+              closeLayer('drawer');
+            } else {
+              closeLayer('drawer', { consumeOnly: true });
+              navigate(targetSection, { replaceHistory: true });
+            }
+          } else {
+            navigate(targetSection);
+            closeDrawerDOM();
+          }
         }
       });
     }
@@ -105,21 +125,17 @@ window.App = (function() {
     const mobileMenuBtn = document.getElementById('mobile-menu-btn');
     if (mobileMenuBtn) {
       mobileMenuBtn.addEventListener('click', () => {
-        if (sidebar) sidebar.classList.add('mobile-open');
-        if (backdrop) backdrop.classList.add('active');
-        pushUiState('sidebar');
+        openDrawer();
       });
     }
 
     if (backdrop) {
-      backdrop.addEventListener('click', closeMobileMenu);
-    }
-    
-    // Wire up mobile search button too
-    const mobileSearchBtn = document.getElementById('mobile-search-btn');
-    if (mobileSearchBtn) {
-      mobileSearchBtn.addEventListener('click', () => {
-        if (window.Search && window.Search.open) window.Search.open();
+      backdrop.addEventListener('click', () => {
+        if (hasLayer('drawer')) {
+          closeLayer('drawer');
+        } else {
+          closeDrawerDOM();
+        }
       });
     }
   }
@@ -226,20 +242,34 @@ window.App = (function() {
   }
 
   function setupModals() {
-    // Escape discards the top dialog. Tab stays inside top active modal.
+    // Escape discards the top layer/dialog. Tab stays inside top active modal.
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         trapModalFocus(e);
         return;
       }
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        if (layers.length > 0) {
+          const top = layers[layers.length - 1];
+          if (top.id === 'modal-settings' && window.Settings && typeof window.Settings.hasUnsavedChanges === 'function' && window.Settings.hasUnsavedChanges()) {
+            e.preventDefault();
+            openModal('modal-settings-unsaved');
+            return;
+          }
+          e.preventDefault();
+          closeLayer(top.id);
+          return;
+        }
         const topModal = topActiveModal();
         if (topModal) {
           const topId = topModal.id || topModal;
           if (topId === 'modal-settings' && window.Settings && typeof window.Settings.hasUnsavedChanges === 'function' && window.Settings.hasUnsavedChanges()) {
+            e.preventDefault();
             openModal('modal-settings-unsaved');
             return;
           }
+          e.preventDefault();
           closeModal(topId);
         }
       }
@@ -247,7 +277,7 @@ window.App = (function() {
 
     // Close modal when clicking overlay background or close buttons
     document.addEventListener('click', (e) => {
-      if (e.target.classList.contains('modal-overlay')) {
+      if (e.target && e.target.classList && e.target.classList.contains('modal-overlay')) {
         if (e.target.id === 'modal-settings' && window.Settings && typeof window.Settings.hasUnsavedChanges === 'function' && window.Settings.hasUnsavedChanges()) {
           openModal('modal-settings-unsaved');
           return;
@@ -255,6 +285,8 @@ window.App = (function() {
         closeModal(e.target);
       }
       
+      if (!e.target || typeof e.target.closest !== 'function') return;
+
       const closeBtn = e.target.closest('[data-close-modal]');
       if (closeBtn) {
         const targetModalId = closeBtn.dataset.closeModal;
@@ -296,18 +328,34 @@ window.App = (function() {
 
       if (e.target.closest('#modal-save-braindump')) {
         const modal = document.getElementById('modal-view-braindump');
+        if (!modal) return;
         const id = modal.dataset.id;
         const isNew = modal.dataset.isNew === 'true' || !id;
+
+        if (window.BrainDump && typeof window.BrainDump.saveCurrentModal === 'function') {
+          if (window.BrainDump.saveCurrentModal()) {
+            modal.dataset.dirty = '';
+            showToast(isNew ? 'Thought saved!' : 'Note updated!', 'success');
+            closeModal('modal-view-braindump');
+          }
+          return;
+        }
+
         const currentItem = id && window.MJStorage ? window.MJStorage.getItem('mj_braindump', id) : null;
         const isChecklist = (modal.dataset.type === 'checklist') || (currentItem && currentItem.type === 'checklist');
         const title = modal.querySelector('#view-braindump-title') ? modal.querySelector('#view-braindump-title').value.trim() : '';
         const folderEl = modal.querySelector('#view-braindump-folder');
         const folder = folderEl ? folderEl.value : '';
+        const color = modal.dataset.color || (window.Settings && typeof window.Settings.getNoteSetting === 'function' && window.Settings.getNoteSetting('defaultColor')) || '#FFF9C4';
 
         if (isChecklist) {
           if (window.BrainDump && typeof window.BrainDump.saveModalChecklist === 'function') {
-            const saved = window.BrainDump.saveModalChecklist(id, title, folder);
+            const saved = window.BrainDump.saveModalChecklist(id, title, folder, color);
             if (saved) {
+              if (!isNew && id && window.MJStorage && typeof window.MJStorage.updateItem === 'function') {
+                window.MJStorage.updateItem('mj_braindump', id, { color });
+              }
+              modal.dataset.dirty = '';
               showToast(isNew ? 'Thought saved!' : 'Note updated!', 'success');
               closeModal('modal-view-braindump');
               if (window.BrainDump) window.BrainDump.render();
@@ -320,27 +368,29 @@ window.App = (function() {
         const editor = modal.querySelector('#view-braindump-editor');
         const text = window.modalQuillInstance ? window.modalQuillInstance.root.innerHTML : (editor ? editor.innerHTML : '');
         const plainText = window.modalQuillInstance ? window.modalQuillInstance.getText().trim() : (editor ? editor.innerText.trim() : '');
-        
+
         if (isNew && (plainText || title)) {
           window.MJStorage.addItem('mj_braindump', {
             title: title || '',
             text: text,
             folder: folder || '',
             type: 'note',
-            color: '#FFF9C4',
+            color: color,
             pinned: false,
             archived: false,
             tags: []
           });
+          modal.dataset.dirty = '';
           showToast('Thought saved!', 'success');
           closeModal('modal-view-braindump');
           if (window.BrainDump) window.BrainDump.render();
           if (window.Dashboard) window.Dashboard.render();
-        } else if (id && plainText) {
-          window.MJStorage.updateItem('mj_braindump', id, { title, text, folder });
+        } else if (id && (plainText || title)) {
+          window.MJStorage.updateItem('mj_braindump', id, { title, text, folder, color });
+          modal.dataset.dirty = '';
           showToast('Note updated!', 'success');
           closeModal('modal-view-braindump');
-          
+
           if (window.BrainDump) window.BrainDump.render();
           if (window.Dashboard) window.Dashboard.render();
         } else if (!plainText && !title) {
@@ -431,20 +481,120 @@ window.App = (function() {
     renderSection(section);
   }
 
-  let sectionStack = ['dashboard'];
-  let openModalsStack = [];
+  let layers = [];
+  let suppressPops = 0;
+  let histSeq = 0;
+  let histIdx = 0;
   let backListenerAttached = false;
 
-  function pushUiState(type, data = {}) {
+  function stamp(state) {
+    histIdx = ++histSeq;
+    return { ...(state || {}), mjIdx: histIdx };
+  }
+
+  function safePushState(state, url) {
     if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
       try {
-        window.history.pushState({ type, ...data }, '');
+        if (url !== undefined) {
+          window.history.pushState(state, '', url);
+        } else {
+          window.history.pushState(state, '');
+        }
       } catch (e) {}
     }
   }
 
+  function safeReplaceState(state, url) {
+    if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+      try {
+        if (url !== undefined) {
+          window.history.replaceState(state, '', url);
+        } else {
+          window.history.replaceState(state, '');
+        }
+      } catch (e) {}
+    }
+  }
+
+  function safeHistoryBack() {
+    if (typeof window !== 'undefined' && window.history && typeof window.history.back === 'function') {
+      try {
+        window.history.back();
+      } catch (e) {}
+    }
+  }
+
+  function hasLayer(id) {
+    return layers.some(l => l.id === id);
+  }
+
+  function openLayer(id, closeFn) {
+    if (!id) return;
+    if (layers.length > 0 && layers[layers.length - 1].id === 'drawer' && id !== 'drawer') {
+      replaceLayer('drawer', id, closeFn);
+      return;
+    }
+    const existing = layers.find(l => l.id === id);
+    if (existing) {
+      if (typeof closeFn === 'function') {
+        existing.close = closeFn;
+      }
+      return;
+    }
+    layers.push({
+      id,
+      close: typeof closeFn === 'function' ? closeFn : () => {},
+      hasHistoryEntry: true
+    });
+    safePushState(stamp({ mj: 'layer', id, section: getActiveSection() }));
+  }
+
+  function replaceLayer(oldId, newId, closeFn) {
+    const idx = layers.findIndex(l => l.id === oldId);
+    if (idx === -1) {
+      openLayer(newId, closeFn);
+      return;
+    }
+    const [oldLayer] = layers.splice(idx, 1);
+    if (oldLayer && typeof oldLayer.close === 'function') {
+      oldLayer.close();
+    }
+    const existingNew = layers.find(l => l.id === newId);
+    if (existingNew) {
+      if (typeof closeFn === 'function') existingNew.close = closeFn;
+      return;
+    }
+    layers.push({
+      id: newId,
+      close: typeof closeFn === 'function' ? closeFn : () => {},
+      hasHistoryEntry: true
+    });
+    safeReplaceState(stamp({ mj: 'layer', id: newId, section: getActiveSection() }));
+  }
+
+  function closeLayer(id, { fromPop = false, consumeOnly = false } = {}) {
+    const idx = layers.findIndex(l => l.id === id);
+    if (idx === -1) return false;
+    const [layer] = layers.splice(idx, 1);
+    if (layer && typeof layer.close === 'function') {
+      layer.close();
+    }
+    const histState = (typeof window !== 'undefined' && window.history) ? window.history.state : null;
+    if (!fromPop && !consumeOnly && layer.hasHistoryEntry && histState && histState.mj === 'layer' && (histState.id === id || suppressPops > 0)) {
+      suppressPops++;
+      safeHistoryBack();
+    }
+    return true;
+  }
+
   function handleBack(options = {}) {
-    // 1. Close create menu if open
+    if (layers.length > 0) {
+      const top = layers[layers.length - 1];
+      closeLayer(top.id, { fromPop: Boolean(options && options.fromPopstate) });
+      return { handled: true, action: 'close_layer', layerId: top.id };
+    }
+
+    // Fallback DOM checks if any overlay was opened without openLayer
     if (window.MobileNav && typeof window.MobileNav.isCreateMenuOpen === 'function' && window.MobileNav.isCreateMenuOpen()) {
       window.MobileNav.closeCreateMenu();
       return { handled: true, action: 'close_create_menu' };
@@ -460,22 +610,15 @@ window.App = (function() {
       return { handled: true, action: 'close_create_menu' };
     }
 
-    // 2. Close top open modal via App.closeModal
-    let topModal = null;
-    if (openModalsStack.length > 0) {
-      topModal = openModalsStack[openModalsStack.length - 1];
-    } else if (typeof document !== 'undefined') {
+    if (typeof document !== 'undefined') {
       const activeModals = document.querySelectorAll('.modal-overlay.active');
       if (activeModals.length > 0) {
-        topModal = activeModals[activeModals.length - 1].id;
+        const topModal = activeModals[activeModals.length - 1].id;
+        closeModal(topModal);
+        return { handled: true, action: 'close_modal', modalId: topModal };
       }
     }
-    if (topModal) {
-      closeModal(topModal);
-      return { handled: true, action: 'close_modal', modalId: topModal };
-    }
 
-    // 3. Close #search-overlay
     const searchOverlay = typeof document !== 'undefined' ? document.getElementById('search-overlay') : null;
     if (searchOverlay && searchOverlay.classList.contains('active')) {
       if (window.Search && typeof window.Search.close === 'function') {
@@ -486,31 +629,19 @@ window.App = (function() {
       return { handled: true, action: 'close_search' };
     }
 
-    // 4. Close mobile sidebar
     const sidebar = typeof document !== 'undefined' ? document.getElementById('sidebar') : null;
     if (sidebar && sidebar.classList.contains('mobile-open')) {
-      sidebar.classList.remove('mobile-open');
-      const backdrop = document.getElementById('sidebar-backdrop');
-      if (backdrop) backdrop.classList.remove('active');
+      closeDrawerDOM();
       return { handled: true, action: 'close_sidebar' };
     }
 
-    // 5. Go to previous section
-    if (sectionStack.length > 1) {
-      sectionStack.pop();
-      const prevSection = sectionStack[sectionStack.length - 1];
-      navigate(prevSection, { fromBack: true });
-      return { handled: true, action: 'navigate_section', section: prevSection };
-    }
     const currentSection = getActiveSection();
     if (currentSection !== 'dashboard') {
-      sectionStack = ['dashboard'];
       navigate('dashboard', { fromBack: true });
       return { handled: true, action: 'navigate_section', section: 'dashboard' };
     }
 
-    // 6. At root (dashboard, no overlays): exit on native Android, let browser leave on web
-    const CapApp = (typeof window !== 'undefined' && window.Capacitor?.Plugins?.App);
+    const CapApp = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.App : null;
     if (CapApp && typeof CapApp.exitApp === 'function') {
       try {
         CapApp.exitApp();
@@ -524,15 +655,58 @@ window.App = (function() {
     if (backListenerAttached || typeof window === 'undefined') return;
     backListenerAttached = true;
 
-    window.addEventListener('popstate', () => {
-      handleBack({ fromPopstate: true });
+    window.addEventListener('popstate', (e) => {
+      const state = (e && e.state) || {};
+      if (suppressPops > 0) {
+        suppressPops--;
+        if (typeof state.mjIdx === 'number') {
+          histIdx = state.mjIdx;
+        }
+        return;
+      }
+
+      if (typeof state.mjIdx === 'number' && state.mjIdx > histIdx) {
+        histIdx = state.mjIdx;
+        if (state.mj === 'layer') {
+          suppressPops++;
+          safeHistoryBack();
+        } else if (state.mj === 'section' && state.section) {
+          navigate(state.section, { fromHistory: true });
+        }
+        return;
+      }
+
+      if (typeof state.mjIdx === 'number') {
+        histIdx = state.mjIdx;
+      }
+      if (layers.length > 0) {
+        closeLayer(layers[layers.length - 1].id, { fromPop: true });
+        return;
+      }
+      if (state.mj === 'section' && state.section) {
+        navigate(state.section, { fromHistory: true });
+      }
     });
 
     const CapApp = window.Capacitor?.Plugins?.App;
     if (CapApp && typeof CapApp.addListener === 'function') {
       try {
         CapApp.addListener('backButton', () => {
-          handleBack({ fromCapacitor: true });
+          const histState = window.history?.state;
+          if (
+            layers.length > 0 ||
+            getActiveSection() !== 'dashboard' ||
+            (histState && histState.mj === 'layer') ||
+            (histState?.mj === 'section' && histState.section !== 'dashboard')
+          ) {
+            safeHistoryBack();
+            return;
+          }
+          if (typeof CapApp.exitApp === 'function') {
+            try {
+              CapApp.exitApp();
+            } catch (e) {}
+          }
         });
       } catch (e) {}
     }
@@ -540,6 +714,19 @@ window.App = (function() {
 
   function createBackStackHandler(env = {}) {
     return function handler() {
+      if (Array.isArray(env.layers) && env.layers.length > 0) {
+        const top = env.layers[env.layers.length - 1];
+        const id = top && top.id ? top.id : top;
+        if (typeof env.closeLayer === 'function') {
+          env.closeLayer(id, { fromPop: true });
+        } else {
+          env.layers.pop();
+          if (top && typeof top.close === 'function') {
+            top.close();
+          }
+        }
+        return { handled: true, action: 'close_layer', layerId: id };
+      }
       if (typeof env.isCreateMenuOpen === 'function' && env.isCreateMenuOpen()) {
         if (typeof env.closeCreateMenu === 'function') env.closeCreateMenu();
         return { handled: true, action: 'close_create_menu' };
@@ -563,6 +750,13 @@ window.App = (function() {
         if (typeof env.navigate === 'function') env.navigate(prev);
         return { handled: true, action: 'navigate_section', section: prev };
       }
+      const activeSection = typeof env.getActiveSection === 'function'
+        ? env.getActiveSection()
+        : env.activeSection;
+      if (activeSection && activeSection !== 'dashboard') {
+        if (typeof env.navigate === 'function') env.navigate('dashboard', { fromBack: true });
+        return { handled: true, action: 'navigate_section', section: 'dashboard' };
+      }
       if (typeof env.exitApp === 'function') {
         env.exitApp();
         return { handled: true, action: 'exit', native: true };
@@ -572,12 +766,14 @@ window.App = (function() {
   }
 
   function navigate(section, options = {}) {
-    const fromBack = options && options.fromBack === true;
-    const isInitial = options && options.isInitial === true;
+    const fromBack = Boolean(options && options.fromBack);
+    const fromHistory = Boolean(options && options.fromHistory);
+    const isInitial = Boolean(options && options.isInitial);
+    const replaceHistory = Boolean(options && options.replaceHistory);
     const currentSection = getActiveSection();
 
     // Prevent duplicate navigation and duplicate history push
-    if (!isInitial && currentSection === section) {
+    if (!isInitial && !fromHistory && !fromBack && currentSection === section) {
       return;
     }
 
@@ -614,23 +810,11 @@ window.App = (function() {
       document.title = `My Journey - ${titleMap[section]}`;
     }
 
-    // Manage section back stack
-    if (isInitial) {
-      sectionStack = ['dashboard'];
-      if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
-        try {
-          window.history.replaceState({ type: 'section', section: 'dashboard' }, '', '#dashboard');
-        } catch (e) {}
-      }
-    } else if (!fromBack) {
-      if (sectionStack[sectionStack.length - 1] !== section) {
-        sectionStack.push(section);
-        if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
-          try {
-            window.history.pushState({ type: 'section', section: section }, '', '#' + section);
-          } catch (e) {}
-        }
-      }
+    // Manage section history
+    if (isInitial || replaceHistory) {
+      safeReplaceState(stamp({ mj: 'section', section }), '#' + section);
+    } else if (!fromHistory && !fromBack) {
+      safePushState(stamp({ mj: 'section', section }), '#' + section);
     }
 
     renderSection(section);
@@ -675,44 +859,45 @@ window.App = (function() {
 
   const focusStack = [];
 
-  function openModal(modalId) {
+  function showModalDOM(modalId) {
     const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
-    if (!modal || modal.classList.contains('active')) return;
-
-    const active = document.activeElement;
-    focusStack.push(active && active !== document.body && active !== document.documentElement ? active : null);
-    modal.classList.add('active');
-    modal.setAttribute('aria-hidden', 'false');
-    const id = typeof modalId === 'string' ? modalId : (modal ? modal.id : '');
-    if (id) {
-      if (!openModalsStack.includes(id)) {
-        openModalsStack.push(id);
+    if (!modal) return null;
+    const id = typeof modalId === 'string' ? modalId : (modal.id || '');
+    if (!modal.classList.contains('active')) {
+      const active = document.activeElement;
+      focusStack.push(active && active !== document.body && active !== document.documentElement ? active : null);
+      modal.classList.add('active');
+      modal.setAttribute('aria-hidden', 'false');
+      if (id === 'modal-settings' && window.Referrals && typeof window.Referrals.onSettingsOpened === 'function') {
+        window.Referrals.onSettingsOpened();
       }
-      pushUiState('modal', { id });
-    }
-    if (id === 'modal-settings' && window.Referrals && typeof window.Referrals.onSettingsOpened === 'function') {
-      window.Referrals.onSettingsOpened();
-    }
-    if (window.I18n && typeof window.I18n.translateDOM === 'function') { window.I18n.translateDOM(modal); }
+      if (window.I18n && typeof window.I18n.translateDOM === 'function') {
+        window.I18n.translateDOM(modal);
+      }
 
-    const preferred = modal.querySelector('[data-initial-focus]');
-    const focusable = (preferred && !preferred.disabled) ? preferred : getFocusableElements(modal)[0];
-    if (focusable) {
-      setTimeout(() => {
-        if (modal.classList.contains('active')) focusable.focus();
-      }, 60);
+      const preferred = modal.querySelector('[data-initial-focus]');
+      const focusable = (preferred && !preferred.disabled) ? preferred : getFocusableElements(modal)[0];
+      if (focusable) {
+        setTimeout(() => {
+          if (modal.classList.contains('active')) focusable.focus();
+        }, 60);
+      }
     }
+    return id;
   }
 
-  function closeModal(modalId) {
+  function hideModalDOM(modalId) {
     const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
     if (!modal || !modal.classList.contains('active')) return;
+    const id = typeof modalId === 'string' ? modalId : (modal.id || '');
+
+    if (id === 'modal-view-braindump' && window.BrainDump && typeof window.BrainDump.commitModalIfDirty === 'function') {
+      try {
+        window.BrainDump.commitModalIfDirty();
+      } catch (e) {}
+    }
 
     modal.classList.remove('active');
-    const id = typeof modalId === 'string' ? modalId : (modal.id || '');
-    if (id) {
-      openModalsStack = openModalsStack.filter(m => m !== id);
-    }
     if (id === 'modal-confirm') {
       confirmCallback = null; // Reset on close/cancel
     }
@@ -723,14 +908,35 @@ window.App = (function() {
       window.Settings.onModalClosed();
     }
     const returnTo = focusStack.pop();
-    if (returnTo && document.contains(returnTo) && typeof returnTo.focus === 'function') {
+    if (returnTo && typeof document.contains === 'function' && document.contains(returnTo) && typeof returnTo.focus === 'function') {
       returnTo.focus();
     }
     modal.setAttribute('aria-hidden', 'true');
   }
 
+  function openModal(modalId) {
+    const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
+    if (!modal || modal.classList.contains('active')) return;
+    const id = showModalDOM(modal);
+    if (id) {
+      openLayer(id, () => hideModalDOM(id));
+    }
+  }
+
+  function closeModal(modalId) {
+    const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
+    const id = typeof modalId === 'string' ? modalId : (modal ? modal.id : '');
+    if (id && hasLayer(id)) {
+      closeLayer(id);
+      return;
+    }
+    hideModalDOM(modalId);
+  }
+
   function getActiveSection() {
-    const activeSection = document.querySelector('.section.active');
+    const activeSection = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+      ? document.querySelector('.section.active')
+      : null;
     return activeSection && activeSection.id ? activeSection.id.replace('section-', '') : 'dashboard';
   }
 
@@ -748,13 +954,20 @@ window.App = (function() {
     closeModal,
     confirmDelete,
     getActiveSection,
-    handleBack,
-    getBackStack: () => ({ sectionStack: [...sectionStack], openModalsStack: [...openModalsStack] }),
-    resetBackStack: (sections = ['dashboard'], modals = []) => {
-      sectionStack = Array.isArray(sections) ? [...sections] : ['dashboard'];
-      openModalsStack = Array.isArray(modals) ? [...modals] : [];
+    openLayer,
+    replaceLayer,
+    closeLayer,
+    hasLayer,
+    openDrawer,
+    closeDrawerDOM,
+    stamp,
+    getLayers: () => layers.map(l => ({ ...l })),
+    resetLayers: (nextLayers = []) => {
+      layers = Array.isArray(nextLayers) ? nextLayers.map(l => ({ ...l })) : [];
+      suppressPops = 0;
     },
-    pushUiState,
+    handleBack,
+    setupBackButtonListener,
     createBackStackHandler
   };
 
