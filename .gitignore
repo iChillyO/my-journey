@@ -12,4 +12,5 @@ android/keystore.properties
 keystore.properties
 *.jks
 *.keystore
+supabase/.temp/
 

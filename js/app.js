@@ -1,3 +1,16 @@
+if (typeof window === 'undefined') {
+  global.window = global;
+}
+if (typeof document === 'undefined') {
+  global.document = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementById: () => null
+  };
+}
+
 window.App = (function() {
   let confirmCallback = null;
 
@@ -26,6 +39,7 @@ window.App = (function() {
     setupSidebarNav();
     setupExportImport();
     setupModals();
+    setupBackButtonListener();
     if (window.Backup) window.Backup.init();
     if (window.Reminders) window.Reminders.init();
     if (window.Referrals && typeof window.Referrals.init === 'function') {
@@ -49,7 +63,7 @@ window.App = (function() {
       console.warn('Journal migration error:', e);
     }
 
-    navigate('dashboard');
+    navigate('dashboard', { isInitial: true });
 
     if (window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons();
@@ -60,23 +74,43 @@ window.App = (function() {
     }
   }
 
+  function closeDrawerDOM() {
+    const sidebar = typeof document !== 'undefined' ? document.getElementById('sidebar') : null;
+    const backdrop = typeof document !== 'undefined' ? document.getElementById('sidebar-backdrop') : null;
+    if (sidebar) sidebar.classList.remove('mobile-open');
+    if (backdrop) backdrop.classList.remove('active');
+  }
+
+  function openDrawer() {
+    const sidebar = typeof document !== 'undefined' ? document.getElementById('sidebar') : null;
+    const backdrop = typeof document !== 'undefined' ? document.getElementById('sidebar-backdrop') : null;
+    if (sidebar) sidebar.classList.add('mobile-open');
+    if (backdrop) backdrop.classList.add('active');
+    openLayer('drawer', closeDrawerDOM);
+  }
+
   function setupSidebarNav() {
     const sidebarNav = document.getElementById('sidebar-nav');
     const sidebar = document.getElementById('sidebar');
     const backdrop = document.getElementById('sidebar-backdrop');
-    
-    const closeMobileMenu = () => {
-      if (sidebar) sidebar.classList.remove('mobile-open');
-      if (backdrop) backdrop.classList.remove('active');
-    };
 
     if (sidebarNav) {
       sidebarNav.addEventListener('click', (e) => {
         const navItem = e.target.closest('.nav-item');
         if (navItem && navItem.dataset.section) {
           e.preventDefault();
-          navigate(navItem.dataset.section);
-          closeMobileMenu(); // Close menu after navigating on mobile
+          const targetSection = navItem.dataset.section;
+          if (hasLayer('drawer')) {
+            if (targetSection === getActiveSection()) {
+              closeLayer('drawer');
+            } else {
+              closeLayer('drawer', { consumeOnly: true });
+              navigate(targetSection, { replaceHistory: true });
+            }
+          } else {
+            navigate(targetSection);
+            closeDrawerDOM();
+          }
         }
       });
     }
@@ -91,20 +125,17 @@ window.App = (function() {
     const mobileMenuBtn = document.getElementById('mobile-menu-btn');
     if (mobileMenuBtn) {
       mobileMenuBtn.addEventListener('click', () => {
-        if (sidebar) sidebar.classList.add('mobile-open');
-        if (backdrop) backdrop.classList.add('active');
+        openDrawer();
       });
     }
 
     if (backdrop) {
-      backdrop.addEventListener('click', closeMobileMenu);
-    }
-    
-    // Wire up mobile search button too
-    const mobileSearchBtn = document.getElementById('mobile-search-btn');
-    if (mobileSearchBtn) {
-      mobileSearchBtn.addEventListener('click', () => {
-        if (window.Search && window.Search.open) window.Search.open();
+      backdrop.addEventListener('click', () => {
+        if (hasLayer('drawer')) {
+          closeLayer('drawer');
+        } else {
+          closeDrawerDOM();
+        }
       });
     }
   }
@@ -211,20 +242,34 @@ window.App = (function() {
   }
 
   function setupModals() {
-    // Escape discards the top dialog. Tab stays inside top active modal.
+    // Escape discards the top layer/dialog. Tab stays inside top active modal.
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         trapModalFocus(e);
         return;
       }
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        if (layers.length > 0) {
+          const top = layers[layers.length - 1];
+          if (top.id === 'modal-settings' && window.Settings && typeof window.Settings.hasUnsavedChanges === 'function' && window.Settings.hasUnsavedChanges()) {
+            e.preventDefault();
+            openModal('modal-settings-unsaved');
+            return;
+          }
+          e.preventDefault();
+          closeLayer(top.id);
+          return;
+        }
         const topModal = topActiveModal();
         if (topModal) {
           const topId = topModal.id || topModal;
           if (topId === 'modal-settings' && window.Settings && typeof window.Settings.hasUnsavedChanges === 'function' && window.Settings.hasUnsavedChanges()) {
+            e.preventDefault();
             openModal('modal-settings-unsaved');
             return;
           }
+          e.preventDefault();
           closeModal(topId);
         }
       }
@@ -232,7 +277,7 @@ window.App = (function() {
 
     // Close modal when clicking overlay background or close buttons
     document.addEventListener('click', (e) => {
-      if (e.target.classList.contains('modal-overlay')) {
+      if (e.target && e.target.classList && e.target.classList.contains('modal-overlay')) {
         if (e.target.id === 'modal-settings' && window.Settings && typeof window.Settings.hasUnsavedChanges === 'function' && window.Settings.hasUnsavedChanges()) {
           openModal('modal-settings-unsaved');
           return;
@@ -240,6 +285,8 @@ window.App = (function() {
         closeModal(e.target);
       }
       
+      if (!e.target || typeof e.target.closest !== 'function') return;
+
       const closeBtn = e.target.closest('[data-close-modal]');
       if (closeBtn) {
         const targetModalId = closeBtn.dataset.closeModal;
@@ -281,18 +328,43 @@ window.App = (function() {
 
       if (e.target.closest('#modal-save-braindump')) {
         const modal = document.getElementById('modal-view-braindump');
+        if (!modal) return;
         const id = modal.dataset.id;
+        const isNew = modal.dataset.isNew === 'true' || !id;
+
+        const tSafe = (key, fallback) => {
+          if (window.I18n && typeof window.I18n.t === 'function') {
+            const val = window.I18n.t(key);
+            if (val && val !== key) return val;
+          }
+          return fallback;
+        };
+
+        if (window.BrainDump && typeof window.BrainDump.saveCurrentModal === 'function') {
+          if (window.BrainDump.saveCurrentModal()) {
+            modal.dataset.dirty = '';
+            showToast(isNew ? tSafe('braindump.thought_saved', 'Thought saved!') : tSafe('braindump.note_updated', 'Note updated!'), 'success');
+            closeModal('modal-view-braindump');
+          }
+          return;
+        }
+
         const currentItem = id && window.MJStorage ? window.MJStorage.getItem('mj_braindump', id) : null;
-        const isChecklist = currentItem && currentItem.type === 'checklist';
+        const isChecklist = (modal.dataset.type === 'checklist') || (currentItem && currentItem.type === 'checklist');
         const title = modal.querySelector('#view-braindump-title') ? modal.querySelector('#view-braindump-title').value.trim() : '';
         const folderEl = modal.querySelector('#view-braindump-folder');
         const folder = folderEl ? folderEl.value : '';
+        const color = modal.dataset.color || (window.Settings && typeof window.Settings.getNoteSetting === 'function' && window.Settings.getNoteSetting('defaultColor')) || '#FFF9C4';
 
         if (isChecklist) {
           if (window.BrainDump && typeof window.BrainDump.saveModalChecklist === 'function') {
-            const saved = window.BrainDump.saveModalChecklist(id, title, folder);
+            const saved = window.BrainDump.saveModalChecklist(id, title, folder, color);
             if (saved) {
-              showToast('Note updated!', 'success');
+              if (!isNew && id && window.MJStorage && typeof window.MJStorage.updateItem === 'function') {
+                window.MJStorage.updateItem('mj_braindump', id, { color });
+              }
+              modal.dataset.dirty = '';
+              showToast(isNew ? tSafe('braindump.thought_saved', 'Thought saved!') : tSafe('braindump.note_updated', 'Note updated!'), 'success');
               closeModal('modal-view-braindump');
               if (window.BrainDump) window.BrainDump.render();
               if (window.Dashboard) window.Dashboard.render();
@@ -304,16 +376,33 @@ window.App = (function() {
         const editor = modal.querySelector('#view-braindump-editor');
         const text = window.modalQuillInstance ? window.modalQuillInstance.root.innerHTML : (editor ? editor.innerHTML : '');
         const plainText = window.modalQuillInstance ? window.modalQuillInstance.getText().trim() : (editor ? editor.innerText.trim() : '');
-        
-        if (id && plainText) {
-          window.MJStorage.updateItem('mj_braindump', id, { title, text, folder });
-          showToast('Note updated!', 'success');
+
+        if (isNew && (plainText || title)) {
+          window.MJStorage.addItem('mj_braindump', {
+            title: title || '',
+            text: text,
+            folder: folder || '',
+            type: 'note',
+            color: color,
+            pinned: false,
+            archived: false,
+            tags: []
+          });
+          modal.dataset.dirty = '';
+          showToast(tSafe('braindump.thought_saved', 'Thought saved!'), 'success');
           closeModal('modal-view-braindump');
-          
           if (window.BrainDump) window.BrainDump.render();
           if (window.Dashboard) window.Dashboard.render();
-        } else if (!plainText) {
-          showToast('Note cannot be empty', 'error');
+        } else if (id && (plainText || title)) {
+          window.MJStorage.updateItem('mj_braindump', id, { title, text, folder, color });
+          modal.dataset.dirty = '';
+          showToast(tSafe('braindump.note_updated', 'Note updated!'), 'success');
+          closeModal('modal-view-braindump');
+
+          if (window.BrainDump) window.BrainDump.render();
+          if (window.Dashboard) window.Dashboard.render();
+        } else if (!plainText && !title) {
+          showToast(tSafe('braindump.note_empty', 'Note cannot be empty'), 'error');
         }
         return;
       }
@@ -400,22 +489,317 @@ window.App = (function() {
     renderSection(section);
   }
 
-  function navigate(section) {
+  let layers = [];
+  let suppressPops = 0;
+  let histSeq = 0;
+  let histIdx = 0;
+  let backListenerAttached = false;
+
+  function stamp(state) {
+    histIdx = ++histSeq;
+    return { ...(state || {}), mjIdx: histIdx };
+  }
+
+  function safePushState(state, url) {
+    if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+      try {
+        if (url !== undefined) {
+          window.history.pushState(state, '', url);
+        } else {
+          window.history.pushState(state, '');
+        }
+      } catch (e) {}
+    }
+  }
+
+  function safeReplaceState(state, url) {
+    if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+      try {
+        if (url !== undefined) {
+          window.history.replaceState(state, '', url);
+        } else {
+          window.history.replaceState(state, '');
+        }
+      } catch (e) {}
+    }
+  }
+
+  function safeHistoryBack() {
+    if (typeof window !== 'undefined' && window.history && typeof window.history.back === 'function') {
+      try {
+        window.history.back();
+      } catch (e) {}
+    }
+  }
+
+  function hasLayer(id) {
+    return layers.some(l => l.id === id);
+  }
+
+  function openLayer(id, closeFn) {
+    if (!id) return;
+    if (layers.length > 0 && layers[layers.length - 1].id === 'drawer' && id !== 'drawer') {
+      replaceLayer('drawer', id, closeFn);
+      return;
+    }
+    const existing = layers.find(l => l.id === id);
+    if (existing) {
+      if (typeof closeFn === 'function') {
+        existing.close = closeFn;
+      }
+      return;
+    }
+    layers.push({
+      id,
+      close: typeof closeFn === 'function' ? closeFn : () => {},
+      hasHistoryEntry: true
+    });
+    safePushState(stamp({ mj: 'layer', id, section: getActiveSection() }));
+  }
+
+  function replaceLayer(oldId, newId, closeFn) {
+    const idx = layers.findIndex(l => l.id === oldId);
+    if (idx === -1) {
+      openLayer(newId, closeFn);
+      return;
+    }
+    const [oldLayer] = layers.splice(idx, 1);
+    if (oldLayer && typeof oldLayer.close === 'function') {
+      oldLayer.close();
+    }
+    const existingNew = layers.find(l => l.id === newId);
+    if (existingNew) {
+      if (typeof closeFn === 'function') existingNew.close = closeFn;
+      return;
+    }
+    layers.push({
+      id: newId,
+      close: typeof closeFn === 'function' ? closeFn : () => {},
+      hasHistoryEntry: true
+    });
+    safeReplaceState(stamp({ mj: 'layer', id: newId, section: getActiveSection() }));
+  }
+
+  function closeLayer(id, { fromPop = false, consumeOnly = false } = {}) {
+    const idx = layers.findIndex(l => l.id === id);
+    if (idx === -1) return false;
+    const [layer] = layers.splice(idx, 1);
+    if (layer && typeof layer.close === 'function') {
+      layer.close();
+    }
+    const histState = (typeof window !== 'undefined' && window.history) ? window.history.state : null;
+    if (!fromPop && !consumeOnly && layer.hasHistoryEntry && histState && histState.mj === 'layer' && (histState.id === id || suppressPops > 0)) {
+      suppressPops++;
+      safeHistoryBack();
+    }
+    return true;
+  }
+
+  function handleBack(options = {}) {
+    if (layers.length > 0) {
+      const top = layers[layers.length - 1];
+      closeLayer(top.id, { fromPop: Boolean(options && options.fromPopstate) });
+      return { handled: true, action: 'close_layer', layerId: top.id };
+    }
+
+    // Fallback DOM checks if any overlay was opened without openLayer
+    if (window.MobileNav && typeof window.MobileNav.isCreateMenuOpen === 'function' && window.MobileNav.isCreateMenuOpen()) {
+      window.MobileNav.closeCreateMenu();
+      return { handled: true, action: 'close_create_menu' };
+    }
+    const createMenuEl = typeof document !== 'undefined' ? document.getElementById('mobile-create-menu') : null;
+    if (createMenuEl && (createMenuEl.classList.contains('active') || createMenuEl.style.display !== 'none')) {
+      if (window.MobileNav && typeof window.MobileNav.closeCreateMenu === 'function') {
+        window.MobileNav.closeCreateMenu();
+      } else {
+        createMenuEl.classList.remove('active');
+        createMenuEl.style.display = 'none';
+      }
+      return { handled: true, action: 'close_create_menu' };
+    }
+
+    if (typeof document !== 'undefined') {
+      const activeModals = document.querySelectorAll('.modal-overlay.active');
+      if (activeModals.length > 0) {
+        const topModal = activeModals[activeModals.length - 1].id;
+        closeModal(topModal);
+        return { handled: true, action: 'close_modal', modalId: topModal };
+      }
+    }
+
+    const searchOverlay = typeof document !== 'undefined' ? document.getElementById('search-overlay') : null;
+    if (searchOverlay && searchOverlay.classList.contains('active')) {
+      if (window.Search && typeof window.Search.close === 'function') {
+        window.Search.close();
+      } else {
+        searchOverlay.classList.remove('active');
+      }
+      return { handled: true, action: 'close_search' };
+    }
+
+    const sidebar = typeof document !== 'undefined' ? document.getElementById('sidebar') : null;
+    if (sidebar && sidebar.classList.contains('mobile-open')) {
+      closeDrawerDOM();
+      return { handled: true, action: 'close_sidebar' };
+    }
+
+    const currentSection = getActiveSection();
+    if (currentSection !== 'dashboard') {
+      navigate('dashboard', { fromBack: true });
+      return { handled: true, action: 'navigate_section', section: 'dashboard' };
+    }
+
+    const CapApp = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.App : null;
+    if (CapApp && typeof CapApp.exitApp === 'function') {
+      try {
+        CapApp.exitApp();
+      } catch (e) {}
+      return { handled: true, action: 'exit', native: true };
+    }
+    return { handled: false, action: 'exit', native: false };
+  }
+
+  function setupBackButtonListener() {
+    if (backListenerAttached || typeof window === 'undefined') return;
+    backListenerAttached = true;
+
+    window.addEventListener('popstate', (e) => {
+      const state = (e && e.state) || {};
+      if (suppressPops > 0) {
+        suppressPops--;
+        if (typeof state.mjIdx === 'number') {
+          histIdx = state.mjIdx;
+        }
+        return;
+      }
+
+      if (typeof state.mjIdx === 'number' && state.mjIdx > histIdx) {
+        histIdx = state.mjIdx;
+        if (state.mj === 'layer') {
+          suppressPops++;
+          safeHistoryBack();
+        } else if (state.mj === 'section' && state.section) {
+          navigate(state.section, { fromHistory: true });
+        }
+        return;
+      }
+
+      if (typeof state.mjIdx === 'number') {
+        histIdx = state.mjIdx;
+      }
+      if (layers.length > 0) {
+        closeLayer(layers[layers.length - 1].id, { fromPop: true });
+        return;
+      }
+      if (state.mj === 'section' && state.section) {
+        navigate(state.section, { fromHistory: true });
+      }
+    });
+
+    const CapApp = window.Capacitor?.Plugins?.App;
+    if (CapApp && typeof CapApp.addListener === 'function') {
+      try {
+        CapApp.addListener('backButton', () => {
+          const histState = window.history?.state;
+          if (
+            layers.length > 0 ||
+            getActiveSection() !== 'dashboard' ||
+            (histState && histState.mj === 'layer') ||
+            (histState?.mj === 'section' && histState.section !== 'dashboard')
+          ) {
+            safeHistoryBack();
+            return;
+          }
+          if (typeof CapApp.exitApp === 'function') {
+            try {
+              CapApp.exitApp();
+            } catch (e) {}
+          }
+        });
+      } catch (e) {}
+    }
+  }
+
+  function createBackStackHandler(env = {}) {
+    return function handler() {
+      if (Array.isArray(env.layers) && env.layers.length > 0) {
+        const top = env.layers[env.layers.length - 1];
+        const id = top && top.id ? top.id : top;
+        if (typeof env.closeLayer === 'function') {
+          env.closeLayer(id, { fromPop: true });
+        } else {
+          env.layers.pop();
+          if (top && typeof top.close === 'function') {
+            top.close();
+          }
+        }
+        return { handled: true, action: 'close_layer', layerId: id };
+      }
+      if (typeof env.isCreateMenuOpen === 'function' && env.isCreateMenuOpen()) {
+        if (typeof env.closeCreateMenu === 'function') env.closeCreateMenu();
+        return { handled: true, action: 'close_create_menu' };
+      }
+      if (Array.isArray(env.openModals) && env.openModals.length > 0) {
+        const top = env.openModals.pop();
+        if (typeof env.closeModal === 'function') env.closeModal(top);
+        return { handled: true, action: 'close_modal', modalId: top };
+      }
+      if (env.isSearchOpen === true || (typeof env.isSearchOpen === 'function' && env.isSearchOpen())) {
+        if (typeof env.closeSearch === 'function') env.closeSearch();
+        return { handled: true, action: 'close_search' };
+      }
+      if (env.isSidebarOpen === true || (typeof env.isSidebarOpen === 'function' && env.isSidebarOpen())) {
+        if (typeof env.closeSidebar === 'function') env.closeSidebar();
+        return { handled: true, action: 'close_sidebar' };
+      }
+      if (Array.isArray(env.sectionStack) && env.sectionStack.length > 1) {
+        env.sectionStack.pop();
+        const prev = env.sectionStack[env.sectionStack.length - 1];
+        if (typeof env.navigate === 'function') env.navigate(prev);
+        return { handled: true, action: 'navigate_section', section: prev };
+      }
+      const activeSection = typeof env.getActiveSection === 'function'
+        ? env.getActiveSection()
+        : env.activeSection;
+      if (activeSection && activeSection !== 'dashboard') {
+        if (typeof env.navigate === 'function') env.navigate('dashboard', { fromBack: true });
+        return { handled: true, action: 'navigate_section', section: 'dashboard' };
+      }
+      if (typeof env.exitApp === 'function') {
+        env.exitApp();
+        return { handled: true, action: 'exit', native: true };
+      }
+      return { handled: false, action: 'exit', native: false };
+    };
+  }
+
+  function navigate(section, options = {}) {
+    const fromBack = Boolean(options && options.fromBack);
+    const fromHistory = Boolean(options && options.fromHistory);
+    const isInitial = Boolean(options && options.isInitial);
+    const replaceHistory = Boolean(options && options.replaceHistory);
+    const currentSection = getActiveSection();
+
+    // Prevent duplicate navigation and duplicate history push
+    if (!isInitial && !fromHistory && !fromBack && currentSection === section) {
+      return;
+    }
+
     // Hide all sections
-    const sections = document.querySelectorAll('.section');
+    const sections = typeof document !== 'undefined' ? document.querySelectorAll('.section') : [];
     sections.forEach(s => s.classList.remove('active'));
 
     // Update nav active state
-    const navItems = document.querySelectorAll('.sidebar-nav .nav-item');
+    const navItems = typeof document !== 'undefined' ? document.querySelectorAll('.sidebar-nav .nav-item') : [];
     navItems.forEach(n => {
       n.classList.remove('active');
       n.removeAttribute('aria-current');
     });
 
-    const targetSection = document.getElementById(`section-${section}`);
+    const targetSection = typeof document !== 'undefined' ? document.getElementById(`section-${section}`) : null;
     if (targetSection) targetSection.classList.add('active');
 
-    const targetNav = document.querySelector(`.sidebar-nav .nav-item[data-section="${section}"]`);
+    const targetNav = typeof document !== 'undefined' ? document.querySelector(`.sidebar-nav .nav-item[data-section="${section}"]`) : null;
     if (targetNav) {
       targetNav.classList.add('active');
       targetNav.setAttribute('aria-current', 'page');
@@ -430,13 +814,21 @@ window.App = (function() {
       'progress': 'Progress',
       'journal': 'Journal'
     };
-    if (titleMap[section]) {
+    if (titleMap[section] && typeof document !== 'undefined') {
       document.title = `My Journey - ${titleMap[section]}`;
+    }
+
+    // Manage section history
+    if (isInitial || replaceHistory) {
+      safeReplaceState(stamp({ mj: 'section', section }), '#' + section);
+    } else if (!fromHistory && !fromBack) {
+      safePushState(stamp({ mj: 'section', section }), '#' + section);
     }
 
     renderSection(section);
 
-    if (section === 'braindump' && window.BrainDump && window.BrainDump.openForm) {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    if (!isMobile && section === 'braindump' && window.BrainDump && window.BrainDump.openForm) {
       window.BrainDump.openForm();
     }
 
@@ -475,35 +867,45 @@ window.App = (function() {
 
   const focusStack = [];
 
-  function openModal(modalId) {
+  function showModalDOM(modalId) {
     const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
-    if (!modal || modal.classList.contains('active')) return;
+    if (!modal) return null;
+    const id = typeof modalId === 'string' ? modalId : (modal.id || '');
+    if (!modal.classList.contains('active')) {
+      const active = document.activeElement;
+      focusStack.push(active && active !== document.body && active !== document.documentElement ? active : null);
+      modal.classList.add('active');
+      modal.setAttribute('aria-hidden', 'false');
+      if (id === 'modal-settings' && window.Referrals && typeof window.Referrals.onSettingsOpened === 'function') {
+        window.Referrals.onSettingsOpened();
+      }
+      if (window.I18n && typeof window.I18n.translateDOM === 'function') {
+        window.I18n.translateDOM(modal);
+      }
 
-    const active = document.activeElement;
-    focusStack.push(active && active !== document.body && active !== document.documentElement ? active : null);
-    modal.classList.add('active');
-    modal.setAttribute('aria-hidden', 'false');
-    const id = typeof modalId === 'string' ? modalId : (modal ? modal.id : '');
-    if (id === 'modal-settings' && window.Referrals && typeof window.Referrals.onSettingsOpened === 'function') {
-      window.Referrals.onSettingsOpened();
+      const preferred = modal.querySelector('[data-initial-focus]');
+      const focusable = (preferred && !preferred.disabled) ? preferred : getFocusableElements(modal)[0];
+      if (focusable) {
+        setTimeout(() => {
+          if (modal.classList.contains('active')) focusable.focus();
+        }, 60);
+      }
     }
-    if (window.I18n && typeof window.I18n.translateDOM === 'function') { window.I18n.translateDOM(modal); }
-
-    const preferred = modal.querySelector('[data-initial-focus]');
-    const focusable = (preferred && !preferred.disabled) ? preferred : getFocusableElements(modal)[0];
-    if (focusable) {
-      setTimeout(() => {
-        if (modal.classList.contains('active')) focusable.focus();
-      }, 60);
-    }
+    return id;
   }
 
-  function closeModal(modalId) {
+  function hideModalDOM(modalId) {
     const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
     if (!modal || !modal.classList.contains('active')) return;
+    const id = typeof modalId === 'string' ? modalId : (modal.id || '');
+
+    if (id === 'modal-view-braindump' && window.BrainDump && typeof window.BrainDump.commitModalIfDirty === 'function') {
+      try {
+        window.BrainDump.commitModalIfDirty();
+      } catch (e) {}
+    }
 
     modal.classList.remove('active');
-    const id = typeof modalId === 'string' ? modalId : (modal.id || '');
     if (id === 'modal-confirm') {
       confirmCallback = null; // Reset on close/cancel
     }
@@ -514,14 +916,35 @@ window.App = (function() {
       window.Settings.onModalClosed();
     }
     const returnTo = focusStack.pop();
-    if (returnTo && document.contains(returnTo) && typeof returnTo.focus === 'function') {
+    if (returnTo && typeof document.contains === 'function' && document.contains(returnTo) && typeof returnTo.focus === 'function') {
       returnTo.focus();
     }
     modal.setAttribute('aria-hidden', 'true');
   }
 
+  function openModal(modalId) {
+    const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
+    if (!modal || modal.classList.contains('active')) return;
+    const id = showModalDOM(modal);
+    if (id) {
+      openLayer(id, () => hideModalDOM(id));
+    }
+  }
+
+  function closeModal(modalId) {
+    const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
+    const id = typeof modalId === 'string' ? modalId : (modal ? modal.id : '');
+    if (id && hasLayer(id)) {
+      closeLayer(id);
+      return;
+    }
+    hideModalDOM(modalId);
+  }
+
   function getActiveSection() {
-    const activeSection = document.querySelector('.section.active');
+    const activeSection = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+      ? document.querySelector('.section.active')
+      : null;
     return activeSection && activeSection.id ? activeSection.id.replace('section-', '') : 'dashboard';
   }
 
@@ -530,7 +953,7 @@ window.App = (function() {
     openModal('modal-confirm');
   }
 
-  return {
+  const AppApi = {
     init,
     navigate,
     refreshActive,
@@ -538,6 +961,27 @@ window.App = (function() {
     openModal,
     closeModal,
     confirmDelete,
-    getActiveSection
+    getActiveSection,
+    openLayer,
+    replaceLayer,
+    closeLayer,
+    hasLayer,
+    openDrawer,
+    closeDrawerDOM,
+    stamp,
+    getLayers: () => layers.map(l => ({ ...l })),
+    resetLayers: (nextLayers = []) => {
+      layers = Array.isArray(nextLayers) ? nextLayers.map(l => ({ ...l })) : [];
+      suppressPops = 0;
+    },
+    handleBack,
+    setupBackButtonListener,
+    createBackStackHandler
   };
+
+  return AppApi;
 })();
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = window.App;
+}

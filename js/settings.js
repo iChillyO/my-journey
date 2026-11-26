@@ -970,6 +970,19 @@ window.Settings = (function() {
               }
               return;
             }
+            const currentSection = (window.App && typeof window.App.getActiveSection === 'function')
+              ? window.App.getActiveSection()
+              : null;
+            if (currentSection && currentSection === targetSection) {
+              if (window.App && window.App.closeModal) window.App.closeModal(settingsModal);
+              return;
+            }
+            if (window.App && typeof window.App.closeLayer === 'function') {
+              const closed = window.App.closeLayer('modal-settings', { consumeOnly: true });
+              if (!closed && window.App.closeModal) window.App.closeModal(settingsModal);
+              window.App.navigate(targetSection, { replaceHistory: true });
+              return;
+            }
             if (window.App && window.App.closeModal) window.App.closeModal(settingsModal);
           }
           window.App.navigate(targetSection);

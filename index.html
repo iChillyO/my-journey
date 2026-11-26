@@ -3,7 +3,8 @@
 <head>
     <script src="js/early-theme.js"></script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="color-scheme" content="light dark">
     <title>My Journey</title>
     <meta name="theme-color" content="#2A59FF">
     <link rel="manifest" href="manifest.json">
@@ -246,9 +247,29 @@
     </nav>
 
     <!-- ========== MOBILE FLOATING ACTION BUTTON ========== -->
-    <button type="button" class="mobile-fab" id="mobile-fab" aria-label="Add new item" data-i18n-aria-label="mobile.add_new" style="display: none;">
+    <button type="button" class="mobile-fab" id="mobile-fab" aria-label="Add new item" data-i18n-aria-label="mobile.add_new" aria-haspopup="menu" aria-expanded="false" style="display: none;">
       <i data-lucide="plus"></i>
     </button>
+
+    <!-- Mobile Create Menu -->
+    <div class="mobile-create-menu" id="mobile-create-menu" role="menu" aria-label="Create new item" data-i18n-aria-label="mobile.create_menu_aria" style="display: none;">
+      <button type="button" class="create-menu-item" data-action="note" role="menuitem">
+        <i data-lucide="file-text"></i>
+        <span data-i18n="mobile.new_note">Note</span>
+      </button>
+      <button type="button" class="create-menu-item" data-action="list" role="menuitem">
+        <i data-lucide="check-square"></i>
+        <span data-i18n="mobile.new_list">List</span>
+      </button>
+      <button type="button" class="create-menu-item" data-action="task" role="menuitem">
+        <i data-lucide="check-circle"></i>
+        <span data-i18n="mobile.new_task">Task</span>
+      </button>
+      <button type="button" class="create-menu-item" data-action="goal" role="menuitem">
+        <i data-lucide="target"></i>
+        <span data-i18n="mobile.new_goal">Goal</span>
+      </button>
+    </div>
 
     <!-- Search Overlay -->
     <div class="search-overlay" id="search-overlay" role="dialog" aria-modal="true" aria-label="Universal Search">
@@ -1819,8 +1840,14 @@
     <div class="modal-overlay" id="modal-view-braindump" role="dialog" aria-modal="true" aria-labelledby="view-thought-modal-title">
       <div class="modal-content braindump-view-modal-content" style="max-width: 680px; width: 92%; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden;">
         <div class="modal-header" style="border-bottom: none; padding-bottom: 0;">
-          <input type="text" id="view-braindump-title" placeholder="Title (optional)" data-i18n-placeholder="braindump.thought_title_placeholder" dir="auto" style="width: 100%; font-size: 1.5rem; font-weight: bold; background: transparent; border: none; outline: none; margin: 0; color: inherit; font-family: inherit;">
-          <button class="modal-close" data-close-modal="modal-view-braindump" aria-label="Close dialog" data-i18n-aria="common.close_dialog"><i data-lucide="x"></i></button>
+          <div class="note-modal-header-main">
+            <div class="note-modal-title-row">
+              <span id="view-braindump-color-dot" class="note-color-dot" aria-hidden="true"></span>
+              <input type="text" id="view-braindump-title" placeholder="Title (optional)" data-i18n-placeholder="braindump.thought_title_placeholder" aria-label="Note title" data-i18n-aria="braindump.note_title_aria" dir="auto" style="width: 100%; font-size: 1.5rem; font-weight: bold; background: transparent; border: none; outline: none; margin: 0; color: inherit; font-family: inherit;">
+            </div>
+            <div id="view-braindump-date" class="note-modal-date"></div>
+          </div>
+          <button type="button" class="modal-close" data-close-modal="modal-view-braindump" aria-label="Close dialog" data-i18n-aria="common.close_dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 1.5rem 1.25rem 1.5rem;">
           <!-- AI Assistant Toolbar -->
@@ -1846,30 +1873,39 @@
             </button>
           </div>
           <div id="view-braindump-editor-container" style="margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 200px; overflow: hidden;"><div id="view-braindump-editor" dir="auto" style="min-height: 180px; font-family: var(--font-body); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;"></div></div>
-          <div id="view-braindump-checklist-container" style="display: none; margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); padding: 1rem; flex-direction: column; flex: 1 1 auto; min-height: 200px; max-height: 50vh; overflow-y: auto;"></div>
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; flex-wrap: wrap; gap: 0.5rem;">
-            <div style="display: flex; align-items: center; gap: 0.75rem;">
-              <div id="view-braindump-date" style="opacity: 0.6; font-size: 0.8rem;"></div>
-              <div class="custom-folder-dropdown" id="view-folder-dropdown-container">
-                <button type="button" class="custom-folder-trigger" id="view-folder-dropdown-trigger" title="Assign Folder">
-                  <i data-lucide="folder"></i>
-                  <span id="view-folder-selected-name">General</span>
-                  <i data-lucide="chevron-down" id="view-folder-chevron"></i>
-                </button>
-                <div class="custom-folder-menu open-up" id="view-folder-dropdown-menu"></div>
-                <input type="hidden" id="view-braindump-folder" value="">
-              </div>
-            </div>
-            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button type="button" id="modal-convert-type-btn" class="btn btn-secondary btn-sm" style="display:flex; align-items:center; gap:4px;"><i data-lucide="check-square" style="width: 14px; height: 14px;"></i> <span id="modal-convert-type-label" data-i18n="braindump.convert_to_checklist">Convert to checklist</span></button>
-              <button type="button" id="modal-export-md-braindump" class="btn btn-secondary btn-sm" style="display:flex; align-items:center; gap:4px;"><i data-lucide="file-down" style="width: 14px; height: 14px;"></i> <span data-i18n="braindump.export_md">Export .md</span></button>
-              <button type="button" id="modal-share-braindump" class="btn btn-secondary btn-sm" style="display:flex; align-items:center; gap:4px;"><i data-lucide="share-2" style="width: 14px; height: 14px;"></i> <span data-i18n="braindump.share_card">Share Card</span></button>
-              <button id="modal-save-braindump" class="btn btn-primary btn-sm" data-i18n="settings.save_changes">Save Changes</button>
-            </div>
-          </div>
+          <div id="view-braindump-checklist-container" style="display: none; margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); padding: 1rem; flex-direction: column; flex: 1 1 auto; overflow-y: auto;"></div>
           <div id="view-braindump-related" style="margin-top: 1.5rem; display: none; padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.1);">
             <h4 style="margin: 0 0 0.5rem 0; font-size: 0.9rem; opacity: 0.8; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="link" style="width: 14px; height: 14px;"></i> <span data-i18n="braindump.related_notes">Related Notes</span></h4>
             <div id="view-braindump-related-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+          </div>
+        </div>
+        <div class="note-actions-sheet" id="note-actions-sheet" role="menu" aria-label="More actions" data-i18n-aria-label="braindump.more_actions" style="display: none;">
+          <div id="note-color-picker" class="note-color-picker" role="radiogroup" aria-label="Default Note Color" data-i18n-aria="settings.notes_default_color_label">
+            <button type="button" class="color-dot" data-color="#FFF9C4" role="radio" aria-checked="true" aria-label="Yellow" data-i18n-aria="braindump.color_yellow" title="Yellow" data-i18n-title="braindump.color_yellow"><span class="color-dot-swatch" aria-hidden="true" style="background-color: #FFF9C4;"></span></button>
+            <button type="button" class="color-dot" data-color="#B3E5FC" role="radio" aria-checked="false" aria-label="Blue" data-i18n-aria="braindump.color_blue" title="Blue" data-i18n-title="braindump.color_blue"><span class="color-dot-swatch" aria-hidden="true" style="background-color: #B3E5FC;"></span></button>
+            <button type="button" class="color-dot" data-color="#C8E6C9" role="radio" aria-checked="false" aria-label="Green" data-i18n-aria="braindump.color_green" title="Green" data-i18n-title="braindump.color_green"><span class="color-dot-swatch" aria-hidden="true" style="background-color: #C8E6C9;"></span></button>
+            <button type="button" class="color-dot" data-color="#F8BBD0" role="radio" aria-checked="false" aria-label="Pink" data-i18n-aria="braindump.color_pink" title="Pink" data-i18n-title="braindump.color_pink"><span class="color-dot-swatch" aria-hidden="true" style="background-color: #F8BBD0;"></span></button>
+            <button type="button" class="color-dot" data-color="#E1BEE7" role="radio" aria-checked="false" aria-label="Purple" data-i18n-aria="braindump.color_purple" title="Purple" data-i18n-title="braindump.color_purple"><span class="color-dot-swatch" aria-hidden="true" style="background-color: #E1BEE7;"></span></button>
+            <button type="button" class="color-dot" data-color="#FFE0B2" role="radio" aria-checked="false" aria-label="Orange" data-i18n-aria="braindump.color_orange" title="Orange" data-i18n-title="braindump.color_orange"><span class="color-dot-swatch" aria-hidden="true" style="background-color: #FFE0B2;"></span></button>
+          </div>
+          <div class="note-actions-divider"></div>
+          <button type="button" id="modal-convert-type-btn" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="check-square"></i> <span id="modal-convert-type-label" data-i18n="braindump.convert_to_checklist">Convert to checklist</span></button>
+          <button type="button" id="modal-export-md-braindump" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="file-down"></i> <span data-i18n="braindump.export_md">Export .md</span></button>
+          <button type="button" id="modal-share-braindump" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="share-2"></i> <span data-i18n="braindump.share_card">Share Card</span></button>
+        </div>
+        <div class="note-sheet-footer">
+          <div class="custom-folder-dropdown" id="view-folder-dropdown-container">
+            <button type="button" class="custom-folder-trigger" id="view-folder-dropdown-trigger" title="Assign Folder">
+              <i data-lucide="folder"></i>
+              <span id="view-folder-selected-name">General</span>
+              <i data-lucide="chevron-down" id="view-folder-chevron"></i>
+            </button>
+            <div class="custom-folder-menu open-up" id="view-folder-dropdown-menu"></div>
+            <input type="hidden" id="view-braindump-folder" value="">
+          </div>
+          <div class="note-sheet-footer-actions">
+            <button type="button" id="note-more-actions-btn" class="btn-icon" aria-label="More actions" data-i18n-aria="braindump.more_actions" title="More actions" data-i18n-title="braindump.more_actions" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>
+            <button type="button" id="modal-save-braindump" class="btn btn-primary" data-i18n="settings.save_changes">Save Changes</button>
           </div>
         </div>
       </div>

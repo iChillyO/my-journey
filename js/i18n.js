@@ -707,6 +707,11 @@
     "mobile.completed": "Completed",
     "mobile.pinned": "Pinned",
     "mobile.all_notes": "All Notes",
+    "mobile.new_note": "Note",
+    "mobile.new_list": "List",
+    "mobile.new_task": "Task",
+    "mobile.new_goal": "Goal",
+    "mobile.create_menu_aria": "Create new item",
     "settings.invite_title": "Invite Friends",
     "settings.invite_heading": "Invite Friends",
     "settings.invite_desc": "Invite friends with your link. You both receive Plus credit once their account has been active for a few days.",
@@ -1045,7 +1050,17 @@
     "calendar.event_type_aria": "Event type",
     "calendar.event_notes_aria": "Event notes",
     "calendar.event_color_aria": "Event accent color",
-    "paywall.loading_price": "Loading price"
+    "paywall.loading_price": "Loading price",
+    "braindump.more_actions": "More actions",
+    "braindump.note_title_aria": "Note title",
+    "braindump.saved": "Saved",
+    "braindump.reorder": "Reorder",
+    "braindump.color_yellow": "Yellow",
+    "braindump.color_blue": "Blue",
+    "braindump.color_green": "Green",
+    "braindump.color_pink": "Pink",
+    "braindump.color_purple": "Purple",
+    "braindump.color_orange": "Orange"
   };
 
   const AR = {
@@ -1745,6 +1760,11 @@
     "mobile.completed": "المكتملة",
     "mobile.pinned": "المثبتة",
     "mobile.all_notes": "جميع الملاحظات",
+    "mobile.new_note": "ملاحظة",
+    "mobile.new_list": "قائمة",
+    "mobile.new_task": "مهمة",
+    "mobile.new_goal": "هدف",
+    "mobile.create_menu_aria": "إنشاء عنصر جديد",
     "settings.invite_title": "دعوة الأصدقاء",
     "settings.invite_heading": "دعوة الأصدقاء",
     "settings.invite_desc": "ادعُ أصدقاءك برابطك الخاص. يحصل كلاكما على رصيد Plus بمجرد أن يمر على إنشاء الحساب بضعة أيام.",
@@ -2083,7 +2103,17 @@
     "calendar.event_type_aria": "نوع الحدث",
     "calendar.event_notes_aria": "ملاحظات الحدث",
     "calendar.event_color_aria": "لون تمييز الحدث",
-    "paywall.loading_price": "جارٍ تحميل السعر"
+    "paywall.loading_price": "جارٍ تحميل السعر",
+    "braindump.more_actions": "مزيد من الإجراءات",
+    "braindump.note_title_aria": "عنوان الملاحظة",
+    "braindump.saved": "تم الحفظ",
+    "braindump.reorder": "إعادة ترتيب",
+    "braindump.color_yellow": "أصفر",
+    "braindump.color_blue": "أزرق",
+    "braindump.color_green": "أخضر",
+    "braindump.color_pink": "وردي",
+    "braindump.color_purple": "بنفسجي",
+    "braindump.color_orange": "برتقالي"
   };
 
   const locales = {
