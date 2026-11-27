@@ -1165,6 +1165,7 @@
 
   .search-input {
     min-width: 0 !important;
+    min-height: 44px !important;
     width: 0;
     font-size: 16px !important;
     flex: 1 1 0 !important;
@@ -1231,6 +1232,19 @@
   #modal-today-reminders .btn-goto-section,
   #sidebar .nav-item,
   .folder-chip,
+  .folder-tab-pill,
+  #open-add-folder-btn,
+  .add-folder-pill,
+  .folder-tab-action,
+  .density-btn,
+  #notif-daily-time,
+  .btn-text-link,
+  .ai-toolbar-btn,
+  .custom-folder-option,
+  #dropdown-new-folder-action,
+  .custom-folder-new-action,
+  #ev-color,
+  .share-theme-dot,
   .accent-swatch-btn,
   .onboard-choice,
   .onboard-skip {
@@ -1254,8 +1268,37 @@
   #modal-today-reminders .btn-quick-check-task,
   #modal-today-reminders .btn-goto-section,
   .folder-chip,
+  .folder-tab-pill,
+  #open-add-folder-btn,
+  .add-folder-pill,
+  .folder-tab-action,
+  .density-btn,
+  #notif-daily-time,
+  .btn-text-link,
+  .ai-toolbar-btn,
+  .custom-folder-option,
+  #dropdown-new-folder-action,
+  .custom-folder-new-action,
+  #ev-color,
+  .share-theme-dot,
   .accent-swatch-btn {
     min-width: 44px !important;
+  }
+
+  .folder-tab-pill {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .folder-tab-action,
+  .btn-text-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #ev-color {
+    height: 44px !important;
   }
 
   .modal-close,
