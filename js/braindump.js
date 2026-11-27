@@ -302,6 +302,50 @@ window.BrainDump = (function() {
     if (menu.classList) menu.classList.toggle('open-up', openUp);
   }
 
+  function getVisibleFocusableElements(root, anchorBtn) {
+    if (!root || typeof root.querySelectorAll !== 'function') return [];
+    const selector = [
+      'a[href]',
+      'button:not([disabled])',
+      'textarea:not([disabled])',
+      'input:not([disabled]):not([type="hidden"])',
+      'select:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])'
+    ].join(', ');
+    return Array.from(root.querySelectorAll(selector)).filter((el) => {
+      if (!el || el.disabled) return false;
+      if (typeof el.getAttribute === 'function' && el.getAttribute('aria-hidden') === 'true') return false;
+      if (typeof el.tabIndex === 'number' && el.tabIndex < 0) return false;
+      if (typeof el.closest === 'function' && el.closest('.card-actions-menu')) return false;
+      const hasClientRects = typeof el.getClientRects === 'function';
+      if (hasClientRects && el.getClientRects().length === 0) return false;
+      let node = el;
+      while (node && node !== document.body && node !== document.documentElement) {
+        if (node.hidden || (typeof node.hasAttribute === 'function' && (node.hasAttribute('hidden') || node.hasAttribute('inert')))) {
+          return false;
+        }
+        if (node.inert === true) return false;
+        if (typeof node.getAttribute === 'function' && node.getAttribute('aria-hidden') === 'true') {
+          return false;
+        }
+        if (node.classList && node.classList.contains('section') && !node.classList.contains('active')) {
+          return false;
+        }
+        const allowFakeMainContent = !hasClientRects && node.id === 'main-content' && anchorBtn && typeof node.contains === 'function' && node.contains(anchorBtn);
+        if (!allowFakeMainContent) {
+          if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+            const style = window.getComputedStyle(node);
+            if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+          } else if (node.style && (node.style.display === 'none' || node.style.visibility === 'hidden')) {
+            return false;
+          }
+        }
+        node = node.parentElement;
+      }
+      return true;
+    });
+  }
+
   function openCardMenu(btn) {
     if (!btn || typeof document === 'undefined') return;
     const actions = typeof btn.closest === 'function' ? btn.closest('.braindump-card-actions') : null;
@@ -366,7 +410,23 @@ window.BrainDump = (function() {
         return;
       }
       if (e.key === 'Tab') {
+        const focusables = getVisibleFocusableElements(document, btn);
+        const btnIdx = focusables.indexOf(btn);
+        const target = btnIdx !== -1
+          ? (e.shiftKey ? focusables[btnIdx - 1] : focusables[btnIdx + 1])
+          : null;
+        if (e.preventDefault) e.preventDefault();
         closeCardMenu({ restoreFocus: false });
+        if (target && typeof target.focus === 'function') {
+          target.focus();
+        } else {
+          const currentActive = typeof document !== 'undefined' ? document.activeElement : null;
+          if (currentActive && currentActive !== document.body && typeof currentActive.blur === 'function') {
+            currentActive.blur();
+          } else if (active && active !== document.body && typeof active.blur === 'function') {
+            active.blur();
+          }
+        }
       }
     };
     document.addEventListener('keydown', cardMenuDocKey, true);
@@ -1200,6 +1260,16 @@ window.BrainDump = (function() {
             const nextInput = container.querySelector(`.composer-item-input[data-item-id="${newItem.id}"]`);
             if (nextInput) nextInput.focus();
           }, 50);
+          return;
+        }
+        if ((e.key === 'Enter' || e.key === ' ') &&
+            e.target &&
+            e.target.classList &&
+            e.target.classList.contains('braindump-card') &&
+            typeof e.target.closest === 'function' &&
+            !e.target.closest('button, a, input, select, textarea, [role="menuitem"], .card-actions-menu')) {
+          if (e.preventDefault) e.preventDefault();
+          openThoughtModal(e.target.dataset.id);
         }
       });
     }
@@ -2065,15 +2135,20 @@ window.BrainDump = (function() {
     const isChecklist = thought.type === 'checklist' && Array.isArray(thought.items);
     const progressStr = isChecklist ? formatProgress(thought.items) : '';
     const orderAttr = ` data-masonry-index="${index}"`;
+    const cleanSnippet = isChecklist
+      ? thought.items.map(it => `${it.completed ? '[x]' : '[ ]'} ${it.text}`).join(' ')
+      : (thought.text || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+    const ariaSnippet = isChecklist
+      ? thought.items.map(it => it.text || '').filter(Boolean).join(' ').trim().slice(0, 45)
+      : cleanSnippet.slice(0, 45).trim();
+    const ariaTitle = (thought.title || ariaSnippet || t('braindump.untitled_note', 'Untitled Note')).trim();
+    const openNoteAria = window.escapeHTML(t('cards.open_note', 'Open note: {title}', { title: ariaTitle }));
 
     if (viewMode === 'list') {
-      const cleanSnippet = isChecklist
-        ? thought.items.map(it => `${it.completed ? '[x]' : '[ ]'} ${it.text}`).join(' ')
-        : (thought.text || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
       const displayTitle = thought.title ? window.escapeHTML(thought.title) : (cleanSnippet ? window.escapeHTML(cleanSnippet.slice(0, 45)) : 'Untitled Note');
       const snippetText = thought.title ? cleanSnippet : cleanSnippet.slice(45);
       return `
-            <div class="braindump-card braindump-list-item card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} style="border-left-color: ${window.escapeHTML(thought.color || '#FFF9C4')}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
+            <div class="braindump-card braindump-list-item card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} role="button" tabindex="0" aria-label="${openNoteAria}" style="border-left-color: ${window.escapeHTML(thought.color || '#FFF9C4')}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
               <div class="list-item-left">
                 ${thought.pinned ? `<span class="list-pin-indicator" title="Pinned note"><i data-lucide="pin" style="width: 13px; height: 13px; fill: currentColor;"></i></span>` : ''}
                 <span class="list-item-title" dir="auto">${displayTitle}</span>
@@ -2125,7 +2200,7 @@ window.BrainDump = (function() {
     const deleteLabel = window.escapeHTML(t('common.delete', 'Delete'));
     const menuId = 'card-menu-' + window.escapeHTML(thought.id);
     return `
-          <div class="braindump-card card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} style="background-color: ${window.escapeHTML(thought.color)}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
+          <div class="braindump-card card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} role="button" tabindex="0" aria-label="${openNoteAria}" style="background-color: ${window.escapeHTML(thought.color)}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
             <div class="braindump-card-top" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
               ${thought.pinned ? `<div class="braindump-pin-badge" style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.08); padding-inline: 8px; padding-block: 4px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem;"><i data-lucide="pin" style="width: 12px; height: 12px; fill: currentColor;"></i> ${window.escapeHTML(t('braindump.pinned', 'Pinned'))}</div>` : ''}
               <div class="braindump-card-actions" style="display: flex; gap: 0.5rem; margin-inline-start: auto;">

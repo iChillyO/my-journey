@@ -1,6 +1,20 @@
 window.Tasks = (function() {
   const container = document.getElementById('section-tasks');
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key;
+  }
 
   function getLocalDateStr(d = new Date()) {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
@@ -25,6 +39,8 @@ window.Tasks = (function() {
   let editingId = null;
 
   function init() {
+    if (!container) return;
+
     function update(actionFn) {
       if (actionFn) actionFn();
       // Only run transitions if we are calling render() - not for renderForm
@@ -38,6 +54,18 @@ window.Tasks = (function() {
       } else {
         renderFn();
       }
+    }
+
+    function toggleTaskDetails(taskCard) {
+      if (!taskCard) return false;
+      const details = taskCard.querySelector('.task-details');
+      if (!details) return false;
+      const willOpen = details.style.display === 'none';
+      details.style.display = willOpen ? 'block' : 'none';
+      if (typeof taskCard.setAttribute === 'function') {
+        taskCard.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      }
+      return true;
     }
 
     container.addEventListener('click', function(e) {
@@ -87,11 +115,8 @@ window.Tasks = (function() {
           withTransition(render);
         });
       }
-      if (e.target.closest('.task-main-row')) {
-        const details = e.target.closest('.task-item').querySelector('.task-details');
-        if (details) {
-          details.style.display = details.style.display === 'none' ? 'block' : 'none';
-        }
+      if (e.target.closest('.task-main-row') && !e.target.closest('button, input, select, a, .status-badge')) {
+        toggleTaskDetails(e.target.closest('.task-item'));
       }
       if (e.target.closest('.status-badge')) {
         e.stopPropagation();
@@ -113,6 +138,22 @@ window.Tasks = (function() {
         const task = window.MJStorage.getItem('mj_tasks', id);
         window.MJStorage.updateItem('mj_tasks', id, { status: e.target.checked ? 'done' : 'todo' });
         withTransition(render);
+      }
+    });
+
+    container.addEventListener('keydown', function(e) {
+      if ((e.key === 'Enter' || e.key === ' ') &&
+          e.target &&
+          e.target.classList &&
+          e.target.classList.contains('task-item') &&
+          typeof e.target.closest === 'function' &&
+          !e.target.closest('button, input, select, a, .status-badge')) {
+        if (e.preventDefault) e.preventDefault();
+        const taskCard = e.target;
+        if (!toggleTaskDetails(taskCard)) {
+          editingId = taskCard.dataset.id;
+          withTransition(renderForm);
+        }
       }
     });
   }
@@ -219,8 +260,10 @@ window.Tasks = (function() {
           function renderTask(taskItem) {
             const isOverdue = taskItem.dueDate && taskItem.dueDate < todayStr && taskItem.status !== 'done';
             const priorityColor = taskItem.priority === 'high' ? 'var(--priority-high)' : taskItem.priority === 'medium' ? 'var(--priority-medium)' : 'var(--priority-low)';
+            const taskAriaLabel = window.escapeHTML(t('cards.open_task', 'Task: {title}', { title: taskItem.title || '' }));
+            const expandedAttr = taskItem.description ? ' aria-expanded="false"' : '';
             return `
-            <div class="task-item card" data-id="${window.escapeHTML(taskItem.id)}" style="padding: 1rem; border-left: 4px solid ${priorityColor}; border-inline-start: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${window.escapeHTML(taskItem.id)};">
+            <div class="task-item card" data-id="${window.escapeHTML(taskItem.id)}" role="button" tabindex="0" aria-label="${taskAriaLabel}"${expandedAttr} style="padding: 1rem; border-left: 4px solid ${priorityColor}; border-inline-start: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${window.escapeHTML(taskItem.id)};">
               <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
                 <input type="checkbox" class="task-checkbox" ${taskItem.status === 'done' ? 'checked' : ''} aria-label="Mark task ${window.escapeHTML(taskItem.title)} as ${taskItem.status === 'done' ? 'incomplete' : 'complete'}" style="cursor: pointer; flex-shrink: 0;">
                 <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">

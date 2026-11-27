@@ -245,7 +245,7 @@ test('Arabic toasts use toast-rtl and sit on inline-start above the tab bar', ()
   assert.match(components, /\.toast\.toast-rtl\.show\s*\{[^}]*transform:\s*translateX\(0\)/);
   assert.match(
     mobile,
-    /\.toast-container,\s*\.toast-container\.toast-inline-start\s*\{[^}]*bottom:\s*calc\(56px \+ env\(safe-area-inset-bottom, 0px\) \+ 12px\)\s*!important;[^}]*inset-inline-start:\s*12px\s*!important;[^}]*z-index:\s*1010\s*!important/m
+    /\.toast-container,\s*\.toast-container\.toast-inline-start\s*\{[^}]*bottom:\s*calc\(56px \+ env\(safe-area-inset-bottom, 0px\) \+ 12px\)\s*!important;[^}]*inset-inline-start:\s*12px\s*!important;[^}]*z-index:\s*2100\s*!important/m
   );
 
   function element() {

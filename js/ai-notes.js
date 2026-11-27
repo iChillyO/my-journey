@@ -442,24 +442,38 @@ window.AINotes = (function() {
     }
 
     function isModalOpen() {
-      if (!modal) return false;
-      const display = modal.style.display || (window.getComputedStyle ? window.getComputedStyle(modal).display : '');
-      return display !== 'none' && display !== '';
+      return Boolean(modal && modal.classList && modal.classList.contains('active'));
     }
 
     function openDialog(trigger) {
       if (isModalOpen()) return;
       lastTriggerEl = resolveTriggerEl(trigger);
-      modal.style.display = 'flex';
+      if (modal.classList) modal.classList.add('active');
       modal.setAttribute('aria-hidden', 'false');
       if (window.App && typeof window.App.openLayer === 'function') {
         window.App.openLayer('ask-notes', closeDialogDOM);
       }
-      if (input) input.focus();
+      const isTouch = typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && Boolean(window.matchMedia('(hover: none)')?.matches);
+      if (isTouch) {
+        const heading = (typeof document !== 'undefined' && typeof document.getElementById === 'function' && document.getElementById('ask-notes-title'))
+          || (typeof modal.querySelector === 'function' ? modal.querySelector('.chat-header h3') : null);
+        if (heading && typeof heading.focus === 'function') {
+          if (typeof heading.hasAttribute === 'function' && !heading.hasAttribute('tabindex') && typeof heading.setAttribute === 'function') {
+            heading.setAttribute('tabindex', '-1');
+          }
+          heading.focus();
+        } else if (input && typeof input.focus === 'function') {
+          input.focus();
+        }
+      } else if (input && typeof input.focus === 'function') {
+        input.focus();
+      }
     }
 
     function closeDialogDOM() {
-      modal.style.display = 'none';
+      if (modal.classList) modal.classList.remove('active');
       modal.setAttribute('aria-hidden', 'true');
       const restoreEl = lastTriggerEl;
       lastTriggerEl = null;

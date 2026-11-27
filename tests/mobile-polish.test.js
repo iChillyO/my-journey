@@ -1125,7 +1125,12 @@ function createAppHarness(options = {}) {
     },
     lucide: { createIcons() {} },
     matchMedia(query) {
-      const matches = query.includes('768px') ? win.innerWidth <= 768 : false;
+      let matches = false;
+      if (query.includes('768px')) {
+        matches = win.innerWidth <= 768;
+      } else if (query.includes('hover: none')) {
+        matches = Boolean(options.hoverNone);
+      }
       return {
         matches,
         addEventListener() {},
@@ -2007,13 +2012,14 @@ test('Batch A S8: Ask AI (AINotes.openDialog) Escape and Back close dialog and r
 
     // 1. Open -> Escape closes dialog & restores focus to #ask-notes-fab
     AINotes.openDialog();
-    assert.equal(modal.style.display, 'flex');
+    assert.equal(modal.classList.contains('active'), true);
+    assert.equal(modal.getAttribute('aria-hidden'), 'false');
     assert.equal(App.getLayers().map((l) => l.id).join(','), 'ask-notes');
     assert.equal(h.history.cursor, 2);
     assert.equal(doc.activeElement.id, 'ask-notes-input');
 
     h.dispatchKey('Escape');
-    assert.equal(modal.style.display, 'none');
+    assert.equal(modal.classList.contains('active'), false);
     assert.equal(modal.getAttribute('aria-hidden'), 'true');
     assert.equal(App.getLayers().length, 0);
     assert.equal(h.history.cursor, 1);
@@ -2022,11 +2028,11 @@ test('Batch A S8: Ask AI (AINotes.openDialog) Escape and Back close dialog and r
 
     // 2. Open -> Back closes dialog without changing section & restores focus to #ask-notes-fab
     AINotes.openDialog();
-    assert.equal(modal.style.display, 'flex');
+    assert.equal(modal.classList.contains('active'), true);
     assert.equal(h.history.cursor, 2);
 
     h.history.back();
-    assert.equal(modal.style.display, 'none');
+    assert.equal(modal.classList.contains('active'), false);
     assert.equal(App.getLayers().length, 0);
     assert.equal(h.history.cursor, 1);
     assert.equal(App.getActiveSection(), 'braindump', 'Back with AI chat open must not change section');
@@ -2034,10 +2040,10 @@ test('Batch A S8: Ask AI (AINotes.openDialog) Escape and Back close dialog and r
 
     // 3. Clicking #ask-notes-fab opens, clicking #close-ask-notes closes and restores focus
     fab.click();
-    assert.equal(modal.style.display, 'flex');
+    assert.equal(modal.classList.contains('active'), true);
     assert.equal(h.history.cursor, 2);
     doc.getElementById('close-ask-notes').click();
-    assert.equal(modal.style.display, 'none');
+    assert.equal(modal.classList.contains('active'), false);
     assert.equal(h.history.cursor, 1);
     assert.equal(doc.activeElement, fab);
   } finally {
@@ -2169,7 +2175,7 @@ test('Batch B: MobileNav.init() syncs --vvh, --kb-inset, and .kb-open via visual
     assert.equal(root.classList.contains('kb-open'), true);
     assert.equal(tabBar.classList.contains('keyboard-open'), true);
     assert.equal(mobFab.classList.contains('hidden'), true);
-    assert.equal(askFab.classList.contains('hidden'), true);
+    assert.equal(askFab.classList.contains('hidden'), false, 'ask-notes-fab must not toggle .hidden when keyboard opens');
 
     // Scroll event with offsetTop updates --vvh and --kb-inset accurately
     vv.height = 700;
@@ -2619,29 +2625,29 @@ test('Batch C P1-09: syncFormOpen() tracks inline forms on body.form-open and #m
     const cursorBeforeAsk = h.history.cursor;
 
     mobileAskBtn.click();
-    assert.equal(askModal.style.display, 'flex');
+    assert.equal(askModal.classList.contains('active'), true);
     assert.equal(askModal.getAttribute('aria-hidden'), 'false');
     assert.equal(App.getLayers().map((l) => l.id).join(','), 'ask-notes');
     assert.equal(doc.activeElement.id, 'ask-notes-input');
     assert.equal(h.history.cursor, cursorBeforeAsk + 1);
 
     h.dispatchKey('Escape');
-    assert.equal(askModal.style.display, 'none');
+    assert.equal(askModal.classList.contains('active'), false);
     assert.equal(askModal.getAttribute('aria-hidden'), 'true');
     assert.equal(App.getLayers().length, 0);
     assert.equal(h.history.cursor, cursorBeforeAsk);
     assert.equal(doc.activeElement, mobileAskBtn, 'Escape must restore focus to #mobile-ask-notes-btn');
 
     mobileAskBtn.click();
-    assert.equal(askModal.style.display, 'flex');
+    assert.equal(askModal.classList.contains('active'), true);
     doc.getElementById('close-ask-notes').click();
-    assert.equal(askModal.style.display, 'none');
+    assert.equal(askModal.classList.contains('active'), false);
     assert.equal(doc.activeElement, mobileAskBtn, 'Close button must restore focus to #mobile-ask-notes-btn');
 
     mobileAskBtn.click();
-    assert.equal(askModal.style.display, 'flex');
+    assert.equal(askModal.classList.contains('active'), true);
     h.history.back();
-    assert.equal(askModal.style.display, 'none');
+    assert.equal(askModal.classList.contains('active'), false);
     assert.equal(doc.activeElement, mobileAskBtn, 'History Back must restore focus to #mobile-ask-notes-btn');
   } finally {
     h.cleanup();
@@ -2818,7 +2824,13 @@ test('PR #48-#50 Leftovers #3, #5, #6: BrainDump.render() schedules masonry post
     h.window.dispatchEvent({ type: 'resize' });
     assert.deepEqual(closeLayerCalls, ['note-card-menu'], 'Resize with no open menu must not call App.closeLayer');
 
-    // Leftover #6: Tab closes card menu without preventDefault() or pulling focus back to .card-more-btn
+    // Batch D Leftover #4: Tab calls e.preventDefault(), closes card menu without pulling focus to .card-more-btn or leaving it on hidden menuitem, and advances focus to next focusable element
+    section.querySelectorAll('.card-action-icon').forEach((el) => { el.style.display = 'none'; });
+    const nextSiblingBtn = doc.createElement('button');
+    nextSiblingBtn.type = 'button';
+    nextSiblingBtn.className = 'test-next-focusable';
+    moreBtn.parentElement.appendChild(nextSiblingBtn);
+
     let moreFocusCalls = 0;
     const origMoreFocus = moreBtn.focus.bind(moreBtn);
     moreBtn.focus = (opts) => {
@@ -2832,10 +2844,13 @@ test('PR #48-#50 Leftovers #3, #5, #6: BrainDump.render() schedules masonry post
     assert.equal(doc.activeElement, firstMenuItem);
 
     const tabNotPrevented = firstMenuItem.dispatchEvent({ type: 'keydown', key: 'Tab', bubbles: true });
-    assert.equal(tabNotPrevented, true, 'Tab on card menu must not call e.preventDefault()');
+    assert.equal(tabNotPrevented, false, 'Tab on card menu must call e.preventDefault()');
     assert.equal(cardMenu.hidden, true);
     assert.equal(App.hasLayer('note-card-menu'), false);
     assert.equal(moreFocusCalls, 0, 'Tab must not pull focus back to .card-more-btn');
+    assert.notEqual(doc.activeElement, firstMenuItem, 'Tab must not leave focus on hidden menuitem');
+    assert.equal(doc.activeElement, nextSiblingBtn, 'Tab must advance focus to next focusable element after .card-more-btn');
+    nextSiblingBtn.remove();
 
     // Contrast: Escape still calls preventDefault() and restores focus to .card-more-btn
     moreBtn.click();
@@ -2999,7 +3014,7 @@ test('Batch B CSS & Geometry: mobile.css rules, RTL logical props, 390px checkli
   assert.equal(reducedMotionCount, 3, 'Pre-existing prefers-reduced-motion rules in css/components.css must not be duplicated');
 });
 
-test('Batch A+B+C i18n parity, sw.js CACHE_NAME v81, pre-caching, and zero emojis', () => {
+test('Batch A+B+C+D i18n parity, sw.js CACHE_NAME v82, pre-caching, and zero emojis', () => {
   const enJson = JSON.parse(readRel('locales/en.json'));
   const arJson = JSON.parse(readRel('locales/ar.json'));
   const i18nSrc = readRel('js/i18n.js');
@@ -3016,8 +3031,15 @@ test('Batch A+B+C i18n parity, sw.js CACHE_NAME v81, pre-caching, and zero emoji
     'mobile.new_list',
     'mobile.new_task',
     'mobile.new_goal',
+    'mobile.new_habit',
     'mobile.create_menu_aria',
     'mobile.close_menu',
+    'search.placeholder_mobile',
+    'progress.log_today',
+    'progress.logged_today',
+    'cards.open_note',
+    'cards.open_task',
+    'cards.open_goal',
     'braindump.add_item',
     'braindump.convert_to_note',
     'braindump.convert_to_checklist',
@@ -3043,11 +3065,11 @@ test('Batch A+B+C i18n parity, sw.js CACHE_NAME v81, pre-caching, and zero emoji
     assert.ok(/[\u0600-\u06FF]/.test(arJson[key]), `AR translation for ${key} must contain Arabic script`);
   }
 
-  // sw.js CACHE_NAME is bumped to my-journey-v81 and all scripts in index.html are precached
+  // sw.js CACHE_NAME is bumped to my-journey-v82 and all scripts in index.html are precached
   const swSrc = readRel('sw.js');
   const cacheMatch = swSrc.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheMatch[1], 'my-journey-v81', 'sw.js CACHE_NAME must be my-journey-v81');
+  assert.equal(cacheMatch[1], 'my-journey-v82', 'sw.js CACHE_NAME must be my-journey-v82');
 
   const scriptTags = [...INDEX_HTML.matchAll(/<script\s+src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   assert.ok(scriptTags.length > 0);
@@ -3063,10 +3085,17 @@ test('Batch A+B+C i18n parity, sw.js CACHE_NAME v81, pre-caching, and zero emoji
   const filesToCheck = [
     'js/app.js',
     'js/braindump.js',
+    'js/dashboard.js',
+    'js/goals.js',
+    'js/journal.js',
     'js/mobile-nav.js',
+    'js/progress.js',
     'js/reminders.js',
     'js/search.js',
     'js/settings.js',
+    'js/settings/notifications.js',
+    'js/storage.js',
+    'js/tasks.js',
     'js/ai-notes.js',
     'js/i18n.js',
     'locales/en.json',
@@ -3076,11 +3105,415 @@ test('Batch A+B+C i18n parity, sw.js CACHE_NAME v81, pre-caching, and zero emoji
     'css/components.css',
     'index.html',
     'android/app/src/main/AndroidManifest.xml',
-    'tests/mobile-polish.test.js'
+    'tests/mobile-polish.test.js',
+    'tests/mobile-layout.test.js',
+    'tests/reminders.test.js',
+    'tests/settings-split.test.js'
   ];
 
   for (const rel of filesToCheck) {
     const content = readRel(rel);
     assert.equal(EMOJI_REGEX.test(content), false, `${rel} must not contain any emoji characters`);
+  }
+});
+
+test('Batch D P0-09: Search.syncPlaceholder() switches between mobile short placeholder and desktop full placeholder in EN and AR', () => {
+  const h = createAppHarness({ innerWidth: 390 });
+  try {
+    const { Search, I18n } = h.window;
+    const searchInput = h.document.getElementById('search-input');
+
+    // Mobile <= 768px in EN
+    assert.equal(searchInput.getAttribute('data-i18n-placeholder'), 'search.placeholder_mobile');
+    assert.equal(searchInput.placeholder, 'Search');
+
+    // Mobile <= 768px in AR
+    I18n.setLocale('ar', false);
+    Search.syncPlaceholder();
+    assert.equal(searchInput.placeholder, 'بحث');
+
+    // Desktop > 768px in AR via resize
+    h.window.innerWidth = 1024;
+    h.window.dispatchEvent({ type: 'resize' });
+    assert.equal(searchInput.getAttribute('data-i18n-placeholder'), 'search.placeholder');
+    assert.equal(searchInput.placeholder, I18n.locales.ar['search.placeholder']);
+
+    // Desktop > 768px in EN
+    I18n.setLocale('en', false);
+    Search.syncPlaceholder();
+    assert.equal(searchInput.placeholder, I18n.locales.en['search.placeholder']);
+
+    // Returning to <= 768px and opening Search restores short placeholder
+    h.window.innerWidth = 390;
+    h.window.dispatchEvent({ type: 'resize' });
+    Search.open();
+    assert.equal(searchInput.getAttribute('data-i18n-placeholder'), 'search.placeholder_mobile');
+    assert.equal(searchInput.placeholder, 'Search');
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('Batch D P1-11: More drawer opens dialog with role/aria-modal, inert behind sidebar, initial focus, Tab/Shift+Tab trap, and restores focus on Escape and Back', () => {
+  const h = createAppHarness({ innerWidth: 390 });
+  try {
+    const { App } = h.window;
+    const doc = h.document;
+    const sidebar = doc.getElementById('sidebar');
+    const mainContent = doc.getElementById('main-content');
+    const sidebarToggle = doc.getElementById('sidebar-toggle');
+    const moreTab = doc.getElementById('mobile-tab-more');
+    const inertIds = [
+      'main-content',
+      'mobile-header',
+      'mobile-tab-bar',
+      'mobile-fab',
+      'ask-notes-fab',
+      'mobile-create-menu',
+      'toast-container'
+    ];
+
+    // Reveal app chrome and apply mobile sidebar-toggle hiding as in production
+    sidebar.style.display = 'flex';
+    mainContent.style.display = 'block';
+    if (sidebarToggle) sidebarToggle.style.display = 'none';
+
+    const firstFocusable = doc.querySelector('#sidebar-nav .nav-item[data-section="dashboard"]');
+    const lastFocusable = doc.getElementById('settings-btn');
+    assert.ok(firstFocusable && lastFocusable);
+
+    // 1. Open via #mobile-tab-more
+    moreTab.focus();
+    moreTab.click();
+    assert.equal(sidebar.classList.contains('mobile-open'), true);
+    assert.equal(sidebar.getAttribute('role'), 'dialog');
+    assert.equal(sidebar.getAttribute('aria-modal'), 'true');
+    assert.equal(sidebar.getAttribute('aria-hidden'), 'false');
+    assert.equal(App.getLayers().map((l) => l.id).join(','), 'drawer');
+    for (const id of inertIds) {
+      const el = doc.getElementById(id);
+      assert.equal(el.inert, true, `#${id} must have inert = true while drawer is open`);
+      assert.equal(el.hasAttribute('inert'), true, `#${id} must have inert attribute while drawer is open`);
+    }
+    assert.equal(sidebar.contains(doc.activeElement), true, 'Initial focus must land inside #sidebar');
+    assert.equal(doc.activeElement, firstFocusable, 'Initial focus must land on first focusable nav item inside #sidebar');
+
+    // 2. Tab / Shift+Tab focus trap inside #sidebar
+    lastFocusable.focus();
+    const tabFromLast = h.dispatchKey('Tab');
+    assert.equal(tabFromLast, false, 'Tab on last item inside #sidebar must preventDefault');
+    assert.equal(doc.activeElement, firstFocusable, 'Tab on last item must wrap to first focusable inside #sidebar');
+
+    const shiftTabFromFirst = h.dispatchKey('Tab', { shiftKey: true });
+    assert.equal(shiftTabFromFirst, false, 'Shift+Tab on first item inside #sidebar must preventDefault');
+    assert.equal(doc.activeElement, lastFocusable, 'Shift+Tab on first item must wrap to last focusable inside #sidebar');
+
+    // 3. Escape closes drawer, clears inert/role/aria-modal, and restores focus to #mobile-tab-more
+    h.dispatchKey('Escape');
+    assert.equal(sidebar.classList.contains('mobile-open'), false);
+    assert.equal(sidebar.hasAttribute('role'), false);
+    assert.equal(sidebar.hasAttribute('aria-modal'), false);
+    assert.equal(sidebar.hasAttribute('aria-hidden'), false);
+    for (const id of inertIds) {
+      const el = doc.getElementById(id);
+      assert.equal(el.inert, false, `#${id} inert property must be cleared on drawer close`);
+      assert.equal(el.hasAttribute('inert'), false, `#${id} inert attribute must be removed on drawer close`);
+    }
+    assert.equal(doc.activeElement, moreTab, 'Escape must restore focus to #mobile-tab-more');
+
+    // 4. Back closes drawer cleanly and restores focus to #mobile-tab-more
+    moreTab.focus();
+    moreTab.click();
+    assert.equal(sidebar.classList.contains('mobile-open'), true);
+    h.history.back();
+    assert.equal(sidebar.classList.contains('mobile-open'), false);
+    assert.equal(sidebar.hasAttribute('role'), false);
+    assert.equal(sidebar.hasAttribute('aria-modal'), false);
+    for (const id of inertIds) {
+      assert.equal(doc.getElementById(id).inert, false);
+    }
+    assert.equal(doc.activeElement, moreTab, 'Back must restore focus to #mobile-tab-more');
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('Batch D P1-15: AINotes uses .active class motion, focuses #ask-notes-title on touch (hover: none) and #ask-notes-input on pointer, and mobile toasts sit above Ask AI', () => {
+  const componentsCss = readRel('css/components.css');
+  const mobileCss = readRel('css/mobile.css');
+
+  assert.match(componentsCss, /\.ask-notes-modal\s*\{[^}]*opacity:\s*0;[^}]*visibility:\s*hidden;[^}]*pointer-events:\s*none;/m);
+  assert.match(componentsCss, /\.ask-notes-modal\.active\s*\{[^}]*opacity:\s*1;[^}]*visibility:\s*visible;[^}]*pointer-events:\s*auto;[^}]*transform:\s*translateY\(0\);/m);
+
+  const mobileAskZMatch = componentsCss.match(/@media\s*\(max-width:\s*768px\)\s*\{[\s\S]*?\.ask-notes-modal\s*\{[^}]*z-index:\s*(\d+)/m);
+  const mobileToastZMatch = mobileCss.match(/\.toast-container,\s*\.toast-container\.toast-inline-start\s*\{[^}]*z-index:\s*(\d+)\s*!important/m);
+  assert.ok(mobileAskZMatch && mobileToastZMatch);
+  assert.ok(
+    Number(mobileToastZMatch[1]) > Number(mobileAskZMatch[1]),
+    `Mobile toast z-index (${mobileToastZMatch[1]}) must exceed ask-notes-modal z-index (${mobileAskZMatch[1]})`
+  );
+
+  // Touch device (hover: none) -> focuses #ask-notes-title
+  const hTouch = createAppHarness({ innerWidth: 390, hoverNone: true });
+  try {
+    const { AINotes } = hTouch.window;
+    const doc = hTouch.document;
+    const modal = doc.getElementById('ask-notes-modal');
+
+    AINotes.openDialog();
+    assert.equal(modal.classList.contains('active'), true);
+    assert.equal(modal.getAttribute('aria-hidden'), 'false');
+    assert.equal(modal.style.display, '', 'openDialog must toggle .active class instead of inline style.display');
+    assert.equal(doc.activeElement.id, 'ask-notes-title', 'Touch devices must focus #ask-notes-title so virtual keyboard stays closed');
+    assert.equal(doc.getElementById('ask-notes-title').getAttribute('tabindex'), '-1');
+
+    doc.getElementById('close-ask-notes').click();
+    assert.equal(modal.classList.contains('active'), false);
+    assert.equal(modal.getAttribute('aria-hidden'), 'true');
+  } finally {
+    hTouch.cleanup();
+  }
+
+  // Pointer device (hover: hover) -> focuses #ask-notes-input
+  const hPointer = createAppHarness({ innerWidth: 1024, hoverNone: false });
+  try {
+    const { AINotes } = hPointer.window;
+    const doc = hPointer.document;
+    AINotes.openDialog();
+    assert.equal(doc.activeElement.id, 'ask-notes-input', 'Non-touch devices must focus #ask-notes-input');
+  } finally {
+    hPointer.cleanup();
+  }
+});
+
+test('Batch D P1-04: Enter and Space activate BrainDump, Dashboard, Task, and Goal cards while ignoring nested control keypresses', () => {
+  const h = createAppHarness({
+    innerWidth: 390,
+    extraModules: ['js/dashboard.js', 'js/tasks.js', 'js/goals.js'],
+    storageSeed: {
+      mj_braindump: [
+        { id: 'bd1', title: 'Alpha Idea', text: '<p>Body text</p>', type: 'note', color: '#FFF9C4', pinned: false, archived: false, createdAt: '2026-11-26T10:00:00Z', folder: '' }
+      ],
+      mj_tasks: [
+        { id: 'tk1', title: 'Task with details', description: 'Detailed steps', priority: 'medium', status: 'todo', createdAt: '2026-11-26T10:00:00Z' },
+        { id: 'tk2', title: 'Task without details', description: '', priority: 'low', status: 'todo', createdAt: '2026-11-26T09:00:00Z' }
+      ],
+      mj_goals: [
+        { id: 'gl1', title: 'Read 12 Books', description: 'One per month', pitfalls: 'Busy evenings', category: 'Growth', status: 'active', milestones: [{ id: 'ms1', text: 'Book 1', completed: false }] }
+      ]
+    }
+  });
+  try {
+    const { App } = h.window;
+    const doc = h.document;
+    const noteModal = doc.getElementById('modal-view-braindump');
+
+    // 1. BrainDump card Enter / Space and nested button ignore
+    App.navigate('braindump');
+    const bdCard = doc.querySelector('#section-braindump .braindump-card[data-id="bd1"]');
+    assert.ok(bdCard);
+    assert.equal(bdCard.getAttribute('role'), 'button');
+    assert.equal(bdCard.getAttribute('tabindex'), '0');
+    assert.ok(bdCard.getAttribute('aria-label').includes('Alpha Idea'));
+
+    const bdMoreBtn = bdCard.querySelector('.card-more-btn');
+    bdMoreBtn.dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
+    assert.equal(noteModal.classList.contains('active'), false, 'Nested button Enter must not open note modal');
+
+    const bdEnterRes = bdCard.dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
+    assert.equal(bdEnterRes, false, 'Enter on .braindump-card must call e.preventDefault()');
+    assert.equal(noteModal.classList.contains('active'), true);
+    assert.equal(noteModal.dataset.id, 'bd1');
+    h.dispatchKey('Escape');
+    assert.equal(noteModal.classList.contains('active'), false);
+
+    const bdSpaceRes = bdCard.dispatchEvent({ type: 'keydown', key: ' ', bubbles: true });
+    assert.equal(bdSpaceRes, false, 'Space on .braindump-card must call e.preventDefault()');
+    assert.equal(noteModal.classList.contains('active'), true);
+    h.dispatchKey('Escape');
+    assert.equal(noteModal.classList.contains('active'), false);
+
+    // 2. Dashboard .braindump-card Enter / Space
+    App.navigate('dashboard');
+    const dashCard = doc.querySelector('#section-dashboard .braindump-card[data-id="bd1"]');
+    assert.ok(dashCard);
+    assert.equal(dashCard.getAttribute('role'), 'button');
+    assert.equal(dashCard.getAttribute('tabindex'), '0');
+
+    const dashEnterRes = dashCard.dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
+    assert.equal(dashEnterRes, false);
+    assert.equal(noteModal.classList.contains('active'), true);
+    h.dispatchKey('Escape');
+    assert.equal(noteModal.classList.contains('active'), false);
+
+    const dashSpaceRes = dashCard.dispatchEvent({ type: 'keydown', key: ' ', bubbles: true });
+    assert.equal(dashSpaceRes, false);
+    assert.equal(noteModal.classList.contains('active'), true);
+    h.dispatchKey('Escape');
+    assert.equal(noteModal.classList.contains('active'), false);
+
+    // 3. Task item Enter / Space toggles details, ignores nested buttons/inputs, and opens edit form when no details exist
+    App.navigate('tasks');
+    const taskWithDesc = doc.querySelector('#section-tasks .task-item[data-id="tk1"]');
+    const taskDetails = taskWithDesc.querySelector('.task-details');
+    assert.equal(taskWithDesc.getAttribute('role'), 'button');
+    assert.equal(taskWithDesc.getAttribute('tabindex'), '0');
+    assert.equal(taskWithDesc.getAttribute('aria-expanded'), 'false');
+    assert.equal(taskDetails.style.display, 'none');
+
+    taskWithDesc.querySelector('.edit-btn').dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
+    assert.equal(taskDetails.style.display, 'none', 'Nested .edit-btn Enter must not toggle task details');
+    taskWithDesc.querySelector('.task-checkbox').dispatchEvent({ type: 'keydown', key: ' ', bubbles: true });
+    assert.equal(taskDetails.style.display, 'none', 'Nested .task-checkbox Space must not toggle task details');
+
+    const taskEnterRes = taskWithDesc.dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
+    assert.equal(taskEnterRes, false);
+    assert.equal(taskDetails.style.display, 'block');
+    assert.equal(taskWithDesc.getAttribute('aria-expanded'), 'true');
+
+    const taskSpaceRes = taskWithDesc.dispatchEvent({ type: 'keydown', key: ' ', bubbles: true });
+    assert.equal(taskSpaceRes, false);
+    assert.equal(taskDetails.style.display, 'none');
+    assert.equal(taskWithDesc.getAttribute('aria-expanded'), 'false');
+
+    const taskNoDesc = doc.querySelector('#section-tasks .task-item[data-id="tk2"]');
+    const noDescEnterRes = taskNoDesc.dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
+    assert.equal(noDescEnterRes, false);
+    assert.ok(doc.querySelector('#section-tasks #task-title'), 'Task without description opens edit form on Enter');
+
+    // 4. Goal card Enter / Space opens edit form and ignores nested button/checkbox
+    App.navigate('goals');
+    const goalCard = doc.querySelector('#section-goals .goal-card[data-id="gl1"]');
+    assert.ok(goalCard);
+    assert.equal(goalCard.getAttribute('role'), 'button');
+    assert.equal(goalCard.getAttribute('tabindex'), '0');
+    assert.ok(goalCard.getAttribute('aria-label').includes('Read 12 Books'));
+
+    goalCard.querySelector('.delete-btn').dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
+    assert.equal(doc.querySelector('#section-goals #goal-title'), null, 'Nested .delete-btn Enter must not open goal edit form');
+    goalCard.querySelector('.ms-checkbox').dispatchEvent({ type: 'keydown', key: ' ', bubbles: true });
+    assert.equal(doc.querySelector('#section-goals #goal-title'), null, 'Nested .ms-checkbox Space must not open goal edit form');
+
+    const goalEnterRes = goalCard.dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
+    assert.equal(goalEnterRes, false);
+    assert.ok(doc.querySelector('#section-goals #goal-title'), 'Enter on .goal-card must open goal edit form');
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('Batch D P2-04: Progress habit row .habit-toggle-today-btn toggles today in mj_habits while keeping .habit-cell grid', () => {
+  const d = new Date();
+  const todayStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const h = createAppHarness({
+    innerWidth: 390,
+    extraModules: ['js/progress.js'],
+    storageSeed: {
+      mj_habits: [
+        { id: 'hab1', name: 'Morning Walk', color: '#3B82F6', entries: {} }
+      ]
+    }
+  });
+  try {
+    const { App, I18n, Progress } = h.window;
+    const doc = h.document;
+
+    App.navigate('progress');
+    let toggleBtn = doc.querySelector('#section-progress .habit-toggle-today-btn[data-habit-id="hab1"]');
+    assert.ok(toggleBtn, 'Progress must render .habit-toggle-today-btn');
+    assert.ok(doc.querySelectorAll('#section-progress .habit-cell').length >= 168, 'Progress must keep .habit-cell grid');
+    assert.equal(toggleBtn.getAttribute('aria-pressed'), 'false');
+    assert.equal(toggleBtn.textContent, 'Log Today');
+
+    // Click once -> logs today in mj_habits
+    toggleBtn.click();
+    let stored = h.storage.getItem('mj_habits', 'hab1');
+    assert.equal(stored.entries[todayStr], true);
+    toggleBtn = doc.querySelector('#section-progress .habit-toggle-today-btn[data-habit-id="hab1"]');
+    assert.equal(toggleBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(toggleBtn.textContent, 'Logged Today');
+    const todayCell = doc.querySelector(`#section-progress .habit-cell[data-date="${todayStr}"]`);
+    assert.ok(todayCell && todayCell.classList.contains('completed'));
+
+    // Click again -> unlogs today cleanly while keeping grid
+    toggleBtn.click();
+    stored = h.storage.getItem('mj_habits', 'hab1');
+    assert.equal(Boolean(stored.entries[todayStr]), false);
+    toggleBtn = doc.querySelector('#section-progress .habit-toggle-today-btn[data-habit-id="hab1"]');
+    assert.equal(toggleBtn.getAttribute('aria-pressed'), 'false');
+    assert.equal(toggleBtn.textContent, 'Log Today');
+    assert.ok(doc.querySelectorAll('#section-progress .habit-cell').length >= 168);
+
+    // Arabic localized button label
+    I18n.setLocale('ar', false);
+    Progress.render();
+    toggleBtn = doc.querySelector('#section-progress .habit-toggle-today-btn[data-habit-id="hab1"]');
+    assert.equal(toggleBtn.textContent, I18n.locales.ar['progress.log_today']);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('Batch D PR #49-#51 Leftovers #1-#3: Create menu Habit item order/flow, item.hidden for notes mode, and zero ask-notes-fab.hidden toggles', () => {
+  const h = createAppHarness({
+    innerWidth: 390,
+    extraModules: ['js/progress.js']
+  });
+  try {
+    const { App } = h.window;
+    const doc = h.document;
+    const fab = doc.getElementById('mobile-fab');
+    const menu = doc.getElementById('mobile-create-menu');
+    const items = menu.querySelectorAll('.create-menu-item');
+
+    // Leftover #1: exact item order Note, List, Task, Goal, Habit
+    assert.deepEqual(
+      items.map((it) => it.dataset.action),
+      ['note', 'list', 'task', 'goal', 'habit']
+    );
+
+    // Open in 'all' mode -> all 5 items visible via item.hidden = false
+    fab.click();
+    assert.equal(menu.classList.contains('active'), true);
+    items.forEach((it) => {
+      assert.equal(it.hidden, false);
+      assert.equal(it.style.display, '');
+    });
+
+    // Click Habit -> consumes create menu, navigates to progress, opens #habit-form-panel, focuses #habit-name
+    menu.querySelector('[data-action="habit"]').click();
+    assert.equal(menu.classList.contains('active'), false);
+    assert.equal(App.getLayers().length, 0);
+    assert.equal(App.getActiveSection(), 'progress');
+    assert.equal(doc.getElementById('habit-form-panel').style.display, 'block');
+    assert.equal(doc.activeElement.id, 'habit-name');
+    assert.equal(doc.body.classList.contains('form-open'), true);
+    assert.equal(h.history.cursor, 1);
+    assert.equal(h.history.state.section, 'progress');
+
+    h.history.back();
+    assert.equal(App.getActiveSection(), 'dashboard');
+    assert.equal(menu.classList.contains('active'), false);
+
+    // Leftover #2: openCreateMenu('notes') uses item.hidden (not item.style.display)
+    App.navigate('braindump');
+    fab.click();
+    assert.equal(menu.classList.contains('active'), true);
+    for (const it of items) {
+      const action = it.dataset.action;
+      const expectedHidden = action === 'task' || action === 'goal' || action === 'habit';
+      assert.equal(it.hidden, expectedHidden, `item[data-action="${action}"].hidden must be ${expectedHidden}`);
+      assert.equal(it.style.display, '', 'openCreateMenu must not set inline item.style.display');
+    }
+    h.dispatchKey('Escape');
+
+    const mobileCss = readRel('css/mobile.css');
+    assert.match(mobileCss, /\.create-menu-item\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
+
+    // Leftover #3: zero ask-notes-fab.hidden toggles in js/mobile-nav.js
+    const mobileNavSrc = readRel('js/mobile-nav.js');
+    assert.equal(mobileNavSrc.includes('ask-notes-fab'), false, 'js/mobile-nav.js must not toggle ask-notes-fab.hidden');
+  } finally {
+    h.cleanup();
   }
 });

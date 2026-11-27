@@ -3,6 +3,8 @@
  * ============================================ */
 
 window.SettingsNotifications = (function() {
+  let getSettingsFn = null;
+
   function t(key, params) { return window.I18n ? window.I18n.t(key, params) : (key || ''); }
 
   function updateNotificationBadge() {
@@ -113,7 +115,10 @@ window.SettingsNotifications = (function() {
   }
 
   function playNotificationSound(soundType) {
-    const sType = soundType || notificationSettings.sound;
+    const current = (window.Settings && typeof window.Settings.getNotificationSettings === 'function')
+      ? window.Settings.getNotificationSettings()
+      : (typeof getSettingsFn === 'function' ? getSettingsFn() : null);
+    const sType = soundType || (current && current.sound) || 'chime';
     if (sType === 'mute') return;
 
     try {
@@ -205,6 +210,7 @@ window.SettingsNotifications = (function() {
     const getNotificationSettings = opts.getNotificationSettings || function() {
       return (window.Settings && window.Settings.getNotificationSettings) ? window.Settings.getNotificationSettings() : {};
     };
+    getSettingsFn = typeof opts.getNotificationSettings === 'function' ? opts.getNotificationSettings : null;
     const notificationSettings = getNotificationSettings();
 
     const startOfWeekSelect = document.getElementById('notif-start-of-week');

@@ -422,6 +422,17 @@ window.MJStorage = (function() {
     }
   }
 
+  function emitDataChanged(key, action) {
+    try {
+      const EventCtor = typeof CustomEvent === 'function'
+        ? CustomEvent
+        : (typeof window !== 'undefined' && typeof window.CustomEvent === 'function' ? window.CustomEvent : null);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && EventCtor) {
+        window.dispatchEvent(new EventCtor('mj:data-changed', { detail: { key, action } }));
+      }
+    } catch (e) {}
+  }
+
   // Memory cache + IndexedDB + localStorage mirror. Does not upload to the cloud.
   // Bidirectional sync uses this so a merged collection is not echoed back
   // through syncSetData, which would upsert and delete remote rows.
@@ -443,6 +454,7 @@ window.MJStorage = (function() {
       // Absorb QuotaExceededError in localStorage; IndexedDB has unlimited capacity
     }
 
+    emitDataChanged(key, 'set_local');
     return list;
   }
 
@@ -804,6 +816,7 @@ window.MJStorage = (function() {
     await clearIndexedDbStores(dbInstance);
     resetMemoryCache();
     removeAppLocalStorageKeys();
+    emitDataChanged('*', 'wipe');
   }
 
   async function clearDatabase() {

@@ -514,29 +514,45 @@ a,
   -webkit-tap-highlight-color: transparent;
 }
 
-button:active,
-a:active,
-[role="button"]:active,
-.nav-item:active {
-  transform: scale(0.98);
-  opacity: 0.92;
-  transition: transform 140ms ease, opacity 140ms ease;
-}
+@media (hover: none) {
+  button:not(.mobile-fab),
+  .btn,
+  .btn-icon,
+  a,
+  [role="button"],
+  .nav-item,
+  .tab-item,
+  .create-menu-item,
+  #mobile-reminders-btn,
+  #reminders-nav-btn,
+  #mobile-ask-notes-btn,
+  #mobile-search-btn {
+    transition: transform 120ms ease, opacity 120ms ease;
+  }
 
-.mobile-fab:active {
-  transform: scale(0.92) !important;
-}
+  button:not(.mobile-fab):active,
+  .btn:active,
+  .btn-icon:active,
+  a:active,
+  [role="button"]:active,
+  .nav-item:active,
+  .tab-item:active,
+  .create-menu-item:active {
+    transform: scale(0.97);
+    opacity: 0.9;
+  }
 
-.btn-primary:active {
-  transform: scale(0.97) !important;
-}
+  #mobile-reminders-btn:active,
+  #reminders-nav-btn:active,
+  #mobile-ask-notes-btn:active,
+  #mobile-search-btn:active {
+    transform: scale(0.94);
+    opacity: 0.88;
+  }
 
-/* Notification bell pressed state */
-#mobile-reminders-btn:active,
-#reminders-nav-btn:active {
-  transform: scale(0.9) rotate(8deg);
-  opacity: 0.85;
-  transition: transform 120ms ease, opacity 120ms ease;
+  body:not(.form-open) .mobile-fab:not(.hidden):active {
+    transform: scale(0.94);
+  }
 }
 
 /* Newly added item entrance animation */

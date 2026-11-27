@@ -1053,5 +1053,12 @@
   "braindump.color_purple": "بنفسجي",
   "braindump.color_orange": "برتقالي",
   "note.save": "حفظ",
-  "note.color_label": "لون الملاحظة"
+  "note.color_label": "لون الملاحظة",
+  "mobile.new_habit": "عادة",
+  "search.placeholder_mobile": "بحث",
+  "progress.log_today": "تسجيل اليوم",
+  "progress.logged_today": "تم التسجيل اليوم",
+  "cards.open_note": "فتح الملاحظة: {title}",
+  "cards.open_task": "مهمة: {title}",
+  "cards.open_goal": "فتح الهدف: {title}"
 }

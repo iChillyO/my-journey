@@ -1065,7 +1065,14 @@
     "braindump.color_purple": "Purple",
     "braindump.color_orange": "Orange",
     "note.save": "Save",
-    "note.color_label": "Note color"
+    "note.color_label": "Note color",
+    "mobile.new_habit": "Habit",
+    "search.placeholder_mobile": "Search",
+    "progress.log_today": "Log Today",
+    "progress.logged_today": "Logged Today",
+    "cards.open_note": "Open note: {title}",
+    "cards.open_task": "Task: {title}",
+    "cards.open_goal": "Open goal: {title}"
   };
 
   const AR = {
@@ -2123,7 +2130,14 @@
     "braindump.color_purple": "بنفسجي",
     "braindump.color_orange": "برتقالي",
     "note.save": "حفظ",
-    "note.color_label": "لون الملاحظة"
+    "note.color_label": "لون الملاحظة",
+    "mobile.new_habit": "عادة",
+    "search.placeholder_mobile": "بحث",
+    "progress.log_today": "تسجيل اليوم",
+    "progress.logged_today": "تم التسجيل اليوم",
+    "cards.open_note": "فتح الملاحظة: {title}",
+    "cards.open_task": "مهمة: {title}",
+    "cards.open_goal": "فتح الهدف: {title}"
   };
 
   const locales = {

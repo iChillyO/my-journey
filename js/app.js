@@ -74,19 +74,133 @@ window.App = (function() {
     }
   }
 
+  let drawerTriggerEl = null;
+  let drawerInertEls = [];
+  const DRAWER_INERT_IDS = [
+    'main-content',
+    'mobile-header',
+    'mobile-tab-bar',
+    'mobile-fab',
+    'ask-notes-fab',
+    'mobile-create-menu',
+    'toast-container'
+  ];
+
+  function getDrawerFallbackTrigger() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
+    const isMobileViewport = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768;
+    return document.getElementById(isMobileViewport ? 'mobile-tab-more' : 'mobile-menu-btn')
+      || document.getElementById('mobile-menu-btn')
+      || document.getElementById('mobile-tab-more');
+  }
+
   function closeDrawerDOM() {
     const sidebar = typeof document !== 'undefined' ? document.getElementById('sidebar') : null;
     const backdrop = typeof document !== 'undefined' ? document.getElementById('sidebar-backdrop') : null;
-    if (sidebar) sidebar.classList.remove('mobile-open');
-    if (backdrop) backdrop.classList.remove('active');
+    const wasOpen = Boolean(sidebar && sidebar.classList && sidebar.classList.contains('mobile-open'));
+    const hadDrawerSession = wasOpen || drawerTriggerEl !== null || drawerInertEls.length > 0;
+
+    if (sidebar) {
+      if (sidebar.classList) sidebar.classList.remove('mobile-open');
+      if (typeof sidebar.removeAttribute === 'function') {
+        sidebar.removeAttribute('role');
+        sidebar.removeAttribute('aria-modal');
+        sidebar.removeAttribute('aria-hidden');
+      }
+    }
+    if (backdrop && backdrop.classList) backdrop.classList.remove('active');
+
+    if (drawerInertEls.length > 0) {
+      drawerInertEls.forEach((el) => {
+        if (!el) return;
+        el.inert = false;
+        if (typeof el.removeAttribute === 'function') el.removeAttribute('inert');
+      });
+      drawerInertEls = [];
+    }
+
+    const savedTrigger = drawerTriggerEl;
+    drawerTriggerEl = null;
+
+    if (hadDrawerSession && typeof document !== 'undefined') {
+      const inDoc = savedTrigger && (typeof document.contains !== 'function' || document.contains(savedTrigger));
+      const notInSidebar = !sidebar || !sidebar.contains || !sidebar.contains(savedTrigger);
+      const target = (inDoc && notInSidebar) ? savedTrigger : getDrawerFallbackTrigger();
+      if (target && typeof target.focus === 'function') {
+        target.focus();
+      }
+    }
   }
 
   function openDrawer() {
     const sidebar = typeof document !== 'undefined' ? document.getElementById('sidebar') : null;
     const backdrop = typeof document !== 'undefined' ? document.getElementById('sidebar-backdrop') : null;
-    if (sidebar) sidebar.classList.add('mobile-open');
-    if (backdrop) backdrop.classList.add('active');
+
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    const activeInDoc = active && active !== document.body && active !== document.documentElement
+      && (typeof document.contains !== 'function' || document.contains(active));
+    if (activeInDoc && (!sidebar || !sidebar.contains || !sidebar.contains(active))) {
+      drawerTriggerEl = active;
+    } else if (!drawerTriggerEl) {
+      drawerTriggerEl = getDrawerFallbackTrigger();
+    }
+
+    if (sidebar) {
+      if (sidebar.classList) sidebar.classList.add('mobile-open');
+      if (typeof sidebar.setAttribute === 'function') {
+        sidebar.setAttribute('role', 'dialog');
+        sidebar.setAttribute('aria-modal', 'true');
+        sidebar.setAttribute('aria-hidden', 'false');
+      }
+    }
+    if (backdrop && backdrop.classList) backdrop.classList.add('active');
+
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      const userInfo = document.querySelector('.sidebar-footer .user-info');
+      const userEmail = typeof document.getElementById === 'function' ? document.getElementById('user-email') : null;
+      if (userInfo && userInfo.classList) {
+        const isEmpty = !userEmail || !String(userEmail.textContent || '').trim();
+        userInfo.classList.toggle('is-empty', isEmpty);
+      }
+    }
+
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      DRAWER_INERT_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el || el === sidebar || el === backdrop) return;
+        el.inert = true;
+        if (typeof el.setAttribute === 'function') el.setAttribute('inert', '');
+        if (!drawerInertEls.includes(el)) {
+          drawerInertEls.push(el);
+        }
+      });
+    }
+
     openLayer('drawer', closeDrawerDOM);
+
+    if (sidebar) {
+      const focusDrawer = () => {
+        if (!sidebar.classList || !sidebar.classList.contains('mobile-open')) return;
+        const firstFocusable = getFocusableElements(sidebar)[0];
+        if (firstFocusable && typeof firstFocusable.focus === 'function') {
+          firstFocusable.focus();
+        } else if (typeof sidebar.focus === 'function') {
+          if (typeof sidebar.hasAttribute === 'function' && !sidebar.hasAttribute('tabindex') && typeof sidebar.setAttribute === 'function') {
+            sidebar.setAttribute('tabindex', '-1');
+          }
+          sidebar.focus();
+        }
+      };
+      focusDrawer();
+      if (typeof setTimeout === 'function') {
+        setTimeout(() => {
+          if (typeof document === 'undefined' || !sidebar.classList || !sidebar.classList.contains('mobile-open')) return;
+          if (!sidebar.contains || !sidebar.contains(document.activeElement) || document.activeElement === sidebar) {
+            focusDrawer();
+          }
+        }, 60);
+      }
+    }
   }
 
   function setupSidebarNav() {
@@ -187,9 +301,10 @@ window.App = (function() {
       '[tabindex]:not([tabindex="-1"])'
     ].join(', ');
     return Array.from(root.querySelectorAll(selector)).filter((el) => {
-      if (el.disabled || el.getAttribute('aria-hidden') === 'true' || el.tabIndex < 0) return false;
+      if (el.disabled || el.hidden || el.getAttribute('aria-hidden') === 'true' || el.tabIndex < 0) return false;
       let node = el;
       while (node && node !== document.body) {
+        if (node.hidden) return false;
         const style = window.getComputedStyle(node);
         if (style.display === 'none' || style.visibility === 'hidden') return false;
         node = node.parentElement;
@@ -210,22 +325,27 @@ window.App = (function() {
 
   function trapModalFocus(e) {
     const topModal = topActiveModal();
-    if (!topModal) return;
+    const sidebar = (!topModal && typeof document !== 'undefined' && typeof document.getElementById === 'function')
+      ? document.getElementById('sidebar')
+      : null;
+    const activeDrawer = (sidebar && sidebar.classList && sidebar.classList.contains('mobile-open')) ? sidebar : null;
+    const container = topModal || activeDrawer;
+    if (!container) return;
 
-    const focusable = getFocusableElements(topModal);
+    const focusable = topModal ? getFocusableElements(topModal) : getFocusableElements(activeDrawer);
     if (focusable.length === 0) {
       e.preventDefault();
-      if (!topModal.hasAttribute('tabindex')) {
-        topModal.setAttribute('tabindex', '-1');
+      if (!container.hasAttribute('tabindex')) {
+        container.setAttribute('tabindex', '-1');
       }
-      topModal.focus();
+      container.focus();
       return;
     }
 
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     const current = document.activeElement;
-    const outside = !topModal.contains(current);
+    const outside = !container.contains(current);
     if (e.shiftKey) {
       if (current === first || outside) {
         e.preventDefault();
@@ -970,6 +1090,15 @@ window.App = (function() {
 
   const focusStack = [];
 
+  function setRemindersBellExpanded(expanded) {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const val = expanded ? 'true' : 'false';
+    const mobBell = document.getElementById('mobile-reminders-btn');
+    const navBell = document.getElementById('reminders-nav-btn');
+    if (mobBell && typeof mobBell.setAttribute === 'function') mobBell.setAttribute('aria-expanded', val);
+    if (navBell && typeof navBell.setAttribute === 'function') navBell.setAttribute('aria-expanded', val);
+  }
+
   function showModalDOM(modalId) {
     const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
     if (!modal) return null;
@@ -979,6 +1108,9 @@ window.App = (function() {
       focusStack.push(active && active !== document.body && active !== document.documentElement ? active : null);
       modal.classList.add('active');
       modal.setAttribute('aria-hidden', 'false');
+      if (id === 'modal-today-reminders') {
+        setRemindersBellExpanded(true);
+      }
       if (id === 'modal-settings' && window.Referrals && typeof window.Referrals.onSettingsOpened === 'function') {
         window.Referrals.onSettingsOpened();
       }
@@ -1009,6 +1141,9 @@ window.App = (function() {
     }
 
     modal.classList.remove('active');
+    if (id === 'modal-today-reminders') {
+      setRemindersBellExpanded(false);
+    }
     if (id === 'modal-confirm') {
       confirmCallback = null; // Reset on close/cancel
     }

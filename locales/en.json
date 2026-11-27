@@ -1053,5 +1053,12 @@
   "braindump.color_purple": "Purple",
   "braindump.color_orange": "Orange",
   "note.save": "Save",
-  "note.color_label": "Note color"
+  "note.color_label": "Note color",
+  "mobile.new_habit": "Habit",
+  "search.placeholder_mobile": "Search",
+  "progress.log_today": "Log Today",
+  "progress.logged_today": "Logged Today",
+  "cards.open_note": "Open note: {title}",
+  "cards.open_task": "Task: {title}",
+  "cards.open_goal": "Open goal: {title}"
 }
