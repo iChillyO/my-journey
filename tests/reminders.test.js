@@ -44,7 +44,7 @@ function setupTestEnv(options = {}) {
   const playedSounds = [];
 
   const sandbox = {
-    console,
+    console: { log() {}, warn() {}, error() {} },
     Date,
     Set,
     JSON,
@@ -422,4 +422,351 @@ test('zero emojis exist in reminders.js', () => {
   const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
   const match = code.match(emojiRegex);
   assert.strictEqual(match, null, 'js/reminders.js must contain zero emojis');
+});
+
+test('Batch D P1-07: reminders modal omits Close/Test Alert Tone footer, moves #btn-modal-test-reminder to settings, and toggles bell aria-expanded', () => {
+  const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const modalMatch = indexHtml.match(/<div[^>]*id="modal-today-reminders"[\s\S]*?<\/div>\s*<\/div>\s*(?=<!-- Restore Inspection Modal -->)/);
+  assert.ok(modalMatch, 'index.html must include #modal-today-reminders');
+  const remindersModalHtml = modalMatch[0];
+  assert.strictEqual(remindersModalHtml.includes('class="modal-footer"'), false, '#modal-today-reminders must not include .modal-footer');
+  assert.strictEqual(remindersModalHtml.includes('data-i18n="common.close"'), false, '#modal-today-reminders must not include footer Close button');
+  assert.strictEqual(remindersModalHtml.includes('btn-modal-test-reminder'), false, '#modal-today-reminders must not contain #btn-modal-test-reminder');
+
+  const notifPaneMatch = indexHtml.match(/<div[^>]*id="settings-pane-notifications"[\s\S]*?(?=<div class="settings-pane" id="settings-pane-privacy")/);
+  assert.ok(notifPaneMatch, 'index.html must include #settings-pane-notifications');
+  assert.ok(notifPaneMatch[0].includes('id="btn-modal-test-reminder"'), '#settings-pane-notifications must include #btn-modal-test-reminder');
+
+  const localStorageData = {};
+  const mockLocalStorage = {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(localStorageData, k) ? localStorageData[k] : null),
+    setItem: (k, v) => { localStorageData[k] = String(v); },
+    removeItem: (k) => { delete localStorageData[k]; },
+    clear: () => { Object.keys(localStorageData).forEach((k) => delete localStorageData[k]); }
+  };
+
+  function makeEl(id) {
+    const classes = new Set();
+    const attrs = {};
+    const listeners = {};
+    return {
+      id,
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      dataset: {},
+      classList: {
+        add: (...names) => names.forEach((n) => n && classes.add(n)),
+        remove: (...names) => names.forEach((n) => classes.delete(n)),
+        contains: (n) => classes.has(n)
+      },
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+      addEventListener: (type, fn) => {
+        if (!listeners[type]) listeners[type] = [];
+        listeners[type].push(fn);
+      },
+      click: () => {
+        (listeners.click || []).forEach((fn) => fn({ preventDefault() {}, target: null }));
+      },
+      querySelector: () => null
+    };
+  }
+
+  const elements = {
+    'reminders-nav-btn': makeEl('reminders-nav-btn'),
+    'mobile-reminders-btn': makeEl('mobile-reminders-btn'),
+    'modal-today-reminders': makeEl('modal-today-reminders'),
+    'today-reminders-body': makeEl('today-reminders-body'),
+    'reminders-badge-count': makeEl('reminders-badge-count'),
+    'mobile-reminders-badge': makeEl('mobile-reminders-badge')
+  };
+
+  const sandbox = {
+    console: { log() {}, warn() {}, error() {} },
+    Date,
+    Set,
+    JSON,
+    String,
+    Boolean,
+    Object,
+    Array,
+    setTimeout,
+    clearTimeout,
+    setInterval: (fn, ms) => {
+      const id = setInterval(fn, ms);
+      if (id && typeof id.unref === 'function') id.unref();
+      return id;
+    },
+    clearInterval: (id) => clearInterval(id),
+    localStorage: mockLocalStorage,
+    document: {
+      hidden: false,
+      addEventListener: () => {},
+      getElementById: (id) => elements[id] || null,
+      querySelector: () => null
+    },
+    navigator: {},
+    window: {
+      localStorage: mockLocalStorage,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      MJStorage: {
+        getData: () => [],
+        getItem: () => null,
+        updateItem: () => null
+      },
+      App: {
+        showToast: () => {},
+        navigate: () => {},
+        openModal: (id) => {
+          const el = elements[id];
+          if (el) {
+            el.classList.add('active');
+            el.setAttribute('aria-hidden', 'false');
+          }
+        },
+        closeModal: (id) => {
+          const el = elements[id];
+          if (el) {
+            el.classList.remove('active');
+            el.setAttribute('aria-hidden', 'true');
+          }
+        }
+      },
+      Settings: {
+        getNotificationSettings: () => ({
+          enabled: false,
+          dailyReminder: false,
+          dueReminders: true,
+          streakReminders: true,
+          sound: 'chime'
+        })
+      },
+      I18n: { t: (k) => k },
+      escapeHTML: (str) => String(str || '')
+    }
+  };
+  sandbox.window.document = sandbox.document;
+  sandbox.window.navigator = sandbox.navigator;
+
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'reminders.js'), 'utf8'), sandbox);
+
+  try {
+    sandbox.window.Reminders.init();
+
+    const mobBell = elements['mobile-reminders-btn'];
+    const navBell = elements['reminders-nav-btn'];
+    const modal = elements['modal-today-reminders'];
+
+    assert.strictEqual(mobBell.getAttribute('aria-expanded'), 'false');
+    assert.strictEqual(navBell.getAttribute('aria-expanded'), 'false');
+
+    // First bell click opens modal and sets aria-expanded="true"
+    mobBell.click();
+    assert.strictEqual(modal.classList.contains('active'), true);
+    assert.strictEqual(mobBell.getAttribute('aria-expanded'), 'true');
+    assert.strictEqual(navBell.getAttribute('aria-expanded'), 'true');
+
+    // Second bell click toggles modal closed and sets aria-expanded="false"
+    mobBell.click();
+    assert.strictEqual(modal.classList.contains('active'), false);
+    assert.strictEqual(mobBell.getAttribute('aria-expanded'), 'false');
+    assert.strictEqual(navBell.getAttribute('aria-expanded'), 'false');
+  } finally {
+    sandbox.window.Reminders._resetForTest();
+  }
+});
+
+test('Batch D P1-12: MJStorage mutations emit mj:data-changed without item content and Reminders updates/hides badges across add, update, setLocalData, delete, and wipe', async () => {
+  const localStorageData = {};
+  const mockLocalStorage = {
+    get length() {
+      return Object.keys(localStorageData).length;
+    },
+    key: (i) => Object.keys(localStorageData)[i] || null,
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(localStorageData, k) ? localStorageData[k] : null),
+    setItem: (k, v) => { localStorageData[k] = String(v); },
+    removeItem: (k) => { delete localStorageData[k]; },
+    clear: () => { Object.keys(localStorageData).forEach((k) => delete localStorageData[k]); }
+  };
+
+  function makeEl(id) {
+    const classes = new Set();
+    const attrs = {};
+    return {
+      id,
+      innerHTML: '',
+      textContent: '',
+      style: {},
+      classList: {
+        add: (...names) => names.forEach((n) => n && classes.add(n)),
+        remove: (...names) => names.forEach((n) => classes.delete(n)),
+        contains: (n) => classes.has(n)
+      },
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+      addEventListener: () => {},
+      querySelector: (sel) => (id === 'modal-today-reminders' && sel === '#today-reminders-body' ? elements['today-reminders-body'] : null)
+    };
+  }
+
+  const elements = {
+    'reminders-badge-count': makeEl('reminders-badge-count'),
+    'mobile-reminders-badge': makeEl('mobile-reminders-badge'),
+    'modal-today-reminders': makeEl('modal-today-reminders'),
+    'today-reminders-body': makeEl('today-reminders-body')
+  };
+
+  const winListeners = {};
+  const capturedEvents = [];
+
+  class MockCustomEvent {
+    constructor(type, init = {}) {
+      this.type = type;
+      this.detail = init.detail;
+    }
+  }
+
+  const sandbox = {
+    console: { log() {}, warn() {}, error() {} },
+    Date,
+    Set,
+    Map,
+    Math,
+    JSON,
+    String,
+    Number,
+    Boolean,
+    Object,
+    Array,
+    Promise,
+    CustomEvent: MockCustomEvent,
+    setTimeout,
+    clearTimeout,
+    setInterval: (fn, ms) => {
+      const id = setInterval(fn, ms);
+      if (id && typeof id.unref === 'function') id.unref();
+      return id;
+    },
+    clearInterval: (id) => clearInterval(id),
+    localStorage: mockLocalStorage,
+    document: {
+      hidden: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      getElementById: (id) => elements[id] || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeEl('tmp')
+    },
+    navigator: {},
+    window: {
+      CustomEvent: MockCustomEvent,
+      localStorage: mockLocalStorage,
+      addEventListener: (type, fn) => {
+        if (!winListeners[type]) winListeners[type] = [];
+        winListeners[type].push(fn);
+      },
+      removeEventListener: (type, fn) => {
+        if (!winListeners[type]) return;
+        winListeners[type] = winListeners[type].filter((f) => f !== fn);
+      },
+      dispatchEvent: (evt) => {
+        if (evt && evt.type === 'mj:data-changed') {
+          capturedEvents.push(evt.detail ? JSON.parse(JSON.stringify(evt.detail)) : evt.detail);
+        }
+        (winListeners[evt.type] || []).slice().forEach((fn) => fn(evt));
+        return true;
+      },
+      App: { showToast: () => {}, navigate: () => {} },
+      Settings: {
+        getNotificationSettings: () => ({
+          enabled: false,
+          dailyReminder: false,
+          dueReminders: true,
+          streakReminders: true,
+          sound: 'chime'
+        })
+      },
+      I18n: { t: (k) => k }
+    }
+  };
+  sandbox.window.document = sandbox.document;
+  sandbox.window.navigator = sandbox.navigator;
+
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'storage.js'), 'utf8'), sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'reminders.js'), 'utf8'), sandbox);
+
+  const { MJStorage, Reminders } = sandbox.window;
+  const today = getLocalTodayStr();
+  const deskBadge = elements['reminders-badge-count'];
+  const mobBadge = elements['mobile-reminders-badge'];
+
+  try {
+    await MJStorage.ready();
+    Reminders.init();
+
+    assert.strictEqual(deskBadge.style.display, 'none');
+    assert.strictEqual(mobBadge.style.display, 'none');
+
+    // 1. addItem emits mj:data-changed without item content and updates badges
+    const created = MJStorage.addItem('mj_tasks', {
+      title: 'Private Task Content Alpha',
+      description: 'Sensitive notes',
+      dueDate: today,
+      status: 'todo'
+    });
+    assert.ok(capturedEvents.length >= 1);
+    assert.deepStrictEqual(capturedEvents[capturedEvents.length - 1], { key: 'mj_tasks', action: 'set_local' });
+    assert.strictEqual(deskBadge.textContent, '1');
+    assert.strictEqual(deskBadge.style.display, 'inline-block');
+    assert.strictEqual(mobBadge.textContent, '1');
+    assert.strictEqual(mobBadge.style.display, 'inline-block');
+
+    // 2. updateItem completing the task hides both badges automatically
+    MJStorage.updateItem('mj_tasks', created.id, { status: 'done' });
+    assert.deepStrictEqual(capturedEvents[capturedEvents.length - 1], { key: 'mj_tasks', action: 'set_local' });
+    assert.strictEqual(deskBadge.style.display, 'none');
+    assert.strictEqual(mobBadge.style.display, 'none');
+
+    // 3. setLocalData populates badge and refreshes open reminders modal body
+    elements['modal-today-reminders'].classList.add('active');
+    MJStorage.setLocalData('mj_tasks', [
+      { id: 't-local', title: 'Private Task Content Beta', dueDate: today, status: 'todo' }
+    ]);
+    assert.strictEqual(deskBadge.textContent, '1');
+    assert.strictEqual(deskBadge.style.display, 'inline-block');
+    assert.ok(elements['today-reminders-body'].innerHTML.includes('Private Task Content Beta'));
+
+    // 4. deleteItem removes task and clears badge + updates open modal
+    MJStorage.deleteItem('mj_tasks', 't-local');
+    assert.deepStrictEqual(capturedEvents[capturedEvents.length - 1], { key: 'mj_tasks', action: 'set_local' });
+    assert.strictEqual(deskBadge.style.display, 'none');
+    assert.strictEqual(mobBadge.style.display, 'none');
+    assert.ok(elements['today-reminders-body'].innerHTML.includes('reminders.no_reminders'));
+
+    // 5. wipeDeviceData (Remove samples / device wipe) emits '*' / 'wipe' and hides badges
+    MJStorage.setLocalData('mj_habits', [
+      { id: 'h-sample', name: 'Private Sample Habit', entries: {}, isStarter: true }
+    ]);
+    assert.strictEqual(deskBadge.textContent, '1');
+    assert.strictEqual(deskBadge.style.display, 'inline-block');
+
+    await MJStorage.wipeDeviceData();
+    assert.deepStrictEqual(capturedEvents[capturedEvents.length - 1], { key: '*', action: 'wipe' });
+    assert.strictEqual(deskBadge.style.display, 'none');
+    assert.strictEqual(mobBadge.style.display, 'none');
+
+    // Verify no captured mj:data-changed event detail ever contains item content
+    const serializedDetails = JSON.stringify(capturedEvents);
+    assert.strictEqual(/Private|Sensitive|Sample|Beta|Alpha/.test(serializedDetails), false, 'mj:data-changed detail must never contain user content');
+    for (const detail of capturedEvents) {
+      assert.deepStrictEqual(Object.keys(detail).sort(), ['action', 'key']);
+    }
+  } finally {
+    Reminders._resetForTest();
+  }
 });

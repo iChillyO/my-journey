@@ -59,7 +59,7 @@ test('every settings section file exists in js/settings/', () => {
 
 test('every settings section file is listed in sw.js ASSETS', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v81';"), 'sw.js CACHE_NAME must be my-journey-v81');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v82';"), 'sw.js CACHE_NAME must be my-journey-v82');
   for (const file of SECTION_FILES) {
     const expected = `./js/settings/${file}`;
     assert.ok(sw.includes(`'${expected}'`), 'sw.js ASSETS must include ' + expected);
@@ -487,10 +487,136 @@ test('unsaved changes modal markup, i18n keys, and exit interception', () => {
   assert.ok(appJs.includes('hasUnsavedChanges'), 'app.js must check hasUnsavedChanges before closing modal-settings');
 });
 
-test('index.html includes early theme resolution script in head', () => {
+test('index.html loads early theme resolution script in head', () => {
   const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(indexHtml.includes('<script src="js/early-theme.js"></script>'));
   const earlyThemeJs = fs.readFileSync(path.join(root, 'js', 'early-theme.js'), 'utf8');
   assert.ok(earlyThemeJs.includes("var savedTheme = localStorage.getItem('mj_theme')"));
   assert.ok(earlyThemeJs.includes("document.documentElement.dataset.theme = effectiveTheme;"));
+});
+
+test('Batch D P1-16: css/mobile.css renders #modal-settings as full-screen sheet with horizontal scroll nav and LTR/RTL mask-image fades', () => {
+  const mobileCss = fs.readFileSync(path.join(root, 'css', 'mobile.css'), 'utf8');
+
+  assert.match(mobileCss, /#modal-settings\s*\{[^}]*padding:\s*0\s*!important;[^}]*align-items:\s*stretch\s*!important;/m);
+  assert.match(mobileCss, /#modal-settings\s+\.modal-settings-dialog\s*\{[^}]*width:\s*100%\s*!important;[^}]*max-width:\s*100%\s*!important;[^}]*height:\s*100dvh\s*!important;[^}]*height:\s*var\(--vvh,\s*100dvh\)\s*!important;[^}]*max-height:\s*100dvh\s*!important;[^}]*max-height:\s*var\(--vvh,\s*100dvh\)\s*!important;[^}]*margin:\s*0\s*!important;[^}]*border-radius:\s*0\s*!important;[^}]*padding-top:\s*env\(safe-area-inset-top,\s*0px\)\s*!important;/m);
+  assert.match(mobileCss, /#modal-settings\s+\.settings-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*!important;[^}]*grid-template-rows:\s*auto\s+minmax\(0,\s*1fr\)\s*!important;/m);
+  assert.match(mobileCss, /#modal-settings\s+\.settings-nav\s*\{[^}]*flex-direction:\s*row\s*!important;[^}]*overflow-x:\s*auto\s*!important;[^}]*mask-image:\s*linear-gradient\(to\s+right,\s*#000\s+calc\(100%\s*-\s*24px\),\s*transparent\s+100%\);[^}]*-webkit-mask-image:\s*linear-gradient\(to\s+right,\s*#000\s+calc\(100%\s*-\s*24px\),\s*transparent\s+100%\);/m);
+  assert.match(mobileCss, /\[dir="rtl"\]\s+#modal-settings\s+\.settings-nav\s*\{[^}]*mask-image:\s*linear-gradient\(to\s+left,\s*#000\s+calc\(100%\s*-\s*24px\),\s*transparent\s+100%\);[^}]*-webkit-mask-image:\s*linear-gradient\(to\s+left,\s*#000\s+calc\(100%\s*-\s*24px\),\s*transparent\s+100%\);/m);
+  assert.match(mobileCss, /#modal-settings\s+\.settings-nav-item\s*\{[^}]*min-height:\s*44px\s*!important;[^}]*height:\s*44px;/m);
+  assert.match(mobileCss, /#modal-settings\s+\.modal-settings-footer\s*\{[^}]*min-height:\s*56px\s*!important;[^}]*flex-direction:\s*row\s*!important;[^}]*justify-content:\s*space-between\s*!important;[^}]*safe-area-inset-bottom/m);
+  assert.match(mobileCss, /#cancel-settings-btn,\s*#save-settings-btn\s*\{[^}]*min-height:\s*44px\s*!important;[^}]*height:\s*44px\s*!important;/m);
+});
+
+test('Batch D P1-19: SettingsNotifications.playNotificationSound() works without ReferenceError via Settings.getNotificationSettings and falls back to chime', () => {
+  const createdOscillators = [];
+  let savedNotifJson = null;
+
+  class MockAudioContext {
+    constructor() {
+      this.currentTime = 0;
+      this.destination = {};
+    }
+    createOscillator() {
+      const freqCalls = [];
+      const osc = {
+        type: '',
+        frequency: {
+          setValueAtTime: (hz, t) => freqCalls.push({ kind: 'set', hz, t }),
+          exponentialRampToValueAtTime: (hz, t) => freqCalls.push({ kind: 'ramp', hz, t })
+        },
+        freqCalls,
+        started: false,
+        stoppedAt: null,
+        connect() {},
+        start() { this.started = true; },
+        stop(t) { this.stoppedAt = t; }
+      };
+      createdOscillators.push(osc);
+      return osc;
+    }
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {}
+        },
+        connect() {}
+      };
+    }
+  }
+
+  const mockDocument = {
+    documentElement: { style: { setProperty() {}, removeProperty() {} }, getAttribute() { return 'ltr'; }, setAttribute() {}, dataset: {} },
+    body: { style: { setProperty() {}, removeProperty() {} }, dataset: { theme: 'light', density: 'comfortable' }, classList: { toggle() {}, contains() { return false; }, add() {}, remove() {} } },
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
+    getElementById() { return null; },
+    addEventListener() {}
+  };
+
+  const context = {
+    window: {},
+    document: mockDocument,
+    AudioContext: MockAudioContext,
+    localStorage: {
+      getItem(k) { return k === 'mj_notification_settings' ? savedNotifJson : null; },
+      setItem(k, v) { if (k === 'mj_notification_settings') savedNotifJson = String(v); },
+      removeItem() {}
+    },
+    console: { log() {}, warn() {}, error() {} },
+    setTimeout() {},
+    clearTimeout() {},
+    setInterval() {},
+    clearInterval() {},
+    requestAnimationFrame() {}
+  };
+  context.window = context;
+
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js', 'settings.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js', 'settings', 'notifications.js'), 'utf8'), context);
+
+  // 1. Direct call before setupEventListeners() must not throw ReferenceError and falls back to 'chime'
+  assert.doesNotThrow(() => {
+    context.window.SettingsNotifications.playNotificationSound();
+  }, 'playNotificationSound() must not throw ReferenceError before setupEventListeners()');
+  assert.equal(createdOscillators.length, 1);
+  assert.equal(createdOscillators[0].type, 'triangle', 'Default fallback sound must be chime (triangle)');
+  assert.equal(createdOscillators[0].freqCalls[0].hz, 587.33);
+  assert.equal(createdOscillators[0].started, true);
+
+  // 2. When Settings.getNotificationSettings() returns gentle, uses sine/440
+  const origGetNotif = context.window.Settings.getNotificationSettings;
+  context.window.Settings.getNotificationSettings = () => ({ sound: 'gentle' });
+  context.window.SettingsNotifications.playNotificationSound();
+  assert.equal(createdOscillators.length, 2);
+  assert.equal(createdOscillators[1].type, 'sine');
+  assert.equal(createdOscillators[1].freqCalls[0].hz, 440);
+
+  // 3. When Settings.getNotificationSettings() returns empty object, falls back to 'chime'
+  context.window.Settings.getNotificationSettings = () => ({});
+  context.window.SettingsNotifications.playNotificationSound();
+  assert.equal(createdOscillators.length, 3);
+  assert.equal(createdOscillators[2].type, 'triangle');
+
+  // 4. Mute plays no audio
+  context.window.Settings.getNotificationSettings = () => ({ sound: 'mute' });
+  context.window.SettingsNotifications.playNotificationSound();
+  assert.equal(createdOscillators.length, 3);
+
+  // 5. Fallback to opts.getNotificationSettings when window.Settings is absent
+  context.window.Settings.getNotificationSettings = origGetNotif;
+  context.window.SettingsNotifications.setupEventListeners({
+    getNotificationSettings: () => ({ sound: 'gentle' }),
+    markSettingsDirty: () => {}
+  });
+  const savedSettingsObj = context.window.Settings;
+  context.window.Settings = undefined;
+  assert.doesNotThrow(() => {
+    context.window.SettingsNotifications.playNotificationSound();
+  });
+  assert.equal(createdOscillators.length, 4);
+  assert.equal(createdOscillators[3].type, 'sine');
+  context.window.Settings = savedSettingsObj;
 });

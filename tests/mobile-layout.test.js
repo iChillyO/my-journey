@@ -30,7 +30,7 @@ test('mobile files are registered in sw.js ASSETS', () => {
   // Verify CACHE_NAME bumped
   const cacheNameMatch = sw.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheNameMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheNameMatch[1], 'my-journey-v81', 'sw.js CACHE_NAME must be bumped to my-journey-v81');
+  assert.equal(cacheNameMatch[1], 'my-journey-v82', 'sw.js CACHE_NAME must be bumped to my-journey-v82');
 });
 
 test('mobile assets and markup exist in index.html', () => {
@@ -1149,4 +1149,87 @@ test('compact note card More menu reuses actions and follows row order in both d
   const empty = section.querySelector('.empty-state');
   assert.ok(empty, 'empty state is rendered');
   assert.match(section._html, /empty-state/);
+});
+
+test('Batch D P0-09: css/mobile.css lays out search overlay as a full-screen sheet with 44px close target and filter pill hit areas', () => {
+  const mobileCss = fs.readFileSync(path.join(ROOT, 'css', 'mobile.css'), 'utf8');
+
+  assert.match(mobileCss, /\.search-overlay\s*\{[^}]*padding:\s*0\s*!important;[^}]*align-items:\s*stretch\s*!important;/m);
+  assert.match(mobileCss, /\.search-container\s*\{[^}]*width:\s*100%\s*!important;[^}]*max-width:\s*100%\s*!important;[^}]*height:\s*100dvh\s*!important;[^}]*height:\s*var\(--vvh,\s*100dvh\)\s*!important;[^}]*max-height:\s*none\s*!important;[^}]*border-radius:\s*0\s*!important;[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/m);
+  assert.match(mobileCss, /\.search-header\s*\{[^}]*min-height:\s*56px;[^}]*safe-area-inset-top/m);
+  assert.match(mobileCss, /\.search-input\s*\{[^}]*min-width:\s*0\s*!important;[^}]*font-size:\s*16px\s*!important;[^}]*flex:\s*1\s+1\s+0\s*!important;/m);
+  assert.match(mobileCss, /\.search-close\s*\{[^}]*width:\s*44px\s*!important;[^}]*height:\s*44px\s*!important;[^}]*min-width:\s*44px\s*!important;[^}]*min-height:\s*44px\s*!important;/m);
+  assert.match(mobileCss, /\.search-results\s*\{[^}]*flex:\s*1\s+1\s+auto;[^}]*max-height:\s*none\s*!important;/m);
+  assert.match(mobileCss, /\.search-filter-pill::after\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;/m);
+});
+
+test('Batch D P1-04, P1-06 & P2-04: css/layout.css scopes touch feedback to @media (hover: none) and css/mobile.css enforces 44px touch targets', () => {
+  const layoutCss = fs.readFileSync(path.join(ROOT, 'css', 'layout.css'), 'utf8');
+  const mobileCss = fs.readFileSync(path.join(ROOT, 'css', 'mobile.css'), 'utf8');
+
+  // P1-06: Global button:active / bell rotate(8deg) removed; @media (hover: none) defines 120ms resting transition
+  assert.equal(/^\s*button:active,/m.test(layoutCss), false, 'css/layout.css must remove unscoped global button:active rule');
+  assert.equal(layoutCss.includes('rotate(8deg)'), false, 'css/layout.css must remove bell rotate(8deg) pressed rule');
+  const hoverNoneBlock = layoutCss.match(/@media\s*\(\s*hover:\s*none\s*\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(hoverNoneBlock, 'css/layout.css must define @media (hover: none) touch feedback block');
+  assert.match(hoverNoneBlock[0], /transition:\s*transform\s+120ms\s+ease,\s*opacity\s+120ms\s+ease;/);
+  assert.match(hoverNoneBlock[0], /button:not\(\.mobile-fab\):active/);
+  assert.match(hoverNoneBlock[0], /#mobile-reminders-btn:active/);
+  assert.match(hoverNoneBlock[0], /scale\(0\.97\)/);
+  assert.match(hoverNoneBlock[0], /scale\(0\.94\)/);
+
+  // P1-04 & P2-04: 44px hit rules and ::after pseudo hit-area expansion in css/mobile.css
+  const minHeightBlock = mobileCss.match(/\.modal-close,[\s\S]*?\.onboard-skip\s*\{[^}]*min-height:\s*44px\s*!important;/m);
+  assert.ok(minHeightBlock, 'css/mobile.css must enforce min-height: 44px !important across interactive controls');
+  for (const sel of [
+    '.modal-close',
+    '.btn',
+    'button.btn-sm',
+    'a.btn-sm',
+    '.btn-icon',
+    '#close-ask-notes',
+    '#ask-notes-form button[type="submit"]',
+    '#btn-test-sound',
+    '.mood-select-btn',
+    '.habit-toggle-today-btn',
+    '#modal-today-reminders .btn-quick-check-habit',
+    '#modal-today-reminders .btn-quick-check-task',
+    '#modal-today-reminders .btn-goto-section',
+    '#sidebar .nav-item',
+    '.folder-chip',
+    '.accent-swatch-btn',
+    '.onboard-choice',
+    '.onboard-skip'
+  ]) {
+    assert.ok(minHeightBlock[0].includes(sel), `min-height: 44px rule must include ${sel}`);
+  }
+
+  const minWidthBlock = mobileCss.match(/\.modal-close,\s*\.btn-icon,[\s\S]*?\.accent-swatch-btn\s*\{[^}]*min-width:\s*44px\s*!important;/m);
+  assert.ok(minWidthBlock, 'css/mobile.css must enforce min-width: 44px !important on square/compact controls');
+  assert.ok(minWidthBlock[0].includes('.habit-toggle-today-btn'), 'min-width: 44px rule must include .habit-toggle-today-btn');
+
+  assert.match(mobileCss, /\.filter-bar\s+\.filter-btn\s*\{[^}]*min-width:\s*44px\s*!important;[^}]*min-height:\s*44px\s*!important;/m);
+  assert.match(
+    mobileCss,
+    /\.switch::after,\s*input\.ms-checkbox::after,\s*#ai-search-toggle::after,\s*input\[type="checkbox"\]:not\(\.task-checkbox\):not\(\.checklist-item-check\)::after\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;[^}]*width:\s*44px;[^}]*height:\s*44px;/m
+  );
+});
+
+test('Batch D P1-07 & P1-11: css/mobile.css positions reminders as top sheet under 56px header and cleans up More drawer', () => {
+  const mobileCss = fs.readFileSync(path.join(ROOT, 'css', 'mobile.css'), 'utf8');
+
+  // P1-07 top sheet under 56px header
+  assert.match(
+    mobileCss,
+    /#modal-today-reminders\s*\{[^}]*top:\s*calc\(56px\s*\+\s*env\(safe-area-inset-top,\s*0px\)\)\s*!important;[^}]*height:\s*calc\(100dvh\s*-\s*56px\s*-\s*env\(safe-area-inset-top,\s*0px\)\)\s*!important;[^}]*padding:\s*0\s*!important;[^}]*align-items:\s*flex-start\s*!important;[^}]*justify-content:\s*flex-start\s*!important;/m
+  );
+  assert.match(
+    mobileCss,
+    /#modal-today-reminders\s+\.modal-content\s*\{[^}]*margin:\s*0\s*!important;[^}]*border-radius:\s*0\s+0\s+16px\s+16px\s*!important;[^}]*max-height:\s*calc\(100dvh\s*-\s*56px\s*-\s*env\(safe-area-inset-top,\s*0px\)\s*-\s*20px\)\s*!important;[^}]*transform:\s*translateY\(-12px\);/m
+  );
+  assert.match(mobileCss, /#modal-today-reminders\.active\s+\.modal-content\s*\{[^}]*transform:\s*translateY\(0\);/m);
+
+  // P1-11 More drawer cleanup
+  assert.match(mobileCss, /#sidebar-toggle\s*\{[^}]*display:\s*none\s*!important;/m);
+  assert.match(mobileCss, /\.sidebar-footer\s+\.user-info:has\(#user-email:empty\),\s*\.sidebar-footer\s+\.user-info\.is-empty\s*\{[^}]*display:\s*none\s*!important;/m);
 });
