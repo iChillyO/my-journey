@@ -109,7 +109,7 @@
     max-width: none !important;
     width: auto !important;
     gap: 8px;
-    z-index: 1010 !important;
+    z-index: 2100 !important;
   }
 
   .toast {
@@ -206,10 +206,6 @@
     height: 24px;
     stroke-width: 2.2;
     transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
-  }
-
-  .mobile-fab:active {
-    transform: scale(0.92);
   }
 
   .mobile-fab.hidden,
@@ -572,7 +568,8 @@
   .filter-bar .filter-btn {
     flex: 0 0 auto !important;
     width: auto !important;
-    min-height: 40px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
     touch-action: manipulation;
   }
 
@@ -727,17 +724,24 @@
 
   /* Reminders Modal as sheet under mobile-header */
   #modal-today-reminders {
+    top: calc(56px + env(safe-area-inset-top, 0px)) !important;
+    height: calc(100dvh - 56px - env(safe-area-inset-top, 0px)) !important;
     padding: 0 !important;
     align-items: flex-start !important;
+    justify-content: flex-start !important;
   }
 
   #modal-today-reminders .modal-content {
     width: 100% !important;
     max-width: 100% !important;
-    margin-top: calc(56px + env(safe-area-inset-top, 0px));
-    margin-bottom: auto;
+    margin: 0 !important;
     border-radius: 0 0 16px 16px !important;
     max-height: calc(100dvh - 56px - env(safe-area-inset-top, 0px) - 20px) !important;
+    transform: translateY(-12px);
+  }
+
+  #modal-today-reminders.active .modal-content {
+    transform: translateY(0);
   }
 
   /* Full-Screen Note View Modal on Mobile */
@@ -1116,5 +1120,316 @@
     height: 18px;
     color: var(--accent-primary);
     flex-shrink: 0;
+  }
+
+  .create-menu-item[hidden] {
+    display: none !important;
+  }
+
+  /* --------------------------------------------
+   * 11. Mobile Search Sheet (P0-09)
+   * -------------------------------------------- */
+  .search-overlay {
+    padding: 0 !important;
+    align-items: stretch !important;
+  }
+
+  .search-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100dvh !important;
+    height: var(--vvh, 100dvh) !important;
+    max-height: none !important;
+    border-radius: 0 !important;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .search-header {
+    min-height: 56px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 1rem 0.75rem 1rem !important;
+    box-sizing: border-box;
+  }
+
+  .search-header > div:first-child {
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .search-header > div:first-child > i,
+  .search-header > div:first-child > svg {
+    margin-inline-end: 0.5rem;
+    margin-right: 0 !important;
+    flex-shrink: 0;
+  }
+
+  .search-input {
+    min-width: 0 !important;
+    width: 0;
+    font-size: 16px !important;
+    flex: 1 1 0 !important;
+  }
+
+  .search-close {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    flex: 0 0 44px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .search-results {
+    flex: 1 1 auto;
+    max-height: none !important;
+  }
+
+  .search-filter-pills {
+    padding-block: 8px !important;
+    padding-inline: 2px;
+  }
+
+  .search-filter-pill {
+    position: relative;
+    min-height: 32px;
+  }
+
+  .search-filter-pill::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    min-width: 44px;
+    min-height: 44px;
+    width: 100%;
+    height: 44px;
+  }
+
+  /* --------------------------------------------
+   * 12. Mobile Touch Targets (>= 44x44px, P1-04)
+   * -------------------------------------------- */
+  .modal-close,
+  .btn,
+  button.btn-sm,
+  a.btn-sm,
+  .btn-icon,
+  #close-ask-notes,
+  #ask-notes-form button[type="submit"],
+  #btn-test-sound,
+  .mood-select-btn,
+  .habit-toggle-today-btn,
+  #modal-today-reminders .btn-quick-check-habit,
+  #modal-today-reminders .btn-quick-check-task,
+  #modal-today-reminders .btn-goto-section,
+  #sidebar .nav-item,
+  .folder-chip,
+  .accent-swatch-btn,
+  .onboard-choice,
+  .onboard-skip {
+    min-height: 44px !important;
+  }
+
+  a.btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-close,
+  .btn-icon,
+  #close-ask-notes,
+  #ask-notes-form button[type="submit"],
+  #btn-test-sound,
+  .mood-select-btn,
+  .habit-toggle-today-btn,
+  #modal-today-reminders .btn-quick-check-habit,
+  #modal-today-reminders .btn-quick-check-task,
+  #modal-today-reminders .btn-goto-section,
+  .folder-chip,
+  .accent-swatch-btn {
+    min-width: 44px !important;
+  }
+
+  .modal-close,
+  #close-ask-notes {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #close-ask-notes,
+  #ask-notes-form button[type="submit"],
+  .accent-swatch-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .switch,
+  input.ms-checkbox,
+  #ai-search-toggle,
+  input[type="checkbox"]:not(.task-checkbox):not(.checklist-item-check) {
+    position: relative;
+  }
+
+  .switch::after,
+  input.ms-checkbox::after,
+  #ai-search-toggle::after,
+  input[type="checkbox"]:not(.task-checkbox):not(.checklist-item-check)::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  /* --------------------------------------------
+   * 13. More Drawer Cleanup (P1-11)
+   * -------------------------------------------- */
+  #sidebar-toggle {
+    display: none !important;
+  }
+
+  .sidebar-footer .user-info:has(#user-email:empty),
+  .sidebar-footer .user-info.is-empty {
+    display: none !important;
+  }
+
+  /* --------------------------------------------
+   * 14. Settings Mobile Full-Screen Sheet (P1-16)
+   * -------------------------------------------- */
+  #modal-settings {
+    padding: 0 !important;
+    align-items: stretch !important;
+  }
+
+  #modal-settings .modal-settings-dialog {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100dvh !important;
+    height: var(--vvh, 100dvh) !important;
+    max-height: 100dvh !important;
+    max-height: var(--vvh, 100dvh) !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: none !important;
+    padding-top: env(safe-area-inset-top, 0px) !important;
+  }
+
+  #modal-settings .settings-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+  }
+
+  #modal-settings .settings-nav {
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    border-inline-end: none !important;
+    border-bottom: 1px solid var(--border);
+    padding: 0.35rem 1rem !important;
+    gap: 0.35rem;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+  }
+
+  #modal-settings .settings-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  [dir="rtl"] #modal-settings .settings-nav {
+    mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent 100%);
+  }
+
+  #modal-settings .settings-nav-item {
+    min-height: 44px !important;
+    height: 44px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    width: auto !important;
+    padding: 0 0.85rem !important;
+  }
+
+  #modal-settings .modal-settings-footer {
+    min-height: 56px !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  #modal-settings .modal-settings-footer > * {
+    width: auto !important;
+  }
+
+  #cancel-settings-btn,
+  #save-settings-btn {
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+
+  .theme-choice-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* --------------------------------------------
+   * 15. Touch Pressed Feedback (P1-06)
+   * -------------------------------------------- */
+  @media (hover: none) {
+    button:not(.mobile-fab),
+    .btn,
+    .btn-icon,
+    a,
+    [role="button"],
+    .nav-item,
+    .tab-item,
+    .mobile-tab-bar .tab-item,
+    .create-menu-item,
+    #mobile-reminders-btn,
+    #reminders-nav-btn,
+    #mobile-ask-notes-btn,
+    #mobile-search-btn {
+      transition: transform 120ms ease, opacity 120ms ease;
+    }
+
+    button:not(.mobile-fab):active,
+    .btn:active,
+    .btn-icon:active,
+    a:active,
+    [role="button"]:active,
+    .nav-item:active,
+    .tab-item:active,
+    .mobile-tab-bar .tab-item:active,
+    .create-menu-item:active {
+      transform: scale(0.97);
+      opacity: 0.9;
+    }
+
+    #mobile-reminders-btn:active,
+    #reminders-nav-btn:active,
+    #mobile-ask-notes-btn:active,
+    #mobile-search-btn:active {
+      transform: scale(0.94);
+      opacity: 0.88;
+    }
+
+    body:not(.form-open) .mobile-fab:not(.hidden):active {
+      transform: scale(0.94);
+    }
   }
 }

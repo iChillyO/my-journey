@@ -174,7 +174,7 @@
           <span class="sync-status-text" id="sync-status-text" data-i18n="nav.saved_device">Saved on this device</span>
         </button>
 
-        <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" aria-label="Today's reminders and alerts" data-i18n-title="nav.todays_reminders" data-i18n-aria-label="nav.todays_reminders" style="position: relative;">
+        <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" aria-label="Today's reminders and alerts" aria-expanded="false" data-i18n-title="nav.todays_reminders" data-i18n-aria-label="nav.todays_reminders" style="position: relative;">
           <i data-lucide="bell"></i><span data-i18n="nav.reminders">Reminders</span>
           <span id="reminders-badge-count" style="display: none; position: absolute; right: 12px; top: 10px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 10px; min-width: 18px; text-align: center;">0</span>
         </button>
@@ -201,7 +201,7 @@
         <h1 class="logo-text" style="font-size: 1.25rem; margin: 0;">My Journey</h1>
       </div>
       <div style="display: flex; align-items: center; gap: 0.5rem;">
-        <button class="mobile-menu-btn" id="mobile-reminders-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer; position: relative;" title="Today's Reminders" aria-label="Today's reminders and alerts" data-i18n-title="nav.todays_reminders" data-i18n-aria="nav.mobile_reminders_aria">
+        <button class="mobile-menu-btn" id="mobile-reminders-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer; position: relative;" title="Today's Reminders" aria-label="Today's reminders and alerts" aria-expanded="false" data-i18n-title="nav.todays_reminders" data-i18n-aria="nav.mobile_reminders_aria">
           <i data-lucide="bell"></i>
           <span id="mobile-reminders-badge" style="display: none; position: absolute; right: 2px; top: 2px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 8px;">0</span>
         </button>
@@ -271,6 +271,10 @@
         <i data-lucide="target"></i>
         <span data-i18n="mobile.new_goal">Goal</span>
       </button>
+      <button type="button" class="create-menu-item" data-action="habit" role="menuitem">
+        <i data-lucide="activity"></i>
+        <span data-i18n="mobile.new_habit">Habit</span>
+      </button>
     </div>
 
     <!-- Search Overlay -->
@@ -312,9 +316,9 @@
     <button id="ask-notes-fab" class="btn btn-primary ask-notes-fab" aria-label="Open Ask My Notes AI assistant" data-i18n-aria="ai_notes.fab_aria">
       <i data-lucide="message-square"></i>
     </button>
-    <div id="ask-notes-modal" class="ask-notes-modal" style="display: none;" role="dialog" aria-modal="true" aria-label="Ask My Notes AI assistant" data-i18n-aria="ai_notes.modal_aria">
+    <div id="ask-notes-modal" class="ask-notes-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Ask My Notes AI assistant" data-i18n-aria="ai_notes.modal_aria">
       <div class="chat-header" style="padding: 1rem 1.25rem; background: var(--bg-primary); border-bottom: 1px solid rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; border-radius: 16px 16px 0 0;">
-        <h3 style="margin: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; font-family: var(--font-heading);"><i data-lucide="bot" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> <span data-i18n="ai_notes.title">Ask My Notes</span></h3>
+        <h3 id="ask-notes-title" tabindex="-1" style="margin: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; font-family: var(--font-heading);"><i data-lucide="bot" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> <span data-i18n="ai_notes.title">Ask My Notes</span></h3>
         <button id="close-ask-notes" class="btn-icon" style="background: transparent; border: none; padding: 4px; cursor: pointer; color: var(--text-secondary);" aria-label="Close Ask My Notes" data-i18n-aria="ai_notes.close_aria"><i data-lucide="x" style="width: 18px; height: 18px;"></i></button>
       </div>
       <div id="ask-notes-chat" style="flex: 1; padding: 1.25rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; background: var(--bg-secondary);">
@@ -325,7 +329,7 @@
       <div class="chat-input-area" style="padding: 1rem 1.25rem; background: var(--bg-primary); border-top: 1px solid rgba(0,0,0,0.05);">
         <form id="ask-notes-form" style="display: flex; gap: 0.5rem; align-items: center; margin: 0;">
           <input type="text" id="ask-notes-input" placeholder="Message..." data-i18n-placeholder="ai_notes.input_placeholder" style="flex: 1; border-radius: 24px; padding: 0.75rem 1.25rem; border: 1px solid var(--border-strong); background: var(--bg-secondary); color: var(--text-primary); outline: none; font-family: var(--font-body); font-size: 0.95rem;" autocomplete="off">
-          <button type="submit" aria-label="Send" data-i18n-aria="ai_notes.send_aria" style="background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; box-shadow: 0 2px 6px rgba(var(--accent-primary-rgb, 0,0,0), 0.2);"><i data-lucide="send" style="width: 18px; height: 18px; margin-right: 2px;"></i></button>
+          <button type="submit" aria-label="Send" data-i18n-aria="ai_notes.send_aria" style="background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); border: none; border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; box-shadow: 0 2px 6px rgba(var(--accent-primary-rgb, 0,0,0), 0.2);"><i data-lucide="send" style="width: 18px; height: 18px; margin-right: 2px;"></i></button>
         </form>
       </div>
     </div>
@@ -1024,10 +1028,14 @@
                     </div>
                     <span class="settings-toggle-desc" data-i18n="settings.notif_desktop_desc">Receive reminder popups even when My Journey is in a background tab</span>
                   </div>
-                  <div style="display: flex; gap: 0.5rem;">
+                  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-test-notification" title="Send a test reminder to verify notifications">
                       <i data-lucide="bell-ring" style="width: 14px; height: 14px;"></i>
                       <span data-i18n="settings.notif_test_btn">Send Test Reminder</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-test-reminder">
+                      <i data-lucide="bell-ring" style="width: 14px; height: 14px;"></i>
+                      <span data-i18n="reminders.test_alert_tone">Test Alert Tone</span>
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-request-notification-perm" style="flex-shrink: 0;">
                       <i data-lucide="bell" style="width: 14px; height: 14px;"></i>
@@ -2060,13 +2068,6 @@
         </div>
         <div class="modal-body" id="today-reminders-body" style="padding: 1.5rem; background: var(--bg-primary); max-height: 480px; overflow-y: auto;">
           <!-- Dynamically populated by Reminders.renderRemindersModal() -->
-        </div>
-        <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-test-reminder">
-            <i data-lucide="bell-ring" style="width: 14px; height: 14px;"></i>
-            <span data-i18n="reminders.test_alert_tone">Test Alert Tone</span>
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-today-reminders" data-i18n="common.close">Close</button>
         </div>
       </div>
     </div>
