@@ -31,6 +31,27 @@ window.Search = (function() {
   let activeFilter = 'all';
   let activeResultsFlat = [];
   let selectedResultIndex = -1;
+  let resizeListener = null;
+
+  function syncPlaceholder() {
+    const searchInput = typeof document !== 'undefined' && typeof document.getElementById === 'function'
+      ? document.getElementById('search-input')
+      : null;
+    if (!searchInput) return;
+
+    const isMobile = Boolean(
+      (window.MobileNav && typeof window.MobileNav.isMobile === 'function' && window.MobileNav.isMobile()) ||
+      (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768)
+    );
+    const key = isMobile ? 'search.placeholder_mobile' : 'search.placeholder';
+    const fallback = isMobile ? 'Search' : 'Search notes, habits, goals, projects, tasks...';
+    const text = t(key, fallback);
+    if (typeof searchInput.setAttribute === 'function') {
+      searchInput.setAttribute('data-i18n-placeholder', key);
+      searchInput.setAttribute('placeholder', text);
+    }
+    searchInput.placeholder = text;
+  }
 
   function init() {
     const searchBtn = document.getElementById('search-btn');
@@ -39,6 +60,12 @@ window.Search = (function() {
     const searchOverlay = document.getElementById('search-overlay');
     const searchInput = document.getElementById('search-input');
     const filterPillsContainer = document.getElementById('search-filter-pills');
+
+    syncPlaceholder();
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !resizeListener) {
+      resizeListener = () => syncPlaceholder();
+      window.addEventListener('resize', resizeListener);
+    }
 
     if (searchBtn) searchBtn.addEventListener('click', () => open());
     if (mobileSearchBtn) mobileSearchBtn.addEventListener('click', () => open());
@@ -153,6 +180,7 @@ window.Search = (function() {
     if (searchOverlay && searchOverlay.classList.contains('active')) return;
 
     const searchInput = document.getElementById('search-input');
+    syncPlaceholder();
 
     if (searchOverlay) searchOverlay.classList.add('active');
     if (window.App && typeof window.App.openLayer === 'function') {
@@ -678,6 +706,7 @@ window.Search = (function() {
     open,
     close,
     search,
-    setFilter
+    setFilter,
+    syncPlaceholder
   };
 })();
