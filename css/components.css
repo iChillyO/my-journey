@@ -2259,6 +2259,15 @@ body[data-contrast="high"][data-theme="dark"] {
   display: none;
 }
 
+/* Mobile create scrim and menu hidden by default on desktop/tablet */
+.mobile-create-scrim {
+  display: none;
+}
+
+.mobile-create-menu {
+  display: none;
+}
+
 /* Note Modal Sheet Footer, Actions Sheet, Color Picker & Checklist Controls */
 #modal-view-braindump .braindump-view-modal-content {
   position: relative;

@@ -466,6 +466,14 @@ function createFakeDOM(htmlSource) {
       this._attrs.set('tabindex', String(val));
     }
 
+    get hidden() {
+      return this._attrs.has('hidden');
+    }
+    set hidden(val) {
+      if (val) this._attrs.set('hidden', '');
+      else this._attrs.delete('hidden');
+    }
+
     get offsetWidth() {
       return 100;
     }
@@ -641,7 +649,8 @@ function createFakeDOM(htmlSource) {
       return dispatchDOMEvent(this, evt);
     }
 
-    focus() {
+    focus(opts) {
+      this._lastFocusOpts = opts;
       activeElement = this;
       if (this.tagName === 'INPUT' || this.tagName === 'TEXTAREA' || this.isContentEditable) {
         dispatchDOMEvent(this, { type: 'focusin', bubbles: true });
@@ -666,7 +675,9 @@ function createFakeDOM(htmlSource) {
       }
     }
 
-    scrollIntoView() {}
+    scrollIntoView(opts) {
+      this._lastScrollIntoViewOpts = opts;
+    }
   }
 
   function parseAttrs(attrString, el) {
@@ -1235,6 +1246,25 @@ function createAppHarness(options = {}) {
     intervals.delete(id);
   };
 
+  const consoleLogs = [];
+  const recordConsole = (level) => (...args) => {
+    consoleLogs.push({
+      level,
+      args: args.map((a) => {
+        if (typeof a === 'string') return a;
+        try { return JSON.stringify(a); } catch (e) { return String(a); }
+      })
+    });
+  };
+
+  const rafQueue = [];
+  if (options.withRAF === true) {
+    win.requestAnimationFrame = (fn) => {
+      rafQueue.push(fn);
+      return rafQueue.length;
+    };
+  }
+
   win.window = win;
   win.document = doc;
   win.localStorage = localStorageMock;
@@ -1252,10 +1282,13 @@ function createAppHarness(options = {}) {
     clearTimeout: fakeClearTimeout,
     setInterval: fakeSetInterval,
     clearInterval: fakeClearInterval,
+    ...(options.withRAF === true ? { requestAnimationFrame: win.requestAnimationFrame } : {}),
     console: {
-      log: () => {},
-      warn: () => {},
-      error: () => {}
+      log: recordConsole('log'),
+      warn: recordConsole('warn'),
+      error: recordConsole('error'),
+      info: recordConsole('info'),
+      debug: recordConsole('debug')
     },
     JSON,
     Math,
@@ -1291,6 +1324,9 @@ function createAppHarness(options = {}) {
   loadModule('js/settings.js');
   loadModule('js/braindump.js');
   loadModule('js/mobile-nav.js');
+  if (Array.isArray(options.extraModules)) {
+    options.extraModules.forEach((relPath) => loadModule(relPath));
+  }
   loadModule('js/app.js');
 
   // Wrap App.showToast so tests can observe all toast calls cleanly without hiding real behavior
@@ -1318,6 +1354,16 @@ function createAppHarness(options = {}) {
     }
   }
 
+  function flushRAF() {
+    let guard = 0;
+    while (rafQueue.length > 0 && guard++ < 20) {
+      const pending = rafQueue.splice(0, rafQueue.length);
+      pending.forEach((fn) => {
+        if (typeof fn === 'function') fn();
+      });
+    }
+  }
+
   function dispatchKey(key, extra = {}) {
     return doc.dispatchEvent({ type: 'keydown', key, bubbles: true, ...extra });
   }
@@ -1329,6 +1375,7 @@ function createAppHarness(options = {}) {
 
   function cleanup() {
     timers.length = 0;
+    rafQueue.length = 0;
     intervals.clear();
     if (win.Reminders && typeof win.Reminders._resetForTest === 'function') {
       win.Reminders._resetForTest();
@@ -1342,11 +1389,13 @@ function createAppHarness(options = {}) {
     visualViewport: vv,
     storage: win.MJStorage,
     toasts,
+    consoleLogs,
     actionClicks,
     get capExitCalls() {
       return capExitCalls;
     },
     flushTimers,
+    flushRAF,
     dispatchKey,
     triggerCapBack,
     cleanup
@@ -1698,14 +1747,53 @@ test('Batch A S4: Deep layer stack (drawer -> replaceLayer to settings + unsaved
   }
 });
 
-test('Batch A S5: Create menu (#mobile-create-menu) Note/List/Task/Goal consumes create menu cleanly', () => {
+test('Batch A S5 + P1-05: Create menu (#mobile-create-menu) uses .active, body.create-menu-open, inert, scrim, FAB aria-label, and consumes actions cleanly', () => {
   const h = createAppHarness();
   try {
-    const { App } = h.window;
+    const { App, I18n } = h.window;
     const doc = h.document;
     const fab = doc.getElementById('mobile-fab');
     const menu = doc.getElementById('mobile-create-menu');
+    const scrim = doc.getElementById('mobile-create-scrim');
+    const mainContent = doc.getElementById('main-content');
     const noteModal = doc.getElementById('modal-view-braindump');
+
+    assert.ok(scrim, '#mobile-create-scrim must exist');
+    assert.equal(menu.style.display, '', 'Create menu must not start with inline display: none');
+    assert.equal(menu.getAttribute('aria-hidden'), 'true');
+
+    // 0. Open -> P1-05 state + scrim click closes cleanly
+    fab.click();
+    assert.equal(menu.classList.contains('active'), true);
+    assert.equal(menu.style.display, '', 'Opening create menu must not toggle inline style.display');
+    assert.equal(menu.getAttribute('aria-hidden'), 'false');
+    assert.equal(doc.body.classList.contains('create-menu-open'), true);
+    assert.equal(mainContent.inert, true);
+    assert.equal(mainContent.hasAttribute('inert'), true);
+    assert.equal(fab.getAttribute('aria-expanded'), 'true');
+    assert.equal(fab.getAttribute('aria-label'), I18n.t('mobile.close_menu'));
+    assert.equal(h.history.cursor, 1);
+
+    scrim.click();
+    assert.equal(menu.classList.contains('active'), false, 'Scrim tap must close create menu');
+    assert.equal(menu.style.display, '', 'Closing create menu must not set inline style.display');
+    assert.equal(menu.getAttribute('aria-hidden'), 'true');
+    assert.equal(doc.body.classList.contains('create-menu-open'), false);
+    assert.equal(mainContent.inert, false);
+    assert.equal(mainContent.hasAttribute('inert'), false);
+    assert.equal(fab.getAttribute('aria-expanded'), 'false');
+    assert.equal(fab.getAttribute('aria-label'), I18n.t('mobile.add_new'));
+    assert.equal(App.getLayers().length, 0);
+    assert.equal(h.history.cursor, 0);
+
+    // Verify Arabic FAB aria-label toggle
+    I18n.setLocale('ar', false);
+    fab.click();
+    assert.equal(fab.getAttribute('aria-label'), I18n.t('mobile.close_menu'));
+    assert.match(fab.getAttribute('aria-label'), /[\u0600-\u06FF]/);
+    scrim.click();
+    assert.equal(fab.getAttribute('aria-label'), I18n.t('mobile.add_new'));
+    I18n.setLocale('en', false);
 
     // 1. Add Note via Create Menu
     fab.click();
@@ -1714,6 +1802,10 @@ test('Batch A S5: Create menu (#mobile-create-menu) Note/List/Task/Goal consumes
 
     menu.querySelector('[data-action="note"]').click();
     assert.equal(menu.classList.contains('active'), false, 'Create menu must close');
+    assert.equal(menu.style.display, '');
+    assert.equal(doc.body.classList.contains('create-menu-open'), false);
+    assert.equal(mainContent.inert, false);
+    assert.equal(fab.getAttribute('aria-label'), I18n.t('mobile.add_new'));
     assert.equal(noteModal.classList.contains('active'), true);
     assert.equal(noteModal.dataset.type, 'note');
     assert.equal(App.getLayers().map((l) => l.id).join(','), 'modal-view-braindump');
@@ -1746,6 +1838,8 @@ test('Batch A S5: Create menu (#mobile-create-menu) Note/List/Task/Goal consumes
     menu.querySelector('[data-action="task"]').click();
 
     assert.equal(menu.classList.contains('active'), false);
+    assert.equal(doc.body.classList.contains('create-menu-open'), false);
+    assert.equal(mainContent.inert, false);
     assert.equal(App.getLayers().length, 0);
     assert.equal(App.getActiveSection(), 'tasks');
     assert.equal(h.actionClicks.taskAdd, 1, 'Task add button must be triggered');
@@ -2022,14 +2116,23 @@ test('Batch A P2-01: bottom tab bar switches push once leaving dashboard and rep
     assert.equal(App.getActiveSection(), 'dashboard');
     assert.equal(h.history.cursor, 0);
 
-    // Returning to Dashboard tab pushes cleanly when coming from non-dashboard
-    notesTab.click();
+    // Leftover #1: returning to Dashboard tab from a non-dashboard tab uses replaceState
+    // so Back from Dashboard exits instead of returning to tasks/notes
+    tasksTab.click();
+    assert.equal(App.getActiveSection(), 'tasks');
     assert.equal(h.history.cursor, 1);
+    assert.equal(h.history.length, 2);
+
     dashTab.click();
     assert.equal(App.getActiveSection(), 'dashboard');
-    assert.equal(h.history.cursor, 2);
+    assert.equal(h.history.cursor, 1, 'Returning to dashboard from non-dashboard tab must use replaceState');
+    assert.equal(h.history.length, 2);
+    assert.equal(h.history.state.mj, 'section');
+    assert.equal(h.history.state.section, 'dashboard');
+
     h.history.back();
-    assert.equal(App.getActiveSection(), 'braindump');
+    assert.equal(App.getActiveSection(), 'dashboard', 'Back from Dashboard must exit rather than returning to tasks');
+    assert.equal(h.history.cursor, 0);
   } finally {
     h.cleanup();
   }
@@ -2392,6 +2495,362 @@ test('Batch B: Convert label (EN & AR), 6-color picker & dark/mobile stripe remo
 });
 
 // ============================================================================
+// BATCH C + PR #48-#50 LEFTOVER BEHAVIORAL TESTS
+// ============================================================================
+
+test('Batch C P0-10: MobileNav.handleFabClick() opens Journal, Calendar, and Progress forms with focus({ preventScroll: true }) and scrollIntoView', () => {
+  const h = createAppHarness({
+    innerWidth: 390,
+    extraModules: ['js/journal.js', 'js/calendar.js', 'js/progress.js']
+  });
+  try {
+    const { App, MobileNav } = h.window;
+    const doc = h.document;
+    const fab = doc.getElementById('mobile-fab');
+
+    // 1. Journal -> #new-entry-btn -> #journal-title
+    App.navigate('journal');
+    assert.equal(doc.body.classList.contains('form-open'), false);
+    assert.equal(fab.classList.contains('hidden'), false);
+
+    MobileNav.handleFabClick();
+    const journalTitle = doc.getElementById('journal-title');
+    assert.ok(journalTitle, 'FAB on journal must click #new-entry-btn and render #journal-title');
+    assert.equal(doc.activeElement, journalTitle);
+    assert.equal(journalTitle._lastFocusOpts && journalTitle._lastFocusOpts.preventScroll, true);
+    assert.equal(journalTitle._lastScrollIntoViewOpts && journalTitle._lastScrollIntoViewOpts.block, 'start');
+    assert.equal(journalTitle._lastScrollIntoViewOpts && journalTitle._lastScrollIntoViewOpts.behavior, 'smooth');
+    assert.equal(doc.body.classList.contains('form-open'), true);
+    assert.equal(fab.classList.contains('hidden'), true);
+
+    // Reduced motion passes behavior: 'auto'
+    doc.getElementById('cancel-entry').click();
+    assert.equal(doc.body.classList.contains('form-open'), false);
+    assert.equal(fab.classList.contains('hidden'), false);
+
+    doc.documentElement.dataset.reducedMotion = 'true';
+    MobileNav.handleFabClick();
+    const reducedJournalTitle = doc.getElementById('journal-title');
+    assert.equal(reducedJournalTitle._lastScrollIntoViewOpts && reducedJournalTitle._lastScrollIntoViewOpts.block, 'start');
+    assert.equal(reducedJournalTitle._lastScrollIntoViewOpts && reducedJournalTitle._lastScrollIntoViewOpts.behavior, 'auto');
+    doc.getElementById('cancel-entry').click();
+    delete doc.documentElement.dataset.reducedMotion;
+
+    // 2. Calendar -> #add-event-btn -> #event-form-panel & #ev-title
+    App.navigate('calendar');
+    const eventPanel = doc.getElementById('event-form-panel');
+    assert.equal(eventPanel.style.display, 'none');
+    assert.equal(doc.body.classList.contains('form-open'), false);
+
+    MobileNav.handleFabClick();
+    const evTitle = doc.getElementById('ev-title');
+    assert.equal(eventPanel.style.display, 'block', 'FAB on calendar must open #event-form-panel');
+    assert.equal(doc.activeElement, evTitle);
+    assert.equal(evTitle._lastFocusOpts && evTitle._lastFocusOpts.preventScroll, true);
+    assert.equal(eventPanel._lastScrollIntoViewOpts && eventPanel._lastScrollIntoViewOpts.block, 'start');
+    assert.equal(eventPanel._lastScrollIntoViewOpts && eventPanel._lastScrollIntoViewOpts.behavior, 'smooth');
+    assert.equal(doc.body.classList.contains('form-open'), true);
+    assert.equal(fab.classList.contains('hidden'), true);
+
+    doc.getElementById('cancel-event').click();
+    assert.equal(eventPanel.style.display, 'none');
+    assert.equal(doc.body.classList.contains('form-open'), false);
+    assert.equal(fab.classList.contains('hidden'), false);
+
+    // 3. Progress -> #add-habit-btn -> #habit-form-panel & #habit-name
+    App.navigate('progress');
+    const habitPanel = doc.getElementById('habit-form-panel');
+    assert.equal(habitPanel.style.display, 'none');
+    assert.equal(doc.body.classList.contains('form-open'), false);
+
+    MobileNav.handleFabClick();
+    const habitName = doc.getElementById('habit-name');
+    assert.equal(habitPanel.style.display, 'block', 'FAB on progress must open #habit-form-panel');
+    assert.equal(doc.activeElement, habitName);
+    assert.equal(habitName._lastFocusOpts && habitName._lastFocusOpts.preventScroll, true);
+    assert.equal(habitPanel._lastScrollIntoViewOpts && habitPanel._lastScrollIntoViewOpts.block, 'start');
+    assert.equal(habitPanel._lastScrollIntoViewOpts && habitPanel._lastScrollIntoViewOpts.behavior, 'smooth');
+    assert.equal(doc.body.classList.contains('form-open'), true);
+    assert.equal(fab.classList.contains('hidden'), true);
+
+    doc.getElementById('cancel-habit').click();
+    assert.equal(habitPanel.style.display, 'none');
+    assert.equal(doc.body.classList.contains('form-open'), false);
+    assert.equal(fab.classList.contains('hidden'), false);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('Batch C P1-09: syncFormOpen() tracks inline forms on body.form-open and #mobile-ask-notes-btn opens Ask My Notes via openLayer and restores focus', () => {
+  const h = createAppHarness({ innerWidth: 390 });
+  try {
+    const { App, MobileNav } = h.window;
+    const doc = h.document;
+    const fab = doc.getElementById('mobile-fab');
+    const tasksSection = doc.getElementById('section-tasks');
+    const mobileAskBtn = doc.getElementById('mobile-ask-notes-btn');
+    const askModal = doc.getElementById('ask-notes-modal');
+
+    // 1. syncFormOpen() sets body.form-open and hides FAB when an inline form opens, then restores on close
+    App.navigate('tasks');
+    assert.equal(MobileNav.syncFormOpen('tasks'), false);
+    assert.equal(doc.body.classList.contains('form-open'), false);
+    assert.equal(fab.classList.contains('hidden'), false);
+
+    const taskTitle = doc.createElement('input');
+    taskTitle.id = 'task-title';
+    taskTitle.type = 'text';
+    tasksSection.appendChild(taskTitle);
+    taskTitle.focus();
+
+    assert.equal(MobileNav.syncFormOpen('tasks'), true);
+    assert.equal(doc.body.classList.contains('form-open'), true);
+    assert.equal(fab.classList.contains('hidden'), true);
+
+    taskTitle.remove();
+    assert.equal(MobileNav.syncFormOpen('tasks'), false);
+    assert.equal(doc.body.classList.contains('form-open'), false);
+    assert.equal(fab.classList.contains('hidden'), false);
+
+    // 2. #mobile-ask-notes-btn opens Ask My Notes via openLayer('ask-notes') and restores focus on Escape/close/Back
+    App.navigate('braindump');
+    assert.ok(mobileAskBtn, '#mobile-ask-notes-btn must exist in DOM');
+    const cursorBeforeAsk = h.history.cursor;
+
+    mobileAskBtn.click();
+    assert.equal(askModal.style.display, 'flex');
+    assert.equal(askModal.getAttribute('aria-hidden'), 'false');
+    assert.equal(App.getLayers().map((l) => l.id).join(','), 'ask-notes');
+    assert.equal(doc.activeElement.id, 'ask-notes-input');
+    assert.equal(h.history.cursor, cursorBeforeAsk + 1);
+
+    h.dispatchKey('Escape');
+    assert.equal(askModal.style.display, 'none');
+    assert.equal(askModal.getAttribute('aria-hidden'), 'true');
+    assert.equal(App.getLayers().length, 0);
+    assert.equal(h.history.cursor, cursorBeforeAsk);
+    assert.equal(doc.activeElement, mobileAskBtn, 'Escape must restore focus to #mobile-ask-notes-btn');
+
+    mobileAskBtn.click();
+    assert.equal(askModal.style.display, 'flex');
+    doc.getElementById('close-ask-notes').click();
+    assert.equal(askModal.style.display, 'none');
+    assert.equal(doc.activeElement, mobileAskBtn, 'Close button must restore focus to #mobile-ask-notes-btn');
+
+    mobileAskBtn.click();
+    assert.equal(askModal.style.display, 'flex');
+    h.history.back();
+    assert.equal(askModal.style.display, 'none');
+    assert.equal(doc.activeElement, mobileAskBtn, 'History Back must restore focus to #mobile-ask-notes-btn');
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('Batch C P1-08: App.showToast enforces status live region, caps at 2 visible toasts, sets body.toast-visible and --toast-stack-h, and never logs message text', () => {
+  const h = createAppHarness({ innerWidth: 390 });
+  try {
+    const { App } = h.window;
+    const doc = h.document;
+    const container = doc.getElementById('toast-container');
+
+    container.removeAttribute('role');
+    container.removeAttribute('aria-live');
+    Object.defineProperty(container, 'offsetHeight', {
+      get: () => container.querySelectorAll('.toast').length * 56,
+      configurable: true
+    });
+
+    App.showToast('Private alpha content', 'info');
+    assert.equal(container.getAttribute('role'), 'status');
+    assert.equal(container.getAttribute('aria-live'), 'polite');
+    assert.equal(container.querySelectorAll('.toast').length, 1);
+    assert.equal(doc.body.classList.contains('toast-visible'), true);
+    assert.equal(doc.documentElement.style.getPropertyValue('--toast-stack-h'), '68px');
+
+    App.showToast('Private beta content', 'success');
+    App.showToast('Private gamma content', 'warning');
+
+    const visibleToasts = container.querySelectorAll('.toast');
+    assert.equal(visibleToasts.length, 2, 'Toast container must cap visible toasts at 2');
+    assert.deepEqual(
+      visibleToasts.map((el) => el.textContent),
+      ['Private beta content', 'Private gamma content'],
+      'Oldest toast must be evicted when exceeding cap of 2'
+    );
+    assert.equal(doc.body.classList.contains('toast-visible'), true);
+    assert.equal(doc.documentElement.style.getPropertyValue('--toast-stack-h'), '124px');
+
+    const logged = JSON.stringify(h.consoleLogs);
+    assert.equal(/Private|alpha|beta|gamma/.test(logged), false, 'App.showToast must never log toast message text');
+    const appSrc = readRel('js/app.js');
+    const showToastMatch = appSrc.match(/function showToast\([\s\S]*?\n  \}/);
+    assert.ok(showToastMatch, 'showToast function must exist in js/app.js');
+    assert.equal(/console\./.test(showToastMatch[0]), false, 'showToast must contain zero console calls');
+
+    h.flushTimers();
+    assert.equal(container.querySelectorAll('.toast').length, 0);
+    assert.equal(doc.body.classList.contains('toast-visible'), false);
+    assert.equal(doc.documentElement.style.getPropertyValue('--toast-stack-h'), '0px');
+
+    // RTL adds .toast-rtl and clears cleanly
+    doc.documentElement.setAttribute('dir', 'rtl');
+    App.showToast('RTL check', 'info');
+    assert.equal(container.classList.contains('toast-inline-start'), true);
+    assert.equal(container.classList.contains('toast-rtl'), true);
+    assert.equal(container.querySelector('.toast').classList.contains('toast-rtl'), true);
+    h.flushTimers();
+    assert.equal(doc.body.classList.contains('toast-visible'), false);
+    assert.equal(doc.documentElement.style.getPropertyValue('--toast-stack-h'), '0px');
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('PR #48-#50 Leftover #2: note.save and note.color_label exist in all 4 i18n catalogs and bind to #modal-save-braindump and #note-color-picker', () => {
+  const enJson = JSON.parse(readRel('locales/en.json'));
+  const arJson = JSON.parse(readRel('locales/ar.json'));
+  const h = createAppHarness({ innerWidth: 390 });
+  try {
+    const { I18n } = h.window;
+    const doc = h.document;
+
+    for (const [key, enVal] of [['note.save', 'Save'], ['note.color_label', 'Note color']]) {
+      assert.equal(enJson[key], enVal, `locales/en.json ${key}`);
+      assert.equal(I18n.locales.en[key], enVal, `js/i18n.js EN ${key}`);
+      assert.ok(arJson[key] && /[\u0600-\u06FF]/.test(arJson[key]), `locales/ar.json ${key} must have Arabic text`);
+      assert.equal(I18n.locales.ar[key], arJson[key], `js/i18n.js AR ${key} must match locales/ar.json`);
+    }
+
+    const modal = doc.getElementById('modal-view-braindump');
+    const saveBtn = doc.getElementById('modal-save-braindump');
+    const colorPicker = doc.getElementById('note-color-picker');
+    assert.equal(saveBtn.getAttribute('data-i18n'), 'note.save');
+    assert.equal(colorPicker.getAttribute('data-i18n-aria'), 'note.color_label');
+
+    I18n.setLocale('ar', false);
+    I18n.translateDOM(modal);
+    assert.equal(saveBtn.textContent, arJson['note.save']);
+    assert.equal(colorPicker.getAttribute('aria-label'), arJson['note.color_label']);
+
+    I18n.setLocale('en', false);
+    I18n.translateDOM(modal);
+    assert.equal(saveBtn.textContent, 'Save');
+    assert.equal(colorPicker.getAttribute('aria-label'), 'Note color');
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('PR #48-#50 Leftovers #3, #5, #6: BrainDump.render() schedules masonry post-Lucide, resize closes card menu via App.closeLayer, and Tab closes without preventDefault or focus yank', () => {
+  const h = createAppHarness({
+    withRAF: true,
+    innerWidth: 390,
+    storageSeed: {
+      mj_braindump: [
+        { id: 'n1', title: 'One', text: 'first', color: '#FFF9C4', pinned: false, archived: false, createdAt: '2026-11-26T10:04:00Z', folder: '' },
+        { id: 'n2', title: 'Two', text: 'second', color: '#B3E5FC', pinned: false, archived: false, createdAt: '2026-11-26T10:03:00Z', folder: '' },
+        { id: 'n3', title: 'Three', text: 'third', color: '#C8E6C9', pinned: false, archived: false, createdAt: '2026-11-26T10:02:00Z', folder: '' },
+        { id: 'n4', title: 'Four', text: 'fourth', color: '#F8BBD0', pinned: false, archived: false, createdAt: '2026-11-26T10:01:00Z', folder: '' }
+      ]
+    }
+  });
+  try {
+    const { App, BrainDump } = h.window;
+    const doc = h.document;
+    const section = doc.getElementById('section-braindump');
+
+    App.navigate('braindump');
+    h.flushRAF();
+
+    // Leftover #3: render() calls scheduleMasonry() after lucide.createIcons()
+    const trace = [];
+    const postLucideHeights = [180, 60, 120, 60];
+    const origRaf = h.window.requestAnimationFrame;
+    h.window.requestAnimationFrame = (fn) => {
+      trace.push('raf');
+      return origRaf(fn);
+    };
+    h.window.lucide.createIcons = () => {
+      trace.push('createIcons');
+      const cards = section.querySelectorAll('.braindump-card');
+      cards.sort((a, b) => Number(a.getAttribute('data-masonry-index')) - Number(b.getAttribute('data-masonry-index')));
+      cards.forEach((card, idx) => {
+        Object.defineProperty(card, 'offsetHeight', {
+          get: () => postLucideHeights[idx],
+          configurable: true
+        });
+      });
+    };
+
+    BrainDump.render();
+    assert.deepEqual(trace, ['createIcons', 'raf'], 'BrainDump.render() must call scheduleMasonry() after lucide.createIcons()');
+
+    const readCols = () => section.querySelectorAll('.braindump-masonry-col').map((col) =>
+      col.querySelectorAll('.braindump-card').map((c) => Number(c.getAttribute('data-masonry-index')))
+    );
+    assert.deepEqual(readCols(), [[0, 2], [1, 3]], 'Before post-Lucide RAF, zero-height cards alternate across columns');
+
+    h.flushRAF();
+    assert.deepEqual(readCols(), [[0, 3], [1, 2]], 'Post-Lucide RAF rebalances masonry using updated card heights');
+
+    // Leftover #5: window resize closes open .card-actions-menu via App.closeLayer
+    const moreBtn = section.querySelector('.card-more-btn');
+    const cardMenu = moreBtn.parentElement.querySelector('.card-actions-menu');
+    moreBtn.click();
+    assert.equal(cardMenu.hidden, false);
+    assert.equal(App.hasLayer('note-card-menu'), true);
+
+    const closeLayerCalls = [];
+    const origCloseLayer = App.closeLayer;
+    App.closeLayer = (id, opts) => {
+      closeLayerCalls.push(id);
+      return origCloseLayer(id, opts);
+    };
+
+    h.window.dispatchEvent({ type: 'resize' });
+    assert.deepEqual(closeLayerCalls, ['note-card-menu'], 'Window resize must close open card menu via App.closeLayer');
+    assert.equal(cardMenu.hidden, true);
+    assert.equal(App.hasLayer('note-card-menu'), false);
+    assert.equal(moreBtn.getAttribute('aria-expanded'), 'false');
+
+    h.window.dispatchEvent({ type: 'resize' });
+    assert.deepEqual(closeLayerCalls, ['note-card-menu'], 'Resize with no open menu must not call App.closeLayer');
+
+    // Leftover #6: Tab closes card menu without preventDefault() or pulling focus back to .card-more-btn
+    let moreFocusCalls = 0;
+    const origMoreFocus = moreBtn.focus.bind(moreBtn);
+    moreBtn.focus = (opts) => {
+      moreFocusCalls++;
+      return origMoreFocus(opts);
+    };
+
+    moreBtn.click();
+    h.flushTimers();
+    const firstMenuItem = cardMenu.querySelector('[role="menuitem"]');
+    assert.equal(doc.activeElement, firstMenuItem);
+
+    const tabNotPrevented = firstMenuItem.dispatchEvent({ type: 'keydown', key: 'Tab', bubbles: true });
+    assert.equal(tabNotPrevented, true, 'Tab on card menu must not call e.preventDefault()');
+    assert.equal(cardMenu.hidden, true);
+    assert.equal(App.hasLayer('note-card-menu'), false);
+    assert.equal(moreFocusCalls, 0, 'Tab must not pull focus back to .card-more-btn');
+
+    // Contrast: Escape still calls preventDefault() and restores focus to .card-more-btn
+    moreBtn.click();
+    h.flushTimers();
+    assert.equal(doc.activeElement, firstMenuItem);
+    const escNotPrevented = firstMenuItem.dispatchEvent({ type: 'keydown', key: 'Escape', bubbles: true });
+    assert.equal(escNotPrevented, false, 'Escape on card menu must still call e.preventDefault()');
+    assert.equal(cardMenu.hidden, true);
+    assert.equal(moreFocusCalls, 1, 'Escape must still restore focus to .card-more-btn');
+  } finally {
+    h.cleanup();
+  }
+});
+
+// ============================================================================
 // BATCH B STRUCTURE, CSS CASCADE, MOBILE GEOMETRY, MANIFEST, I18N, SW, EMOJIS
 // ============================================================================
 
@@ -2540,7 +2999,7 @@ test('Batch B CSS & Geometry: mobile.css rules, RTL logical props, 390px checkli
   assert.equal(reducedMotionCount, 3, 'Pre-existing prefers-reduced-motion rules in css/components.css must not be duplicated');
 });
 
-test('Batch A+B i18n parity, sw.js CACHE_NAME v80, pre-caching, and zero emojis', () => {
+test('Batch A+B+C i18n parity, sw.js CACHE_NAME v81, pre-caching, and zero emojis', () => {
   const enJson = JSON.parse(readRel('locales/en.json'));
   const arJson = JSON.parse(readRel('locales/ar.json'));
   const i18nSrc = readRel('js/i18n.js');
@@ -2558,6 +3017,7 @@ test('Batch A+B i18n parity, sw.js CACHE_NAME v80, pre-caching, and zero emojis'
     'mobile.new_task',
     'mobile.new_goal',
     'mobile.create_menu_aria',
+    'mobile.close_menu',
     'braindump.add_item',
     'braindump.convert_to_note',
     'braindump.convert_to_checklist',
@@ -2570,7 +3030,9 @@ test('Batch A+B i18n parity, sw.js CACHE_NAME v80, pre-caching, and zero emojis'
     'braindump.color_green',
     'braindump.color_pink',
     'braindump.color_purple',
-    'braindump.color_orange'
+    'braindump.color_orange',
+    'note.save',
+    'note.color_label'
   ];
 
   for (const key of requiredKeys) {
@@ -2581,11 +3043,11 @@ test('Batch A+B i18n parity, sw.js CACHE_NAME v80, pre-caching, and zero emojis'
     assert.ok(/[\u0600-\u06FF]/.test(arJson[key]), `AR translation for ${key} must contain Arabic script`);
   }
 
-  // sw.js CACHE_NAME stays my-journey-v80 and all scripts in index.html are precached
+  // sw.js CACHE_NAME is bumped to my-journey-v81 and all scripts in index.html are precached
   const swSrc = readRel('sw.js');
   const cacheMatch = swSrc.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheMatch[1], 'my-journey-v80', 'sw.js CACHE_NAME must stay my-journey-v80');
+  assert.equal(cacheMatch[1], 'my-journey-v81', 'sw.js CACHE_NAME must be my-journey-v81');
 
   const scriptTags = [...INDEX_HTML.matchAll(/<script\s+src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   assert.ok(scriptTags.length > 0);

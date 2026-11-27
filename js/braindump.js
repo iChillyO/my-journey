@@ -192,6 +192,7 @@ window.BrainDump = (function() {
   const CARD_MENU_LAYER = 'note-card-menu';
   let cardMenuDocClick = null;
   let cardMenuDocKey = null;
+  let cardMenuSkipRestoreFocus = false;
 
   function findOpenCardMenu() {
     if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
@@ -217,13 +218,15 @@ window.BrainDump = (function() {
     });
   }
 
-  function closeCardMenuDOM() {
+  function closeCardMenuDOM(options) {
     if (typeof document === 'undefined') return;
+    const skipRestoreFocus = cardMenuSkipRestoreFocus || !!(options && options.restoreFocus === false);
+    cardMenuSkipRestoreFocus = false;
     const menu = findOpenCardMenu();
     const btn = menu && menu.parentElement && typeof menu.parentElement.querySelector === 'function'
       ? menu.parentElement.querySelector('.card-more-btn')
       : null;
-    const restoreFocus = !!(btn && menu && typeof menu.contains === 'function' && document.activeElement && menu.contains(document.activeElement));
+    const restoreFocus = !skipRestoreFocus && !!(btn && menu && typeof menu.contains === 'function' && document.activeElement && menu.contains(document.activeElement));
     if (typeof document.querySelectorAll === 'function') {
       document.querySelectorAll('.card-actions-menu').forEach((el) => {
         el.hidden = true;
@@ -247,12 +250,19 @@ window.BrainDump = (function() {
   }
 
   function closeCardMenu(options) {
-    if (typeof window !== 'undefined' && window.App && typeof window.App.closeLayer === 'function') {
-      const closed = window.App.closeLayer(CARD_MENU_LAYER, options || {});
-      if (!closed) closeCardMenuDOM();
-      return;
+    if (options && options.restoreFocus === false) {
+      cardMenuSkipRestoreFocus = true;
     }
-    closeCardMenuDOM();
+    try {
+      if (typeof window !== 'undefined' && window.App && typeof window.App.closeLayer === 'function') {
+        const closed = window.App.closeLayer(CARD_MENU_LAYER, options || {});
+        if (!closed) closeCardMenuDOM(options);
+        return;
+      }
+      closeCardMenuDOM(options);
+    } finally {
+      cardMenuSkipRestoreFocus = false;
+    }
   }
 
   function positionCardMenu(menu, btn) {
@@ -356,8 +366,7 @@ window.BrainDump = (function() {
         return;
       }
       if (e.key === 'Tab') {
-        if (e.preventDefault) e.preventDefault();
-        closeCardMenu();
+        closeCardMenu({ restoreFocus: false });
       }
     };
     document.addEventListener('keydown', cardMenuDocKey, true);
@@ -2135,7 +2144,7 @@ window.BrainDump = (function() {
             </div>
             ${thought.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${window.escapeHTML(thought.title)}</h3>` : ''}
             ${cardContentHtml}
-            <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
+            <div class="braindump-card-meta" style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
               ${showTimestamps ? `<span style="opacity: 0.7;">${new Date(thought.createdAt).toLocaleDateString()}</span>` : '<span></span>'}
               ${thought.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(thought.folder)}</span>` : ''}
             </div>
@@ -2276,6 +2285,7 @@ window.BrainDump = (function() {
     const passes = masonryPasses.get(nextKey) || 0;
     if (passes >= 3) return;
     masonryPasses.set(nextKey, passes + 1);
+    if (findOpenCardMenu()) closeCardMenu();
     applyMasonryColumns(grid, cards, columns);
   }
 
@@ -2303,10 +2313,15 @@ window.BrainDump = (function() {
     rebalanceMasonryGrids();
   }
 
+  function handleMasonryResize() {
+    if (findOpenCardMenu()) closeCardMenu();
+    scheduleMasonry();
+  }
+
   function bindMasonryWatchers() {
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !masonryResizeBound) {
       masonryResizeBound = true;
-      window.addEventListener('resize', scheduleMasonry);
+      window.addEventListener('resize', handleMasonryResize);
     }
     if (typeof document !== 'undefined' && document.fonts && !masonryFontBound) {
       masonryFontBound = true;
@@ -2318,7 +2333,18 @@ window.BrainDump = (function() {
       }
     }
     if (typeof ResizeObserver === 'function' && container && !masonryObserver) {
-      masonryObserver = new ResizeObserver(() => scheduleMasonry());
+      let lastObservedWidth = null;
+      masonryObserver = new ResizeObserver((entries) => {
+        const entry = entries && entries[0];
+        const nextWidth = entry && entry.contentRect
+          ? Math.round(entry.contentRect.width)
+          : Math.round(container.clientWidth || 0);
+        if (lastObservedWidth !== null && nextWidth !== lastObservedWidth) {
+          if (findOpenCardMenu()) closeCardMenu();
+        }
+        lastObservedWidth = nextWidth;
+        scheduleMasonry();
+      });
       masonryObserver.observe(container);
     }
   }
@@ -2516,6 +2542,7 @@ window.BrainDump = (function() {
     bindMasonryWatchers();
     lastAddedNoteId = null;
     if (window.lucide) window.lucide.createIcons();
+    scheduleMasonry();
 
     if (isFormVisible) {
       if (draftTitle) {

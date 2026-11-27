@@ -608,12 +608,13 @@ window.App = (function() {
       return { handled: true, action: 'close_create_menu' };
     }
     const createMenuEl = typeof document !== 'undefined' ? document.getElementById('mobile-create-menu') : null;
-    if (createMenuEl && (createMenuEl.classList.contains('active') || createMenuEl.style.display !== 'none')) {
+    if (createMenuEl && (createMenuEl.classList.contains('active') || (createMenuEl.style && createMenuEl.style.display && createMenuEl.style.display !== 'none'))) {
       if (window.MobileNav && typeof window.MobileNav.closeCreateMenu === 'function') {
         window.MobileNav.closeCreateMenu();
       } else {
         createMenuEl.classList.remove('active');
-        createMenuEl.style.display = 'none';
+        if (typeof createMenuEl.setAttribute === 'function') createMenuEl.setAttribute('aria-hidden', 'true');
+        if (createMenuEl.style) createMenuEl.style.display = '';
       }
       return { handled: true, action: 'close_create_menu' };
     }
@@ -841,9 +842,67 @@ window.App = (function() {
     }
   }
 
+  function getToastElements(container) {
+    if (!container) return [];
+    if (typeof container.querySelectorAll === 'function') {
+      return Array.from(container.querySelectorAll('.toast'));
+    }
+    if (container.children) {
+      return Array.from(container.children).filter((child) => {
+        if (!child) return false;
+        if (child.classList && typeof child.classList.contains === 'function') {
+          return child.classList.contains('toast');
+        }
+        return String(child.className || '').split(/\s+/).includes('toast');
+      });
+    }
+    return [];
+  }
+
+  function removeToastElement(container, toast) {
+    if (!container || !toast || toast.parentNode !== container) return;
+    if (typeof container.removeChild === 'function') {
+      container.removeChild(toast);
+    } else if (typeof toast.remove === 'function') {
+      toast.remove();
+    } else if (Array.isArray(container.children)) {
+      const idx = container.children.indexOf(toast);
+      if (idx !== -1) container.children.splice(idx, 1);
+      toast.parentNode = null;
+    }
+  }
+
+  function syncToastState(container) {
+    if (!container) return;
+    const toasts = getToastElements(container);
+    const hasToasts = toasts.length > 0;
+    if (typeof document !== 'undefined' && document.body && document.body.classList && typeof document.body.classList.toggle === 'function') {
+      document.body.classList.toggle('toast-visible', hasToasts);
+    }
+    const rootStyle = typeof document !== 'undefined' && document.documentElement ? document.documentElement.style : null;
+    if (rootStyle && typeof rootStyle.setProperty === 'function') {
+      const stackHeight = hasToasts ? ((Number(container.offsetHeight) || 0) + 12) + 'px' : '0px';
+      rootStyle.setProperty('--toast-stack-h', stackHeight);
+    }
+  }
+
   function showToast(message, type = 'info') {
     const container = document.getElementById('toast-container');
     if (!container) return;
+
+    if (typeof container.getAttribute === 'function' && typeof container.setAttribute === 'function') {
+      if (!container.getAttribute('role')) container.setAttribute('role', 'status');
+      if (!container.getAttribute('aria-live')) container.setAttribute('aria-live', 'polite');
+    }
+
+    const existingToasts = getToastElements(container);
+    while (existingToasts.length >= 2) {
+      const oldest = existingToasts.shift();
+      if (oldest && typeof oldest._clearTimers === 'function') {
+        oldest._clearTimers();
+      }
+      removeToastElement(container, oldest);
+    }
 
     const rtl = document.documentElement && typeof document.documentElement.getAttribute === 'function'
       && document.documentElement.getAttribute('dir') === 'rtl';
@@ -860,15 +919,52 @@ window.App = (function() {
 
     // Trigger reflow to enable transition
     void toast.offsetWidth;
-    toast.classList.add('show');
+    if (toast.classList) toast.classList.add('show');
+    syncToastState(container);
 
-    setTimeout(() => {
-      toast.classList.remove('show');
-      toast.addEventListener('transitionend', () => {
-        if (toast.parentNode === container) {
-          container.removeChild(toast);
-        }
-      });
+    let removed = false;
+    let hideTimer = null;
+    let removeTimer = null;
+
+    function cleanupToast() {
+      if (removed) return;
+      removed = true;
+      if (removeTimer !== null) {
+        clearTimeout(removeTimer);
+        removeTimer = null;
+      }
+      if (typeof toast.removeEventListener === 'function') {
+        toast.removeEventListener('transitionend', onTransitionEnd);
+      }
+      removeToastElement(container, toast);
+      syncToastState(container);
+    }
+
+    function onTransitionEnd() {
+      cleanupToast();
+    }
+
+    toast._clearTimers = () => {
+      if (hideTimer !== null) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+      if (removeTimer !== null) {
+        clearTimeout(removeTimer);
+        removeTimer = null;
+      }
+      if (typeof toast.removeEventListener === 'function') {
+        toast.removeEventListener('transitionend', onTransitionEnd);
+      }
+    };
+
+    hideTimer = setTimeout(() => {
+      hideTimer = null;
+      if (toast.classList) toast.classList.remove('show');
+      if (typeof toast.addEventListener === 'function') {
+        toast.addEventListener('transitionend', onTransitionEnd);
+      }
+      removeTimer = setTimeout(cleanupToast, 350);
     }, 3000);
   }
 

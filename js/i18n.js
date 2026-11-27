@@ -714,6 +714,7 @@
     "mobile.new_task": "Task",
     "mobile.new_goal": "Goal",
     "mobile.create_menu_aria": "Create new item",
+    "mobile.close_menu": "Close menu",
     "settings.invite_title": "Invite Friends",
     "settings.invite_heading": "Invite Friends",
     "settings.invite_desc": "Invite friends with your link. You both receive Plus credit once their account has been active for a few days.",
@@ -1062,7 +1063,9 @@
     "braindump.color_green": "Green",
     "braindump.color_pink": "Pink",
     "braindump.color_purple": "Purple",
-    "braindump.color_orange": "Orange"
+    "braindump.color_orange": "Orange",
+    "note.save": "Save",
+    "note.color_label": "Note color"
   };
 
   const AR = {
@@ -1769,6 +1772,7 @@
     "mobile.new_task": "مهمة",
     "mobile.new_goal": "هدف",
     "mobile.create_menu_aria": "إنشاء عنصر جديد",
+    "mobile.close_menu": "إغلاق القائمة",
     "settings.invite_title": "دعوة الأصدقاء",
     "settings.invite_heading": "دعوة الأصدقاء",
     "settings.invite_desc": "ادعُ أصدقاءك برابطك الخاص. يحصل كلاكما على رصيد Plus بمجرد أن يمر على إنشاء الحساب بضعة أيام.",
@@ -2117,7 +2121,9 @@
     "braindump.color_green": "أخضر",
     "braindump.color_pink": "وردي",
     "braindump.color_purple": "بنفسجي",
-    "braindump.color_orange": "برتقالي"
+    "braindump.color_orange": "برتقالي",
+    "note.save": "حفظ",
+    "note.color_label": "لون الملاحظة"
   };
 
   const locales = {
