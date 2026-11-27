@@ -417,13 +417,29 @@ window.AINotes = (function() {
 
   function init() {
     const fab = document.getElementById('ask-notes-fab');
+    const mobileBtn = document.getElementById('mobile-ask-notes-btn');
     const modal = document.getElementById('ask-notes-modal');
     const closeBtn = document.getElementById('close-ask-notes');
     const form = document.getElementById('ask-notes-form');
     const input = document.getElementById('ask-notes-input');
     const chat = document.getElementById('ask-notes-chat');
 
-    if (!fab || !modal) return;
+    if (!modal || (!fab && !mobileBtn)) return;
+
+    let lastTriggerEl = null;
+
+    function resolveTriggerEl(trigger) {
+      if (typeof trigger === 'string') {
+        if (trigger.startsWith('#') && typeof document.getElementById === 'function') {
+          return document.getElementById(trigger.slice(1));
+        }
+        return typeof document.querySelector === 'function' ? document.querySelector(trigger) : null;
+      }
+      if (trigger && typeof trigger.focus === 'function') {
+        return trigger;
+      }
+      return null;
+    }
 
     function isModalOpen() {
       if (!modal) return false;
@@ -431,8 +447,9 @@ window.AINotes = (function() {
       return display !== 'none' && display !== '';
     }
 
-    function openDialog() {
+    function openDialog(trigger) {
       if (isModalOpen()) return;
+      lastTriggerEl = resolveTriggerEl(trigger);
       modal.style.display = 'flex';
       modal.setAttribute('aria-hidden', 'false');
       if (window.App && typeof window.App.openLayer === 'function') {
@@ -444,8 +461,14 @@ window.AINotes = (function() {
     function closeDialogDOM() {
       modal.style.display = 'none';
       modal.setAttribute('aria-hidden', 'true');
-      if (fab && typeof fab.focus === 'function') {
+      const restoreEl = lastTriggerEl;
+      lastTriggerEl = null;
+      if (restoreEl && restoreEl !== fab && typeof restoreEl.focus === 'function') {
+        restoreEl.focus();
+      } else if (fab && typeof fab.focus === 'function') {
         fab.focus();
+      } else if (mobileBtn && typeof mobileBtn.focus === 'function') {
+        mobileBtn.focus();
       }
     }
 
@@ -509,13 +532,25 @@ window.AINotes = (function() {
       }
     }
 
-    fab.addEventListener('click', () => {
-      if (isModalOpen()) {
-        closeDialog();
-      } else {
-        openDialog();
-      }
-    });
+    if (fab) {
+      fab.addEventListener('click', () => {
+        if (isModalOpen()) {
+          closeDialog();
+        } else {
+          openDialog(fab);
+        }
+      });
+    }
+
+    if (mobileBtn) {
+      mobileBtn.addEventListener('click', () => {
+        if (isModalOpen()) {
+          closeDialog();
+        } else {
+          openDialog('#mobile-ask-notes-btn');
+        }
+      });
+    }
 
     if (closeBtn) {
       closeBtn.addEventListener('click', () => {
@@ -543,7 +578,7 @@ window.AINotes = (function() {
       }
     });
 
-    form.addEventListener('submit', async (e) => {
+    if (form) form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const question = input.value.trim();
       if (!question) return;
@@ -592,7 +627,7 @@ window.AINotes = (function() {
     autoTitle,
     previewMetadata,
     setPreviewHandler,
-    openDialog: () => openDialogFn && openDialogFn(),
+    openDialog: (trigger) => openDialogFn && openDialogFn(trigger),
     closeDialog: () => closeDialogFn && closeDialogFn()
   };
 })();
