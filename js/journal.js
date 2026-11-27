@@ -1,6 +1,20 @@
 window.Journal = (function() {
   const container = document.getElementById('section-journal');
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key;
+  }
 
   function getLocalDateStr(d = new Date()) {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
@@ -39,11 +53,59 @@ window.Journal = (function() {
   };
 
   function init() {
+    if (!container) return;
+
     function withTransition(renderFn) {
       if (document.startViewTransition) {
         document.startViewTransition(renderFn);
       } else {
         renderFn();
+      }
+    }
+
+    function toggleJournalEntry(entryCard) {
+      if (!entryCard) return;
+      const contentPreview = entryCard.querySelector('.content-preview');
+      const contentFull = entryCard.querySelector('.content-full');
+      if (!contentPreview || !contentFull) return;
+      if (contentPreview.style.display !== 'none') {
+        contentPreview.style.display = 'none';
+        contentFull.style.display = 'block';
+        if (typeof entryCard.setAttribute === 'function') {
+          entryCard.setAttribute('aria-expanded', 'true');
+        }
+
+        // Load related notes
+        const relatedContainer = entryCard.querySelector('.journal-related-container');
+        if (relatedContainer && relatedContainer.dataset.loaded !== 'true' && window.AINotes) {
+          relatedContainer.innerHTML = '<span style="font-size: 0.85rem; opacity: 0.7;">Searching vault...</span>';
+          const id = entryCard.dataset.id;
+          const entry = window.MJStorage.getItem('mj_journal', id);
+          window.AINotes.findRelated(entry.content, id, 3).then(related => {
+            relatedContainer.dataset.loaded = 'true';
+            if (related.length > 0) {
+              relatedContainer.innerHTML = `
+                <h4 style="margin: 0 0 0.5rem 0; font-size: 0.9rem; opacity: 0.8; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="link" style="width: 14px; height: 14px;"></i> Related Notes</h4>
+                <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                  ${related.map(r => `
+                    <div style="background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; border: 1px solid rgba(0,0,0,0.05);">
+                      <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML(r.rawItem?.title || 'Thought')} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
+                      <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML(r.rawItem?.content || r.rawItem?.text || r.text)}</span>
+                    </div>
+                  `).join('')}
+                </div>`;
+              if (window.lucide) window.lucide.createIcons();
+            } else {
+              relatedContainer.style.display = 'none';
+            }
+          });
+        }
+      } else {
+        contentPreview.style.display = 'block';
+        contentFull.style.display = 'none';
+        if (typeof entryCard.setAttribute === 'function') {
+          entryCard.setAttribute('aria-expanded', 'false');
+        }
       }
     }
 
@@ -152,43 +214,8 @@ window.Journal = (function() {
         }
       }
       
-      if (e.target.closest('.journal-entry-header')) {
-        const entryCard = e.target.closest('.journal-entry');
-        const contentPreview = entryCard.querySelector('.content-preview');
-        const contentFull = entryCard.querySelector('.content-full');
-        if (contentPreview.style.display !== 'none') {
-          contentPreview.style.display = 'none';
-          contentFull.style.display = 'block';
-          
-          // Load related notes
-          const relatedContainer = entryCard.querySelector('.journal-related-container');
-          if (relatedContainer && relatedContainer.dataset.loaded !== 'true' && window.AINotes) {
-            relatedContainer.innerHTML = '<span style="font-size: 0.85rem; opacity: 0.7;">Searching vault...</span>';
-            const id = entryCard.dataset.id;
-            const entry = window.MJStorage.getItem('mj_journal', id);
-            window.AINotes.findRelated(entry.content, id, 3).then(related => {
-              relatedContainer.dataset.loaded = 'true';
-              if (related.length > 0) {
-                relatedContainer.innerHTML = `
-                  <h4 style="margin: 0 0 0.5rem 0; font-size: 0.9rem; opacity: 0.8; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="link" style="width: 14px; height: 14px;"></i> Related Notes</h4>
-                  <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-                    ${related.map(r => `
-                      <div style="background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; border: 1px solid rgba(0,0,0,0.05);">
-                        <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML(r.rawItem?.title || 'Thought')} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
-                        <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML(r.rawItem?.content || r.rawItem?.text || r.text)}</span>
-                      </div>
-                    `).join('')}
-                  </div>`;
-                if (window.lucide) window.lucide.createIcons();
-              } else {
-                relatedContainer.style.display = 'none';
-              }
-            });
-          }
-        } else {
-          contentPreview.style.display = 'block';
-          contentFull.style.display = 'none';
-        }
+      if (e.target.closest('.journal-entry-header') && !e.target.closest('button, a, input')) {
+        toggleJournalEntry(e.target.closest('.journal-entry'));
       }
       if (e.target.closest('.share-journal-btn')) {
         e.stopPropagation();
@@ -218,6 +245,18 @@ window.Journal = (function() {
           window.MJStorage.deleteItem('mj_journal', id);
           withTransition(render);
         });
+      }
+    });
+
+    container.addEventListener('keydown', function(e) {
+      if ((e.key === 'Enter' || e.key === ' ') &&
+          e.target &&
+          e.target.classList &&
+          e.target.classList.contains('journal-entry') &&
+          typeof e.target.closest === 'function' &&
+          !e.target.closest('button, a, input')) {
+        if (e.preventDefault) e.preventDefault();
+        toggleJournalEntry(e.target);
       }
     });
   }
@@ -330,8 +369,9 @@ window.Journal = (function() {
           const dateObj = new Date(e.date);
           const dateStr = isNaN(dateObj) ? e.date : dateObj.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
           
+          const entryAriaLabel = window.escapeHTML((e.title || '').trim() || t('journal.title', 'Journal'));
           return `
-          <div class="journal-entry card" data-id="${window.escapeHTML(e.id)}" style="padding: 1.5rem; overflow: hidden; view-transition-name: journal-${window.escapeHTML(e.id)};">
+          <div class="journal-entry card" data-id="${window.escapeHTML(e.id)}" role="button" tabindex="0" aria-label="${entryAriaLabel}" aria-expanded="false" style="padding: 1.5rem; overflow: hidden; view-transition-name: journal-${window.escapeHTML(e.id)};">
             <div class="journal-entry-header" style="display: flex; justify-content: space-between; align-items: flex-start; cursor: pointer;">
               <div style="flex: 1;">
                 <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">${dateStr}</div>

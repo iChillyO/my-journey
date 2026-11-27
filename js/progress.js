@@ -1,6 +1,20 @@
 window.Progress = (function() {
   const container = document.getElementById('section-progress');
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key;
+  }
 
   // Pre-defined vibrant colors for the habit picker
   const vividColors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
@@ -40,7 +54,24 @@ window.Progress = (function() {
     return d;
   }
 
+  function toggleHabitDate(habitId, dateStr) {
+    if (!habitId || !dateStr || !window.MJStorage) return null;
+    const habit = window.MJStorage.getItem('mj_habits', habitId);
+    if (!habit) return null;
+    const entries = { ...(habit.entries || {}) };
+    const isNowCompleted = !entries[dateStr];
+    if (isNowCompleted) {
+      entries[dateStr] = true;
+    } else {
+      delete entries[dateStr];
+    }
+    window.MJStorage.updateItem('mj_habits', habitId, { entries });
+    return { habit, entries, isNowCompleted };
+  }
+
   function init() {
+    if (!container) return;
+
     function withTransition(renderFn) {
       if (document.startViewTransition) {
         document.startViewTransition(renderFn);
@@ -81,35 +112,37 @@ window.Progress = (function() {
         window.App.showToast(t('progress.habit_added'), 'success');
         withTransition(render);
       }
-            if (e.target.classList.contains('habit-cell')) {
+      const toggleTodayBtn = e.target.closest('.habit-toggle-today-btn');
+      if (toggleTodayBtn) {
+        const habitId = toggleTodayBtn.dataset ? toggleTodayBtn.dataset.habitId : toggleTodayBtn.getAttribute('data-habit-id');
+        const localTodayStr = getLocalDateString(new Date());
+        if (habitId && localTodayStr && toggleHabitDate(habitId, localTodayStr)) {
+          render();
+        }
+        return;
+      }
+      if (e.target.classList.contains('habit-cell')) {
         const dateStr = e.target.dataset.date;
         const localTodayStr = getLocalDateString(new Date());
         
         if (dateStr > localTodayStr) return;
         
         const habitId = e.target.closest('.habit-grid-container').dataset.id;
-        const habit = window.MJStorage.getItem('mj_habits', habitId);
-        
+        const result = toggleHabitDate(habitId, dateStr);
+        if (!result) return;
+
         // Optimistic visual update for instant feel
-        const isNowCompleted = !habit.entries[dateStr];
-        const displayColor = legacyMap[habit.color.toUpperCase()] || habit.color;
+        const rawColor = result.habit.color || vividColors[0];
+        const displayColor = legacyMap[rawColor.toUpperCase()] || rawColor;
         const cell = e.target;
         
-        if (isNowCompleted) {
+        if (result.isNowCompleted) {
           cell.classList.add('completed');
           cell.style.backgroundColor = displayColor;
         } else {
           cell.classList.remove('completed');
           cell.style.backgroundColor = document.body.dataset.theme === 'dark' ? 'var(--bg-tertiary)' : 'rgba(0,0,0,0.05)';
         }
-
-        if (isNowCompleted) {
-          habit.entries[dateStr] = true;
-        } else {
-          delete habit.entries[dateStr];
-        }
-        
-        window.MJStorage.updateItem('mj_habits', habitId, { entries: habit.entries });
         
         // Render without heavy ViewTransition to keep it snappy
         render();
@@ -325,9 +358,14 @@ window.Progress = (function() {
           }
           
           // Map to vibrant color if legacy pastel
-          const displayColor = legacyMap[h.color.toUpperCase()] || h.color;
+          const rawColor = h.color || vividColors[0];
+          const displayColor = legacyMap[rawColor.toUpperCase()] || rawColor;
           const safeHabitId = window.escapeHTML(h.id);
           const safeHabitName = window.escapeHTML(h.name);
+          const isDoneToday = !!(h.entries && h.entries[todayStr]);
+          const todayToggleLabel = isDoneToday
+            ? t('progress.logged_today', 'Logged Today')
+            : t('progress.log_today', 'Log Today');
 
           let gridCells = '';
           const currentDayOfWeek = todayObj.getDay(); // 0 = Sunday
@@ -363,7 +401,7 @@ window.Progress = (function() {
 
           return `
           <div class="habit-item card" data-id="${safeHabitId}" style="padding: 1.5rem; view-transition-name: habit-${safeHabitId};">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem;">
               <div style="display: flex; align-items: center; gap: 0.75rem;">
                 <div style="width: 16px; height: 16px; border-radius: 50%; background-color: ${displayColor};"></div>
                 <h4 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;" dir="auto">
@@ -371,7 +409,8 @@ window.Progress = (function() {
                   ${h.isChallenge ? '<span class="tag" style="background: rgba(139, 92, 246, 0.1); color: #8B5CF6; font-size: 0.7rem; border: 1px solid rgba(139, 92, 246, 0.2);"><i data-lucide="users" style="width: 12px; height: 12px;"></i> Challenge</span>' : ''}
                 </h4>
               </div>
-              <div style="display: flex; align-items: center; gap: 0.75rem;">
+              <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary btn-sm habit-toggle-today-btn" data-habit-id="${safeHabitId}" aria-pressed="${isDoneToday}" aria-label="${safeHabitName}: ${window.escapeHTML(todayToggleLabel)}">${window.escapeHTML(todayToggleLabel)}</button>
                 <span class="tag" style="background-color: ${displayColor}15; color: ${displayColor}; font-weight: 600; font-size: 0.8rem; border: 1px solid ${displayColor}30; display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="flame" style="width: 14px; height: 14px;"></i> ${streak} Day Streak</span>
                 <button class="btn-icon share-challenge-btn" title="Invite a friend to this challenge" aria-label="Invite a friend to ${safeHabitName}" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
                 <button class="btn-icon delete-habit-btn" title="Delete habit" aria-label="Delete habit ${safeHabitName}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>

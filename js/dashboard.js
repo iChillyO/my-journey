@@ -1,6 +1,20 @@
 window.Dashboard = (function() {
   const container = document.getElementById('section-dashboard');
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key;
+  }
 
   function getLocalDateStr(d = new Date()) {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
@@ -37,6 +51,7 @@ window.Dashboard = (function() {
   }
 
   function init() {
+    if (!container) return;
     container.addEventListener('click', function(e) {
       const resurfacedCard = e.target.closest('.resurfaced-card');
       if (resurfacedCard) {
@@ -114,6 +129,19 @@ window.Dashboard = (function() {
       const navTarget = e.target.closest('[data-navigate]');
       if (navTarget) {
         window.App.navigate(navTarget.dataset.navigate);
+      }
+    });
+
+    container.addEventListener('keydown', function(e) {
+      if ((e.key === 'Enter' || e.key === ' ') &&
+          e.target &&
+          e.target.classList &&
+          e.target.classList.contains('braindump-card') &&
+          (typeof e.target.closest !== 'function' || !e.target.closest('button, a, input, select, textarea'))) {
+        if (e.preventDefault) e.preventDefault();
+        if (window.BrainDump && typeof window.BrainDump.openThoughtModal === 'function') {
+          window.BrainDump.openThoughtModal(e.target.dataset.id);
+        }
       }
     });
   }
@@ -500,8 +528,14 @@ window.Dashboard = (function() {
             previewHtml = `<div class="braindump-content" style="white-space: pre-wrap; margin-bottom: 1rem;">${window.sanitizeHTML(b.text)}</div>`;
           }
 
+          const plainSnippet = isChecklist
+            ? b.items.map(i => i.text || '').filter(Boolean).join(' ').trim().slice(0, 45)
+            : (b.text || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim().slice(0, 45);
+          const noteAriaTitle = (b.title || plainSnippet || t('braindump.untitled_note', 'Untitled Note')).trim();
+          const openNoteAria = window.escapeHTML(t('cards.open_note', 'Open note: {title}', { title: noteAriaTitle }));
+
           return `
-          <div class="braindump-card card" data-id="${window.escapeHTML(b.id)}" style="background-color: ${window.escapeHTML(b.color)}; cursor: pointer;">
+          <div class="braindump-card card" data-id="${window.escapeHTML(b.id)}" role="button" tabindex="0" aria-label="${openNoteAria}" style="background-color: ${window.escapeHTML(b.color)}; cursor: pointer;">
             ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${window.escapeHTML(b.title)}</h3>` : ''}
             ${previewHtml}
             <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">

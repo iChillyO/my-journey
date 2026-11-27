@@ -11,6 +11,7 @@ window.Reminders = (function() {
   const notifiedThisSession = new Set();
   let checkIntervalId = null;
   let isInitialized = false;
+  let dataChangedHandler = null;
   function t(key, fallback, params) {
     let actualFallback = typeof fallback === 'string' ? fallback : undefined;
     let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
@@ -474,7 +475,7 @@ window.Reminders = (function() {
                     <span style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary);">${window.escapeHTML(h.name)}</span>
                     ${streakText}
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm btn-quick-check-habit" data-habit-id="${window.escapeHTML(h.id)}" style="padding: 4px 10px; font-size: 0.75rem;">
+                  <button type="button" class="btn btn-secondary btn-sm btn-quick-check-habit" data-habit-id="${window.escapeHTML(h.id)}" style="font-size: 0.75rem;">
                     <span>${t('reminders.log_done')}</span>
                   </button>
                 </div>
@@ -507,7 +508,7 @@ window.Reminders = (function() {
                     <div style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary); margin-bottom: 2px;">${window.escapeHTML(taskItem.title)}</div>
                     <div>${dueBadge}</div>
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm btn-quick-check-task" data-task-id="${window.escapeHTML(taskItem.id)}" style="padding: 4px 10px; font-size: 0.75rem;">
+                  <button type="button" class="btn btn-secondary btn-sm btn-quick-check-task" data-task-id="${window.escapeHTML(taskItem.id)}" style="font-size: 0.75rem;">
                     <span>${t('reminders.complete')}</span>
                   </button>
                 </div>
@@ -542,7 +543,7 @@ window.Reminders = (function() {
                     <div style="font-size: 0.9rem; font-weight: 500; color: var(--text-primary); margin-bottom: 2px;">${window.escapeHTML(g.title)}</div>
                     <div style="font-size: 0.725rem; font-weight: 600; color: ${dueColor};">${window.escapeHTML(dueText)}</div>
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm btn-goto-section" data-section="goals" style="padding: 4px 10px; font-size: 0.75rem;">
+                  <button type="button" class="btn btn-secondary btn-sm btn-goto-section" data-section="goals" style="font-size: 0.75rem;">
                     <span>${t('reminders.open_goal')}</span>
                   </button>
                 </div>
@@ -557,14 +558,31 @@ window.Reminders = (function() {
     if (window.lucide) window.lucide.createIcons();
   }
 
+  function syncTriggerExpanded(expanded) {
+    if (typeof document === 'undefined') return;
+    const val = expanded ? 'true' : 'false';
+    const reminderBtn = document.getElementById('reminders-nav-btn');
+    const mobileReminderBtn = document.getElementById('mobile-reminders-btn');
+    if (reminderBtn && typeof reminderBtn.setAttribute === 'function') {
+      reminderBtn.setAttribute('aria-expanded', val);
+    }
+    if (mobileReminderBtn && typeof mobileReminderBtn.setAttribute === 'function') {
+      mobileReminderBtn.setAttribute('aria-expanded', val);
+    }
+  }
+
   function openRemindersModal() {
     renderRemindersModal();
     if (window.App && typeof window.App.openModal === 'function') {
       window.App.openModal('modal-today-reminders');
     } else {
       const modal = document.getElementById('modal-today-reminders');
-      if (modal) modal.classList.add('active');
+      if (modal) {
+        modal.classList.add('active');
+        if (typeof modal.setAttribute === 'function') modal.setAttribute('aria-hidden', 'false');
+      }
     }
+    syncTriggerExpanded(true);
   }
 
   // ----------------------------------------------------
@@ -697,9 +715,27 @@ window.Reminders = (function() {
       });
     }
 
+    // Refresh badge and open modal whenever storage data changes
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      if (dataChangedHandler && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('mj:data-changed', dataChangedHandler);
+      }
+      dataChangedHandler = () => {
+        updateRemindersBadge();
+        const modal = typeof document !== 'undefined' ? document.getElementById('modal-today-reminders') : null;
+        if (modal && modal.classList && modal.classList.contains('active')) {
+          renderRemindersModal();
+        }
+      };
+      window.addEventListener('mj:data-changed', dataChangedHandler);
+    }
+
     // Connect reminder bell trigger
     const reminderBtn = document.getElementById('reminders-nav-btn');
     if (reminderBtn) {
+      if (typeof reminderBtn.setAttribute === 'function') {
+        reminderBtn.setAttribute('aria-expanded', 'false');
+      }
       reminderBtn.addEventListener('click', (e) => {
         e.preventDefault();
         openRemindersModal();
@@ -708,9 +744,23 @@ window.Reminders = (function() {
 
     const mobileReminderBtn = document.getElementById('mobile-reminders-btn');
     if (mobileReminderBtn) {
+      if (typeof mobileReminderBtn.setAttribute === 'function') {
+        mobileReminderBtn.setAttribute('aria-expanded', 'false');
+      }
       mobileReminderBtn.addEventListener('click', (e) => {
         e.preventDefault();
-        openRemindersModal();
+        const modal = document.getElementById('modal-today-reminders');
+        if (modal && modal.classList && modal.classList.contains('active')) {
+          if (window.App && typeof window.App.closeModal === 'function') {
+            window.App.closeModal('modal-today-reminders');
+          } else {
+            modal.classList.remove('active');
+            if (typeof modal.setAttribute === 'function') modal.setAttribute('aria-hidden', 'true');
+          }
+          syncTriggerExpanded(false);
+        } else {
+          openRemindersModal();
+        }
       });
     }
 
@@ -804,6 +854,7 @@ window.Reminders = (function() {
               modalReminders.classList.remove('active');
               modalReminders.setAttribute('aria-hidden', 'true');
             }
+            syncTriggerExpanded(false);
             return;
           }
           if (window.App && typeof window.App.closeLayer === 'function') {
@@ -818,6 +869,7 @@ window.Reminders = (function() {
             modalReminders.classList.remove('active');
             modalReminders.setAttribute('aria-hidden', 'true');
           }
+          syncTriggerExpanded(false);
           if (window.App && typeof window.App.navigate === 'function') {
             window.App.navigate(targetSection, { replaceHistory: true });
           }
@@ -833,6 +885,10 @@ window.Reminders = (function() {
     if (checkIntervalId) {
       clearInterval(checkIntervalId);
       checkIntervalId = null;
+    }
+    if (dataChangedHandler && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('mj:data-changed', dataChangedHandler);
+      dataChangedHandler = null;
     }
   }
 

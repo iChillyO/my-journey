@@ -1,12 +1,27 @@
 window.Goals = (function() {
   const container = document.getElementById('section-goals');
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : key; }
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, (m, k) => (k in actualParams ? actualParams[k] : m));
+      }
+      return actualFallback;
+    }
+    return key;
+  }
   let currentFilter = 'all'; // all, active, completed, paused
   let editingId = null;
   let activePlan = null;
 
   function init() {
     setupGoalPlannerListeners();
+    if (!container) return;
 
     function withTransition(renderFn) {
       if (document.startViewTransition) {
@@ -117,6 +132,7 @@ window.Goals = (function() {
       if (e.target.closest('.edit-btn')) {
         editingId = e.target.closest('.goal-card').dataset.id;
         withTransition(renderForm);
+        return;
       }
       if (e.target.closest('.delete-btn')) {
         const id = e.target.closest('.goal-card').dataset.id;
@@ -124,6 +140,25 @@ window.Goals = (function() {
           window.MJStorage.deleteItem('mj_goals', id);
           withTransition(render);
         });
+        return;
+      }
+      const goalCard = e.target.closest('.goal-card');
+      if (goalCard && !e.target.closest('button, input, label, select, textarea, a')) {
+        editingId = goalCard.dataset.id;
+        withTransition(renderForm);
+      }
+    });
+
+    container.addEventListener('keydown', function(e) {
+      if ((e.key === 'Enter' || e.key === ' ') &&
+          e.target &&
+          typeof e.target.closest === 'function') {
+        const goalCard = e.target.closest('.goal-card');
+        if (goalCard && !e.target.closest('button, input, label, select, textarea, a')) {
+          if (e.preventDefault) e.preventDefault();
+          editingId = goalCard.dataset.id;
+          withTransition(renderForm);
+        }
       }
     });
 
@@ -520,8 +555,9 @@ window.Goals = (function() {
             const total = g.milestones ? g.milestones.length : 0;
             const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
             const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+            const goalAriaLabel = window.escapeHTML(t('cards.open_goal', 'Open goal: {title}', { title: g.title || '' }));
             return `
-            <div class="goal-card card" data-id="${window.escapeHTML(g.id)}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; view-transition-name: goal-${window.escapeHTML(g.id)};">
+            <div class="goal-card card" data-id="${window.escapeHTML(g.id)}" role="button" tabindex="0" aria-label="${goalAriaLabel}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; cursor: pointer; view-transition-name: goal-${window.escapeHTML(g.id)};">
               <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap;">
                 <div>
                   <h3 style="margin: 0 0 0.5rem 0;" dir="auto">${window.escapeHTML(g.title)}</h3>
