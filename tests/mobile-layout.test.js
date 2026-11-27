@@ -30,7 +30,7 @@ test('mobile files are registered in sw.js ASSETS', () => {
   // Verify CACHE_NAME bumped
   const cacheNameMatch = sw.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheNameMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheNameMatch[1], 'my-journey-v80', 'sw.js CACHE_NAME must be bumped to my-journey-v80');
+  assert.equal(cacheNameMatch[1], 'my-journey-v81', 'sw.js CACHE_NAME must be bumped to my-journey-v81');
 });
 
 test('mobile assets and markup exist in index.html', () => {
@@ -420,13 +420,33 @@ test('task checkbox has appearance none with custom visual pseudo elements', () 
   );
 });
 
-test('ask-notes-fab is stacked above mobile-fab on mobile to avoid overlap', () => {
-  const cssPath = path.join(ROOT, 'css', 'mobile.css');
-  const css = fs.readFileSync(cssPath, 'utf8');
+test('P1-09: ask-notes-fab is hidden on mobile and #mobile-ask-notes-btn sits in #mobile-header between bell and search', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'css', 'mobile.css'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
   assert.ok(
-    /\.ask-notes-fab\s*\{[^}]*bottom:\s*calc\([^}]*80px\)\s*!important/m.test(css),
-    'css/mobile.css must stack .ask-notes-fab safely above .mobile-fab'
+    /\.ask-notes-fab\s*\{[^}]*display:\s*none\s*!important/m.test(css),
+    'css/mobile.css must hide .ask-notes-fab on mobile'
+  );
+  assert.equal(
+    /\.ask-notes-fab\s*\{[^}]*bottom:\s*calc\([^}]*80px\)/m.test(css),
+    false,
+    'css/mobile.css must remove obsolete .ask-notes-fab stacking rule'
+  );
+
+  const headerMatch = html.match(/<header[^>]*id="mobile-header"[\s\S]*?<\/header>/);
+  assert.ok(headerMatch, 'index.html must include #mobile-header');
+  const headerHtml = headerMatch[0];
+  const bellIdx = headerHtml.indexOf('id="mobile-reminders-btn"');
+  const askIdx = headerHtml.indexOf('id="mobile-ask-notes-btn"');
+  const searchIdx = headerHtml.indexOf('id="mobile-search-btn"');
+  assert.ok(bellIdx !== -1 && askIdx !== -1 && searchIdx !== -1, '#mobile-header must contain bell, ask-notes, and search buttons');
+  assert.ok(bellIdx < askIdx && askIdx < searchIdx, '#mobile-ask-notes-btn must sit between #mobile-reminders-btn and #mobile-search-btn');
+  assert.ok(headerHtml.includes('data-lucide="message-circle"'), '#mobile-ask-notes-btn must use message-circle icon');
+
+  assert.ok(
+    /#mobile-ask-notes-btn[\s\S]*?#mobile-reminders-btn[\s\S]*?#mobile-search-btn\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;/m.test(css),
+    'css/mobile.css must size #mobile-ask-notes-btn, #mobile-reminders-btn, and #mobile-search-btn to at least 44px'
   );
 });
 
@@ -501,6 +521,163 @@ test('settings dialog keeps consistent size across tabs and mobile theme choices
     /@media\s*\(max-width:\s*640px\)\s*\{\s*#onboard-theme-group\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/m.test(css),
     '#onboard-theme-group three-up layout is limited to the narrow breakpoint'
   );
+});
+
+test('Batch C P1-01: sticky chrome uses overflow-x clip, static section-header, and sticky filter-bar under mobile-header', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'css', 'mobile.css'), 'utf8');
+
+  assert.ok(
+    /html,\s*body\s*\{[^}]*overflow-x:\s*clip\s*!important;[^}]*max-width:\s*100%\s*!important;/m.test(css),
+    'html, body on mobile must use overflow-x: clip !important and max-width: 100% !important'
+  );
+  assert.equal(
+    /html,\s*body\s*\{[^}]*overflow-x:\s*hidden/m.test(css),
+    false,
+    'html, body must not use overflow-x: hidden on mobile'
+  );
+  assert.ok(
+    /@supports\s+not\s*\(\s*overflow-x:\s*clip\s*\)\s*\{\s*\.app-container\s*\{[^}]*overflow-x:\s*hidden\s*!important;/m.test(css),
+    'css/mobile.css must fall back to overflow-x: hidden on .app-container only'
+  );
+  assert.ok(
+    /\.section\.active\s*>\s*\.section-header\s*\{[^}]*position:\s*static;/m.test(css),
+    '.section.active > .section-header must be position: static on mobile'
+  );
+  assert.ok(
+    /\.filter-bar\s*\{[^}]*position:\s*sticky;[^}]*top:\s*calc\(56px\s*\+\s*env\(safe-area-inset-top,\s*0px\)\);[^}]*z-index:\s*24;/m.test(css),
+    '.filter-bar must stick at top: calc(56px + env(safe-area-inset-top, 0px)) with z-index: 24'
+  );
+});
+
+test('Batch C P1-05: create menu scrim, opacity/scale motion, 48px items, and 45deg FAB icon rotation', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mobileCss = fs.readFileSync(path.join(ROOT, 'css', 'mobile.css'), 'utf8');
+  const componentsCss = fs.readFileSync(path.join(ROOT, 'css', 'components.css'), 'utf8');
+
+  const scrimIdx = html.indexOf('<div class="mobile-create-scrim" id="mobile-create-scrim" aria-hidden="true"></div>');
+  const menuMatch = html.match(/<div class="mobile-create-menu" id="mobile-create-menu"[^>]*>/);
+  assert.ok(scrimIdx !== -1, 'index.html must include #mobile-create-scrim');
+  assert.ok(menuMatch, 'index.html must include #mobile-create-menu');
+  assert.ok(scrimIdx < html.indexOf(menuMatch[0]), '#mobile-create-scrim must precede #mobile-create-menu');
+  assert.ok(menuMatch[0].includes('aria-hidden="true"'), '#mobile-create-menu must start with aria-hidden="true"');
+  assert.equal(/style\s*=\s*["'][^"']*display\s*:\s*none/i.test(menuMatch[0]), false, '#mobile-create-menu must not set inline display: none');
+
+  assert.ok(/\.mobile-create-scrim\s*\{[^}]*display:\s*none;/m.test(componentsCss), 'desktop css must hide .mobile-create-scrim');
+  assert.ok(/\.mobile-create-menu\s*\{[^}]*display:\s*none;/m.test(componentsCss), 'desktop css must hide .mobile-create-menu');
+
+  assert.ok(
+    /\.mobile-create-scrim\s*\{[^}]*background:\s*rgba\(0,\s*0,\s*0,\s*0\.32\);[^}]*opacity:\s*0;[^}]*pointer-events:\s*none;/m.test(mobileCss),
+    '.mobile-create-scrim must use rgba(0, 0, 0, 0.32) and start hidden via opacity: 0'
+  );
+  assert.ok(
+    /body\.create-menu-open\s+\.mobile-create-scrim\s*\{[^}]*opacity:\s*1;[^}]*pointer-events:\s*auto;/m.test(mobileCss),
+    'body.create-menu-open .mobile-create-scrim must show scrim'
+  );
+  assert.ok(
+    /\.mobile-create-menu\s*\{[^}]*opacity:\s*0;[^}]*visibility:\s*hidden;[^}]*transform:\s*scale\(0\.92\)\s*translateY\(8px\);[^}]*transform-origin:\s*bottom right;/m.test(mobileCss),
+    '.mobile-create-menu must define opacity/scale transition and bottom right transform-origin'
+  );
+  assert.ok(
+    /\[dir="rtl"\]\s+\.mobile-create-menu\s*\{[^}]*transform-origin:\s*bottom left;/m.test(mobileCss),
+    '[dir="rtl"] .mobile-create-menu must flip transform-origin to bottom left'
+  );
+  assert.ok(
+    /\.mobile-create-menu\.active\s*\{[^}]*opacity:\s*1;[^}]*pointer-events:\s*auto;[^}]*visibility:\s*visible;[^}]*transform:\s*scale\(1\)\s*translateY\(0\);[^}]*200ms/m.test(mobileCss),
+    '.mobile-create-menu.active must animate in over 200ms to scale(1) translateY(0)'
+  );
+  assert.ok(
+    /\.create-menu-item\s*\{[^}]*min-height:\s*48px;/m.test(mobileCss),
+    '.create-menu-item must be at least 48px tall'
+  );
+  assert.ok(
+    /body\.create-menu-open\s+\.mobile-fab\s*\{[^}]*z-index:\s*98;/m.test(mobileCss),
+    'body.create-menu-open .mobile-fab must sit above scrim and menu'
+  );
+  assert.ok(
+    /body\.create-menu-open\s+\.mobile-fab\s+i,\s*body\.create-menu-open\s+\.mobile-fab\s+svg\s*\{[^}]*transform:\s*rotate\(45deg\);/m.test(mobileCss),
+    'open create menu must rotate the FAB icon 45deg'
+  );
+});
+
+test('Batch C P1-08, P1-10, P1-17, P2-08, and Leftover #4 mobile CSS & markup', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mobileCss = fs.readFileSync(path.join(ROOT, 'css', 'mobile.css'), 'utf8');
+  const braindumpJs = fs.readFileSync(path.join(ROOT, 'js', 'braindump.js'), 'utf8');
+
+  // P1-08: Toasts live region, vertical translateY in LTR/RTL, 48px min-height, and FAB offset
+  assert.ok(
+    /<div[^>]*id="toast-container"[^>]*role="status"[^>]*aria-live="polite"/m.test(html),
+    '#toast-container must declare role="status" aria-live="polite"'
+  );
+  assert.ok(
+    /\.toast-container,\s*\.toast-container\.toast-inline-start\s*\{[^}]*bottom:\s*calc\(56px\s*\+\s*env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*12px\)\s*!important;[^}]*inset-inline-start:\s*12px\s*!important;[^}]*inset-inline-end:\s*12px\s*!important;/m.test(mobileCss),
+    '.toast-container must sit above the tab bar with 12px inline gutters'
+  );
+  assert.ok(
+    /\.toast\s*\{[^}]*min-height:\s*48px;[^}]*transform:\s*translateY\(16px\);/m.test(mobileCss),
+    '.toast on mobile must have min-height: 48px and animate via translateY(16px)'
+  );
+  assert.ok(
+    /\[dir="rtl"\]\s+\.toast,\s*\.toast\.toast-rtl\s*\{[^}]*transform:\s*translateY\(16px\);/m.test(mobileCss),
+    'RTL mobile .toast must use translateY instead of horizontal translateX'
+  );
+  assert.ok(
+    /body\.toast-visible\s+\.mobile-fab\s*\{[^}]*bottom:\s*calc\(56px\s*\+\s*env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*16px\s*\+\s*var\(--toast-stack-h,\s*0px\)\);/m.test(mobileCss),
+    'body.toast-visible .mobile-fab must shift upward by --toast-stack-h'
+  );
+
+  // P1-10: Sidebar safe areas, create menu bottom offset, and main-content bottom clearance
+  assert.ok(
+    /#sidebar\s*\{[^}]*padding-top:\s*env\(safe-area-inset-top,\s*0px\);[^}]*padding-bottom:\s*calc\(8px\s*\+\s*env\(safe-area-inset-bottom,\s*0px\)\);/m.test(mobileCss),
+    '#sidebar must include top and bottom safe-area padding on mobile'
+  );
+  assert.ok(
+    /\.mobile-create-menu\s*\{[^}]*bottom:\s*calc\(56px\s*\+\s*env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*16px\s*\+\s*56px\s*\+\s*8px\);/m.test(mobileCss),
+    '.mobile-create-menu bottom must clear tab bar, safe area, and FAB'
+  );
+  assert.ok(
+    /\.main-content\s*\{[^}]*padding:\s*0\.75rem\s+1rem\s+calc\(56px\s*\+\s*env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*56px\s*\+\s*24px\)\s+1rem\s*!important;/m.test(mobileCss),
+    '.main-content bottom padding must clear tab bar and FAB'
+  );
+
+  // P1-17: Section header Add buttons, dashboard Add buttons, and body.form-open FAB hiding
+  const hiddenRuleMatch = mobileCss.match(
+    /#new-entry-btn[\s\S]*?button\[data-navigate="progress"\]\s*\{[^}]*display:\s*none\s*!important;[^}]*\}/m
+  );
+  assert.ok(hiddenRuleMatch, 'css/mobile.css must hide section and dashboard add buttons on mobile');
+  for (const selector of [
+    '#new-entry-btn',
+    '#add-habit-btn',
+    '#add-event-btn',
+    '#add-checklist-btn',
+    '#toggle-form-btn',
+    '#add-task-btn',
+    '#add-goal-btn',
+    '.braindump-quick-add-card',
+    'button[data-navigate="tasks"]',
+    'button[data-navigate="goals"]',
+    'button[data-navigate="progress"]'
+  ]) {
+    assert.ok(hiddenRuleMatch[0].includes(selector), `mobile hidden add-button rule must include ${selector}`);
+  }
+  assert.ok(
+    /\.mobile-fab\.hidden,\s*body\.form-open\s+\.mobile-fab\s*\{[^}]*opacity:\s*0\s*!important;[^}]*pointer-events:\s*none\s*!important;/m.test(mobileCss),
+    'body.form-open .mobile-fab must hide the FAB'
+  );
+
+  // P2-08: FAB fill uses --accent-solid fallback --accent-primary
+  assert.ok(
+    /\.mobile-fab\s*\{[^}]*background:\s*var\(--accent-solid,\s*var\(--accent-primary\)\);/m.test(mobileCss),
+    '.mobile-fab must use var(--accent-solid, var(--accent-primary))'
+  );
+
+  // Leftover #4: compact card padding-inline-end: 48px and .braindump-card-meta
+  assert.ok(
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s+\.braindump-card\s+\.braindump-card-meta[\s\S]*?padding-inline-end:\s*48px;/m.test(mobileCss),
+    'compact note cards must apply padding-inline-end: 48px including .braindump-card-meta'
+  );
+  assert.equal(mobileCss.includes('padding-inline-end: 40px'), false, 'stale padding-inline-end: 40px must be replaced with 48px');
+  assert.ok(braindumpJs.includes('class="braindump-card-meta"'), 'js/braindump.js must render .braindump-card-meta on cards');
 });
 
 function createTestElement(tag) {
