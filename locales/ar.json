@@ -702,6 +702,7 @@
   "mobile.new_task": "مهمة",
   "mobile.new_goal": "هدف",
   "mobile.create_menu_aria": "إنشاء عنصر جديد",
+  "mobile.close_menu": "إغلاق القائمة",
   "settings.invite_title": "دعوة الأصدقاء",
   "settings.invite_heading": "دعوة الأصدقاء",
   "settings.invite_desc": "ادعُ أصدقاءك برابطك الخاص. يحصل كلاكما على رصيد Plus بمجرد أن يمر على إنشاء الحساب بضعة أيام.",
@@ -1050,5 +1051,7 @@
   "braindump.color_green": "أخضر",
   "braindump.color_pink": "وردي",
   "braindump.color_purple": "بنفسجي",
-  "braindump.color_orange": "برتقالي"
+  "braindump.color_orange": "برتقالي",
+  "note.save": "حفظ",
+  "note.color_label": "لون الملاحظة"
 }

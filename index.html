@@ -205,6 +205,7 @@
           <i data-lucide="bell"></i>
           <span id="mobile-reminders-badge" style="display: none; position: absolute; right: 2px; top: 2px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 8px;">0</span>
         </button>
+        <button type="button" class="mobile-menu-btn" id="mobile-ask-notes-btn" title="Ask My Notes" aria-label="Open Ask My Notes AI assistant" data-i18n-title="ai_notes.title" data-i18n-aria-label="ai_notes.fab_aria"><i data-lucide="message-circle" aria-hidden="true"></i></button>
         <button class="mobile-menu-btn" id="mobile-search-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer;" aria-label="Open search" data-i18n-aria-label="nav.open_search">
           <i data-lucide="search"></i>
         </button>
@@ -252,7 +253,8 @@
     </button>
 
     <!-- Mobile Create Menu -->
-    <div class="mobile-create-menu" id="mobile-create-menu" role="menu" aria-label="Create new item" data-i18n-aria-label="mobile.create_menu_aria" style="display: none;">
+    <div class="mobile-create-scrim" id="mobile-create-scrim" aria-hidden="true"></div>
+    <div class="mobile-create-menu" id="mobile-create-menu" role="menu" aria-label="Create new item" data-i18n-aria-label="mobile.create_menu_aria" aria-hidden="true">
       <button type="button" class="create-menu-item" data-action="note" role="menuitem">
         <i data-lucide="file-text"></i>
         <span data-i18n="mobile.new_note">Note</span>
@@ -378,7 +380,7 @@
     </div>
 
     <!-- Toast Container -->
-    <div id="toast-container" class="toast-container"></div>
+    <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
 
     <!-- Delete Confirmation Modal -->
     <div class="modal-overlay" id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-desc">
@@ -1880,7 +1882,7 @@
           </div>
         </div>
         <div class="note-actions-sheet" id="note-actions-sheet" role="menu" aria-label="More actions" data-i18n-aria-label="braindump.more_actions" style="display: none;">
-          <div id="note-color-picker" class="note-color-picker" role="radiogroup" aria-label="Default Note Color" data-i18n-aria="settings.notes_default_color_label">
+          <div id="note-color-picker" class="note-color-picker" role="radiogroup" aria-label="Note color" data-i18n-aria="note.color_label">
             <button type="button" class="color-dot" data-color="#FFF9C4" role="radio" aria-checked="true" aria-label="Yellow" data-i18n-aria="braindump.color_yellow" title="Yellow" data-i18n-title="braindump.color_yellow"><span class="color-dot-swatch" aria-hidden="true" style="background-color: #FFF9C4;"></span></button>
             <button type="button" class="color-dot" data-color="#B3E5FC" role="radio" aria-checked="false" aria-label="Blue" data-i18n-aria="braindump.color_blue" title="Blue" data-i18n-title="braindump.color_blue"><span class="color-dot-swatch" aria-hidden="true" style="background-color: #B3E5FC;"></span></button>
             <button type="button" class="color-dot" data-color="#C8E6C9" role="radio" aria-checked="false" aria-label="Green" data-i18n-aria="braindump.color_green" title="Green" data-i18n-title="braindump.color_green"><span class="color-dot-swatch" aria-hidden="true" style="background-color: #C8E6C9;"></span></button>
@@ -1905,7 +1907,7 @@
           </div>
           <div class="note-sheet-footer-actions">
             <button type="button" id="note-more-actions-btn" class="btn-icon" aria-label="More actions" data-i18n-aria="braindump.more_actions" title="More actions" data-i18n-title="braindump.more_actions" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>
-            <button type="button" id="modal-save-braindump" class="btn btn-primary" data-i18n="settings.save_changes">Save Changes</button>
+            <button type="button" id="modal-save-braindump" class="btn btn-primary" data-i18n="note.save">Save</button>
           </div>
         </div>
       </div>
