@@ -136,6 +136,46 @@ window.Tasks = (function() {
     }
   }
 
+  function isMobileLayout() {
+    return window.MobileNav && typeof window.MobileNav.isMobile === 'function'
+      ? window.MobileNav.isMobile()
+      : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
+  }
+
+  function withTransition(renderFn) {
+    if (typeof document !== 'undefined' && document.startViewTransition) {
+      document.startViewTransition(renderFn);
+    } else {
+      renderFn();
+    }
+  }
+
+  function saveTaskFromForm() {
+    if (!container) return;
+    const titleEl = container.querySelector('#task-title');
+    const title = titleEl ? titleEl.value.trim() : '';
+    const descEl = container.querySelector('#task-desc');
+    const description = descEl ? descEl.value.trim() : '';
+    const catEl = container.querySelector('#task-cat');
+    const category = catEl ? catEl.value.trim() : '';
+    const dueEl = container.querySelector('#task-due');
+    const dueDate = dueEl ? dueEl.value : '';
+    const priorityEl = container.querySelector('#task-priority');
+    const priority = priorityEl ? priorityEl.value : 'medium';
+
+    if (!title) return window.App.showToast(t('tasks.title_required'), 'error');
+
+    if (editingId) {
+      window.MJStorage.updateItem('mj_tasks', editingId, { title, description, category, dueDate, priority });
+      window.App.showToast(t('tasks.task_updated'), 'success');
+    } else {
+      window.MJStorage.addItem('mj_tasks', { title, description, category, dueDate, priority, status: 'todo', tags: [] });
+      window.App.showToast(t('tasks.task_created'), 'success');
+    }
+    editingId = null;
+    withTransition(render);
+  }
+
   function init() {
     if (!container) return;
 
@@ -143,15 +183,6 @@ window.Tasks = (function() {
       if (actionFn) actionFn();
       // Only run transitions if we are calling render() - not for renderForm
       // But wait, we can just transition renderForm too!
-    }
-
-    // Since render and renderForm both update DOM, let's create a generic transition wrapper
-    function withTransition(renderFn) {
-      if (document.startViewTransition) {
-        document.startViewTransition(renderFn);
-      } else {
-        renderFn();
-      }
     }
 
     function toggleTaskDetails(taskCard) {
@@ -171,6 +202,16 @@ window.Tasks = (function() {
         if (window.Backup) window.Backup.exportTasksCSV();
       }
       if (e.target.closest('#add-task-btn')) {
+        if (window.QuickCapture) {
+          if (isMobileLayout() && typeof window.QuickCapture.open === 'function') {
+            window.QuickCapture.open({ kind: 'task', source: 'tasks' });
+            return;
+          }
+          if (!isMobileLayout() && typeof window.QuickCapture.focusInline === 'function') {
+            window.QuickCapture.focusInline('task');
+            return;
+          }
+        }
         editingId = null;
         withTransition(renderForm);
       }
@@ -182,23 +223,7 @@ window.Tasks = (function() {
         withTransition(render);
       }
       if (e.target.closest('#save-task')) {
-        const title = container.querySelector('#task-title').value.trim();
-        const description = container.querySelector('#task-desc').value.trim();
-        const category = container.querySelector('#task-cat').value.trim();
-        const dueDate = container.querySelector('#task-due').value;
-        const priority = container.querySelector('#task-priority').value;
-        
-        if (!title) return window.App.showToast(t('tasks.title_required'), 'error');
-
-        if (editingId) {
-            window.MJStorage.updateItem('mj_tasks', editingId, { title, description, category, dueDate, priority });
-            window.App.showToast(t('tasks.task_updated'), 'success');
-        } else {
-            window.MJStorage.addItem('mj_tasks', { title, description, category, dueDate, priority, status: 'todo', tags: [] });
-            window.App.showToast(t('tasks.task_created'), 'success');
-        }
-        editingId = null;
-        withTransition(render);
+        saveTaskFromForm();
       }
       if (e.target.closest('.edit-btn')) {
         e.stopPropagation();
@@ -301,7 +326,22 @@ window.Tasks = (function() {
 
     // Defense-in-depth: assign DOM properties directly to ensure values are exact
     const titleInput = container.querySelector('#task-title');
-    if (titleInput) titleInput.value = task.title || '';
+    if (titleInput) {
+      titleInput.value = task.title || '';
+      if (typeof titleInput.addEventListener === 'function') {
+        titleInput.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+            if (typeof e.preventDefault === 'function') e.preventDefault();
+            const saveBtn = container.querySelector('#save-task');
+            if (saveBtn && typeof saveBtn.click === 'function') {
+              saveBtn.click();
+            } else {
+              saveTaskFromForm();
+            }
+          }
+        });
+      }
+    }
     const descInput = container.querySelector('#task-desc');
     if (descInput) descInput.value = task.description || '';
     const catInput = container.querySelector('#task-cat');
@@ -376,6 +416,8 @@ window.Tasks = (function() {
         </div>
       </div>
 
+      <div class="quick-capture-inline-host" data-qc-kind="task">${window.QuickCapture && typeof window.QuickCapture.getInlineHtml === 'function' ? window.QuickCapture.getInlineHtml('task') : ''}</div>
+
       <div class="task-list" style="display: flex; flex-direction: column; gap: 0.5rem;">
         ${(() => {
           function renderTask(taskItem) {
@@ -409,8 +451,7 @@ window.Tasks = (function() {
             return `<p class="empty-state" style="text-align: center; padding: 2rem;">${t('tasks.no_tasks_found')}</p>`;
           }
 
-          const isMobileLayout = window.MobileNav && typeof window.MobileNav.isMobile === 'function' ? window.MobileNav.isMobile() : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
-          if (isMobileLayout && currentFilter === 'all') {
+          if (isMobileLayout() && currentFilter === 'all') {
             const todayTasks = filtered.filter(t => t.status !== 'done' && t.dueDate && t.dueDate <= todayStr);
             const upcomingTasks = filtered.filter(t => t.status !== 'done' && (!t.dueDate || t.dueDate > todayStr));
             const doneTasks = filtered.filter(t => t.status === 'done');
@@ -443,6 +484,9 @@ window.Tasks = (function() {
     `;
 
     container.innerHTML = html;
+    if (window.QuickCapture && typeof window.QuickCapture.initInline === 'function') {
+      window.QuickCapture.initInline(container, 'task');
+    }
     enhanceSelects();
     if (window.lucide) window.lucide.createIcons();
 
