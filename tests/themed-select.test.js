@@ -1403,6 +1403,8 @@ function createThemedSelectHarness(options = {}) {
     'js/progress.js',
     'js/journal.js',
     'js/themed-select.js',
+    'js/quick-parse.js',
+    'js/quick-capture.js',
     'js/app.js',
     'js/mobile-nav.js'
   ];
@@ -1436,6 +1438,9 @@ function createThemedSelectHarness(options = {}) {
   function cleanup() {
     timers.length = 0;
     dom.observers.forEach((o) => o.instance.disconnect());
+    if (win.QuickCapture && typeof win.QuickCapture._resetForTesting === 'function') {
+      win.QuickCapture._resetForTesting();
+    }
     if (win.ThemedSelect && typeof win.ThemedSelect._resetForTesting === 'function') {
       win.ThemedSelect._resetForTesting();
     }
@@ -1471,18 +1476,22 @@ function createThemedSelectHarness(options = {}) {
 // 1. Static, Precaching, i18n, CSS, Privacy & Zero-Emoji Invariants
 // ============================================================================
 
-test('ThemedSelect static invariants: sw.js v83 precache order, index.html script order & fixed labels, 4-catalog i18n, CSS & zero-console/emoji', () => {
+test('ThemedSelect static invariants: sw.js v84 precache order, index.html script order & fixed labels, 4-catalog i18n, CSS & zero-console/emoji', () => {
   // sw.js CACHE_NAME and ASSETS order
   const sw = readRel('sw.js');
   const cacheMatch = sw.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheMatch[1], 'my-journey-v83');
+  assert.equal(cacheMatch[1], 'my-journey-v84');
 
   const swI18nIdx = sw.indexOf("'./js/i18n.js'");
   const swThemedIdx = sw.indexOf("'./js/themed-select.js'");
   const swAppIdx = sw.indexOf("'./js/app.js'");
   assert.ok(swI18nIdx > -1 && swThemedIdx > -1 && swAppIdx > -1);
   assert.ok(swI18nIdx < swThemedIdx && swThemedIdx < swAppIdx, 'sw.js ASSETS must list ./js/themed-select.js after i18n.js and before app.js');
+
+  // sw.js ASSETS must include quick-parse.js and quick-capture.js
+  assert.ok(sw.includes("'./js/quick-parse.js'") || sw.includes('"./js/quick-parse.js"'), 'sw.js ASSETS must include ./js/quick-parse.js');
+  assert.ok(sw.includes("'./js/quick-capture.js'") || sw.includes('"./js/quick-capture.js"'), 'sw.js ASSETS must include ./js/quick-capture.js');
 
   // index.html script order
   const htmlI18nIdx = INDEX_HTML.indexOf('<script src="js/i18n.js"></script>');
@@ -1643,27 +1652,37 @@ test('ThemedSelect enhances all 7 dynamic inventory selects (#task-priority, #so
   });
   try {
     const doc = h.document;
-    const { App, Tasks, Goals, Calendar } = h.window;
+    const { App, Tasks, Goals, Calendar, QuickCapture } = h.window;
 
-    // 1. Tasks list (#sort-select) and Tasks form (#task-priority)
+    // 1. Tasks list (#sort-select), QuickCapture priority selects, and Tasks edit form (#task-priority)
     App.navigate('tasks');
     const sortSel = doc.getElementById('sort-select');
     assert.ok(sortSel && sortSel.parentElement.classList.contains('themed-select'));
     assert.equal(sortSel.parentElement.classList.contains('themed-select--inline'), true, '#sort-select has width:auto -> --inline');
     assert.equal(sortSel.parentElement.querySelector('.themed-select-trigger').getAttribute('aria-label'), 'Sort tasks by');
 
-    doc.getElementById('add-task-btn').click();
+    const qcInlinePriority = doc.getElementById('qc-inline-task-priority');
+    assert.ok(qcInlinePriority && qcInlinePriority.parentElement.classList.contains('themed-select'), 'QuickCapture inline priority <select> must be enhanced');
+    assert.ok(qcInlinePriority.parentElement.querySelector('.themed-select-trigger').classList.contains('qc-chip-priority'));
+
+    QuickCapture.open({ kind: 'task', source: 'tasks' });
+    const qcSheetPriority = doc.getElementById('qc-sheet-priority');
+    assert.ok(qcSheetPriority && qcSheetPriority.parentElement.classList.contains('themed-select'), 'QuickCapture sheet priority <select> must be enhanced');
+    QuickCapture.close();
+
+    doc.querySelector('#section-tasks .task-item[data-id="t1"] .edit-btn').click();
     const taskPriority = doc.getElementById('task-priority');
     assert.ok(taskPriority && taskPriority.parentElement.classList.contains('themed-select'));
     assert.equal(taskPriority.parentElement.querySelector('.themed-select-trigger').getAttribute('aria-label'), 'Task priority');
 
-    // Re-render Tasks and verify #sort-select re-enhances cleanly
+    // Re-render Tasks and verify #sort-select and #qc-inline-task-priority re-enhance cleanly
     Tasks.render();
     assert.ok(doc.getElementById('sort-select').parentElement.classList.contains('themed-select'));
+    assert.ok(doc.getElementById('qc-inline-task-priority').parentElement.classList.contains('themed-select'));
 
-    // 2. Goals form (#goal-status) via MutationObserver after innerHTML render
+    // 2. Goals edit form (#goal-status) via MutationObserver after innerHTML render
     App.navigate('goals');
-    doc.getElementById('add-goal-btn').click();
+    doc.querySelector('#section-goals .goal-card[data-id="g1"] .edit-btn').click();
     await h.flushMutations();
     const goalStatus = doc.getElementById('goal-status');
     assert.ok(goalStatus && goalStatus.parentElement.classList.contains('themed-select'), '#goal-status enhanced via MutationObserver');
@@ -1718,7 +1737,12 @@ test('ThemedSelect enhances all 7 dynamic inventory selects (#task-priority, #so
 // ============================================================================
 
 test('Untouched controls: date/time inputs, custom-folder-dropdown, Quill .ql-* pickers, [data-no-themed-select], and custom card/swatch controls are NOT wrapped', async () => {
-  const h = createThemedSelectHarness();
+  const h = createThemedSelectHarness({
+    storageSeed: {
+      mj_tasks: [{ id: 't1', title: 'Untouched task', priority: 'medium', status: 'todo', createdAt: '2026-11-28T09:00:00Z' }],
+      mj_goals: [{ id: 'g1', title: 'Untouched goal', status: 'active', milestones: [] }]
+    }
+  });
   try {
     const doc = h.document;
     const { App, ThemedSelect } = h.window;
@@ -1730,25 +1754,31 @@ test('Untouched controls: date/time inputs, custom-folder-dropdown, Quill .ql-* 
     assert.equal(doc.querySelector('.density-segmented-control').closest('.themed-select'), null);
     assert.equal(doc.querySelector('.view-choice-grid').closest('.themed-select'), null);
 
-    // 2. Folder dropdowns (#view-folder-dropdown-container and dynamic #quick-folder-dropdown-container)
+    // 2. Folder dropdowns (#view-folder-dropdown-container and Keep composer #quick-folder-dropdown-container)
     assert.equal(doc.getElementById('view-folder-dropdown-container').closest('.themed-select'), null);
     assert.equal(doc.getElementById('view-folder-dropdown-container').querySelector('.themed-select'), null);
 
     App.navigate('braindump');
     await h.flushMutations();
+    const keepTrigger = doc.getElementById('keep-bar-trigger');
+    if (keepTrigger) keepTrigger.click();
+    await h.flushMutations();
     const quickFolder = doc.getElementById('quick-folder-dropdown-container');
-    if (quickFolder) {
-      assert.equal(quickFolder.closest('.themed-select'), null);
-      assert.equal(quickFolder.querySelector('.themed-select'), null);
-    }
+    assert.ok(quickFolder, '#quick-folder-dropdown-container must render in expanded Keep composer');
+    assert.equal(quickFolder.closest('.themed-select'), null);
+    assert.equal(quickFolder.querySelector('.themed-select'), null);
 
-    // 3. Task, Goal, Calendar, Journal, AI date inputs
+    // 3. Task, Goal, Calendar, Journal, QuickCapture date inputs
     App.navigate('tasks');
-    doc.getElementById('add-task-btn').click();
+    const qcTaskDate = doc.querySelector('#section-tasks .qc-date-input');
+    assert.ok(qcTaskDate && qcTaskDate.closest('.themed-select') === null);
+    doc.querySelector('#section-tasks .task-item[data-id="t1"] .edit-btn').click();
     assert.equal(doc.getElementById('task-due').closest('.themed-select'), null);
 
     App.navigate('goals');
-    doc.getElementById('add-goal-btn').click();
+    const qcGoalDeadline = doc.getElementById('qc-inline-goal-goal-deadline');
+    assert.ok(qcGoalDeadline && qcGoalDeadline.closest('.themed-select') === null);
+    doc.querySelector('#section-goals .goal-card[data-id="g1"] .edit-btn').click();
     assert.equal(doc.getElementById('goal-deadline').closest('.themed-select'), null);
 
     App.navigate('calendar');
