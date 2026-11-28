@@ -750,9 +750,9 @@
 
               <!-- Writing Preferences -->
               <div class="settings-section">
-                <label class="settings-label" for="ai-wording-mode" data-i18n="settings.ai_style_label">
+                <label class="settings-label" for="ai-wording-mode" data-i18n="settings.ai_style_label">Correction &amp; Suggestion Style</label>
                 <select id="ai-wording-mode" class="select" style="margin-bottom: 1.25rem;">
-                  <option value="clearer" data-i18n="settings.ai_style_clearer">
+                  <option value="clearer" data-i18n="settings.ai_style_clearer">Suggest clearer wording &amp; fluency</option>
                   <option value="grammar_only">Strict grammar and spelling only</option>
                 </select>
 
@@ -1091,19 +1091,19 @@
               <div class="settings-section">
                 <div class="settings-grid-2col">
                   <div>
-                    <label class="settings-label" for="notif-start-of-week" data-i18n="settings.notif_week_start_label">
+                    <label class="settings-label" for="notif-start-of-week" data-i18n="settings.notif_week_start_label">Start of the Week</label>
                     <select id="notif-start-of-week" class="select">
-                      <option value="monday" data-i18n="settings.notif_monday">
+                      <option value="monday" data-i18n="settings.notif_monday">Monday (Standard)</option>
                       <option value="sunday" data-i18n="settings.notif_sunday">Sunday</option>
                     </select>
                     <p class="settings-hint" data-i18n="settings.notif_week_start_desc">Sets the first column in the calendar and habit tracking charts.</p>
                   </div>
                   <div>
-                    <label class="settings-label" for="notif-sound-select" data-i18n="settings.notif_sound_label">
+                    <label class="settings-label" for="notif-sound-select" data-i18n="settings.notif_sound_label">Reminder Sound</label>
                     <div style="display: flex; gap: 0.5rem;">
                       <select id="notif-sound-select" class="select" style="flex: 1;">
                         <option value="chime" data-i18n="settings.notif_sound_chime">Soft Chime</option>
-                        <option value="gentle" data-i18n="settings.notif_sound_tap">
+                        <option value="gentle" data-i18n="settings.notif_sound_tap">Gentle Tap</option>
                         <option value="mute">Mute (Silent)</option>
                       </select>
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-test-sound" title="Test reminder sound" style="padding: 0 10px;">
@@ -1207,9 +1207,9 @@
 
               <!-- Auto-Lock Timeout -->
               <div class="settings-section">
-                <label class="settings-label" for="security-autolock-select" data-i18n="settings.privacy_autolock_label">
+                <label class="settings-label" for="security-autolock-select" data-i18n="settings.privacy_autolock_label">Auto-Lock Inactivity Timer</label>
                 <select id="security-autolock-select" class="select">
-                  <option value="never" data-i18n="settings.privacy_lock_never">
+                  <option value="never" data-i18n="settings.privacy_lock_never">Never (Manual lock only)</option>
                   <option value="blur">Immediately when tab loses focus</option>
                   <option value="1" data-i18n="settings.privacy_lock_1min">After 1 minute of inactivity</option>
                   <option value="5" data-i18n="settings.privacy_lock_5min">After 5 minutes of inactivity</option>
@@ -2672,6 +2672,7 @@
     <script src="js/journal.js"></script>
     <script src="js/share.js"></script>
     <script src="vendor/quill.min.js"></script>
+    <script src="js/themed-select.js"></script>
     <script src="js/app.js"></script>
     <script src="js/mobile-nav.js"></script>
     <script src="js/boot.js"></script>

@@ -1072,7 +1072,10 @@
     "progress.logged_today": "Logged Today",
     "cards.open_note": "Open note: {title}",
     "cards.open_task": "Task: {title}",
-    "cards.open_goal": "Open goal: {title}"
+    "cards.open_goal": "Open goal: {title}",
+    "themed_select.choose": "Choose an option",
+    "themed_select.close": "Close options",
+    "themed_select.no_options": "No options available"
   };
 
   const AR = {
@@ -2137,7 +2140,10 @@
     "progress.logged_today": "تم التسجيل اليوم",
     "cards.open_note": "فتح الملاحظة: {title}",
     "cards.open_task": "مهمة: {title}",
-    "cards.open_goal": "فتح الهدف: {title}"
+    "cards.open_goal": "فتح الهدف: {title}",
+    "themed_select.choose": "اختر خياراً",
+    "themed_select.close": "إغلاق الخيارات",
+    "themed_select.no_options": "لا توجد خيارات متاحة"
   };
 
   const locales = {

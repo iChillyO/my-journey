@@ -1060,5 +1060,8 @@
   "progress.logged_today": "Logged Today",
   "cards.open_note": "Open note: {title}",
   "cards.open_task": "Task: {title}",
-  "cards.open_goal": "Open goal: {title}"
+  "cards.open_goal": "Open goal: {title}",
+  "themed_select.choose": "Choose an option",
+  "themed_select.close": "Close options",
+  "themed_select.no_options": "No options available"
 }
