@@ -255,3 +255,67 @@ test('QuickParse month/year boundaries and DST non-drift without toISOString', (
   const src = fs.readFileSync(path.join(ROOT, 'js', 'quick-parse.js'), 'utf8');
   assert.equal(src.includes('toISOString'), false, 'js/quick-parse.js must not use toISOString()');
 });
+
+test('QuickParse clock times stay in the title; اليوم and بكرة still set the date', () => {
+  const at5 = QuickParse.parse('Call dentist at 5pm', { now: NOW_FRI });
+  assert.equal(at5.title, 'Call dentist at 5pm');
+  assert.equal(at5.dueDate, '');
+  assert.equal(at5.priority, '');
+  assert.deepEqual(at5.matches, []);
+
+  const spaced = QuickParse.parse('Call dentist at 5 pm', { now: NOW_FRI });
+  assert.equal(spaced.title, 'Call dentist at 5 pm');
+  assert.equal(spaced.dueDate, '');
+
+  const halfHour = QuickParse.parse('standup 5:30pm tomorrow', { now: NOW_FRI });
+  assert.equal(halfHour.title, 'standup 5:30pm');
+  assert.equal(halfHour.dueDate, '2026-11-28');
+  assert.equal(halfHour.priority, '');
+
+  const friAt5 = QuickParse.parse('Call mom fri at 5pm', { now: NOW_FRI });
+  assert.equal(friAt5.title, 'Call mom at 5pm');
+  assert.equal(friAt5.dueDate, '2026-12-04');
+
+  const nextWeekAt5 = QuickParse.parse('Retro next week at 5pm !high', { now: NOW_FRI });
+  assert.equal(nextWeekAt5.title, 'Retro at 5pm');
+  assert.equal(nextWeekAt5.dueDate, '2026-12-04');
+  assert.equal(nextWeekAt5.priority, 'high');
+
+  const dinner = QuickParse.parse('dinner at 7pm p1', { now: NOW_FRI });
+  assert.equal(dinner.title, 'dinner at 7pm');
+  assert.equal(dinner.dueDate, '');
+  assert.equal(dinner.priority, 'high');
+
+  const onlyTime = QuickParse.parse('5pm', { now: NOW_FRI });
+  assert.equal(onlyTime.title, '5pm');
+  assert.equal(onlyTime.dueDate, '');
+  assert.equal(onlyTime.priority, '');
+
+  const arEvening = QuickParse.parse('موعد 5 مساءً', { now: NOW_FRI });
+  assert.equal(arEvening.title, 'موعد 5 مساءً');
+  assert.equal(arEvening.dueDate, '');
+  assert.equal(arEvening.priority, '');
+
+  const arToday = QuickParse.parse('اشتري حليب اليوم', { now: NOW_FRI });
+  assert.equal(arToday.title, 'اشتري حليب');
+  assert.equal(arToday.dueDate, '2026-11-27');
+
+  const arTodayTime = QuickParse.parse('اجتماع اليوم الساعة 5', { now: NOW_FRI });
+  assert.equal(arTodayTime.title, 'اجتماع الساعة 5');
+  assert.equal(arTodayTime.dueDate, '2026-11-27');
+
+  const arTodayPri = QuickParse.parse('تقرير اليوم !عاجل', { now: NOW_FRI });
+  assert.equal(arTodayPri.title, 'تقرير');
+  assert.equal(arTodayPri.dueDate, '2026-11-27');
+  assert.equal(arTodayPri.priority, 'high');
+
+  const arTomorrow = QuickParse.parse('اتصل بكرة', { now: NOW_FRI });
+  assert.equal(arTomorrow.title, 'اتصل');
+  assert.equal(arTomorrow.dueDate, '2026-11-28');
+
+  const junk = QuickParse.parse('not a real date xyzzy', { now: NOW_FRI });
+  assert.equal(junk.title, 'not a real date xyzzy');
+  assert.equal(junk.dueDate, '');
+  assert.equal(junk.priority, '');
+  assert.deepEqual(junk.matches, []);
+});

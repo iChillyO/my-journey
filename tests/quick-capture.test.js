@@ -913,6 +913,15 @@ function getLocalTodayStr() {
   return `${y}-${m}-${day}`;
 }
 
+function shiftLocalDateStr(days) {
+  const now = new Date();
+  const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function createQuickCaptureHarness(options = {}) {
   const { document: doc } = createFakeDOM(INDEX_HTML);
   const winListeners = {};
@@ -1425,6 +1434,64 @@ test('QuickCapture Desktop inline row & Tasks persistent group preservation acro
 
     assert.equal(doc.querySelector('.mobile-group-header[data-target="group-tasks-done"]').getAttribute('aria-expanded'), 'true');
     assert.equal(doc.querySelector('.mobile-group-header[data-target="group-tasks-today"]').getAttribute('aria-expanded'), 'false');
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('QuickCapture save strips parsed date and priority, keeps clock times, and Undo removes the item', () => {
+  const h = createQuickCaptureHarness({ innerWidth: 390 });
+  try {
+    const doc = h.document;
+    const { QuickCapture } = h.window;
+
+    QuickCapture.open({ kind: 'task', source: 'dashboard' });
+    const titleInput = doc.getElementById('qc-sheet-title');
+    titleInput.value = 'Call dentist tomorrow at 5pm !high';
+    titleInput.dispatchEvent({ type: 'input', bubbles: true });
+    titleInput.dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
+
+    const saved = h.storage.getData('mj_tasks').find((task) => task.title === 'Call dentist at 5pm');
+    assert.ok(saved, 'Save must strip tomorrow and !high while keeping the clock time in the title');
+    assert.equal(saved.dueDate, shiftLocalDateStr(1));
+    assert.equal(saved.priority, 'high');
+    assert.equal(saved.status, 'todo');
+    assert.equal(QuickCapture.isOpen(), true);
+
+    const undoBtn = doc.querySelector('#toast-container .toast-action');
+    assert.ok(undoBtn, 'Undo action must be offered after save');
+    undoBtn.click();
+    assert.equal(h.storage.getItem('mj_tasks', saved.id), null, 'Undo must remove the saved task');
+    assert.equal(h.toasts[h.toasts.length - 1].message, 'Undone');
+
+    titleInput.value = 'اشتري حليب اليوم';
+    titleInput.dispatchEvent({ type: 'input', bubbles: true });
+    doc.getElementById('qc-sheet-add').click();
+    const arSaved = h.storage.getData('mj_tasks').find((task) => task.title === 'اشتري حليب');
+    assert.ok(arSaved, 'Arabic اليوم must be stripped from the saved title');
+    assert.equal(arSaved.dueDate, shiftLocalDateStr(0));
+    assert.equal(arSaved.priority, 'medium');
+
+    titleInput.value = 'not a real date xyzzy';
+    titleInput.dispatchEvent({ type: 'input', bubbles: true });
+    doc.getElementById('qc-sheet-add').click();
+    const plain = h.storage.getData('mj_tasks').find((task) => task.title === 'not a real date xyzzy');
+    assert.ok(plain, 'Unparseable text must be saved with the title intact');
+    assert.equal(plain.dueDate, '');
+    assert.equal(plain.priority, 'medium');
+
+    QuickCapture.close();
+    QuickCapture.open({ kind: 'goal', source: 'dashboard' });
+    const goalTitle = doc.getElementById('qc-sheet-title');
+    goalTitle.value = 'Run a 5K next week';
+    goalTitle.dispatchEvent({ type: 'input', bubbles: true });
+    doc.getElementById('qc-sheet-add').click();
+    const goal = h.storage.getData('mj_goals').find((item) => item.title === 'Run a 5K');
+    assert.ok(goal, 'Goal create must succeed when pitfalls are empty');
+    assert.equal(goal.pitfalls, '');
+    assert.equal(goal.deadline, shiftLocalDateStr(7));
+    assert.equal(goal.status, 'active');
+    assert.deepEqual(goal.milestones, []);
   } finally {
     h.cleanup();
   }
