@@ -948,11 +948,6 @@ window.App = (function() {
 
     renderSection(section);
 
-    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    if (!isMobile && section === 'braindump' && window.BrainDump && window.BrainDump.openForm) {
-      window.BrainDump.openForm();
-    }
-
     if (window.MobileNav && typeof window.MobileNav.updateActiveTab === 'function') {
       window.MobileNav.updateActiveTab(section);
     }
@@ -1006,7 +1001,7 @@ window.App = (function() {
     }
   }
 
-  function showToast(message, type = 'info') {
+  function showToast(message, type = 'info', options) {
     const container = document.getElementById('toast-container');
     if (!container) return;
 
@@ -1031,9 +1026,39 @@ window.App = (function() {
       container.classList.toggle('toast-rtl', !!rtl);
     }
 
+    const hasAction = Boolean(
+      options &&
+      typeof options === 'object' &&
+      options.actionLabel &&
+      typeof options.onAction === 'function'
+    );
+    const customDuration = (
+      options &&
+      typeof options === 'object' &&
+      typeof options.duration === 'number' &&
+      isFinite(options.duration) &&
+      options.duration > 0
+    ) ? options.duration : null;
+    const dismissDelay = customDuration !== null ? customDuration : (hasAction ? 6000 : 3000);
+
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}` + (rtl ? ' toast-rtl' : '');
-    toast.textContent = message;
+
+    let actionBtn = null;
+    if (hasAction) {
+      const textSpan = document.createElement('span');
+      textSpan.className = 'toast-message';
+      textSpan.textContent = message;
+      toast.appendChild(textSpan);
+
+      actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = 'toast-action';
+      actionBtn.textContent = String(options.actionLabel);
+      toast.appendChild(actionBtn);
+    } else {
+      toast.textContent = message;
+    }
 
     container.appendChild(toast);
 
@@ -1078,6 +1103,21 @@ window.App = (function() {
       }
     };
 
+    if (actionBtn) {
+      let actionInvoked = false;
+      actionBtn.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (actionInvoked) return;
+        actionInvoked = true;
+        actionBtn.disabled = true;
+        if (typeof toast._clearTimers === 'function') {
+          toast._clearTimers();
+        }
+        cleanupToast();
+        options.onAction();
+      });
+    }
+
     hideTimer = setTimeout(() => {
       hideTimer = null;
       if (toast.classList) toast.classList.remove('show');
@@ -1085,7 +1125,7 @@ window.App = (function() {
         toast.addEventListener('transitionend', onTransitionEnd);
       }
       removeTimer = setTimeout(cleanupToast, 350);
-    }, 3000);
+    }, dismissDelay);
   }
 
   const focusStack = [];
