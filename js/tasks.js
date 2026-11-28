@@ -38,6 +38,104 @@ window.Tasks = (function() {
   let currentSort = 'dueDate'; // dueDate, priority, createdAt
   let editingId = null;
 
+  const DEFAULT_GROUP_EXPANDED = {
+    'group-tasks-today': true,
+    'group-tasks-upcoming': true,
+    'group-tasks-done': false
+  };
+  let groupExpandedState = new Map(Object.entries(DEFAULT_GROUP_EXPANDED));
+  let pendingFocusTaskId = null;
+  let skipNextDomSync = false;
+
+  function isGroupExpanded(groupId) {
+    if (groupExpandedState.has(groupId)) {
+      return Boolean(groupExpandedState.get(groupId));
+    }
+    if (Object.prototype.hasOwnProperty.call(DEFAULT_GROUP_EXPANDED, groupId)) {
+      return DEFAULT_GROUP_EXPANDED[groupId];
+    }
+    return true;
+  }
+
+  function syncGroupStateFromDom() {
+    if (skipNextDomSync) {
+      skipNextDomSync = false;
+      return;
+    }
+    if (!container || typeof container.querySelectorAll !== 'function') return;
+    const headers = container.querySelectorAll('.mobile-group-header[data-target]');
+    if (!headers) return;
+    const groups = container.querySelectorAll('.mobile-group-items');
+    for (let i = 0; i < headers.length; i++) {
+      const header = headers[i];
+      const targetId = (header.dataset && header.dataset.target) ||
+        (typeof header.getAttribute === 'function' ? header.getAttribute('data-target') : '');
+      if (!targetId) continue;
+
+      const headerCollapsed = Boolean(header.classList && header.classList.contains('collapsed'));
+      const hasAria = typeof header.hasAttribute === 'function' && header.hasAttribute('aria-expanded');
+      const ariaExpanded = typeof header.getAttribute === 'function' ? header.getAttribute('aria-expanded') : null;
+
+      let itemsEl = null;
+      if (groups) {
+        for (let j = 0; j < groups.length; j++) {
+          const g = groups[j];
+          const gId = g.id || (typeof g.getAttribute === 'function' ? g.getAttribute('id') : '');
+          if (gId === targetId) {
+            itemsEl = g;
+            break;
+          }
+        }
+      }
+      if (!itemsEl && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+        itemsEl = document.getElementById(targetId);
+      }
+      const itemsCollapsed = Boolean(itemsEl && itemsEl.classList && itemsEl.classList.contains('collapsed'));
+
+      let isExpanded;
+      if (headerCollapsed || ariaExpanded === 'false') {
+        isExpanded = false;
+      } else if (ariaExpanded === 'true' && !headerCollapsed) {
+        isExpanded = true;
+      } else if (itemsCollapsed) {
+        isExpanded = false;
+      } else if (hasAria || header.classList) {
+        isExpanded = !itemsCollapsed;
+      } else {
+        continue;
+      }
+
+      groupExpandedState.set(targetId, isExpanded);
+    }
+  }
+
+  function findTaskCheckboxById(taskId) {
+    if (!container || !taskId) return null;
+    const idStr = String(taskId);
+    if (typeof container.querySelectorAll === 'function') {
+      const items = container.querySelectorAll('.task-item');
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const itemId = (item.dataset && item.dataset.id) ||
+          (typeof item.getAttribute === 'function' ? item.getAttribute('data-id') : '');
+        if (String(itemId) === idStr && typeof item.querySelector === 'function') {
+          return item.querySelector('.task-checkbox');
+        }
+      }
+    }
+    if (typeof container.querySelector === 'function') {
+      const escapedId = idStr.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      return container.querySelector(`.task-item[data-id="${escapedId}"] .task-checkbox`);
+    }
+    return null;
+  }
+
+  function enhanceSelects() {
+    if (typeof window !== 'undefined' && window.ThemedSelect && typeof window.ThemedSelect.enhance === 'function') {
+      window.ThemedSelect.enhance(container);
+    }
+  }
+
   function init() {
     if (!container) return;
 
@@ -134,8 +232,14 @@ window.Tasks = (function() {
         withTransition(render);
       }
       if (e.target.classList.contains('task-checkbox')) {
-        const id = e.target.closest('.task-item').dataset.id;
-        const task = window.MJStorage.getItem('mj_tasks', id);
+        const taskEl = typeof e.target.closest === 'function' ? e.target.closest('.task-item') : null;
+        const id = (taskEl && taskEl.dataset && taskEl.dataset.id) ||
+          (taskEl && typeof taskEl.getAttribute === 'function' ? taskEl.getAttribute('data-id') : null);
+        if (!id) return;
+        if (typeof window.MJStorage.getItem === 'function') {
+          window.MJStorage.getItem('mj_tasks', id);
+        }
+        pendingFocusTaskId = String(id);
         window.MJStorage.updateItem('mj_tasks', id, { status: e.target.checked ? 'done' : 'todo' });
         withTransition(render);
       }
@@ -159,6 +263,9 @@ window.Tasks = (function() {
   }
 
   function renderForm() {
+    if (!container) return;
+    syncGroupStateFromDom();
+    pendingFocusTaskId = null;
     let task = editingId ? window.MJStorage.getItem('mj_tasks', editingId) : { title: '', description: '', category: '', dueDate: '', priority: 'medium' };
     
     const safeTitle = window.escapeHTML(task.title || '');
@@ -202,10 +309,24 @@ window.Tasks = (function() {
     const dueInput = container.querySelector('#task-due');
     if (dueInput) dueInput.value = task.dueDate || '';
 
+    enhanceSelects();
     if (window.lucide) window.lucide.createIcons();
   }
 
   function render() {
+    if (!container) return;
+    syncGroupStateFromDom();
+
+    const prevContainerScroll = typeof container.scrollTop === 'number' ? container.scrollTop : 0;
+    const mainEl = typeof document !== 'undefined' && typeof document.getElementById === 'function'
+      ? document.getElementById('main-content')
+      : null;
+    const prevMainScroll = mainEl && typeof mainEl.scrollTop === 'number' ? mainEl.scrollTop : 0;
+    const hasWinScrollX = typeof window !== 'undefined' && typeof window.scrollX === 'number';
+    const hasWinScrollY = typeof window !== 'undefined' && typeof window.scrollY === 'number';
+    const prevWinScrollX = hasWinScrollX ? window.scrollX : 0;
+    const prevWinScrollY = hasWinScrollY ? window.scrollY : 0;
+
     const tasks = window.MJStorage.getData('mj_tasks');
     let filtered = tasks;
     if (currentFilter !== 'all') {
@@ -294,40 +415,26 @@ window.Tasks = (function() {
             const upcomingTasks = filtered.filter(t => t.status !== 'done' && (!t.dueDate || t.dueDate > todayStr));
             const doneTasks = filtered.filter(t => t.status === 'done');
 
+            function renderMobileGroup(groupId, labelText, groupTasks) {
+              if (!groupTasks || groupTasks.length === 0) return '';
+              const expanded = isGroupExpanded(groupId);
+              const collapsedClass = expanded ? '' : ' collapsed';
+              const ariaExpanded = expanded ? 'true' : 'false';
+              return `
+                <button type="button" class="mobile-group-header${collapsedClass}" data-target="${groupId}" aria-expanded="${ariaExpanded}">
+                  <span>${labelText} (${groupTasks.length})</span>
+                  <i data-lucide="chevron-down"></i>
+                </button>
+                <div class="mobile-group-items${collapsedClass}" id="${groupId}" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                  ${groupTasks.map(renderTask).join('')}
+                </div>
+              `;
+            }
+
             let groupsHtml = '';
-            if (todayTasks.length > 0) {
-              groupsHtml += `
-                <button type="button" class="mobile-group-header" data-target="group-tasks-today" aria-expanded="true">
-                  <span>${t('mobile.today_overdue')} (${todayTasks.length})</span>
-                  <i data-lucide="chevron-down"></i>
-                </button>
-                <div class="mobile-group-items" id="group-tasks-today" style="display: flex; flex-direction: column; gap: 0.5rem;">
-                  ${todayTasks.map(renderTask).join('')}
-                </div>
-              `;
-            }
-            if (upcomingTasks.length > 0) {
-              groupsHtml += `
-                <button type="button" class="mobile-group-header" data-target="group-tasks-upcoming" aria-expanded="true">
-                  <span>${t('mobile.upcoming')} (${upcomingTasks.length})</span>
-                  <i data-lucide="chevron-down"></i>
-                </button>
-                <div class="mobile-group-items" id="group-tasks-upcoming" style="display: flex; flex-direction: column; gap: 0.5rem;">
-                  ${upcomingTasks.map(renderTask).join('')}
-                </div>
-              `;
-            }
-            if (doneTasks.length > 0) {
-              groupsHtml += `
-                <button type="button" class="mobile-group-header collapsed" data-target="group-tasks-done" aria-expanded="false">
-                  <span>${t('mobile.done')} (${doneTasks.length})</span>
-                  <i data-lucide="chevron-down"></i>
-                </button>
-                <div class="mobile-group-items collapsed" id="group-tasks-done" style="display: flex; flex-direction: column; gap: 0.5rem;">
-                  ${doneTasks.map(renderTask).join('')}
-                </div>
-              `;
-            }
+            groupsHtml += renderMobileGroup('group-tasks-today', t('mobile.today_overdue'), todayTasks);
+            groupsHtml += renderMobileGroup('group-tasks-upcoming', t('mobile.upcoming'), upcomingTasks);
+            groupsHtml += renderMobileGroup('group-tasks-done', t('mobile.done'), doneTasks);
             return groupsHtml || filtered.map(renderTask).join('');
           }
           return filtered.map(renderTask).join('');
@@ -336,8 +443,41 @@ window.Tasks = (function() {
     `;
 
     container.innerHTML = html;
+    enhanceSelects();
     if (window.lucide) window.lucide.createIcons();
+
+    if (typeof container.scrollTop === 'number') {
+      container.scrollTop = prevContainerScroll;
+    }
+    if (mainEl && typeof mainEl.scrollTop === 'number') {
+      mainEl.scrollTop = prevMainScroll;
+    }
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function' &&
+        (prevWinScrollY > 0 || prevWinScrollX > 0 ||
+          (hasWinScrollY && window.scrollY !== prevWinScrollY) ||
+          (hasWinScrollX && window.scrollX !== prevWinScrollX))) {
+      window.scrollTo(prevWinScrollX, prevWinScrollY);
+    }
+
+    if (pendingFocusTaskId) {
+      const targetId = pendingFocusTaskId;
+      pendingFocusTaskId = null;
+      const checkbox = findTaskCheckboxById(targetId);
+      if (checkbox && typeof checkbox.focus === 'function') {
+        try {
+          checkbox.focus({ preventScroll: true });
+        } catch (err) {
+          checkbox.focus();
+        }
+      }
+    }
   }
 
-  return { init, render };
+  function _resetGroupStateForTesting() {
+    groupExpandedState = new Map(Object.entries(DEFAULT_GROUP_EXPANDED));
+    pendingFocusTaskId = null;
+    skipNextDomSync = true;
+  }
+
+  return { init, render, _resetGroupStateForTesting };
 })();
