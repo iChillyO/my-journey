@@ -1328,6 +1328,10 @@ function createAppHarness(options = {}) {
   loadModule('js/reminders.js');
   loadModule('js/settings.js');
   loadModule('js/braindump.js');
+  if (options.withQuickCapture !== false) {
+    loadModule('js/quick-parse.js');
+    loadModule('js/quick-capture.js');
+  }
   loadModule('js/mobile-nav.js');
   if (Array.isArray(options.extraModules)) {
     options.extraModules.forEach((relPath) => loadModule(relPath));
@@ -1336,9 +1340,9 @@ function createAppHarness(options = {}) {
 
   // Wrap App.showToast so tests can observe all toast calls cleanly without hiding real behavior
   const origShowToast = win.App.showToast;
-  win.App.showToast = (message, type = 'info') => {
-    toasts.push({ message, type });
-    return origShowToast(message, type);
+  win.App.showToast = (message, type = 'info', toastOpts) => {
+    toasts.push({ message, type, options: toastOpts });
+    return origShowToast(message, type, toastOpts);
   };
 
   if (options.initApp !== false) {
@@ -1382,6 +1386,9 @@ function createAppHarness(options = {}) {
     timers.length = 0;
     rafQueue.length = 0;
     intervals.clear();
+    if (win.QuickCapture && typeof win.QuickCapture._resetForTesting === 'function') {
+      win.QuickCapture._resetForTesting();
+    }
     if (win.Reminders && typeof win.Reminders._resetForTest === 'function') {
       win.Reminders._resetForTest();
     }
@@ -1836,33 +1843,83 @@ test('Batch A S5 + P1-05: Create menu (#mobile-create-menu) uses .active, body.c
     assert.equal(menu.classList.contains('active'), false);
     assert.equal(h.history.cursor, 0);
 
-    // 3. Add Task via Create Menu (consumeOnly + replaceHistory)
+    // 3. Add Task via Create Menu (replaceLayer -> #quick-capture-sheet without App.navigate)
     fab.click();
     assert.equal(menu.classList.contains('active'), true);
     assert.equal(h.history.cursor, 1);
     menu.querySelector('[data-action="task"]').click();
 
+    const qcSheet = doc.getElementById('quick-capture-sheet');
+    assert.ok(qcSheet, '#quick-capture-sheet must be mounted when QuickCapture is present');
+    assert.equal(qcSheet.classList.contains('active'), true);
+    assert.equal(qcSheet.getAttribute('data-qc-kind'), 'task');
     assert.equal(menu.classList.contains('active'), false);
     assert.equal(doc.body.classList.contains('create-menu-open'), false);
-    assert.equal(mainContent.inert, false);
-    assert.equal(App.getLayers().length, 0);
-    assert.equal(App.getActiveSection(), 'tasks');
-    assert.equal(h.actionClicks.taskAdd, 1, 'Task add button must be triggered');
-    assert.equal(h.history.cursor, 1, 'Task create must replace create-menu history entry');
-    assert.equal(h.history.state.mj, 'section');
-    assert.equal(h.history.state.section, 'tasks');
+    assert.equal(doc.body.classList.contains('quick-capture-open'), true);
+    assert.equal(mainContent.inert, true, '#quick-capture-sheet must keep background #main-content inert while active');
+    assert.equal(App.getLayers().map((l) => l.id).join(','), 'quick-capture');
+    assert.equal(App.getActiveSection(), 'dashboard', 'Create Menu task must NOT call App.navigate when QuickCapture is present');
+    assert.equal(h.actionClicks.taskAdd, 0, 'Task quick capture must not trigger legacy #add-task-btn');
+    assert.equal(h.history.cursor, 1, 'Task quick capture must replace create-menu history entry');
+    assert.equal(h.history.state.mj, 'layer');
+    assert.equal(h.history.state.id, 'quick-capture');
 
-    // Single Back returns directly to dashboard, never showing create menu
+    // Single Back closes quick-capture sheet directly to dashboard with no stuck inert
     h.history.back();
+    assert.equal(qcSheet.classList.contains('active'), false);
+    assert.equal(doc.body.classList.contains('quick-capture-open'), false);
+    assert.equal(mainContent.inert, false, 'Closing quick-capture via Back must clear inert');
+    assert.equal(mainContent.hasAttribute('inert'), false);
+    assert.equal(App.getLayers().length, 0);
     assert.equal(App.getActiveSection(), 'dashboard');
     assert.equal(menu.classList.contains('active'), false);
     assert.equal(h.history.cursor, 0);
 
-    // 4. Add Goal via Create Menu
+    // 4. Add Goal via Create Menu (replaceLayer -> #quick-capture-sheet without App.navigate)
+    fab.click();
+    menu.querySelector('[data-action="goal"]').click();
+    assert.equal(qcSheet.classList.contains('active'), true);
+    assert.equal(qcSheet.getAttribute('data-qc-kind'), 'goal');
+    assert.equal(mainContent.inert, true);
+    assert.equal(App.getLayers().map((l) => l.id).join(','), 'quick-capture');
+    assert.equal(App.getActiveSection(), 'dashboard', 'Create Menu goal must NOT call App.navigate when QuickCapture is present');
+    assert.equal(h.actionClicks.goalAdd, 0);
+    assert.equal(h.history.cursor, 1);
+
+    h.history.back();
+    assert.equal(qcSheet.classList.contains('active'), false);
+    assert.equal(mainContent.inert, false);
+    assert.equal(App.getLayers().length, 0);
+    assert.equal(App.getActiveSection(), 'dashboard');
+    assert.equal(h.history.cursor, 0);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('Batch A S5 fallback: Create menu task/goal falls back cleanly when QuickCapture is absent', () => {
+  const h = createAppHarness({ withQuickCapture: false });
+  try {
+    const { App } = h.window;
+    const doc = h.document;
+    const fab = doc.getElementById('mobile-fab');
+    const menu = doc.getElementById('mobile-create-menu');
+    const mainContent = doc.getElementById('main-content');
+
+    fab.click();
+    menu.querySelector('[data-action="task"]').click();
+    assert.equal(mainContent.inert, false);
+    assert.equal(App.getLayers().length, 0);
+    assert.equal(App.getActiveSection(), 'tasks');
+    assert.equal(h.actionClicks.taskAdd, 1);
+    assert.equal(h.history.cursor, 1);
+    h.history.back();
+    assert.equal(App.getActiveSection(), 'dashboard');
+
     fab.click();
     menu.querySelector('[data-action="goal"]').click();
     assert.equal(App.getActiveSection(), 'goals');
-    assert.equal(h.actionClicks.goalAdd, 1, 'Goal add button must be triggered');
+    assert.equal(h.actionClicks.goalAdd, 1);
     assert.equal(h.history.cursor, 1);
     h.history.back();
     assert.equal(App.getActiveSection(), 'dashboard');
@@ -3014,7 +3071,7 @@ test('Batch B CSS & Geometry: mobile.css rules, RTL logical props, 390px checkli
   assert.equal(reducedMotionCount, 3, 'Pre-existing prefers-reduced-motion rules in css/components.css must not be duplicated');
 });
 
-test('Batch A+B+C+D i18n parity, sw.js CACHE_NAME v83, pre-caching, and zero emojis', () => {
+test('Batch A+B+C+D i18n parity, sw.js CACHE_NAME v84, pre-caching, and zero emojis', () => {
   const enJson = JSON.parse(readRel('locales/en.json'));
   const arJson = JSON.parse(readRel('locales/ar.json'));
   const i18nSrc = readRel('js/i18n.js');
@@ -3065,11 +3122,11 @@ test('Batch A+B+C+D i18n parity, sw.js CACHE_NAME v83, pre-caching, and zero emo
     assert.ok(/[\u0600-\u06FF]/.test(arJson[key]), `AR translation for ${key} must contain Arabic script`);
   }
 
-  // sw.js CACHE_NAME is bumped to my-journey-v83 and all scripts in index.html are precached
+  // sw.js CACHE_NAME is bumped to my-journey-v84 and all scripts in index.html are precached
   const swSrc = readRel('sw.js');
   const cacheMatch = swSrc.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheMatch[1], 'my-journey-v83', 'sw.js CACHE_NAME must be my-journey-v83');
+  assert.equal(cacheMatch[1], 'my-journey-v84', 'sw.js CACHE_NAME must be my-journey-v84');
 
   const scriptTags = [...INDEX_HTML.matchAll(/<script\s+src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   assert.ok(scriptTags.length > 0);

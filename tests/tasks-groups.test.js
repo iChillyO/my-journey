@@ -386,8 +386,21 @@ function createTasksEnv(options = {}) {
       if (this._disabled) this._attrs.set('disabled', '');
       else this._attrs.delete('disabled');
     }
+    get hidden() { return this._attrs.has('hidden'); }
+    set hidden(val) {
+      if (val) this._attrs.set('hidden', '');
+      else this._attrs.delete('hidden');
+    }
     get isConnected() {
       return Boolean(htmlEl && htmlEl.contains(this));
+    }
+    remove() {
+      if (this.parentNode && typeof this.parentNode.removeChild === 'function') {
+        this.parentNode.removeChild(this);
+      }
+    }
+    blur() {
+      if (activeElement === this) activeElement = doc.body;
     }
     getAttribute(name) {
       const key = String(name).toLowerCase();
@@ -895,6 +908,10 @@ function createTasksEnv(options = {}) {
 
   loadModule('js/i18n.js');
   if (options.withThemedSelect !== false) loadModule('js/themed-select.js');
+  if (options.withQuickCapture !== false) {
+    loadModule('js/quick-parse.js');
+    loadModule('js/quick-capture.js');
+  }
   if (options.withMobileNav !== false) loadModule('js/mobile-nav.js');
   loadModule('js/tasks.js');
 
@@ -903,6 +920,9 @@ function createTasksEnv(options = {}) {
   win.Tasks.render();
 
   function cleanup() {
+    if (win.QuickCapture && typeof win.QuickCapture._resetForTesting === 'function') {
+      win.QuickCapture._resetForTesting();
+    }
     if (win.Tasks && typeof win.Tasks._resetGroupStateForTesting === 'function') {
       win.Tasks._resetGroupStateForTesting();
     }
@@ -1102,13 +1122,26 @@ test('Second render paths (status-badge, sort, filter, add/cancel form, startVie
     assert.equal(getGroupState(doc, 'group-tasks-today').ariaExpanded, 'false');
     assert.equal(getGroupState(doc, 'group-tasks-upcoming').ariaExpanded, 'true');
 
-    // 4. Opening task form (#add-task-btn) and cancelling (#cancel-task) preserves group state
-    doc.getElementById('add-task-btn').click();
+    // 4. Opening task edit form (.edit-btn -> #task-priority) and cancelling (#cancel-task), plus QuickCapture save via #add-task-btn, preserve group state
+    section.querySelector('.task-item[data-id="t-up-1"] .edit-btn').click();
     assert.ok(doc.getElementById('task-priority').parentElement.classList.contains('themed-select'));
     doc.getElementById('cancel-task').click();
 
     assert.equal(getGroupState(doc, 'group-tasks-done').ariaExpanded, 'true');
     assert.equal(getGroupState(doc, 'group-tasks-today').ariaExpanded, 'false');
+
+    doc.getElementById('add-task-btn').click();
+    const qcSheet = doc.getElementById('quick-capture-sheet');
+    assert.ok(qcSheet && qcSheet.classList.contains('active'), '#add-task-btn on mobile must open QuickCapture sheet');
+    const qcTitle = doc.getElementById('qc-sheet-title');
+    qcTitle.value = 'Quick captured task';
+    doc.getElementById('qc-sheet-add').disabled = false;
+    doc.getElementById('qc-sheet-add').click();
+    h.window.QuickCapture.close();
+
+    assert.equal(getGroupState(doc, 'group-tasks-done').ariaExpanded, 'true', 'Done stays expanded across QuickCapture save');
+    assert.equal(getGroupState(doc, 'group-tasks-today').ariaExpanded, 'false', 'Today stays collapsed across QuickCapture save');
+    assert.equal(getGroupState(doc, 'group-tasks-upcoming').ariaExpanded, 'true');
 
     // 5. _resetGroupStateForTesting() resets back to defaults even when stale DOM had Done open and Today closed
     Tasks._resetGroupStateForTesting();

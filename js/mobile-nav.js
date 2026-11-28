@@ -63,6 +63,17 @@ window.MobileNav = (function() {
 
   function isInlineFormOpen() {
     if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+    const qcSheet = typeof document.getElementById === 'function'
+      ? document.getElementById('quick-capture-sheet')
+      : document.querySelector('#quick-capture-sheet');
+    if (qcSheet && qcSheet.classList && qcSheet.classList.contains('active') && isElementVisible(qcSheet)) {
+      const qcTitle = typeof qcSheet.querySelector === 'function'
+        ? qcSheet.querySelector('#qc-sheet-title')
+        : (typeof document.getElementById === 'function' ? document.getElementById('qc-sheet-title') : null);
+      if (qcTitle && isElementVisible(qcTitle)) {
+        return true;
+      }
+    }
     const activeSection = document.querySelector('.section.active');
     if (!activeSection) return false;
 
@@ -189,6 +200,10 @@ window.MobileNav = (function() {
   function isFocusedInputStillActive() {
     if (!focusedInputEl || !isNodeInDocument(focusedInputEl)) return false;
     if (!isElementVisible(focusedInputEl)) return false;
+    const qcSheet = typeof document.getElementById === 'function' ? document.getElementById('quick-capture-sheet') : null;
+    if (qcSheet && typeof qcSheet.contains === 'function' && qcSheet.contains(focusedInputEl)) {
+      if (!qcSheet.classList || !qcSheet.classList.contains('active')) return false;
+    }
     const panelIds = ['event-form-panel', 'habit-form-panel'];
     for (let i = 0; i < panelIds.length; i++) {
       const panel = typeof document.getElementById === 'function' ? document.getElementById(panelIds[i]) : null;
@@ -472,13 +487,42 @@ window.MobileNav = (function() {
         if (window.BrainDump && typeof window.BrainDump.openNewThoughtModal === 'function') {
           window.BrainDump.openNewThoughtModal(action === 'list' ? 'checklist' : 'note');
         }
-      } else if (action === 'task' || action === 'goal' || action === 'habit') {
-        const actionConfig = {
-          task: { section: 'tasks', addBtnId: 'add-task-btn', fieldId: 'task-title', containerId: undefined },
-          goal: { section: 'goals', addBtnId: 'add-goal-btn', fieldId: 'goal-title', containerId: undefined },
-          habit: { section: 'progress', addBtnId: 'add-habit-btn', fieldId: 'habit-name', containerId: 'habit-form-panel' }
-        }[action];
-        const targetSection = actionConfig.section;
+      } else if (action === 'task' || action === 'goal') {
+        if (window.QuickCapture && typeof window.QuickCapture.open === 'function') {
+          const source = getActiveSection();
+          if (window.App && typeof window.App.replaceLayer === 'function') {
+            window.App.replaceLayer('create-menu', 'quick-capture', () => {
+              if (window.QuickCapture && typeof window.QuickCapture.close === 'function') {
+                window.QuickCapture.close({ fromLayer: true });
+              }
+            });
+          } else {
+            closeCreateMenuDOM();
+          }
+          window.QuickCapture.open({ kind: action, source });
+          syncFormOpen(source);
+        } else {
+          const actionConfig = {
+            task: { section: 'tasks', addBtnId: 'add-task-btn', fieldId: 'task-title', containerId: undefined },
+            goal: { section: 'goals', addBtnId: 'add-goal-btn', fieldId: 'goal-title', containerId: undefined }
+          }[action];
+          const targetSection = actionConfig.section;
+          if (getActiveSection() === targetSection) {
+            closeCreateMenu();
+          } else {
+            closeCreateMenu({ consumeOnly: true });
+            if (window.App && typeof window.App.navigate === 'function') {
+              window.App.navigate(targetSection, { replaceHistory: true });
+            }
+            updateActiveTab(targetSection);
+          }
+          const btn = document.getElementById(actionConfig.addBtnId);
+          if (btn) btn.click();
+          focusField(actionConfig.fieldId, actionConfig.containerId);
+          syncFormOpen(targetSection);
+        }
+      } else if (action === 'habit') {
+        const targetSection = 'progress';
         if (getActiveSection() === targetSection) {
           closeCreateMenu();
         } else {
@@ -488,9 +532,9 @@ window.MobileNav = (function() {
           }
           updateActiveTab(targetSection);
         }
-        const btn = document.getElementById(actionConfig.addBtnId);
+        const btn = document.getElementById('add-habit-btn');
         if (btn) btn.click();
-        focusField(actionConfig.fieldId, actionConfig.containerId);
+        focusField('habit-name', 'habit-form-panel');
         syncFormOpen(targetSection);
       }
     });
@@ -506,15 +550,23 @@ window.MobileNav = (function() {
 
     switch (currentSection) {
       case 'tasks': {
-        const btn = document.getElementById('add-task-btn');
-        if (btn) btn.click();
-        focusField('task-title');
+        if (window.QuickCapture && typeof window.QuickCapture.open === 'function') {
+          window.QuickCapture.open({ kind: 'task', source: currentSection });
+        } else {
+          const btn = document.getElementById('add-task-btn');
+          if (btn) btn.click();
+          focusField('task-title');
+        }
         break;
       }
       case 'goals': {
-        const btn = document.getElementById('add-goal-btn');
-        if (btn) btn.click();
-        focusField('goal-title');
+        if (window.QuickCapture && typeof window.QuickCapture.open === 'function') {
+          window.QuickCapture.open({ kind: 'goal', source: currentSection });
+        } else {
+          const btn = document.getElementById('add-goal-btn');
+          if (btn) btn.click();
+          focusField('goal-title');
+        }
         break;
       }
       case 'braindump': {

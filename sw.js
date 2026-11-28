@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-journey-v83';
+const CACHE_NAME = 'my-journey-v84';
 const ASSETS = [
   './',
   './index.html',
@@ -60,6 +60,8 @@ const ASSETS = [
   './js/journal.js',
   './js/share.js',
   './js/themed-select.js',
+  './js/quick-parse.js',
+  './js/quick-capture.js',
   './js/app.js',
   './js/mobile-nav.js',
   './js/privacy.js',

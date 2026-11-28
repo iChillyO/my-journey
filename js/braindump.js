@@ -22,6 +22,12 @@ window.BrainDump = (function() {
   let composerType = 'note'; // 'note' or 'checklist'
   let draftChecklistItems = [];
   let quillInstance = null;
+  let openKeepMenu = null; // 'color' | 'ai' | null
+  let desktopListenersAttached = false;
+  let lifecycleListenersAttached = false;
+  let suppressBarFocusExpand = false;
+  let isCommittingDesktop = false;
+  let pointerStartedInsideKeep = false;
 
   const colors = ['#FFF9C4', '#B3E5FC', '#C8E6C9', '#F8BBD0', '#E1BEE7', '#FFE0B2'];
 
@@ -797,14 +803,487 @@ window.BrainDump = (function() {
       }
     }
 
+    const wasNew = isNew;
     const didSave = saveCurrentModal({ silent: true });
     if (didSave) {
+      const savedId = (modal && modal.dataset && modal.dataset.id) ? modal.dataset.id : '';
       if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
-        window.App.showToast(t('braindump.saved', 'Saved'), 'success');
+        if (wasNew && savedId) {
+          window.App.showToast(t('braindump.saved', 'Saved'), 'success', {
+            actionLabel: t('common.undo', 'Undo'),
+            onAction: () => {
+              if (window.MJStorage && typeof window.MJStorage.deleteItem === 'function') {
+                window.MJStorage.deleteItem('mj_braindump', savedId);
+              }
+              if (container) render();
+              if (typeof window !== 'undefined' && window.Dashboard && typeof window.Dashboard.render === 'function') {
+                window.Dashboard.render();
+              }
+              if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
+                window.App.showToast(t('quick_capture.undone', 'Undone'), 'info');
+              }
+            }
+          });
+        } else {
+          window.App.showToast(t('braindump.saved', 'Saved'), 'success');
+        }
       }
       return { saved: true };
     }
     return { saved: false };
+  }
+
+  function resetDesktopComposerDraft() {
+    isFormVisible = false;
+    composerType = 'note';
+    draftChecklistItems = [];
+    selectedColor = getDefaultNoteColor();
+    quillInstance = null;
+    openKeepMenu = null;
+  }
+
+  function syncDraftChecklistInputs() {
+    if (!container || typeof container.querySelectorAll !== 'function') return;
+    const inputs = container.querySelectorAll('.composer-item-input');
+    inputs.forEach((inp) => {
+      const id = inp.dataset ? inp.dataset.itemId : null;
+      const target = draftChecklistItems.find((it) => it.id === id);
+      if (target) {
+        target.text = String(inp.value || '').trim().slice(0, 500);
+      }
+    });
+  }
+
+  function getDesktopNoteContent() {
+    let textHTML = '';
+    let plainText = '';
+    if (quillInstance) {
+      textHTML = quillInstance.root ? (quillInstance.root.innerHTML || '') : '';
+      if (typeof quillInstance.getText === 'function') {
+        plainText = String(quillInstance.getText() || '').trim();
+      } else if (quillInstance.root) {
+        plainText = String(quillInstance.root.innerText || quillInstance.root.textContent || '').trim();
+      }
+    } else if (container && typeof container.querySelector === 'function') {
+      const inputEl = container.querySelector('#thought-input');
+      if (inputEl) {
+        textHTML = inputEl.innerHTML || '';
+        plainText = String(inputEl.innerText || inputEl.textContent || '').trim();
+      }
+    }
+    if (!plainText) {
+      textHTML = '';
+    }
+    return { textHTML, plainText };
+  }
+
+  function showBrainDumpUndoToast(message, createdId) {
+    if (typeof window === 'undefined' || !window.App || typeof window.App.showToast !== 'function') return;
+    if (!createdId) {
+      window.App.showToast(message, 'success');
+      return;
+    }
+    window.App.showToast(message, 'success', {
+      actionLabel: t('common.undo', 'Undo'),
+      onAction: () => {
+        if (window.MJStorage && typeof window.MJStorage.deleteItem === 'function') {
+          window.MJStorage.deleteItem('mj_braindump', createdId);
+        }
+        if (container) render();
+        if (typeof window !== 'undefined' && window.Dashboard && typeof window.Dashboard.render === 'function') {
+          window.Dashboard.render();
+        }
+        if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
+          window.App.showToast(t('quick_capture.undone', 'Undone'), 'info');
+        }
+      }
+    });
+  }
+
+  function runPostSaveNoteIntelligence(savedId, title, plainText) {
+    if (!plainText || typeof window === 'undefined') return;
+
+    if (window.AINotes && typeof window.AINotes.checkDuplicate === 'function') {
+      try {
+        Promise.resolve(window.AINotes.checkDuplicate(plainText)).then((dupe) => {
+          if (!dupe) return;
+          if (savedId && window.MJStorage && typeof window.MJStorage.getItem === 'function') {
+            if (!window.MJStorage.getItem('mj_braindump', savedId)) return;
+          }
+          if (window.App && typeof window.App.showToast === 'function') {
+            window.App.showToast(
+              t('braindump.note_saved_similar_warning', 'Note saved! Warning: You might already have a similar note.'),
+              'warning'
+            );
+          }
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    if (window.AISearch && window.AISearch.isReady && typeof window.AISearch.updateEmbeddings === 'function') {
+      try {
+        window.AISearch.updateEmbeddings();
+      } catch (e) {}
+    }
+
+    const aiSettings = window.AIProvider && typeof window.AIProvider.getSettings === 'function'
+      ? window.AIProvider.getSettings()
+      : null;
+    if (window.AINotes && savedId && aiSettings && aiSettings.autoMetadata === true) {
+      const promises = [];
+      promises.push(window.AINotes.autoTag(plainText).catch(() => []));
+      if (!title) {
+        promises.push(window.AINotes.autoTitle(plainText).catch(() => ''));
+      } else {
+        promises.push(Promise.resolve(''));
+      }
+      Promise.all(promises).then(([suggestedTags, suggestedTitle]) => {
+        if (window.MJStorage && typeof window.MJStorage.getItem === 'function' && !window.MJStorage.getItem('mj_braindump', savedId)) {
+          return;
+        }
+        const hasTags = Array.isArray(suggestedTags) && suggestedTags.length > 0;
+        const hasTitle = Boolean(suggestedTitle && String(suggestedTitle).trim());
+        if (!hasTags && !hasTitle) return;
+
+        if (window.AINotes && typeof window.AINotes.previewMetadata === 'function') {
+          window.AINotes.previewMetadata({
+            collection: 'mj_braindump',
+            id: savedId,
+            title: hasTitle ? String(suggestedTitle).trim() : null,
+            tags: hasTags ? suggestedTags : null,
+            onApply: () => {
+              if (document.getElementById('section-braindump')?.classList.contains('active')) {
+                render();
+              }
+              if (document.getElementById('section-dashboard')?.classList.contains('active')) {
+                if (window.Dashboard && typeof window.Dashboard.render === 'function') {
+                  window.Dashboard.render();
+                }
+              }
+            }
+          });
+        }
+      }).catch(() => {});
+    }
+  }
+
+  function setKeepMenu(menuName) {
+    openKeepMenu = menuName || null;
+    if (!container || typeof container.querySelector !== 'function') return;
+    const colorBtn = container.querySelector('#keep-color-btn');
+    const colorMenu = container.querySelector('#keep-color-menu');
+    const aiBtn = container.querySelector('#keep-ai-menu-btn');
+    const aiMenu = container.querySelector('#keep-ai-menu');
+
+    const isColor = openKeepMenu === 'color';
+    const isAi = openKeepMenu === 'ai';
+
+    if (colorBtn && typeof colorBtn.setAttribute === 'function') {
+      colorBtn.setAttribute('aria-expanded', isColor ? 'true' : 'false');
+    }
+    if (colorMenu && colorMenu.classList) {
+      colorMenu.classList.toggle('active', isColor);
+    }
+    if (aiBtn && typeof aiBtn.setAttribute === 'function') {
+      aiBtn.setAttribute('aria-expanded', isAi ? 'true' : 'false');
+    }
+    if (aiMenu && aiMenu.classList) {
+      aiMenu.classList.toggle('active', isAi);
+    }
+  }
+
+  function closeQuickFolderMenu() {
+    if (typeof document === 'undefined') return;
+    const qMenu = (container && typeof container.querySelector === 'function' && container.querySelector('#quick-folder-dropdown-menu'))
+      || document.getElementById('quick-folder-dropdown-menu');
+    if (qMenu && qMenu.classList && qMenu.classList.contains('open')) {
+      qMenu.classList.remove('open');
+    }
+  }
+
+  function focusCollapsedKeepBarSafely() {
+    if (!container || typeof container.querySelector !== 'function') return;
+    const barTarget = container.querySelector('#keep-bar-trigger') || container.querySelector('#braindump-keep-bar');
+    if (barTarget && typeof barTarget.focus === 'function') {
+      suppressBarFocusExpand = true;
+      try {
+        try {
+          barTarget.focus({ preventScroll: true });
+        } catch (err) {
+          barTarget.focus();
+        }
+      } finally {
+        suppressBarFocusExpand = false;
+      }
+    }
+  }
+
+  function focusDesktopComposer(targetType) {
+    if (!container || typeof container.querySelector !== 'function') return;
+    if (targetType === 'checklist') {
+      const firstItem = container.querySelector('.composer-item-input');
+      if (firstItem && typeof firstItem.focus === 'function') {
+        firstItem.focus();
+        return;
+      }
+    }
+    if (quillInstance && typeof quillInstance.focus === 'function') {
+      quillInstance.focus();
+      return;
+    }
+    const titleInput = container.querySelector('#thought-title');
+    if (titleInput && typeof titleInput.focus === 'function') {
+      titleInput.focus();
+    }
+  }
+
+  function expandDesktopComposer(targetType = 'note') {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    if (isMobile || !container) return;
+
+    const nextType = targetType === 'checklist' ? 'checklist' : 'note';
+    const wasVisible = isFormVisible;
+    const prevType = composerType;
+
+    let pendingConvertedHtml = null;
+    if (wasVisible && prevType !== nextType) {
+      if (nextType === 'checklist') {
+        const { plainText } = getDesktopNoteContent();
+        if (plainText) {
+          draftChecklistItems = plainTextToItems(plainText);
+        }
+      } else {
+        syncDraftChecklistInputs();
+        const nonEmpty = draftChecklistItems.filter((it) => it.text && it.text.trim().length > 0);
+        if (nonEmpty.length > 0) {
+          pendingConvertedHtml = window.escapeHTML
+            ? nonEmpty.map((it) => `<p>${window.escapeHTML(itemsToPlainText([it]))}</p>`).join('')
+            : itemsToPlainText(nonEmpty);
+        }
+      }
+    }
+
+    isFormVisible = true;
+    composerType = nextType;
+    openKeepMenu = null;
+    if (!wasVisible) {
+      selectedColor = getDefaultNoteColor();
+    }
+    if (composerType === 'checklist' && draftChecklistItems.length === 0) {
+      draftChecklistItems = [{ id: generateItemId(), text: '', completed: false }];
+    }
+
+    render();
+
+    if (pendingConvertedHtml && composerType === 'note') {
+      if (quillInstance && quillInstance.root) {
+        quillInstance.root.innerHTML = pendingConvertedHtml;
+      } else {
+        const fallbackEl = typeof container.querySelector === 'function' ? container.querySelector('#thought-input') : null;
+        if (fallbackEl) fallbackEl.innerHTML = pendingConvertedHtml;
+      }
+    }
+
+    focusDesktopComposer(composerType);
+  }
+
+  function commitDesktopComposerIfNonEmpty() {
+    if (isCommittingDesktop) return { saved: false };
+    if (!container || !isFormVisible) return { saved: false };
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    if (isMobile) return { saved: false };
+
+    isCommittingDesktop = true;
+    try {
+      const titleEl = typeof container.querySelector === 'function' ? container.querySelector('#thought-title') : null;
+      const title = titleEl ? String(titleEl.value || '').trim() : '';
+      const folderEl = typeof container.querySelector === 'function' ? container.querySelector('#thought-folder') : null;
+      const folder = folderEl ? (folderEl.value || '') : '';
+
+      if (composerType === 'checklist') {
+        syncDraftChecklistInputs();
+        const validItems = draftChecklistItems
+          .map((it) => ({
+            ...it,
+            text: String(it.text || '').trim().slice(0, 500)
+          }))
+          .filter((it) => it.text.length > 0);
+
+        if (validItems.length === 0 && !title) {
+          resetDesktopComposerDraft();
+          render();
+          return { saved: false };
+        }
+
+        const text = itemsToPlainText(validItems);
+        const noteColor = selectedColor || getDefaultNoteColor();
+        const created = window.MJStorage.addItem('mj_braindump', {
+          title: title || '',
+          text: text,
+          type: 'checklist',
+          items: validItems,
+          color: noteColor,
+          pinned: false,
+          archived: false,
+          folder: folder,
+          tags: []
+        });
+        const savedId = created && created.id ? created.id : null;
+        lastAddedNoteId = savedId;
+        resetDesktopComposerDraft();
+        render();
+        if (typeof window !== 'undefined' && window.Dashboard && typeof window.Dashboard.render === 'function') {
+          window.Dashboard.render();
+        }
+        showBrainDumpUndoToast(t('quick_capture.note_saved', 'Note saved'), savedId);
+        return { saved: true, id: savedId };
+      }
+
+      const { textHTML, plainText } = getDesktopNoteContent();
+      if (!plainText && !title) {
+        resetDesktopComposerDraft();
+        render();
+        return { saved: false };
+      }
+
+      const noteColor = selectedColor || getDefaultNoteColor();
+      const created = window.MJStorage.addItem('mj_braindump', {
+        title: title || '',
+        text: textHTML,
+        color: noteColor,
+        pinned: false,
+        archived: false,
+        folder: folder,
+        tags: []
+      });
+      const savedId = created && created.id ? created.id : null;
+      lastAddedNoteId = savedId;
+      resetDesktopComposerDraft();
+      render();
+      if (typeof window !== 'undefined' && window.Dashboard && typeof window.Dashboard.render === 'function') {
+        window.Dashboard.render();
+      }
+      showBrainDumpUndoToast(t('quick_capture.note_saved', 'Note saved'), savedId);
+      runPostSaveNoteIntelligence(savedId, title, plainText);
+      return { saved: true, id: savedId };
+    } finally {
+      isCommittingDesktop = false;
+    }
+  }
+
+  function bindGlobalDesktopAndLifecycleListeners() {
+    if (!desktopListenersAttached && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      desktopListenersAttached = true;
+
+      document.addEventListener('mousedown', function(e) {
+        const target = e && e.target;
+        if (!target || typeof target.closest !== 'function') {
+          pointerStartedInsideKeep = false;
+          return;
+        }
+        pointerStartedInsideKeep = Boolean(
+          target.closest('.braindump-keep-composer') ||
+          target.closest('#braindump-keep-bar') ||
+          target.closest('#toggle-form-btn') ||
+          target.closest('#add-checklist-btn')
+        );
+      }, true);
+
+      document.addEventListener('mouseup', function() {
+        if (!pointerStartedInsideKeep) return;
+        setTimeout(() => {
+          pointerStartedInsideKeep = false;
+        }, 0);
+      }, true);
+
+      document.addEventListener('click', function(e) {
+        const startedInside = pointerStartedInsideKeep;
+        pointerStartedInsideKeep = false;
+        const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+        if (isMobile || !isFormVisible || !container) return;
+        if (startedInside || (e && e._mjKeepInternal)) return;
+        const target = e && e.target;
+        if (!target || typeof target.closest !== 'function') return;
+        if (target.closest('.braindump-keep-composer')) return;
+        if (target.closest('#braindump-keep-bar')) return;
+        if (target.closest('#toggle-form-btn') || target.closest('#add-checklist-btn')) return;
+        if (target.closest('.modal-overlay')) return;
+        if (target.closest('.toast') || target.closest('#toast-container')) return;
+        if (target.closest('.themed-select-popover') || target.closest('.themed-select-scrim')) return;
+        commitDesktopComposerIfNonEmpty();
+      });
+
+      document.addEventListener('keydown', function(e) {
+        if (!e || e.key !== 'Escape') return;
+        const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+        if (isMobile || !isFormVisible || !container) return;
+        if (e.defaultPrevented) return;
+        if (typeof document.querySelector === 'function') {
+          if (document.querySelector('.modal-overlay.active') ||
+              document.querySelector('#search-overlay.active') ||
+              document.querySelector('#mobile-create-menu.active')) {
+            return;
+          }
+        }
+        if (typeof window !== 'undefined' && window.App && typeof window.App.getLayers === 'function' && window.App.getLayers().length > 0) {
+          return;
+        }
+        if (findOpenCardMenu()) return;
+
+        if (openKeepMenu) {
+          const returnSel = openKeepMenu === 'color' ? '#keep-color-btn' : '#keep-ai-menu-btn';
+          const returnBtn = typeof container.querySelector === 'function' ? container.querySelector(returnSel) : null;
+          if (e.preventDefault) e.preventDefault();
+          if (e.stopPropagation) e.stopPropagation();
+          setKeepMenu(null);
+          if (returnBtn && typeof returnBtn.focus === 'function') returnBtn.focus();
+          return;
+        }
+
+        const folderMenu = (typeof container.querySelector === 'function' && container.querySelector('#quick-folder-dropdown-menu'))
+          || (typeof document.getElementById === 'function' && document.getElementById('quick-folder-dropdown-menu'));
+        if (folderMenu && folderMenu.classList && folderMenu.classList.contains('open')) {
+          if (e.preventDefault) e.preventDefault();
+          if (e.stopPropagation) e.stopPropagation();
+          folderMenu.classList.remove('open');
+          const folderBtn = (typeof container.querySelector === 'function' && container.querySelector('#quick-folder-trigger'))
+            || (typeof document.getElementById === 'function' && document.getElementById('quick-folder-trigger'));
+          if (folderBtn && typeof folderBtn.focus === 'function') folderBtn.focus();
+          return;
+        }
+
+        if (e.preventDefault) e.preventDefault();
+        commitDesktopComposerIfNonEmpty();
+        focusCollapsedKeepBarSafely();
+      });
+    }
+
+    if (!lifecycleListenersAttached) {
+      lifecycleListenersAttached = true;
+      const handlePageLeave = () => {
+        const modal = typeof document !== 'undefined' && typeof document.getElementById === 'function'
+          ? document.getElementById('modal-view-braindump')
+          : null;
+        if (modal && modal.classList && modal.classList.contains('active') && modal.dataset && modal.dataset.dirty === 'true') {
+          commitModalIfDirty();
+        }
+        const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+        if (!isMobile && isFormVisible) {
+          commitDesktopComposerIfNonEmpty();
+        }
+      };
+
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', function() {
+          if (document.visibilityState === 'hidden') {
+            handlePageLeave();
+          }
+        });
+      }
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('pagehide', handlePageLeave);
+      }
+    }
   }
 
   function init() {
@@ -817,56 +1296,83 @@ window.BrainDump = (function() {
       }
     }
 
+    bindGlobalDesktopAndLifecycleListeners();
+
     if (container) {
+      container.addEventListener('focusin', function(e) {
+        if (suppressBarFocusExpand) return;
+        const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+        if (isMobile || isFormVisible) return;
+        const target = e && e.target;
+        if (!target || typeof target.closest !== 'function') return;
+        if (target.closest('#keep-bar-checklist-btn') || target.closest('#keep-bar-note-btn')) return;
+        if (target.closest('#keep-bar-trigger') || target.id === 'braindump-keep-bar') {
+          expandDesktopComposer('note');
+        }
+      });
+
       container.addEventListener('click', function(e) {
         if (e.target.closest('#toggle-form-btn')) {
-          update(() => {
-            isFormVisible = !isFormVisible;
-            if (isFormVisible) {
-              composerType = 'note';
-              if (window.Settings) {
-                selectedColor = window.Settings.getNoteSetting('defaultColor') || '#FFF9C4';
-              }
-            }
-          });
-          return;
-        }
-        if (e.target.closest('#add-checklist-btn')) {
-          update(() => {
-            isFormVisible = true;
-            composerType = 'checklist';
-            if (draftChecklistItems.length === 0) {
-              draftChecklistItems = [{ id: generateItemId(), text: '', completed: false }];
-            }
-            if (window.Settings) {
-              selectedColor = window.Settings.getNoteSetting('defaultColor') || '#FFF9C4';
-            }
-          });
-          return;
-        }
-        if (e.target.closest('.composer-type-btn')) {
-          const btn = e.target.closest('.composer-type-btn');
-          const newType = btn.dataset.type;
-          if (newType !== composerType) {
-            update(() => {
-              composerType = newType;
-              if (composerType === 'checklist' && draftChecklistItems.length === 0) {
-                let quillText = '';
-                if (quillInstance) {
-                  quillText = typeof quillInstance.getText === 'function' ? quillInstance.getText() : (quillInstance.root ? quillInstance.root.innerHTML : '');
-                }
-                if (quillText && quillText.trim() && quillText !== '<p><br></p>') {
-                  draftChecklistItems = plainTextToItems(quillText);
-                }
-                if (draftChecklistItems.length === 0) {
-                  draftChecklistItems = [{ id: generateItemId(), text: '', completed: false }];
-                }
-              }
-            });
+          e._mjKeepInternal = true;
+          if (!isFormVisible) {
+            expandDesktopComposer('note');
+          } else {
+            commitDesktopComposerIfNonEmpty();
           }
           return;
         }
+        if (e.target.closest('#add-checklist-btn')) {
+          e._mjKeepInternal = true;
+          expandDesktopComposer('checklist');
+          return;
+        }
+        if (e.target.closest('#keep-bar-checklist-btn')) {
+          e._mjKeepInternal = true;
+          expandDesktopComposer('checklist');
+          return;
+        }
+        if (e.target.closest('#keep-bar-note-btn') || e.target.closest('#braindump-keep-bar')) {
+          e._mjKeepInternal = true;
+          expandDesktopComposer('note');
+          return;
+        }
+        if (e.target.closest('#keep-close-btn')) {
+          e._mjKeepInternal = true;
+          setKeepMenu(null);
+          closeQuickFolderMenu();
+          commitDesktopComposerIfNonEmpty();
+          focusCollapsedKeepBarSafely();
+          return;
+        }
+        if (e.target.closest('#keep-toggle-type-btn')) {
+          e._mjKeepInternal = true;
+          setKeepMenu(null);
+          closeQuickFolderMenu();
+          expandDesktopComposer(composerType === 'checklist' ? 'note' : 'checklist');
+          return;
+        }
+        if (e.target.closest('#keep-color-btn')) {
+          e._mjKeepInternal = true;
+          e.stopPropagation();
+          closeQuickFolderMenu();
+          setKeepMenu(openKeepMenu === 'color' ? null : 'color');
+          return;
+        }
+        if (e.target.closest('#keep-ai-menu-btn')) {
+          e._mjKeepInternal = true;
+          e.stopPropagation();
+          closeQuickFolderMenu();
+          setKeepMenu(openKeepMenu === 'ai' ? null : 'ai');
+          return;
+        }
+        if (e.target.closest('#keep-ai-menu .ai-toolbar-btn')) {
+          e._mjKeepInternal = true;
+          setKeepMenu(null);
+          return;
+        }
         if (e.target.closest('#composer-add-item-btn')) {
+          e._mjKeepInternal = true;
+          syncDraftChecklistInputs();
           if (draftChecklistItems.length >= 200) {
             window.App.showToast(t('braindump.max_items_reached'), 'warning');
             return;
@@ -880,6 +1386,8 @@ window.BrainDump = (function() {
           return;
         }
         if (e.target.closest('.composer-item-check')) {
+          e._mjKeepInternal = true;
+          syncDraftChecklistInputs();
           const check = e.target.closest('.composer-item-check');
           const itemId = check.dataset.itemId;
           draftChecklistItems = reorderOnToggle(draftChecklistItems, itemId);
@@ -887,6 +1395,8 @@ window.BrainDump = (function() {
           return;
         }
         if (e.target.closest('.composer-move-up-btn')) {
+          e._mjKeepInternal = true;
+          syncDraftChecklistInputs();
           const btn = e.target.closest('.composer-move-up-btn');
           const itemId = btn.dataset.itemId;
           const idx = draftChecklistItems.findIndex(it => it.id === itemId);
@@ -899,6 +1409,8 @@ window.BrainDump = (function() {
           return;
         }
         if (e.target.closest('.composer-move-down-btn')) {
+          e._mjKeepInternal = true;
+          syncDraftChecklistInputs();
           const btn = e.target.closest('.composer-move-down-btn');
           const itemId = btn.dataset.itemId;
           const idx = draftChecklistItems.findIndex(it => it.id === itemId);
@@ -911,6 +1423,8 @@ window.BrainDump = (function() {
           return;
         }
         if (e.target.closest('.composer-delete-btn')) {
+          e._mjKeepInternal = true;
+          syncDraftChecklistInputs();
           const btn = e.target.closest('.composer-delete-btn');
           const itemId = btn.dataset.itemId;
           draftChecklistItems = draftChecklistItems.filter(it => it.id !== itemId);
@@ -921,145 +1435,25 @@ window.BrainDump = (function() {
           return;
         }
         if (e.target.closest('.color-circle')) {
+          e._mjKeepInternal = true;
+          e.stopPropagation();
           const circle = e.target.closest('.color-circle');
           selectedColor = circle.dataset.color;
-          const titleInput = container.querySelector('#thought-title');
-          const currentTitle = titleInput ? titleInput.value : '';
-          const currentHtml = quillInstance ? quillInstance.root.innerHTML : '';
-
-          const doRender = () => {
-            render();
-            if (isFormVisible) {
-              const tInp = container.querySelector('#thought-title');
-              if (tInp) tInp.value = currentTitle;
-              if (quillInstance && currentHtml !== '<p><br></p>') {
-                quillInstance.root.innerHTML = currentHtml;
-              }
-            }
-          };
-
-          if (document.startViewTransition) document.startViewTransition(doRender);
-          else doRender();
+          const colorMenu = container.querySelector('#keep-color-menu');
+          if (colorMenu && typeof colorMenu.querySelectorAll === 'function') {
+            colorMenu.querySelectorAll('.color-circle').forEach((btn) => {
+              const isMatch = btn.dataset && btn.dataset.color === selectedColor;
+              if (btn.classList) btn.classList.toggle('selected', isMatch);
+              if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-checked', isMatch ? 'true' : 'false');
+              if (btn.style) btn.style.border = isMatch ? '2px solid var(--text-primary)' : '1px solid var(--border)';
+            });
+          }
+          const composerEl = container.querySelector('.braindump-keep-composer');
+          if (composerEl && composerEl.dataset) {
+            composerEl.dataset.color = selectedColor;
+          }
+          setKeepMenu(null);
           return;
-        }
-        if (e.target.closest('#save-thought')) {
-          const title = container.querySelector('#thought-title').value.trim();
-          const folder = container.querySelector('#thought-folder') ? container.querySelector('#thought-folder').value : '';
-
-          if (composerType === 'checklist') {
-            const inputs = container.querySelectorAll('.composer-item-input');
-            inputs.forEach(inp => {
-              const id = inp.dataset.itemId;
-              const target = draftChecklistItems.find(it => it.id === id);
-              if (target) target.text = (inp.value || '').trim().slice(0, 500);
-            });
-            const validItems = draftChecklistItems.filter(it => it.text.length > 0);
-            if (validItems.length === 0 && !title) {
-              window.App.showToast(t('braindump.note_empty', 'Note cannot be empty'), 'error');
-              return;
-            }
-            const text = itemsToPlainText(validItems);
-            update(() => {
-              window.MJStorage.addItem('mj_braindump', {
-                title: title || '',
-                text: text,
-                type: 'checklist',
-                items: validItems,
-                color: selectedColor,
-                pinned: false,
-                archived: false,
-                folder: folder,
-                tags: []
-              });
-              isFormVisible = false;
-              composerType = 'note';
-              draftChecklistItems = [];
-              selectedColor = '#FFF9C4';
-              quillInstance = null;
-            });
-            window.App.showToast(t('braindump.thought_saved', 'Thought saved!'), 'success');
-            return;
-          }
-
-          const textHTML = quillInstance ? quillInstance.root.innerHTML : '';
-          const plainText = quillInstance ? quillInstance.getText().trim() : '';
-
-          if (plainText) {
-            (async () => {
-              if (window.AINotes) {
-                const saveBtn = e.target.closest('#save-thought');
-                const origText = saveBtn.innerHTML;
-                saveBtn.innerHTML = t('braindump.saving', 'Saving...');
-                saveBtn.disabled = true;
-
-                const dupe = await window.AINotes.checkDuplicate(plainText);
-                if (dupe) {
-                  window.App.showToast(t('braindump.note_saved_similar_warning', 'Note saved! Warning: You might already have a similar note.'), 'warning');
-                } else {
-                  window.App.showToast(t('braindump.thought_saved', 'Thought saved!'), 'success');
-                }
-
-                saveBtn.innerHTML = origText;
-                saveBtn.disabled = false;
-              } else {
-                window.App.showToast(t('braindump.thought_saved', 'Thought saved!'), 'success');
-              }
-
-              let savedId = null;
-              update(() => {
-                const newItem = window.MJStorage.addItem('mj_braindump', {
-                  title: title || '', text: textHTML, color: selectedColor, pinned: false, archived: false, folder: folder, tags: []
-                });
-                savedId = newItem.id;
-                isFormVisible = false;
-                selectedColor = '#FFF9C4';
-                quillInstance = null;
-              });
-
-              // Queue an embeddings update in background
-              if (window.AISearch && window.AISearch.isReady) {
-                window.AISearch.updateEmbeddings();
-              }
-
-              // Auto-tag & Auto-title in background (if enabled in AI settings)
-              const aiSettings = window.AIProvider ? window.AIProvider.getSettings() : null;
-              if (window.AINotes && savedId && aiSettings && aiSettings.autoMetadata === true) {
-                const promises = [];
-                promises.push(window.AINotes.autoTag(plainText).catch(() => []));
-                if (!title) {
-                  promises.push(window.AINotes.autoTitle(plainText).catch(() => ''));
-                } else {
-                  promises.push(Promise.resolve(''));
-                }
-                Promise.all(promises).then(([suggestedTags, suggestedTitle]) => {
-                  const hasTags = Array.isArray(suggestedTags) && suggestedTags.length > 0;
-                  const hasTitle = Boolean(suggestedTitle && String(suggestedTitle).trim());
-                  if (!hasTags && !hasTitle) return;
-
-                  if (window.AINotes && typeof window.AINotes.previewMetadata === 'function') {
-                    window.AINotes.previewMetadata({
-                      collection: 'mj_braindump',
-                      id: savedId,
-                      title: hasTitle ? String(suggestedTitle).trim() : null,
-                      tags: hasTags ? suggestedTags : null,
-                      onApply: () => {
-                        if (document.getElementById('section-braindump')?.classList.contains('active')) {
-                          render();
-                        }
-                        if (document.getElementById('section-dashboard')?.classList.contains('active')) {
-                          if (window.Dashboard && typeof window.Dashboard.render === 'function') {
-                            window.Dashboard.render();
-                          }
-                        }
-                      }
-                    });
-                  }
-                }).catch(err => console.warn('Auto-metadata failed for braindump', err));
-              }
-            })();
-          } else {
-            window.App.showToast(t('braindump.note_empty', 'Note cannot be empty'), 'error');
-          }
         }
         if (e.target.closest('#open-add-folder-btn')) {
           const titleEl = document.getElementById('folder-form-modal-title');
@@ -1186,34 +1580,49 @@ window.BrainDump = (function() {
           return;
         }
         if (e.target.closest('#quick-folder-trigger')) {
+          e._mjKeepInternal = true;
           e.stopPropagation();
-          const menu = document.getElementById('quick-folder-dropdown-menu');
+          setKeepMenu(null);
+          const menu = (typeof container.querySelector === 'function' && container.querySelector('#quick-folder-dropdown-menu'))
+            || document.getElementById('quick-folder-dropdown-menu');
           if (menu) menu.classList.toggle('open');
           return;
         }
         if (e.target.closest('#quick-folder-dropdown-menu .custom-folder-option')) {
+          e._mjKeepInternal = true;
           e.stopPropagation();
           const opt = e.target.closest('.custom-folder-option');
           const selected = opt.dataset.folder;
-          const hiddenInput = document.getElementById('thought-folder');
-          const labelEl = document.getElementById('quick-folder-selected-name');
+          const hiddenInput = (typeof container.querySelector === 'function' && container.querySelector('#thought-folder'))
+            || document.getElementById('thought-folder');
+          const labelEl = (typeof container.querySelector === 'function' && container.querySelector('#quick-folder-selected-name'))
+            || document.getElementById('quick-folder-selected-name');
+          const menu = (typeof container.querySelector === 'function' && container.querySelector('#quick-folder-dropdown-menu'))
+            || document.getElementById('quick-folder-dropdown-menu');
           if (hiddenInput) hiddenInput.value = selected;
           if (labelEl) labelEl.textContent = selected || t('braindump.general_folder', 'General');
-          populateFolderDropdownMenu(document.getElementById('quick-folder-dropdown-menu'), selected);
-          document.getElementById('quick-folder-dropdown-menu').classList.remove('open');
+          populateFolderDropdownMenu(menu, selected);
+          if (menu && menu.classList) menu.classList.remove('open');
           return;
         }
         if (e.target.closest('#quick-folder-dropdown-menu #dropdown-new-folder-action')) {
+          e._mjKeepInternal = true;
           e.stopPropagation();
-          document.getElementById('quick-folder-dropdown-menu').classList.remove('open');
-          document.getElementById('open-add-folder-btn').click();
+          closeQuickFolderMenu();
+          const addFolderBtn = (typeof container.querySelector === 'function' && container.querySelector('#open-add-folder-btn'))
+            || document.getElementById('open-add-folder-btn');
+          if (addFolderBtn) addFolderBtn.click();
           return;
         }
         if (!e.target.closest('#quick-folder-dropdown-container')) {
-          const qMenu = document.getElementById('quick-folder-dropdown-menu');
-          if (qMenu && qMenu.classList.contains('open')) {
-            qMenu.classList.remove('open');
+          closeQuickFolderMenu();
+        }
+        if (e.target.closest('.braindump-keep-composer')) {
+          e._mjKeepInternal = true;
+          if (!e.target.closest('.keep-popover-wrap')) {
+            setKeepMenu(null);
           }
+          return;
         }
         if (e.target.closest('.braindump-card')) {
           const openMenu = typeof container.querySelector === 'function'
@@ -2430,9 +2839,23 @@ window.BrainDump = (function() {
     const folders = window.Folders ? window.Folders.getFolders() : ['Ideas', 'Work', 'Personal'];
     const allThoughts = window.MJStorage.getData('mj_braindump');
 
-    const draftTitle = !isMobile && isFormVisible && container.querySelector('#thought-title') ? container.querySelector('#thought-title').value : '';
-    const draftHtml = !isMobile && isFormVisible && quillInstance ? quillInstance.root.innerHTML : '';
-    const draftFolder = !isMobile && isFormVisible && container.querySelector('#thought-folder') ? container.querySelector('#thought-folder').value : '';
+    const existingTitleEl = typeof container.querySelector === 'function' ? container.querySelector('#thought-title') : null;
+    const existingFolderEl = typeof container.querySelector === 'function' ? container.querySelector('#thought-folder') : null;
+    const hadRenderedComposer = !isMobile && isFormVisible && Boolean(existingTitleEl);
+    const draftTitle = hadRenderedComposer ? existingTitleEl.value : '';
+    let draftHtml = '';
+    if (!isMobile && isFormVisible) {
+      if (quillInstance && quillInstance.root) {
+        draftHtml = quillInstance.root.innerHTML;
+      } else if (typeof container.querySelector === 'function') {
+        const rawThoughtInput = container.querySelector('#thought-input');
+        if (rawThoughtInput) draftHtml = rawThoughtInput.innerHTML || '';
+      }
+      if (composerType === 'checklist') {
+        syncDraftChecklistInputs();
+      }
+    }
+    const draftFolder = hadRenderedComposer && existingFolderEl ? existingFolderEl.value : undefined;
 
     let filtered = allThoughts;
     if (currentFolder !== 'all') {
@@ -2516,78 +2939,106 @@ window.BrainDump = (function() {
         </div>
       </div>
 
-      ${(!isMobile && isFormVisible) ? `
-      <div class="card braindump-quick-add-card" style="padding: 1.5rem; margin-bottom: 2rem; position: relative; z-index: 50; animation: fadeIn var(--transition-fast);">
-        <div class="composer-type-toggle" role="tablist" aria-label="Note type">
-          <button type="button" class="composer-type-btn ${composerType === 'note' ? 'active' : ''}" data-type="note" role="tab" aria-selected="${composerType === 'note'}">${t('braindump.type_note')}</button>
-          <button type="button" class="composer-type-btn ${composerType === 'checklist' ? 'active' : ''}" data-type="checklist" role="tab" aria-selected="${composerType === 'checklist'}">${t('braindump.type_checklist')}</button>
-        </div>
-        <input type="text" id="thought-title" class="input" dir="auto" placeholder="${t('braindump.thought_title_placeholder')}" style="margin-bottom: 1rem;">
-
-        ${composerType === 'checklist' ? `
-          <div id="quick-braindump-checklist-container" style="margin-bottom: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); padding: 1rem; background: var(--bg-secondary);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-              <span class="checklist-progress-badge">${formatProgress(draftChecklistItems)}</span>
-              <button type="button" id="composer-add-item-btn" class="btn btn-secondary btn-sm" style="display: flex; align-items: center; gap: 4px;">
-                <i data-lucide="plus" style="width: 14px; height: 14px;"></i> <span>${t('braindump.add_item')}</span>
-              </button>
-            </div>
-            <div class="composer-checklist-items" style="display: flex; flex-direction: column; gap: 0.5rem;">
-              ${draftChecklistItems.map((it) => `
-                <div class="braindump-checklist-item ${it.completed ? 'is-completed' : ''}" data-item-id="${window.escapeHTML(it.id)}" style="display: flex; align-items: center; gap: 0.5rem; width: 100%;">
-                  <input type="checkbox" class="composer-item-check" data-item-id="${window.escapeHTML(it.id)}" ${it.completed ? 'checked' : ''} aria-label="${it.completed ? t('braindump.mark_incomplete') : t('braindump.mark_complete')}: ${window.escapeHTML(it.text || '')}" style="cursor: pointer; width: 16px; height: 16px;">
-                  <input type="text" class="input composer-item-input" data-item-id="${window.escapeHTML(it.id)}" value="${window.escapeHTML(it.text || '')}" placeholder="${t('braindump.item_placeholder')}" dir="auto" maxlength="500" aria-label="${t('braindump.item_placeholder')}" style="flex: 1 1 auto; min-width: 0; padding-inline: 8px; padding-block: 4px; font-size: 0.95rem; ${it.completed ? 'text-decoration: line-through; opacity: 0.6;' : ''}">
-                  <div style="display: flex; gap: 2px;">
-                    <button type="button" class="btn-icon composer-move-up-btn" data-item-id="${window.escapeHTML(it.id)}" aria-label="${t('braindump.move_item_up')}" title="${t('braindump.move_item_up')}" style="background:none;border:none;cursor:pointer;padding:2px;"><i data-lucide="chevron-up" style="width:14px;height:14px;"></i></button>
-                    <button type="button" class="btn-icon composer-move-down-btn" data-item-id="${window.escapeHTML(it.id)}" aria-label="${t('braindump.move_item_down')}" title="${t('braindump.move_item_down')}" style="background:none;border:none;cursor:pointer;padding:2px;"><i data-lucide="chevron-down" style="width:14px;height:14px;"></i></button>
-                    <button type="button" class="btn-icon composer-delete-btn" data-item-id="${window.escapeHTML(it.id)}" aria-label="${t('braindump.delete_item')}" title="${t('braindump.delete_item')}" style="background:none;border:none;cursor:pointer;padding:2px;"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
+      ${!isMobile ? `
+      <div class="braindump-keep-wrap">
+        ${!isFormVisible ? `
+        <div class="braindump-keep-bar" id="braindump-keep-bar">
+          <button type="button" id="keep-bar-trigger" class="keep-bar-prompt" style="min-height: 44px;">${window.escapeHTML(t('quick_capture.take_note', 'Take a note...'))}</button>
+          <div class="keep-bar-actions">
+            <button type="button" id="keep-bar-checklist-btn" class="keep-icon-btn" title="${window.escapeHTML(t('braindump.add_checklist', 'New Checklist'))}" aria-label="${window.escapeHTML(t('braindump.add_checklist', 'New Checklist'))}">
+              <i data-lucide="check-square" aria-hidden="true"></i>
+            </button>
+            <button type="button" id="keep-bar-note-btn" class="keep-icon-btn" title="${window.escapeHTML(t('braindump.add_thought', 'Add Thought'))}" aria-label="${window.escapeHTML(t('braindump.add_thought', 'Add Thought'))}">
+              <i data-lucide="plus" aria-hidden="true"></i>
+            </button>
           </div>
+        </div>
         ` : `
-          <div class="ai-assistant-toolbar" id="quick-braindump-ai-toolbar" style="margin-bottom: 0.75rem;">
-            <span class="ai-toolbar-label"><i data-lucide="sparkles"></i> ${t('braindump.ai_assistant')}</span>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="grammar" data-target="quick-add" title="Correct grammar and spelling while strictly preserving your voice">
-              <i data-lucide="check-check"></i> ${t('braindump.fix_grammar')}
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="refine" data-target="quick-add" title="Refine into articulate prose while strictly preserving your voice">
-              <i data-lucide="sparkles"></i> ${t('braindump.refine_voice')}
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="summarize" data-target="quick-add" title="Summarize into core idea and key takeaways">
-              <i data-lucide="file-text"></i> ${t('braindump.summarize')}
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="tasks" data-target="quick-add" title="Extract actionable to-dos into your task manager">
-              <i data-lucide="list-todo"></i> ${t('braindump.extract_tasks')}
-            </button>
-          </div>
-          <div id="thought-input-container" style="margin-bottom: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; background: var(--bg-secondary);">
-             <div id="thought-input" style="min-height: 120px; font-family: var(--font-body); font-size: 1rem;" dir="auto"></div>
-          </div>
-        `}
+        <div class="card braindump-keep-composer" data-composer-type="${composerType}" data-color="${window.escapeHTML(selectedColor)}">
+          <input type="text" id="thought-title" class="input keep-title-input" dir="auto" placeholder="${window.escapeHTML(t('braindump.thought_title_placeholder', 'Title (optional)'))}">
 
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; flex-wrap: wrap; gap: 1rem;">
-          <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
-            <div style="display: flex; gap: 0.5rem;">
-              <div role="radiogroup" aria-label="Note card color" style="display: flex; gap: 0.5rem;">
-              ${colors.map(c => `
-                <button type="button" class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" role="radio" aria-checked="${c === selectedColor}" aria-label="Card color ${c}" style="width: 24px; height: 24px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'}; padding: 0;"></button>
-              `).join('')}
+          ${composerType === 'checklist' ? `
+            <div id="quick-braindump-checklist-container" style="margin-bottom: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border); padding: 0.85rem; background: var(--bg-primary);">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                <span class="checklist-progress-badge">${formatProgress(draftChecklistItems)}</span>
+                <button type="button" id="composer-add-item-btn" class="btn btn-secondary btn-sm" style="display: flex; align-items: center; gap: 4px;">
+                  <i data-lucide="plus" style="width: 14px; height: 14px;"></i> <span>${t('braindump.add_item')}</span>
+                </button>
+              </div>
+              <div class="composer-checklist-items" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                ${draftChecklistItems.map((it) => `
+                  <div class="braindump-checklist-item ${it.completed ? 'is-completed' : ''}" data-item-id="${window.escapeHTML(it.id)}" style="display: flex; align-items: center; gap: 0.5rem; width: 100%;">
+                    <input type="checkbox" class="composer-item-check" data-item-id="${window.escapeHTML(it.id)}" ${it.completed ? 'checked' : ''} aria-label="${it.completed ? t('braindump.mark_incomplete') : t('braindump.mark_complete')}: ${window.escapeHTML(it.text || '')}" style="cursor: pointer; width: 16px; height: 16px;">
+                    <input type="text" class="input composer-item-input" data-item-id="${window.escapeHTML(it.id)}" value="${window.escapeHTML(it.text || '')}" placeholder="${t('braindump.item_placeholder')}" dir="auto" maxlength="500" aria-label="${t('braindump.item_placeholder')}" style="flex: 1 1 auto; min-width: 0; padding-inline: 8px; padding-block: 4px; font-size: 0.95rem; ${it.completed ? 'text-decoration: line-through; opacity: 0.6;' : ''}">
+                    <div style="display: flex; gap: 2px;">
+                      <button type="button" class="btn-icon composer-move-up-btn" data-item-id="${window.escapeHTML(it.id)}" aria-label="${t('braindump.move_item_up')}" title="${t('braindump.move_item_up')}" style="background:none;border:none;cursor:pointer;padding:2px;"><i data-lucide="chevron-up" style="width:14px;height:14px;"></i></button>
+                      <button type="button" class="btn-icon composer-move-down-btn" data-item-id="${window.escapeHTML(it.id)}" aria-label="${t('braindump.move_item_down')}" title="${t('braindump.move_item_down')}" style="background:none;border:none;cursor:pointer;padding:2px;"><i data-lucide="chevron-down" style="width:14px;height:14px;"></i></button>
+                      <button type="button" class="btn-icon composer-delete-btn" data-item-id="${window.escapeHTML(it.id)}" aria-label="${t('braindump.delete_item')}" title="${t('braindump.delete_item')}" style="background:none;border:none;cursor:pointer;padding:2px;"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
             </div>
+          ` : `
+            <div id="thought-input-container" style="margin-bottom: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; background: var(--bg-primary);">
+              <div id="thought-input" style="min-height: 100px; font-family: var(--font-body); font-size: 1rem;" dir="auto"></div>
             </div>
-            <div class="custom-folder-dropdown" id="quick-folder-dropdown-container">
-              <button type="button" class="custom-folder-trigger" id="quick-folder-trigger" title="Select folder">
-                <i data-lucide="folder"></i>
-                <span id="quick-folder-selected-name">${window.escapeHTML(currentFolder === 'all' ? 'General' : currentFolder)}</span>
-                <i data-lucide="chevron-down" id="quick-folder-chevron"></i>
+          `}
+
+          <div class="keep-bottom-bar">
+            <div class="keep-toolbar-actions">
+              <button type="button" id="keep-toggle-type-btn" class="keep-icon-btn" aria-pressed="${composerType === 'checklist' ? 'true' : 'false'}" title="${window.escapeHTML(composerType === 'checklist' ? t('braindump.convert_to_note', 'Convert to note') : t('quick_capture.checklist', 'Checklist'))}" aria-label="${window.escapeHTML(composerType === 'checklist' ? t('braindump.convert_to_note', 'Convert to note') : t('quick_capture.checklist', 'Checklist'))}">
+                <i data-lucide="${composerType === 'checklist' ? 'file-text' : 'check-square'}" aria-hidden="true"></i>
               </button>
-              <div class="custom-folder-menu open-up" id="quick-folder-dropdown-menu"></div>
-              <input type="hidden" id="thought-folder" value="${window.escapeHTML(currentFolder === 'all' ? '' : currentFolder)}">
+
+              <div class="keep-popover-wrap">
+                <button type="button" id="keep-color-btn" class="keep-icon-btn" aria-haspopup="true" aria-expanded="${openKeepMenu === 'color' ? 'true' : 'false'}" aria-controls="keep-color-menu" title="${window.escapeHTML(t('quick_capture.color', 'Colour'))}" aria-label="${window.escapeHTML(t('quick_capture.color', 'Colour'))}">
+                  <i data-lucide="palette" aria-hidden="true"></i>
+                </button>
+                <div class="keep-popover-menu keep-color-menu${openKeepMenu === 'color' ? ' active' : ''}" id="keep-color-menu" role="radiogroup" aria-label="${window.escapeHTML(t('note.color_label', 'Note color'))}">
+                  ${colors.map(c => `
+                    <button type="button" class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" role="radio" aria-checked="${c === selectedColor}" aria-label="Card color ${c}" style="background-color: ${c}; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="custom-folder-dropdown" id="quick-folder-dropdown-container">
+                <button type="button" class="custom-folder-trigger" id="quick-folder-trigger" title="Select folder">
+                  <i data-lucide="folder"></i>
+                  <span id="quick-folder-selected-name">${window.escapeHTML(currentFolder === 'all' ? t('braindump.general_folder', 'General') : currentFolder)}</span>
+                  <i data-lucide="chevron-down" id="quick-folder-chevron"></i>
+                </button>
+                <div class="custom-folder-menu open-up" id="quick-folder-dropdown-menu"></div>
+                <input type="hidden" id="thought-folder" value="${window.escapeHTML(currentFolder === 'all' ? '' : currentFolder)}">
+              </div>
+
+              <div class="keep-popover-wrap"${composerType === 'checklist' ? ' hidden style="display: none;"' : ''}>
+                <button type="button" id="keep-ai-menu-btn" class="keep-icon-btn" aria-haspopup="menu" aria-expanded="${openKeepMenu === 'ai' ? 'true' : 'false'}" aria-controls="keep-ai-menu" title="${window.escapeHTML(t('quick_capture.ai_menu', 'AI actions'))}" aria-label="${window.escapeHTML(t('quick_capture.ai_menu', 'AI actions'))}">
+                  <i data-lucide="sparkles" aria-hidden="true"></i>
+                </button>
+                <div class="keep-popover-menu keep-ai-menu${openKeepMenu === 'ai' ? ' active' : ''}" id="keep-ai-menu" role="menu" aria-label="${window.escapeHTML(t('quick_capture.ai_menu', 'AI actions'))}">
+                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="grammar" data-target="quick-add" title="Correct grammar and spelling while strictly preserving your voice">
+                    <i data-lucide="check-check" aria-hidden="true"></i> <span>${t('braindump.fix_grammar', 'Fix Grammar')}</span>
+                  </button>
+                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="refine" data-target="quick-add" title="Refine into articulate prose while strictly preserving your voice">
+                    <i data-lucide="sparkles" aria-hidden="true"></i> <span>${t('braindump.refine_voice', 'Refine Voice')}</span>
+                  </button>
+                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="summarize" data-target="quick-add" title="Summarize into core idea and key takeaways">
+                    <i data-lucide="file-text" aria-hidden="true"></i> <span>${t('braindump.summarize', 'Summarize')}</span>
+                  </button>
+                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="expand" data-target="quick-add" title="Expand on your note idea with practical considerations">
+                    <i data-lucide="maximize-2" aria-hidden="true"></i> <span>${t('braindump.expand_idea', 'Expand Idea')}</span>
+                  </button>
+                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="tasks" data-target="quick-add" title="Extract actionable to-dos into your task manager">
+                    <i data-lucide="list-todo" aria-hidden="true"></i> <span>${t('braindump.extract_tasks', 'Extract Tasks')}</span>
+                  </button>
+                </div>
+              </div>
             </div>
+            <button type="button" id="keep-close-btn" class="btn btn-secondary btn-sm keep-close-btn">${window.escapeHTML(t('quick_capture.close', 'Close'))}</button>
           </div>
-          <button id="save-thought" class="btn btn-primary">${t('braindump.save_thought')}</button>
         </div>
+        `}
       </div>
       ` : ''}
 
@@ -2619,20 +3070,18 @@ window.BrainDump = (function() {
     if (window.lucide) window.lucide.createIcons();
     scheduleMasonry();
 
-    if (isFormVisible) {
+    if (!isMobile && isFormVisible) {
       if (draftTitle) {
         const titleInput = container.querySelector('#thought-title');
         if (titleInput) titleInput.value = draftTitle;
       }
-      const activeFolder = draftFolder !== undefined && draftFolder !== '' ? draftFolder : (currentFolder === 'all' ? '' : currentFolder);
-      if (draftFolder) {
-        const folderInput = document.getElementById('thought-folder');
-        const folderLabel = document.getElementById('quick-folder-selected-name');
-        if (folderInput) folderInput.value = draftFolder;
-        if (folderLabel) folderLabel.textContent = draftFolder || t('braindump.general_folder', 'General');
-      }
+      const activeFolder = draftFolder !== undefined ? draftFolder : (currentFolder === 'all' ? '' : currentFolder);
+      const folderInput = container.querySelector('#thought-folder') || document.getElementById('thought-folder');
+      const folderLabel = container.querySelector('#quick-folder-selected-name') || document.getElementById('quick-folder-selected-name');
+      if (folderInput) folderInput.value = activeFolder;
+      if (folderLabel) folderLabel.textContent = activeFolder || t('braindump.general_folder', 'General');
       populateFolderDropdownMenu(
-        document.getElementById('quick-folder-dropdown-menu'),
+        container.querySelector('#quick-folder-dropdown-menu') || document.getElementById('quick-folder-dropdown-menu'),
         activeFolder
       );
 
@@ -2665,7 +3114,7 @@ window.BrainDump = (function() {
           const qlContainer = container.querySelector('.ql-container');
           if (qlContainer) qlContainer.style.border = 'none';
 
-          const aiBtn = document.querySelector('.ql-ai-assist');
+          const aiBtn = container.querySelector('.ql-ai-assist') || document.querySelector('.ql-ai-assist');
           if (aiBtn) {
             aiBtn.innerHTML = '<i data-lucide="sparkles" style="width: 14px; height: 14px; pointer-events: none; color: inherit;"></i>';
             aiBtn.style.display = 'flex';
@@ -2674,7 +3123,7 @@ window.BrainDump = (function() {
             aiBtn.addEventListener('click', handleAIAssist);
           }
 
-          const voiceBtn = document.querySelector('.ql-voice-dictate');
+          const voiceBtn = container.querySelector('.ql-voice-dictate') || document.querySelector('.ql-voice-dictate');
           if (voiceBtn && window.Voice && window.Voice.isSupported) {
             voiceBtn.innerHTML = '<i data-lucide="mic" style="width: 14px; height: 14px; pointer-events: none; color: inherit;"></i>';
             voiceBtn.style.display = 'flex';
@@ -2705,6 +3154,12 @@ window.BrainDump = (function() {
 
           if (window.lucide) window.lucide.createIcons({ root: qlToolbar || document.querySelector('.ql-toolbar') });
           labelQuillToolbar(qlToolbar);
+        } else {
+          quillInstance = null;
+          if (draftHtml) {
+            const rawThoughtInput = container.querySelector('#thought-input');
+            if (rawThoughtInput) rawThoughtInput.innerHTML = draftHtml;
+          }
         }
       } else {
         quillInstance = null;
@@ -2802,19 +3257,17 @@ window.BrainDump = (function() {
     }
   }
 
-  function openForm() {
+  function openForm(type = 'note') {
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
     if (isMobile) {
       return;
     }
-    if (!isFormVisible) {
-      isFormVisible = true;
-      composerType = 'note';
-      render();
+    const targetType = type === 'checklist' ? 'checklist' : 'note';
+    if (!isFormVisible || composerType !== targetType) {
+      expandDesktopComposer(targetType);
+    } else {
+      focusDesktopComposer(targetType);
     }
-    setTimeout(() => {
-      if (quillInstance) quillInstance.focus();
-    }, 100);
   }
 
   return {
@@ -2835,6 +3288,7 @@ window.BrainDump = (function() {
     buildMasonryMarkup,
     saveModalChecklist,
     saveCurrentModal,
-    commitModalIfDirty
+    commitModalIfDirty,
+    commitDesktopComposerIfNonEmpty
   };
 })();

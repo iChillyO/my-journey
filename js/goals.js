@@ -18,104 +18,288 @@ window.Goals = (function() {
   let currentFilter = 'all'; // all, active, completed, paused
   let editingId = null;
   let activePlan = null;
+  let activePlannerContext = null;
+
+  const DEFAULT_GROUP_EXPANDED = {
+    'group-goals-active': true,
+    'group-goals-completed': false
+  };
+  let groupExpandedState = new Map(Object.entries(DEFAULT_GROUP_EXPANDED));
+
+  function isGroupExpanded(groupId) {
+    if (groupExpandedState.has(groupId)) {
+      return Boolean(groupExpandedState.get(groupId));
+    }
+    if (Object.prototype.hasOwnProperty.call(DEFAULT_GROUP_EXPANDED, groupId)) {
+      return DEFAULT_GROUP_EXPANDED[groupId];
+    }
+    return true;
+  }
+
+  function syncGroupStateFromDom() {
+    if (!container || typeof container.querySelectorAll !== 'function') return;
+    const headers = container.querySelectorAll('.mobile-group-header[data-target]');
+    if (!headers) return;
+    const groups = container.querySelectorAll('.mobile-group-items');
+    for (let i = 0; i < headers.length; i++) {
+      const header = headers[i];
+      const targetId = (header.dataset && header.dataset.target) ||
+        (typeof header.getAttribute === 'function' ? header.getAttribute('data-target') : '');
+      if (!targetId) continue;
+
+      const headerCollapsed = Boolean(header.classList && header.classList.contains('collapsed'));
+      const hasAria = typeof header.hasAttribute === 'function' && header.hasAttribute('aria-expanded');
+      const ariaExpanded = typeof header.getAttribute === 'function' ? header.getAttribute('aria-expanded') : null;
+
+      let itemsEl = null;
+      if (groups) {
+        for (let j = 0; j < groups.length; j++) {
+          const g = groups[j];
+          const gId = g.id || (typeof g.getAttribute === 'function' ? g.getAttribute('id') : '');
+          if (gId === targetId) {
+            itemsEl = g;
+            break;
+          }
+        }
+      }
+      if (!itemsEl && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+        itemsEl = document.getElementById(targetId);
+      }
+      const itemsCollapsed = Boolean(itemsEl && itemsEl.classList && itemsEl.classList.contains('collapsed'));
+
+      let isExpanded;
+      if (headerCollapsed || ariaExpanded === 'false') {
+        isExpanded = false;
+      } else if (ariaExpanded === 'true' && !headerCollapsed) {
+        isExpanded = true;
+      } else if (itemsCollapsed) {
+        isExpanded = false;
+      } else if (hasAria || header.classList) {
+        isExpanded = !itemsCollapsed;
+      } else {
+        continue;
+      }
+
+      groupExpandedState.set(targetId, isExpanded);
+    }
+  }
+
+  function isMobileLayout() {
+    return window.MobileNav && typeof window.MobileNav.isMobile === 'function'
+      ? window.MobileNav.isMobile()
+      : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
+  }
+
+  function enhanceSelects() {
+    if (typeof window !== 'undefined' && window.ThemedSelect && typeof window.ThemedSelect.enhance === 'function') {
+      window.ThemedSelect.enhance(container);
+    }
+  }
+
+  function withTransition(renderFn) {
+    if (typeof document !== 'undefined' && document.startViewTransition) {
+      document.startViewTransition(renderFn);
+    } else {
+      renderFn();
+    }
+  }
+
+  function createMilestoneRow(id, value) {
+    const div = document.createElement('div');
+    div.style.display = 'flex';
+    div.style.gap = '0.5rem';
+    div.style.marginBottom = '0.5rem';
+    const valAttr = value ? ` value="${window.escapeHTML(value)}"` : ' placeholder="Milestone"';
+    div.innerHTML = `<input type="text" class="input milestone-input" dir="auto" data-id="${window.escapeHTML(id)}"${valAttr} style="flex:1;"><button class="btn btn-icon remove-ms-btn" type="button"><i data-lucide="x"></i></button>`;
+    return div;
+  }
+
+  function buildFormContext(rootEl, selectors) {
+    return {
+      getValues() {
+        const titleEl = rootEl.querySelector(selectors.title);
+        const descEl = rootEl.querySelector(selectors.desc);
+        const catEl = rootEl.querySelector(selectors.cat);
+        const deadlineEl = rootEl.querySelector(selectors.deadline);
+        const pitfallsEl = rootEl.querySelector(selectors.pitfalls);
+        const msInputs = Array.from(rootEl.querySelectorAll(`${selectors.milestones} .milestone-input`));
+        return {
+          title: titleEl ? titleEl.value.trim() : '',
+          description: descEl ? descEl.value.trim() : '',
+          category: catEl ? catEl.value.trim() : '',
+          deadline: deadlineEl ? deadlineEl.value : '',
+          pitfalls: pitfallsEl ? pitfallsEl.value.trim() : '',
+          milestones: msInputs.map(el => el.value.trim()).filter(Boolean)
+        };
+      },
+      applyPlan({ title, pitfalls, milestones }) {
+        const titleEl = rootEl.querySelector(selectors.title);
+        const pitfallsEl = rootEl.querySelector(selectors.pitfalls);
+        if (titleEl && title) titleEl.value = title;
+        if (pitfallsEl) pitfallsEl.value = pitfalls;
+        const msContainer = rootEl.querySelector(selectors.milestones);
+        if (msContainer) {
+          msContainer.innerHTML = '';
+          (milestones || []).forEach(msTitle => {
+            msContainer.appendChild(createMilestoneRow(window.MJStorage.generateId(), msTitle));
+          });
+        }
+      }
+    };
+  }
+
+  function getDefaultFormContext() {
+    if (container && container.querySelector('#goal-title')) {
+      return buildFormContext(container, {
+        title: '#goal-title',
+        desc: '#goal-desc',
+        cat: '#goal-cat',
+        deadline: '#goal-deadline',
+        pitfalls: '#goal-pitfalls',
+        milestones: '#milestones-container'
+      });
+    }
+
+    const qcRoot = (typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('#quick-capture-sheet.active')) ||
+      (container && typeof container.querySelector === 'function' && (container.querySelector('.quick-capture-inline.is-expanded') || container.querySelector('.quick-capture-inline-host')));
+    if (qcRoot) {
+      return buildFormContext(qcRoot, {
+        title: '#qc-sheet-title, #qc-inline-goal-title, .qc-title-input',
+        desc: '#qc-sheet-goal-desc, #qc-inline-goal-desc, .qc-goal-desc',
+        cat: '#qc-sheet-goal-cat, #qc-inline-goal-cat, .qc-goal-cat',
+        deadline: '#qc-sheet-goal-deadline, #qc-inline-goal-deadline, .qc-goal-deadline',
+        pitfalls: '#qc-sheet-goal-pitfalls, #qc-inline-goal-pitfalls, .qc-goal-pitfalls',
+        milestones: '#qc-sheet-goal-milestones, #qc-inline-goal-milestones, .qc-milestones-container'
+      });
+    }
+
+    return {
+      getValues: () => ({ title: '', description: '', category: '', deadline: '', pitfalls: '', milestones: [] }),
+      applyPlan: () => {}
+    };
+  }
+
+  function launchGoalPlanner(context) {
+    const ctx = (context && typeof context.getValues === 'function') ? context : getDefaultFormContext();
+    const vals = ctx.getValues() || {};
+    const title = (vals.title || '').trim();
+    if (!title) {
+      return window.App.showToast('Please enter a goal title first.', 'warning');
+    }
+
+    const desc = (vals.description || '').trim();
+    const cat = (vals.category || '').trim();
+    const deadline = vals.deadline || '';
+
+    activePlannerContext = ctx;
+    window.App.showToast('Generating action plan for your goal...', 'info');
+
+    return window.AIProvider.planGoal(title, { description: desc, category: cat, deadline })
+      .then(res => {
+        let plan = window.AIProvider.safeParseJSON(res, null);
+        if (!plan || !plan.milestones || plan.milestones.length === 0) {
+          plan = window.AIProvider.planGoalLocal(title, { description: desc, category: cat, deadline });
+        }
+        openGoalPlannerModal(plan, ctx);
+      })
+      .catch(err => {
+        if (err && err.cancelled) {
+          return;
+        }
+        console.error('Goal planning error:', err);
+        window.App.showToast(err.message || 'Failed to generate plan. Using offline planner.', 'warning');
+        const fallbackPlan = window.AIProvider.planGoalLocal(title, { description: desc, category: cat, deadline });
+        openGoalPlannerModal(fallbackPlan, ctx);
+      });
+  }
+
+  function saveGoalFromForm() {
+    if (!container) return;
+    const titleEl = container.querySelector('#goal-title');
+    const title = titleEl ? titleEl.value.trim() : '';
+    const descEl = container.querySelector('#goal-desc');
+    const description = descEl ? descEl.value.trim() : '';
+    const pitfallsEl = container.querySelector('#goal-pitfalls');
+    const pitfalls = pitfallsEl ? pitfallsEl.value.trim() : '';
+    const catEl = container.querySelector('#goal-cat');
+    const category = catEl ? catEl.value.trim() : '';
+    const deadlineEl = container.querySelector('#goal-deadline');
+    const deadline = deadlineEl ? deadlineEl.value : '';
+    const statusEl = container.querySelector('#goal-status');
+    const status = statusEl ? statusEl.value : 'active';
+    const msInputs = Array.from(container.querySelectorAll('.milestone-input'));
+
+    if (!title) return window.App.showToast(t('goals.title_required'), 'error');
+
+    let milestones = [];
+    if (editingId) {
+      const existing = window.MJStorage.getItem('mj_goals', editingId);
+      const existingMilestones = existing && Array.isArray(existing.milestones) ? existing.milestones : [];
+      milestones = msInputs.map(input => {
+        const inputId = (input.dataset && input.dataset.id) ||
+          (typeof input.getAttribute === 'function' ? input.getAttribute('data-id') : '');
+        const ex = existingMilestones.find(m => m.id === inputId);
+        return { id: inputId || window.MJStorage.generateId(), text: input.value.trim(), completed: ex ? ex.completed : false };
+      }).filter(m => m.text);
+      window.MJStorage.updateItem('mj_goals', editingId, { title, description, pitfalls, category, deadline, status, milestones });
+      window.App.showToast(t('goals.goal_updated'), 'success');
+    } else {
+      milestones = msInputs.map(input => ({ id: window.MJStorage.generateId(), text: input.value.trim(), completed: false })).filter(m => m.text);
+      window.MJStorage.addItem('mj_goals', { title, description, pitfalls, category, deadline, status, milestones, tags: [] });
+      window.App.showToast(t('goals.goal_created'), 'success');
+    }
+    editingId = null;
+    withTransition(render);
+  }
 
   function init() {
     setupGoalPlannerListeners();
     if (!container) return;
 
-    function withTransition(renderFn) {
-      if (document.startViewTransition) {
-        document.startViewTransition(renderFn);
-      } else {
-        renderFn();
-      }
-    }
-
     container.addEventListener('click', function(e) {
-      if (e.target.closest('#btn-ai-goal-plan')) {
-        const titleInput = container.querySelector('#goal-title');
-        const title = titleInput ? titleInput.value.trim() : '';
-        if (!title) {
-          return window.App.showToast('Please enter a goal title first.', 'warning');
-        }
-
-        const desc = (container.querySelector('#goal-desc')?.value || '').trim();
-        const cat = (container.querySelector('#goal-cat')?.value || '').trim();
-        const deadline = container.querySelector('#goal-deadline')?.value || '';
-
-        window.App.showToast('Generating action plan for your goal...', 'info');
-
-        window.AIProvider.planGoal(title, { description: desc, category: cat, deadline })
-          .then(res => {
-            let plan = window.AIProvider.safeParseJSON(res, null);
-            if (!plan || !plan.milestones || plan.milestones.length === 0) {
-              plan = window.AIProvider.planGoalLocal(title, { description: desc, category: cat, deadline });
-            }
-            openGoalPlannerModal(plan);
-          })
-          .catch(err => {
-            if (err && err.cancelled) {
-              return;
-            }
-            console.error('Goal planning error:', err);
-            window.App.showToast(err.message || 'Failed to generate plan. Using offline planner.', 'warning');
-            const fallbackPlan = window.AIProvider.planGoalLocal(title, { description: desc, category: cat, deadline });
-            openGoalPlannerModal(fallbackPlan);
-          });
+      if (e.target.closest('#btn-ai-goal-plan') && !e.target.closest('.quick-capture-inline-host')) {
+        launchGoalPlanner();
+        return;
       }
       if (e.target.closest('#add-goal-btn')) {
+        if (window.QuickCapture) {
+          if (isMobileLayout() && typeof window.QuickCapture.open === 'function') {
+            window.QuickCapture.open({ kind: 'goal', source: 'goals' });
+            return;
+          }
+          if (!isMobileLayout() && typeof window.QuickCapture.focusInline === 'function') {
+            window.QuickCapture.focusInline('goal');
+            return;
+          }
+        }
         editingId = null;
         withTransition(renderForm);
+        return;
       }
       if (e.target.closest('#cancel-goal')) {
         withTransition(render);
+        return;
       }
       if (e.target.closest('.filter-btn')) {
         currentFilter = e.target.closest('.filter-btn').dataset.filter;
         withTransition(render);
+        return;
       }
-      if (e.target.closest('#add-milestone-btn')) {
+      if (e.target.closest('#add-milestone-btn') && !e.target.closest('.quick-capture-inline-host')) {
         const msContainer = container.querySelector('#milestones-container');
-        const id = window.MJStorage.generateId();
-        const div = document.createElement('div');
-        div.style.display = 'flex';
-        div.style.gap = '0.5rem';
-        div.style.marginBottom = '0.5rem';
-        div.innerHTML = `<input type="text" class="input milestone-input" dir="auto" data-id="${window.escapeHTML(id)}" placeholder="Milestone" style="flex:1;"><button class="btn btn-icon remove-ms-btn" type="button"><i data-lucide="x"></i></button>`;
-        msContainer.appendChild(div);
+        if (!msContainer) return;
+        msContainer.appendChild(createMilestoneRow(window.MJStorage.generateId(), ''));
         if (window.lucide) window.lucide.createIcons();
+        return;
       }
-      if (e.target.closest('.remove-ms-btn')) {
-        e.target.closest('div').remove();
+      if (e.target.closest('.remove-ms-btn') && !e.target.closest('.quick-capture-inline-host')) {
+        const row = e.target.closest('div');
+        if (row) row.remove();
+        return;
       }
       if (e.target.closest('#save-goal')) {
-        const title = container.querySelector('#goal-title').value.trim();
-        const description = container.querySelector('#goal-desc').value.trim();
-        const pitfalls = container.querySelector('#goal-pitfalls').value.trim();
-        const category = container.querySelector('#goal-cat').value.trim();
-        const deadline = container.querySelector('#goal-deadline').value;
-        const status = container.querySelector('#goal-status').value;
-        const msInputs = Array.from(container.querySelectorAll('.milestone-input'));
-        
-        if (!title) return window.App.showToast(t('goals.title_required'), 'error');
-        if (!pitfalls) return window.App.showToast(t('goals.pitfalls_required'), 'error');
-
-        let milestones = [];
-        if (editingId) {
-            const existing = window.MJStorage.getItem('mj_goals', editingId);
-            milestones = msInputs.map(input => {
-                const ex = existing.milestones.find(m => m.id === input.dataset.id);
-                return { id: input.dataset.id || window.MJStorage.generateId(), text: input.value.trim(), completed: ex ? ex.completed : false };
-            }).filter(m => m.text);
-            window.MJStorage.updateItem('mj_goals', editingId, { title, description, pitfalls, category, deadline, status, milestones });
-            window.App.showToast(t('goals.goal_updated'), 'success');
-        } else {
-            milestones = msInputs.map(input => ({ id: window.MJStorage.generateId(), text: input.value.trim(), completed: false })).filter(m => m.text);
-            window.MJStorage.addItem('mj_goals', { title, description, pitfalls, category, deadline, status, milestones, tags: [] });
-            window.App.showToast(t('goals.goal_created'), 'success');
-        }
-        editingId = null;
-        withTransition(render);
+        saveGoalFromForm();
+        return;
       }
       if (e.target.closest('.share-goal-btn')) {
         const id = e.target.closest('.goal-card').dataset.id;
@@ -280,8 +464,11 @@ window.Goals = (function() {
     return days === 1 ? t('goals.day_left') : t('goals.days_left', { days });
   }
 
-  function openGoalPlannerModal(plan) {
+  function openGoalPlannerModal(plan, context) {
     activePlan = plan;
+    if (context !== undefined) {
+      activePlannerContext = context;
+    }
     const modal = document.getElementById('modal-ai-goal-planner');
     if (!modal) return;
 
@@ -337,19 +524,23 @@ window.Goals = (function() {
           .map(el => parseInt(el.dataset.msIdx, 10));
         const selectedTaskInputs = Array.from(document.querySelectorAll('.ai-goal-task-check:checked'));
 
-        const formTitle = container.querySelector('#goal-title');
-        const formPitfalls = container.querySelector('#goal-pitfalls');
-        const currentMilestones = Array.from(container.querySelectorAll('.milestone-input'))
-          .map(el => el.value.trim())
-          .filter(Boolean);
+        const ctx = (activePlannerContext && typeof activePlannerContext.getValues === 'function')
+          ? activePlannerContext
+          : getDefaultFormContext();
+        const currentVals = ctx.getValues() || {};
+        const currentTitle = (currentVals.title || '').trim();
+        const currentPitfalls = (currentVals.pitfalls || '').trim();
+        const currentMilestones = Array.isArray(currentVals.milestones)
+          ? currentVals.milestones.map(m => String(m || '').trim()).filter(Boolean)
+          : [];
         const nextMilestones = selectedMsIndices
           .map(idx => (activePlan.milestones[idx] && activePlan.milestones[idx].title) || '')
           .map(title => title.trim())
           .filter(Boolean);
 
         const beforeText = [
-          `Title: ${formTitle ? formTitle.value.trim() : ''}`,
-          `Pitfalls: ${formPitfalls ? formPitfalls.value.trim() : ''}`,
+          `Title: ${currentTitle}`,
+          `Pitfalls: ${currentPitfalls}`,
           'Milestones:',
           ...(currentMilestones.length ? currentMilestones.map(item => `- ${item}`) : ['- (none)'])
         ].join('\n');
@@ -361,22 +552,13 @@ window.Goals = (function() {
         ].join('\n');
 
         const commitGoalPlan = () => {
-          if (formTitle && updatedTitle) formTitle.value = updatedTitle;
-          if (formPitfalls && updatedPitfalls) formPitfalls.value = updatedPitfalls;
-
-          const msContainer = container.querySelector('#milestones-container');
-          if (msContainer) {
-            msContainer.innerHTML = '';
-            selectedMsIndices.forEach(idx => {
-              const ms = activePlan.milestones[idx];
-              if (!ms) return;
-              const id = window.MJStorage.generateId();
-              const div = document.createElement('div');
-              div.style.display = 'flex';
-              div.style.gap = '0.5rem';
-              div.style.marginBottom = '0.5rem';
-              div.innerHTML = `<input type="text" class="input milestone-input" dir="auto" data-id="${window.escapeHTML(id)}" value="${window.escapeHTML(ms.title)}" style="flex:1;"><button class="btn btn-icon remove-ms-btn" type="button"><i data-lucide="x"></i></button>`;
-              msContainer.appendChild(div);
+          if (typeof ctx.applyPlan === 'function') {
+            ctx.applyPlan({
+              title: updatedTitle,
+              pitfalls: updatedPitfalls,
+              milestones: nextMilestones,
+              selectedMsIndices,
+              plan: activePlan
             });
           }
 
@@ -448,6 +630,8 @@ window.Goals = (function() {
   }
 
   function renderForm() {
+    if (!container) return;
+    syncGroupStateFromDom();
     let goal = editingId ? window.MJStorage.getItem('mj_goals', editingId) : { title: '', description: '', pitfalls: '', category: '', deadline: '', status: 'active', milestones: [] };
     
     const safeTitle = window.escapeHTML(goal.title || '');
@@ -474,7 +658,7 @@ window.Goals = (function() {
           <textarea id="goal-desc" class="textarea" dir="auto" placeholder="${t('goals.description_placeholder')}" aria-label="Goal description">${safeDesc}</textarea>
           
           <div>
-            <label style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">${t('goals.pitfalls_label')}</label>
+            <label for="goal-pitfalls" style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">${t('quick_capture.pitfalls_optional', t('goals.pitfalls_label'))}</label>
             <textarea id="goal-pitfalls" class="textarea" dir="auto" placeholder="${t('goals.pitfalls_placeholder')}" style="border-left: 3px solid var(--accent-secondary);">${safePitfalls}</textarea>
           </div>
 
@@ -510,7 +694,22 @@ window.Goals = (function() {
 
     // Defense-in-depth: assign DOM properties directly to ensure values are exact
     const titleInput = container.querySelector('#goal-title');
-    if (titleInput) titleInput.value = goal.title || '';
+    if (titleInput) {
+      titleInput.value = goal.title || '';
+      if (typeof titleInput.addEventListener === 'function') {
+        titleInput.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+            if (typeof e.preventDefault === 'function') e.preventDefault();
+            const saveBtn = container.querySelector('#save-goal');
+            if (saveBtn && typeof saveBtn.click === 'function') {
+              saveBtn.click();
+            } else {
+              saveGoalFromForm();
+            }
+          }
+        });
+      }
+    }
     const descInput = container.querySelector('#goal-desc');
     if (descInput) descInput.value = goal.description || '';
     const pitfallsInput = container.querySelector('#goal-pitfalls');
@@ -526,10 +725,14 @@ window.Goals = (function() {
       if (msInputs[idx]) msInputs[idx].value = m.text || '';
     });
 
+    enhanceSelects();
     if (window.lucide) window.lucide.createIcons();
   }
 
   function render() {
+    if (!container) return;
+    syncGroupStateFromDom();
+
     const goals = window.MJStorage.getData('mj_goals');
     let filtered = goals;
     if (currentFilter !== 'all') {
@@ -548,6 +751,8 @@ window.Goals = (function() {
         <button type="button" class="btn filter-btn ${currentFilter === 'completed' ? 'btn-primary' : 'btn-secondary'}" data-filter="completed" role="tab" aria-selected="${currentFilter === 'completed'}">${t('goals.status_completed')}</button>
         <button type="button" class="btn filter-btn ${currentFilter === 'paused' ? 'btn-primary' : 'btn-secondary'}" data-filter="paused" role="tab" aria-selected="${currentFilter === 'paused'}">${t('goals.status_paused')}</button>
       </div>
+
+      <div class="quick-capture-inline-host" data-qc-kind="goal">${window.QuickCapture && typeof window.QuickCapture.getInlineHtml === 'function' ? window.QuickCapture.getInlineHtml('goal') : ''}</div>
 
       <div class="card-grid">
         ${(() => {
@@ -607,31 +812,34 @@ window.Goals = (function() {
             return `<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">${t('goals.no_goals_found')}</p>`;
           }
 
-          const isMobileLayout = window.MobileNav && typeof window.MobileNav.isMobile === 'function' ? window.MobileNav.isMobile() : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
-          if (isMobileLayout && currentFilter === 'all') {
+          if (isMobileLayout() && currentFilter === 'all') {
             const active = filtered.filter(g => g.status === 'active');
             const completed = filtered.filter(g => g.status === 'completed');
             const others = filtered.filter(g => g.status !== 'active' && g.status !== 'completed');
 
             let groupsHtml = '';
             if (active.length > 0) {
+              const activeExpanded = isGroupExpanded('group-goals-active');
+              const activeCollapsedClass = activeExpanded ? '' : ' collapsed';
               groupsHtml += `
-                <button type="button" class="mobile-group-header" data-target="group-goals-active" aria-expanded="true" style="grid-column: 1 / -1;">
+                <button type="button" class="mobile-group-header${activeCollapsedClass}" data-target="group-goals-active" aria-expanded="${activeExpanded ? 'true' : 'false'}" style="grid-column: 1 / -1;">
                   <span>${t('mobile.active') || 'Active'} (${active.length})</span>
                   <i data-lucide="chevron-down"></i>
                 </button>
-                <div class="mobile-group-items" id="group-goals-active" style="grid-column: 1 / -1; display: contents;">
+                <div class="mobile-group-items${activeCollapsedClass}" id="group-goals-active" style="grid-column: 1 / -1; display: contents;">
                   ${active.map(renderGoal).join('')}
                 </div>
               `;
             }
             if (completed.length > 0) {
+              const completedExpanded = isGroupExpanded('group-goals-completed');
+              const completedCollapsedClass = completedExpanded ? '' : ' collapsed';
               groupsHtml += `
-                <button type="button" class="mobile-group-header collapsed" data-target="group-goals-completed" aria-expanded="false" style="grid-column: 1 / -1;">
+                <button type="button" class="mobile-group-header${completedCollapsedClass}" data-target="group-goals-completed" aria-expanded="${completedExpanded ? 'true' : 'false'}" style="grid-column: 1 / -1;">
                   <span>${t('mobile.completed') || 'Completed'} (${completed.length})</span>
                   <i data-lucide="chevron-down"></i>
                 </button>
-                <div class="mobile-group-items collapsed" id="group-goals-completed" style="grid-column: 1 / -1; display: contents;">
+                <div class="mobile-group-items${completedCollapsedClass}" id="group-goals-completed" style="grid-column: 1 / -1; display: contents;">
                   ${completed.map(renderGoal).join('')}
                 </div>
               `;
@@ -647,8 +855,12 @@ window.Goals = (function() {
     `;
 
     container.innerHTML = html;
+    if (window.QuickCapture && typeof window.QuickCapture.initInline === 'function') {
+      window.QuickCapture.initInline(container, 'goal');
+    }
+    enhanceSelects();
     if (window.lucide) window.lucide.createIcons();
   }
 
-  return { init, render };
+  return { init, render, launchGoalPlanner };
 })();
