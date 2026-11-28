@@ -112,6 +112,12 @@
     z-index: 2100 !important;
   }
 
+  /* Full-screen modals have their own footer bar; keep toasts above it. */
+  body:has(.modal-overlay.active) .toast-container,
+  body:has(.modal-overlay.active) .toast-container.toast-inline-start {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
   .toast {
     min-height: 48px;
     width: 100%;

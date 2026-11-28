@@ -2009,7 +2009,8 @@ window.BrainDump = (function() {
             window.MJStorage.updateItem('mj_braindump', id, {
               type: 'note',
               items: [],
-              text: fallbackText
+              text: fallbackText,
+              keepAsNote: true
             });
             openThoughtModal(id);
             viewModal.dataset.dirty = 'true';
@@ -2035,7 +2036,8 @@ window.BrainDump = (function() {
             window.MJStorage.updateItem('mj_braindump', id, {
               type: 'checklist',
               items: newItems,
-              text: fallbackText
+              text: fallbackText,
+              keepAsNote: false
             });
             openThoughtModal(id);
             viewModal.dataset.dirty = 'true';
@@ -2333,6 +2335,24 @@ window.BrainDump = (function() {
         if (rebuilt.length > 0) {
           window.MJStorage.updateItem('mj_braindump', id, { items: rebuilt });
           item = window.MJStorage.getItem('mj_braindump', id) || { ...item, items: rebuilt };
+        }
+      }
+    } else if (item.text && !item.keepAsNote) {
+      // A plain note whose every non-empty line is a "[ ]"/"[x]" marker is a checklist
+      // saved as text (typed or pasted markdown). Open it as an interactive checklist
+      // instead of showing the raw markers.
+      const plainLines = String(item.text)
+        .replace(/<\/(p|div|li|h[1-6]|blockquote|tr)>/gi, '\n')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<[^>]*>?/gm, ' ')
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean);
+      if (plainLines.length > 0 && plainLines.every(l => /^(?:[-*]\s*)?\[[ xX]\]/.test(l))) {
+        const rebuilt = plainTextToItems(item.text);
+        if (rebuilt.length > 0) {
+          window.MJStorage.updateItem('mj_braindump', id, { type: 'checklist', items: rebuilt });
+          item = window.MJStorage.getItem('mj_braindump', id) || { ...item, type: 'checklist', items: rebuilt };
         }
       }
     }

@@ -659,7 +659,7 @@ window.Goals = (function() {
           
           <div>
             <label for="goal-pitfalls" style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">${t('quick_capture.pitfalls_optional', t('goals.pitfalls_label'))}</label>
-            <textarea id="goal-pitfalls" class="textarea" dir="auto" placeholder="${t('goals.pitfalls_placeholder')}" style="border-left: 3px solid var(--accent-secondary);">${safePitfalls}</textarea>
+            <textarea id="goal-pitfalls" class="textarea" dir="auto" placeholder="${t('goals.pitfalls_placeholder')}" style="border-left: 3px solid var(--accent-primary);">${safePitfalls}</textarea>
           </div>
 
           <div class="responsive-form-grid">

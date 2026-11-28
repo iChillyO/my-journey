@@ -539,9 +539,15 @@ window.Settings = (function() {
       cachedContentEl = document.querySelector('.settings-content');
     }
 
+    let activeNavItem = null;
     for (let i = 0; i < cachedNavItems.length; i++) {
       const item = cachedNavItems[i];
-      item.classList.toggle('active', item.dataset.settingsTab === tabId);
+      const isActive = item.dataset.settingsTab === tabId;
+      item.classList.toggle('active', isActive);
+      if (isActive) activeNavItem = item;
+    }
+    if (activeNavItem && typeof activeNavItem.scrollIntoView === 'function') {
+      activeNavItem.scrollIntoView({ block: 'nearest', inline: 'center' });
     }
 
     let activePane = null;
@@ -872,6 +878,14 @@ window.Settings = (function() {
         }
         if (window.App && window.App.openModal) {
           window.App.openModal('modal-settings');
+        }
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => {
+            const activeItem = document.querySelector('#modal-settings .settings-nav-item.active');
+            if (activeItem && typeof activeItem.scrollIntoView === 'function') {
+              activeItem.scrollIntoView({ block: 'nearest', inline: 'center' });
+            }
+          });
         }
       });
     }

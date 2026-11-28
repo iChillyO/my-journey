@@ -1476,12 +1476,12 @@ function createThemedSelectHarness(options = {}) {
 // 1. Static, Precaching, i18n, CSS, Privacy & Zero-Emoji Invariants
 // ============================================================================
 
-test('ThemedSelect static invariants: sw.js v84 precache order, index.html script order & fixed labels, 4-catalog i18n, CSS & zero-console/emoji', () => {
+test('ThemedSelect static invariants: sw.js v85 precache order, index.html script order & fixed labels, 4-catalog i18n, CSS & zero-console/emoji', () => {
   // sw.js CACHE_NAME and ASSETS order
   const sw = readRel('sw.js');
   const cacheMatch = sw.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheMatch[1], 'my-journey-v84');
+  assert.equal(cacheMatch[1], 'my-journey-v85');
 
   const swI18nIdx = sw.indexOf("'./js/i18n.js'");
   const swThemedIdx = sw.indexOf("'./js/themed-select.js'");
@@ -1776,8 +1776,8 @@ test('Untouched controls: date/time inputs, custom-folder-dropdown, Quill .ql-* 
     assert.equal(doc.getElementById('task-due').closest('.themed-select'), null);
 
     App.navigate('goals');
-    const qcGoalDeadline = doc.getElementById('qc-inline-goal-goal-deadline');
-    assert.ok(qcGoalDeadline && qcGoalDeadline.closest('.themed-select') === null);
+    // The quick-capture goal form no longer renders its own date input (the due chip owns the date).
+    assert.equal(doc.getElementById('qc-inline-goal-goal-deadline'), null);
     doc.querySelector('#section-goals .goal-card[data-id="g1"] .edit-btn').click();
     assert.equal(doc.getElementById('goal-deadline').closest('.themed-select'), null);
 

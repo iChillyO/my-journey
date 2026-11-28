@@ -2202,6 +2202,10 @@ body[data-contrast="high"][data-theme="dark"] {
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
+  .ai-assistant-toolbar .ai-toolbar-btn,
+  .ai-assistant-toolbar .ai-toolbar-label {
+    flex: 0 0 auto;
+  }
   .ai-assistant-toolbar::-webkit-scrollbar {
     display: none;
   }
@@ -3731,7 +3735,18 @@ body:has(.quick-capture-sheet.active) .quick-capture-scrim {
 }
 
 .qc-goal-pitfalls {
-  border-inline-start: 3px solid var(--accent-secondary);
+  border-inline-start: 3px solid var(--accent-primary);
+}
+
+.qc-milestones-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 
 .qc-milestones-container {
