@@ -1060,5 +1060,8 @@
   "progress.logged_today": "تم التسجيل اليوم",
   "cards.open_note": "فتح الملاحظة: {title}",
   "cards.open_task": "مهمة: {title}",
-  "cards.open_goal": "فتح الهدف: {title}"
+  "cards.open_goal": "فتح الهدف: {title}",
+  "themed_select.choose": "اختر خياراً",
+  "themed_select.close": "إغلاق الخيارات",
+  "themed_select.no_options": "لا توجد خيارات متاحة"
 }

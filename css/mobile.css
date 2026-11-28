@@ -1475,4 +1475,60 @@
       transform: scale(0.94);
     }
   }
+
+  /* --------------------------------------------
+   * 16. ThemedSelect Mobile & Bottom Sheet
+   * -------------------------------------------- */
+  .themed-select-trigger,
+  .themed-select--compact .themed-select-trigger {
+    min-height: 44px !important;
+  }
+
+  .themed-select--compact .themed-select-trigger {
+    padding: 0.45rem 0.75rem;
+    font-size: 0.85rem;
+  }
+
+  .filter-bar .themed-select {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  .themed-select-option {
+    min-height: 44px !important;
+  }
+
+  .themed-select-sheet-header button,
+  .themed-select-sheet-close {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+
+  .themed-select-popover.is-sheet {
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 55dvh;
+    max-height: min(55dvh, calc(var(--vvh, 100dvh) - 64px));
+    border-radius: 16px 16px 0 0;
+    border-bottom: none;
+    padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+    transform: translateY(100%);
+    transform-origin: bottom center;
+    transition: transform 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease, visibility 0s linear 220ms;
+  }
+
+  .themed-select-popover.is-sheet.active {
+    transform: translateY(0);
+    transition: transform 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease, visibility 0s linear 0s;
+  }
+
+  .themed-select-popover.is-sheet .themed-select-listbox {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
 }
