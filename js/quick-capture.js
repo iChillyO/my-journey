@@ -1774,7 +1774,7 @@ window.QuickCapture = (function() {
       if (!target) return;
       if (inlineEl.contains && inlineEl.contains(target)) return;
       if (typeof target.closest === 'function') {
-        if (target.closest('.themed-select-popover, .themed-select-scrim, .modal-overlay.active, .toast, #add-task-btn, #add-goal-btn')) {
+        if (target.closest('.themed-select-popover, .themed-select-scrim, .modal-overlay.active, .toast, #add-task-btn, #add-goal-btn, .empty-state-cta')) {
           return;
         }
       }
