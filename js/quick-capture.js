@@ -9,11 +9,79 @@ window.QuickCapture = (function() {
 
   const PARSE_DEBOUNCE_MS = 120;
 
+  function createEmptyInlinePersist() {
+    return {
+      expanded: false,
+      category: '',
+      shouldRestoreFocus: false,
+      title: '',
+      dueDate: '',
+      dateMode: 'none',
+      priority: 'medium',
+      priorityMode: 'default',
+      noteOpen: false,
+      desc: '',
+      detailsOpen: false,
+      goalDesc: '',
+      goalPitfalls: '',
+      goalCat: '',
+      goalDeadline: '',
+      milestones: [],
+      ignoredRanges: []
+    };
+  }
+
   const sheetDrafts = { task: '', goal: '' };
   const inlinePersist = {
-    task: { expanded: false, category: '', shouldRestoreFocus: false },
-    goal: { expanded: false, category: '', shouldRestoreFocus: false }
+    task: createEmptyInlinePersist(),
+    goal: createEmptyInlinePersist()
   };
+
+  function syncInlinePersist(ctx) {
+    if (!ctx || ctx.isSheet) return;
+    const p = inlinePersist[ctx.kind];
+    if (!p) return;
+    p.expanded = Boolean(ctx.rootEl && ctx.rootEl.classList && ctx.rootEl.classList.contains('is-expanded')) || p.expanded;
+    p.category = ctx.category || '';
+    p.title = (ctx.refs && ctx.refs.titleInput) ? (ctx.refs.titleInput.value || '') : '';
+    p.dueDate = ctx.dueDate || '';
+    p.dateMode = ctx.dateMode || 'none';
+    p.ignoredRanges = Array.isArray(ctx.ignoredRanges) ? ctx.ignoredRanges.map((r) => ({ ...r })) : [];
+
+    if (ctx.kind === 'task') {
+      p.priority = ctx.priority || 'medium';
+      p.priorityMode = ctx.priorityMode || 'default';
+      p.noteOpen = Boolean(ctx.noteOpen);
+      p.desc = (ctx.refs && ctx.refs.descInput) ? (ctx.refs.descInput.value || '') : '';
+    } else {
+      p.detailsOpen = Boolean(ctx.detailsOpen);
+      p.goalDesc = (ctx.refs && ctx.refs.goalDesc) ? (ctx.refs.goalDesc.value || '') : '';
+      p.goalPitfalls = (ctx.refs && ctx.refs.goalPitfalls) ? (ctx.refs.goalPitfalls.value || '') : '';
+      p.goalCat = (ctx.refs && ctx.refs.goalCat) ? (ctx.refs.goalCat.value || '') : '';
+      p.goalDeadline = (ctx.refs && ctx.refs.goalDeadline) ? (ctx.refs.goalDeadline.value || '') : '';
+      const msContainer = ctx.refs ? ctx.refs.milestonesContainer : null;
+      const msInputs = msContainer && typeof msContainer.querySelectorAll === 'function'
+        ? Array.from(msContainer.querySelectorAll('.milestone-input'))
+        : [];
+      p.milestones = msInputs.map((inp) => ({
+        id: (inp.dataset && inp.dataset.id) || '',
+        text: inp.value || ''
+      }));
+    }
+  }
+
+  function clearInlineDraftPersist(kind, keepExpandedAndCategory) {
+    const prev = inlinePersist[kind];
+    const next = createEmptyInlinePersist();
+    if (keepExpandedAndCategory && prev) {
+      next.expanded = prev.expanded;
+      next.category = prev.category;
+      next.shouldRestoreFocus = prev.shouldRestoreFocus;
+    } else if (prev) {
+      next.category = prev.category;
+    }
+    inlinePersist[kind] = next;
+  }
 
   let scrimEl = null;
   let sheetEl = null;
@@ -157,13 +225,16 @@ window.QuickCapture = (function() {
   function isElementVisible(el) {
     if (!el) return false;
     if (el.hidden) return false;
-    if (el.style && el.style.display === 'none') return false;
     if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
       try {
         const cs = window.getComputedStyle(el);
-        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+        if (cs) {
+          if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+          return true;
+        }
       } catch (e) {}
     }
+    if (el.style && el.style.display === 'none') return false;
     return true;
   }
 
@@ -590,6 +661,7 @@ window.QuickCapture = (function() {
     }
 
     syncAllChips(ctx);
+    syncInlinePersist(ctx);
   }
 
   function scheduleLiveParse(ctx) {
@@ -761,6 +833,9 @@ window.QuickCapture = (function() {
 
     closePopover(ctx, false);
     syncAllChips(ctx);
+    if (!ctx.isSheet) {
+      clearInlineDraftPersist(ctx.kind, true);
+    }
   }
 
   function submitCtx(ctx) {
@@ -1028,6 +1103,7 @@ window.QuickCapture = (function() {
           addMilestoneRow(ctx, msTitle);
         });
       }
+      syncInlinePersist(ctx);
     };
 
     if (typeof window !== 'undefined' && window.Goals && typeof window.Goals.launchGoalPlanner === 'function') {
@@ -1038,13 +1114,13 @@ window.QuickCapture = (function() {
     const vals = getValues();
     if (!vals.title) {
       if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
-        window.App.showToast('Please enter a goal title first.', 'warning');
+        window.App.showToast(t('goals.enter_title_first', 'Please enter a goal title first.'), 'warning');
       }
       return;
     }
     if (typeof window !== 'undefined' && window.AIProvider && typeof window.AIProvider.planGoal === 'function') {
       if (window.App && typeof window.App.showToast === 'function') {
-        window.App.showToast('Generating action plan for your goal...', 'info');
+        window.App.showToast(t('goals.generating_plan', 'Generating action plan for your goal...'), 'info');
       }
       window.AIProvider.planGoal(vals.title, {
         description: vals.description,
@@ -1219,6 +1295,8 @@ window.QuickCapture = (function() {
       refs.titleInput.addEventListener('input', () => {
         if (ctx.isSheet) {
           sheetDrafts[ctx.kind] = refs.titleInput.value || '';
+        } else {
+          syncInlinePersist(ctx);
         }
         syncAddButton(ctx);
         scheduleLiveParse(ctx);
@@ -1262,6 +1340,7 @@ window.QuickCapture = (function() {
         ctx.priorityMode = nextVal === 'medium' ? 'default' : 'manual';
         ctx.parsedPriorityMatch = null;
         syncPriorityChipUI(ctx);
+        syncInlinePersist(ctx);
       });
     }
 
@@ -1275,6 +1354,7 @@ window.QuickCapture = (function() {
         ctx.priorityMode = nextVal === 'medium' ? 'default' : 'manual';
         ctx.parsedPriorityMatch = null;
         syncPriorityChipUI(ctx);
+        syncInlinePersist(ctx);
       });
     }
 
@@ -1285,6 +1365,7 @@ window.QuickCapture = (function() {
         ctx.dateMode = val ? 'manual' : 'none';
         ctx.parsedDateMatch = null;
         syncDueChipUI(ctx);
+        syncInlinePersist(ctx);
         closePopover(ctx, true);
       });
     }
@@ -1296,7 +1377,27 @@ window.QuickCapture = (function() {
         ctx.dateMode = val ? 'manual' : 'none';
         ctx.parsedDateMatch = null;
         syncDueChipUI(ctx);
+        syncInlinePersist(ctx);
       });
+    }
+
+    if (refs.descInput) {
+      refs.descInput.addEventListener('input', () => {
+        syncNoteUI(ctx);
+        syncInlinePersist(ctx);
+      });
+    }
+    if (refs.goalDesc) {
+      refs.goalDesc.addEventListener('input', () => syncInlinePersist(ctx));
+    }
+    if (refs.goalPitfalls) {
+      refs.goalPitfalls.addEventListener('input', () => syncInlinePersist(ctx));
+    }
+    if (refs.goalCat) {
+      refs.goalCat.addEventListener('input', () => syncInlinePersist(ctx));
+    }
+    if (refs.milestonesContainer) {
+      refs.milestonesContainer.addEventListener('input', () => syncInlinePersist(ctx));
     }
 
     if (refs.popoverCatInput) {
@@ -1304,6 +1405,7 @@ window.QuickCapture = (function() {
         ctx.category = (refs.popoverCatInput.value || '').trim();
         if (!ctx.isSheet) inlinePersist[ctx.kind].category = ctx.category;
         syncCategoryChipUI(ctx);
+        syncInlinePersist(ctx);
       });
       refs.popoverCatInput.addEventListener('keydown', (e) => {
         if (!e) return;
@@ -1314,6 +1416,7 @@ window.QuickCapture = (function() {
           ctx.category = (refs.popoverCatInput.value || '').trim();
           if (!ctx.isSheet) inlinePersist[ctx.kind].category = ctx.category;
           syncCategoryChipUI(ctx);
+          syncInlinePersist(ctx);
           closePopover(ctx, true);
         } else if (e.key === 'Escape') {
           if (typeof e.preventDefault === 'function') e.preventDefault();
@@ -1365,6 +1468,7 @@ window.QuickCapture = (function() {
           ctx.dateMode = 'none';
           ctx.parsedDateMatch = null;
           syncDueChipUI(ctx);
+          syncInlinePersist(ctx);
         }
         return;
       }
@@ -1386,6 +1490,7 @@ window.QuickCapture = (function() {
           ctx.priorityMode = 'default';
           ctx.parsedPriorityMatch = null;
           syncPriorityChipUI(ctx);
+          syncInlinePersist(ctx);
         }
         return;
       }
@@ -1396,6 +1501,7 @@ window.QuickCapture = (function() {
         if (!ctx.isSheet) inlinePersist[ctx.kind].category = '';
         if (refs.popoverCatInput) refs.popoverCatInput.value = '';
         syncCategoryChipUI(ctx);
+        syncInlinePersist(ctx);
         return;
       }
 
@@ -1416,6 +1522,7 @@ window.QuickCapture = (function() {
         ctx.noteOpen = !ctx.noteOpen;
         closePopover(ctx, false);
         syncNoteUI(ctx);
+        syncInlinePersist(ctx);
         if (ctx.noteOpen && refs.descInput) {
           focusSafe(refs.descInput, { preventScroll: true });
         }
@@ -1427,6 +1534,7 @@ window.QuickCapture = (function() {
         ctx.detailsOpen = !ctx.detailsOpen;
         closePopover(ctx, false);
         syncGoalDetailsUI(ctx);
+        syncInlinePersist(ctx);
         return;
       }
 
@@ -1449,6 +1557,7 @@ window.QuickCapture = (function() {
         }
         ctx.parsedDateMatch = null;
         syncDueChipUI(ctx);
+        syncInlinePersist(ctx);
         closePopover(ctx, true);
         return;
       }
@@ -1460,6 +1569,7 @@ window.QuickCapture = (function() {
         if (!ctx.isSheet) inlinePersist[ctx.kind].category = ctx.category;
         if (refs.popoverCatInput) refs.popoverCatInput.value = ctx.category;
         syncCategoryChipUI(ctx);
+        syncInlinePersist(ctx);
         closePopover(ctx, true);
         return;
       }
@@ -1470,6 +1580,7 @@ window.QuickCapture = (function() {
         if (!ctx.isSheet) inlinePersist[ctx.kind].category = '';
         if (refs.popoverCatInput) refs.popoverCatInput.value = '';
         syncCategoryChipUI(ctx);
+        syncInlinePersist(ctx);
         closePopover(ctx, true);
         return;
       }
@@ -1477,6 +1588,7 @@ window.QuickCapture = (function() {
       if (target.closest('.qc-add-milestone-btn') || target.closest('#add-milestone-btn')) {
         if (typeof e.stopPropagation === 'function') e.stopPropagation();
         const msInp = addMilestoneRow(ctx, '');
+        syncInlinePersist(ctx);
         if (msInp) focusSafe(msInp, { preventScroll: true });
         return;
       }
@@ -1486,6 +1598,7 @@ window.QuickCapture = (function() {
         if (typeof e.stopPropagation === 'function') e.stopPropagation();
         const row = rmMsBtn.parentElement;
         if (row && typeof row.remove === 'function') row.remove();
+        syncInlinePersist(ctx);
         return;
       }
 
@@ -1534,6 +1647,7 @@ window.QuickCapture = (function() {
         if (ctx.refs.milestonesContainer) ctx.refs.milestonesContainer.innerHTML = '';
       }
       syncAllChips(ctx);
+      clearInlineDraftPersist(ctx.kind, false);
     }
     if (ctx.rootEl.classList) ctx.rootEl.classList.remove('is-expanded');
     inlinePersist[ctx.kind].expanded = false;
@@ -1589,11 +1703,49 @@ window.QuickCapture = (function() {
 
     const ctx = createContextState(k, false);
     const persisted = inlinePersist[k];
-    if (persisted && persisted.category) {
-      ctx.category = persisted.category;
+    if (persisted) {
+      if (persisted.category) ctx.category = persisted.category;
+      if (persisted.dueDate) ctx.dueDate = persisted.dueDate;
+      if (persisted.dateMode) ctx.dateMode = persisted.dateMode;
+      if (Array.isArray(persisted.ignoredRanges)) {
+        ctx.ignoredRanges = persisted.ignoredRanges.map((r) => ({ ...r }));
+      }
+      if (k === 'task') {
+        if (persisted.priority) ctx.priority = persisted.priority;
+        if (persisted.priorityMode) ctx.priorityMode = persisted.priorityMode;
+        ctx.noteOpen = Boolean(persisted.noteOpen);
+      } else {
+        ctx.detailsOpen = Boolean(persisted.detailsOpen);
+      }
     }
 
     collectRefs(inlineEl, ctx);
+
+    if (persisted) {
+      if (ctx.refs.titleInput && persisted.title) {
+        ctx.refs.titleInput.value = persisted.title;
+      }
+      if (k === 'task') {
+        if (ctx.refs.descInput && persisted.desc) {
+          ctx.refs.descInput.value = persisted.desc;
+        }
+      } else {
+        if (ctx.refs.goalDesc && persisted.goalDesc) ctx.refs.goalDesc.value = persisted.goalDesc;
+        if (ctx.refs.goalPitfalls && persisted.goalPitfalls) ctx.refs.goalPitfalls.value = persisted.goalPitfalls;
+        if (ctx.refs.goalCat && persisted.goalCat) ctx.refs.goalCat.value = persisted.goalCat;
+        if (ctx.refs.goalDeadline && persisted.goalDeadline) ctx.refs.goalDeadline.value = persisted.goalDeadline;
+        if (ctx.refs.milestonesContainer && Array.isArray(persisted.milestones) && persisted.milestones.length > 0) {
+          ctx.refs.milestonesContainer.innerHTML = '';
+          persisted.milestones.forEach((ms) => {
+            const msInp = addMilestoneRow(ctx, ms && ms.text ? ms.text : '');
+            if (msInp && ms && ms.id && msInp.dataset) {
+              msInp.dataset.id = ms.id;
+            }
+          });
+        }
+      }
+    }
+
     enhancePrioritySelect(ctx);
     syncPrioritySelectOptions(ctx);
     bindContextEvents(inlineEl, ctx);
@@ -1601,10 +1753,15 @@ window.QuickCapture = (function() {
     inlineEl._qcBound = true;
     inlineInstances[k] = ctx;
 
-    if (persisted && persisted.expanded) {
+    const hasPersistedTitle = Boolean(persisted && persisted.title && persisted.title.trim());
+    if ((persisted && persisted.expanded) || hasPersistedTitle) {
       expandInline(ctx);
     }
-    syncAllChips(ctx);
+    if (hasPersistedTitle) {
+      applyLiveParse(ctx);
+    } else {
+      syncAllChips(ctx);
+    }
     createIconsSafe(inlineEl);
     ensureLocaleListener();
 
@@ -1617,7 +1774,7 @@ window.QuickCapture = (function() {
       if (!target) return;
       if (inlineEl.contains && inlineEl.contains(target)) return;
       if (typeof target.closest === 'function') {
-        if (target.closest('.themed-select-popover, .themed-select-scrim, .modal-overlay.active, .toast, #add-task-btn, #add-goal-btn')) {
+        if (target.closest('.themed-select-popover, .themed-select-scrim, .modal-overlay.active, .toast, #add-task-btn, #add-goal-btn, .empty-state-cta')) {
           return;
         }
       }
@@ -1851,6 +2008,7 @@ window.QuickCapture = (function() {
     }
     if (typeof document !== 'undefined' && document.body && document.body.classList) {
       document.body.classList.remove('quick-capture-open');
+      document.body.classList.remove('qc-sheet-open');
     }
 
     if (mainInertApplied) {
@@ -1871,7 +2029,9 @@ window.QuickCapture = (function() {
 
     if (opts.restoreFocus !== false && typeof document !== 'undefined') {
       const fab = typeof document.getElementById === 'function' ? document.getElementById('mobile-fab') : null;
-      const inDoc = prevFocus && isNodeInDocument(prevFocus) && (!sheetEl || !sheetEl.contains || !sheetEl.contains(prevFocus));
+      const menu = typeof document.getElementById === 'function' ? document.getElementById('mobile-create-menu') : null;
+      const inMenu = Boolean(prevFocus && menu && typeof menu.contains === 'function' && menu.contains(prevFocus));
+      const inDoc = prevFocus && !inMenu && isNodeInDocument(prevFocus) && (!sheetEl || !sheetEl.contains || !sheetEl.contains(prevFocus));
       const target = inDoc ? prevFocus : fab;
       if (target && isElementVisible(target)) {
         focusSafe(target, { preventScroll: true });
@@ -1938,7 +2098,9 @@ window.QuickCapture = (function() {
     if (!isSheetOpen) {
       const active = typeof document !== 'undefined' ? document.activeElement : null;
       const fab = typeof document.getElementById === 'function' ? document.getElementById('mobile-fab') : null;
-      if (menuWasActive && active && menu && menu.contains && menu.contains(active)) {
+      if (options.returnFocusEl && isNodeInDocument(options.returnFocusEl)) {
+        restoreFocusEl = options.returnFocusEl;
+      } else if (active && menu && menu.contains && menu.contains(active)) {
         restoreFocusEl = fab || null;
       } else if (active && active !== document.body && active !== document.documentElement && (!sheetEl || !sheetEl.contains || !sheetEl.contains(active))) {
         restoreFocusEl = active;
@@ -1978,6 +2140,7 @@ window.QuickCapture = (function() {
     if (typeof sheetEl.setAttribute === 'function') sheetEl.setAttribute('aria-hidden', 'false');
     if (document.body && document.body.classList) {
       document.body.classList.add('quick-capture-open');
+      document.body.classList.add('qc-sheet-open');
     }
     setMainInert(true);
     isSheetOpen = true;
@@ -2039,7 +2202,7 @@ window.QuickCapture = (function() {
         cleanupInlineDocListeners(k);
         inlineInstances[k] = null;
       }
-      inlinePersist[k] = { expanded: false, category: '', shouldRestoreFocus: false };
+      inlinePersist[k] = createEmptyInlinePersist();
       sheetDrafts[k] = '';
     });
 
@@ -2053,6 +2216,9 @@ window.QuickCapture = (function() {
       closeSheetDOM({ restoreFocus: false });
     } else if (mainInertApplied) {
       setMainInert(false);
+    }
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+      document.body.classList.remove('quick-capture-open', 'qc-sheet-open');
     }
 
     if (sheetEl && typeof sheetEl.remove === 'function') {

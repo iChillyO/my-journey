@@ -218,9 +218,9 @@ test('Intl formatting for numbers and dates conforms to current locale', () => {
   assert.ok(arDate.length > 0);
 });
 
-test('service worker cache is bumped to my-journey-v85 and precaches i18n and locales', () => {
+test('service worker cache is bumped to my-journey-v86 and precaches i18n and locales', () => {
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v85';"), 'sw.js must be v85');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v86';"), 'sw.js must be v86');
   assert.ok(sw.includes("'./js/i18n.js'"), 'sw.js must precache js/i18n.js');
   assert.ok(sw.includes("'./locales/en.json'"), 'sw.js must precache locales/en.json');
   assert.ok(sw.includes("'./locales/ar.json'"), 'sw.js must precache locales/ar.json');
@@ -322,7 +322,12 @@ test('RTL CSS rules properly align sidebar, main-content, and components', () =>
 
   const comp = fs.readFileSync(path.join(__dirname, '..', 'css', 'components.css'), 'utf8');
   assert.ok(comp.includes('[dir="rtl"] .settings-nav'), 'components.css must override settings nav for RTL');
-  assert.ok(comp.includes('[dir="rtl"] .task-item'), 'components.css must override task-item border for RTL');
+  assert.ok(!/\[dir="rtl"\]\s*\.task-item\s*\{[^}]*border-inline-start\s*:\s*none/i.test(comp), 'components.css must not zero border-inline-start on RTL .task-item');
+
+  const tasksJs = fs.readFileSync(path.join(__dirname, '..', 'js', 'tasks.js'), 'utf8');
+  const braindumpJs = fs.readFileSync(path.join(__dirname, '..', 'js', 'braindump.js'), 'utf8');
+  assert.ok(tasksJs.includes('border-inline-start:') && !tasksJs.includes('border-left:'), 'tasks.js must use logical border-inline-start instead of physical border-left');
+  assert.ok(braindumpJs.includes('border-inline-start-color:') && !braindumpJs.includes('border-left:'), 'braindump.js must use logical border-inline-start-color instead of physical border-left');
 });
 
 test('all frontend JS modules pass syntax compilation without errors', () => {

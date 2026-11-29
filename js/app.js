@@ -14,6 +14,42 @@ if (typeof document === 'undefined') {
 window.App = (function() {
   let confirmCallback = null;
 
+  function tSafe(key, fallback, params) {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, params);
+      if (val && val !== key) return val;
+    }
+    if (typeof fallback === 'string') {
+      if (params && typeof params === 'object') {
+        return fallback.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m));
+      }
+      return fallback;
+    }
+    return key;
+  }
+
+  function prefersReducedMotion() {
+    if (typeof document !== 'undefined') {
+      if (document.body && document.body.dataset && document.body.dataset.reducedMotion === 'true') {
+        return true;
+      }
+      if (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.reducedMotion === 'true') {
+        return true;
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mql && mql.matches) return true;
+      } catch (e) {}
+    }
+    return false;
+  }
+
+  function getScrollBehavior() {
+    return prefersReducedMotion() ? 'auto' : 'smooth';
+  }
+
   async function init() {
     // Theme.init() is called by Auth before App.init(), so skip it here
     if (window.StarterContent && typeof window.StarterContent.init === 'function') {
@@ -273,7 +309,7 @@ window.App = (function() {
           reader.onload = (event) => {
             const success = window.MJStorage.importAll(event.target.result);
             if (success) {
-              showToast('Data imported successfully', 'success');
+              showToast(tSafe('backup.import_success', 'Data imported successfully'), 'success');
               const activeNav = document.querySelector('.nav-item.active');
               if (activeNav && activeNav.dataset.section) {
                 navigate(activeNav.dataset.section);
@@ -281,7 +317,7 @@ window.App = (function() {
                 window.location.reload();
               }
             } else {
-              showToast('Failed to import data', 'error');
+              showToast(tSafe('backup.import_failed', 'Failed to import data'), 'error');
             }
           };
           reader.readAsText(file);
@@ -542,16 +578,16 @@ window.App = (function() {
         const oldName = document.getElementById('folder-old-name').value;
         const name = input ? input.value.trim() : '';
         if (!name) {
-          showToast('Please enter a folder name', 'error');
+          showToast(tSafe('folders.name_required', 'Please enter a folder name'), 'error');
           return;
         }
         try {
           if (oldName) {
             window.Folders.renameFolder(oldName, name);
-            showToast(`Folder renamed to "${name}"`, 'success');
+            showToast(tSafe('folders.renamed', 'Folder renamed to "{name}"', { name }), 'success');
           } else {
             window.Folders.addFolder(name);
-            showToast(`Folder "${name}" created!`, 'success');
+            showToast(tSafe('folders.created', 'Folder "{name}" created!', { name }), 'success');
           }
           closeModal('modal-folder-form');
           if (window.BrainDump) window.BrainDump.render();
@@ -926,17 +962,20 @@ window.App = (function() {
       targetNav.setAttribute('aria-current', 'page');
     }
 
+    const isMobileViewport = (window.MobileNav && typeof window.MobileNav.isMobile === 'function')
+      ? window.MobileNav.isMobile()
+      : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
     const titleMap = {
-      'dashboard': 'Dashboard',
-      'braindump': 'Brain Dump',
-      'goals': 'Goals',
-      'tasks': 'Tasks',
-      'calendar': 'Calendar',
-      'progress': 'Progress',
-      'journal': 'Journal'
+      'dashboard': tSafe('nav.dashboard', 'Dashboard'),
+      'braindump': isMobileViewport ? tSafe('nav.notes', 'Notes') : tSafe('nav.braindump', 'Brain Dump'),
+      'goals': tSafe('nav.goals', 'Goals'),
+      'tasks': tSafe('nav.tasks', 'Tasks'),
+      'calendar': tSafe('nav.calendar', 'Calendar'),
+      'progress': tSafe('nav.progress', 'Progress'),
+      'journal': tSafe('nav.journal', 'Journal')
     };
     if (titleMap[section] && typeof document !== 'undefined') {
-      document.title = `My Journey - ${titleMap[section]}`;
+      document.title = `${tSafe('onboarding.app_title', 'My Journey')} - ${titleMap[section]}`;
     }
 
     // Manage section history
@@ -1254,7 +1293,9 @@ window.App = (function() {
     },
     handleBack,
     setupBackButtonListener,
-    createBackStackHandler
+    createBackStackHandler,
+    prefersReducedMotion,
+    getScrollBehavior
   };
 
   return AppApi;

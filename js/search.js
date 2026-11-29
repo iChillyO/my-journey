@@ -27,6 +27,27 @@ window.Search = (function() {
     return key;
   }
 
+  function getScrollBehavior() {
+    if (typeof window !== 'undefined' && window.App && typeof window.App.getScrollBehavior === 'function') {
+      return window.App.getScrollBehavior();
+    }
+    if (typeof document !== 'undefined') {
+      if (document.body && document.body.dataset && document.body.dataset.reducedMotion === 'true') {
+        return 'auto';
+      }
+      if (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.reducedMotion === 'true') {
+        return 'auto';
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mql && mql.matches) return 'auto';
+      } catch (e) {}
+    }
+    return 'smooth';
+  }
+
   let debounceTimeout;
   let activeFilter = 'all';
   let activeResultsFlat = [];
@@ -336,7 +357,7 @@ window.Search = (function() {
         projectMatches.push({
           ...item,
           projectSource: 'goal',
-          displayCategory: item.category || 'Project'
+          displayCategory: item.category || t('search.project', 'Project')
         });
       }
     });
@@ -350,7 +371,7 @@ window.Search = (function() {
         projectMatches.push({
           ...item,
           projectSource: 'note',
-          displayCategory: item.folder || 'Projects'
+          displayCategory: item.folder || t('search.filter_projects', 'Projects')
         });
       }
     });
@@ -393,13 +414,13 @@ window.Search = (function() {
     };
 
     const allGroups = [
-      { key: 'braindump', label: (window.I18n ? window.I18n.t('search.filter_notes') : 'Notes'), icon: 'file-text', badgeClass: 'badge-notes', items: noteMatches },
-      { key: 'habits', label: (window.I18n ? window.I18n.t('search.filter_habits') : 'Habits'), icon: 'activity', badgeClass: 'badge-habits', items: habitMatches },
-      { key: 'goals', label: (window.I18n ? window.I18n.t('search.filter_goals') : 'Goals'), icon: 'target', badgeClass: 'badge-goals', items: goalMatches },
+      { key: 'braindump', label: t('search.filter_notes', 'Notes'), icon: 'file-text', badgeClass: 'badge-notes', items: noteMatches },
+      { key: 'habits', label: t('search.filter_habits', 'Habits'), icon: 'activity', badgeClass: 'badge-habits', items: habitMatches },
+      { key: 'goals', label: t('search.filter_goals', 'Goals'), icon: 'target', badgeClass: 'badge-goals', items: goalMatches },
       { key: 'projects', label: t('search.filter_projects', 'Projects'), icon: 'briefcase', badgeClass: 'badge-projects', items: projectMatches },
-      { key: 'tasks', label: (window.I18n ? window.I18n.t('search.filter_tasks') : 'Tasks'), icon: 'check-square', badgeClass: 'badge-tasks', items: taskMatches },
-      { key: 'journal', label: (window.I18n ? window.I18n.t('search.filter_journal') : 'Journal'), icon: 'book-open', badgeClass: 'badge-journal', items: journalMatches },
-      { key: 'events', label: (window.I18n ? window.I18n.t('search.filter_calendar') : 'Events'), icon: 'calendar', badgeClass: 'badge-events', items: eventMatches }
+      { key: 'tasks', label: t('search.filter_tasks', 'Tasks'), icon: 'check-square', badgeClass: 'badge-tasks', items: taskMatches },
+      { key: 'journal', label: t('search.filter_journal', 'Journal'), icon: 'book-open', badgeClass: 'badge-journal', items: journalMatches },
+      { key: 'events', label: t('search.filter_calendar', 'Calendar'), icon: 'calendar', badgeClass: 'badge-events', items: eventMatches }
     ];
 
     let filteredGroups = allGroups.filter(g => g.items.length > 0);
@@ -420,7 +441,7 @@ window.Search = (function() {
     items.forEach((item, idx) => {
       if (idx === selectedResultIndex) {
         item.classList.add('keyboard-selected');
-        item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        item.scrollIntoView({ block: 'nearest', behavior: getScrollBehavior() });
       } else {
         item.classList.remove('keyboard-selected');
       }
@@ -563,7 +584,7 @@ window.Search = (function() {
           } else {
             snippetRaw = item.text || '';
           }
-          if (item.folder) metaBadge = `<span class="search-meta-pill"><i data-lucide="folder" style="width:11px;height:11px;"></i> ${escapeHTML(item.folder)}</span>`;
+          if (item.folder) metaBadge = `<span class="search-meta-pill" dir="auto"><i data-lucide="folder" style="width:11px;height:11px;"></i> ${escapeHTML(item.folder)}</span>`;
         } else if (group.key === 'habits') {
           titleRaw = item.name || t('search.habit', 'Habit');
           snippetRaw = item.streak ? t('search.streak_snippet', 'Current streak: {count} days', { count: item.streak }) : t('search.habit_snippet', 'Daily habit tracking');
@@ -571,20 +592,31 @@ window.Search = (function() {
         } else if (group.key === 'goals') {
           titleRaw = item.title || t('search.goal', 'Goal');
           snippetRaw = item.description || item.pitfalls || '';
-          if (item.category) metaBadge = `<span class="search-meta-pill">${escapeHTML(item.category)}</span>`;
+          if (item.category) metaBadge = `<span class="search-meta-pill" dir="auto">${escapeHTML(item.category)}</span>`;
         } else if (group.key === 'projects') {
           titleRaw = item.title || t('search.project', 'Project');
           snippetRaw = item.description || item.text || item.pitfalls || '';
-          metaBadge = `<span class="search-meta-pill" style="color: var(--accent-primary);"><i data-lucide="briefcase" style="width:11px;height:11px;"></i> ${escapeHTML(item.displayCategory || t('search.project', 'Project'))}</span>`;
+          metaBadge = `<span class="search-meta-pill" dir="auto" style="color: var(--accent-primary);"><i data-lucide="briefcase" style="width:11px;height:11px;"></i> ${escapeHTML(item.displayCategory || t('search.project', 'Project'))}</span>`;
         } else if (group.key === 'tasks') {
           titleRaw = item.title || t('search.task', 'Task');
           snippetRaw = item.description || '';
           const prioColor = item.priority === 'high' ? 'var(--priority-high)' : (item.priority === 'low' ? 'var(--text-tertiary)' : 'var(--accent-primary)');
-          metaBadge = `<span class="search-meta-pill" style="color: ${prioColor};">${escapeHTML(item.priority || t('search.task', 'Task'))}</span>`;
+          const priorityLabel = item.priority === 'high'
+            ? t('tasks.priority_high', 'High Priority')
+            : (item.priority === 'low'
+              ? t('tasks.priority_low', 'Low Priority')
+              : (item.priority === 'medium'
+                ? t('tasks.priority_medium', 'Medium Priority')
+                : t('search.task', 'Task')));
+          metaBadge = `<span class="search-meta-pill" style="color: ${prioColor};">${escapeHTML(priorityLabel)}</span>`;
         } else if (group.key === 'journal') {
           titleRaw = item.title || t('search.journal_entry', 'Journal Entry');
           snippetRaw = item.content || '';
-          if (item.mood) metaBadge = `<span class="search-meta-pill">${escapeHTML(item.mood)}</span>`;
+          if (item.mood) {
+            const moodKey = ['great', 'good', 'okay', 'bad', 'awful'].includes(item.mood) ? `journal.mood_${item.mood}` : '';
+            const moodLabel = moodKey ? t(moodKey, item.mood) : item.mood;
+            metaBadge = `<span class="search-meta-pill" dir="auto">${escapeHTML(moodLabel)}</span>`;
+          }
         } else if (group.key === 'events') {
           titleRaw = item.title || t('search.event', 'Event');
           snippetRaw = item.notes || '';
@@ -646,6 +678,7 @@ window.Search = (function() {
       case 'projects': return t('search.filter_projects', 'Projects');
       case 'tasks': return t('search.filter_tasks', 'Tasks');
       case 'journal': return t('search.filter_journal', 'Journal');
+      case 'events': return t('search.filter_calendar', 'Calendar');
       default: return f;
     }
   }

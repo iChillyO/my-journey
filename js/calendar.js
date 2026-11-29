@@ -77,10 +77,19 @@ window.Calendar = (function() {
           withTransition(render);
         }
       }
-      if (e.target.closest('#add-event-btn')) {
+      if (e.target.closest('#add-event-btn') || e.target.closest('.empty-state-cta[data-empty-action="add-event"]')) {
         withTransition(() => {
-          document.getElementById('event-form-panel').style.display = 'block';
+          const panel = document.getElementById('event-form-panel');
+          if (panel) panel.style.display = 'block';
         });
+        const evTitle = document.getElementById('ev-title');
+        if (evTitle && typeof evTitle.focus === 'function') {
+          try {
+            evTitle.focus({ preventScroll: true });
+          } catch (err) {
+            evTitle.focus();
+          }
+        }
       }
       if (e.target.closest('#cancel-event')) {
         withTransition(() => {
@@ -183,7 +192,7 @@ window.Calendar = (function() {
         if(item._itemType === 'goal') color = 'var(--accent-success)';
         return `<div class="event-dot" style="background-color:${color};"></div>`;
       }).join('');
-      const moreIndicator = dayItems.length > 3 ? `<div style="font-size: 0.7rem; font-weight: bold; color: var(--text-tertiary); margin-left: 2px;">+${dayItems.length - 3}</div>` : '';
+      const moreIndicator = dayItems.length > 3 ? `<div style="font-size: 0.7rem; font-weight: bold; color: var(--text-tertiary); margin-inline-start: 2px;">+${dayItems.length - 3}</div>` : '';
 
       calendarDaysHtml += `
         <div class="calendar-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}" data-date="${dateStr}">
@@ -222,13 +231,13 @@ window.Calendar = (function() {
 
       <div class="detail-panel card" style="padding: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-          <h3 style="margin: 0;">${t('calendar.events_for', 'Events for {date}', { date: window.escapeHTML(selectedDate.toLocaleDateString()) })}</h3>
+          <h3 style="margin: 0;">${t('calendar.events_for', 'Events for {date}', { date: window.escapeHTML((window.I18n && typeof window.I18n.formatDate === 'function') ? window.I18n.formatDate(selectedDate) : selectedDate.toLocaleDateString()) })}</h3>
           <button id="add-event-btn" class="btn btn-primary btn-sm">${t('calendar.add_event')}</button>
         </div>
 
         <div id="event-form-panel" style="display: none; margin-bottom: 1rem; padding: 1rem; background: var(--bg-tertiary); border-radius: var(--radius-md);">
           <div class="responsive-form-grid-pair">
-            <input type="text" id="ev-title" class="input" placeholder="${t('calendar.event_title_placeholder')}" aria-label="${t('calendar.event_title_aria', 'Event title')}" style="grid-column: 1 / -1;">
+            <input type="text" id="ev-title" class="input" dir="auto" placeholder="${t('calendar.event_title_placeholder')}" aria-label="${t('calendar.event_title_aria', 'Event title')}" style="grid-column: 1 / -1;">
             <input type="date" id="ev-date" class="input" aria-label="${t('calendar.event_date_aria', 'Event date')}" value="${window.escapeHTML(selectedDateStr)}">
             <select id="ev-type" class="select" aria-label="${t('calendar.event_type_aria', 'Event type')}">
               <option value="event">${t('calendar.type_event')}</option>
@@ -236,7 +245,7 @@ window.Calendar = (function() {
               <option value="reminder">${t('calendar.type_reminder')}</option>
             </select>
             <input type="color" id="ev-color" value="#5B7FFF" aria-label="${t('calendar.event_color_aria', 'Event accent color')}" style="width: 100%; height: 40px;">
-            <input type="text" id="ev-notes" class="input" placeholder="${t('calendar.event_notes_placeholder')}" aria-label="${t('calendar.event_notes_aria', 'Event notes')}" style="grid-column: 1 / -1;">
+            <input type="text" id="ev-notes" class="input" dir="auto" placeholder="${t('calendar.event_notes_placeholder')}" aria-label="${t('calendar.event_notes_aria', 'Event notes')}" style="grid-column: 1 / -1;">
           </div>
           <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem;">
             <button id="cancel-event" class="btn btn-secondary">${t('calendar.cancel')}</button>
@@ -245,11 +254,24 @@ window.Calendar = (function() {
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-          ${selectedItems.length === 0 ? `<p class="empty-state">${t('calendar.no_events')}</p>` : selectedItems.map(item => {
+          ${selectedItems.length === 0 ? `
+            <div class="empty-state empty-state-block">
+              <i data-lucide="calendar" class="empty-state-icon" aria-hidden="true"></i>
+              <h3 class="empty-state-title">${window.escapeHTML(t('calendar.empty_title', 'Nothing scheduled for this day'))}</h3>
+              <p class="empty-state-subtitle">${window.escapeHTML(t('calendar.empty_subtitle', 'Add an event, deadline, or reminder to plan your day.'))}</p>
+              <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-event">${window.escapeHTML(t('calendar.add_event', 'Add Event'))}</button>
+            </div>
+          ` : selectedItems.map(item => {
             let icon = 'calendar';
             let subtitle = '';
             if (item._itemType === 'task') { icon = 'check-square'; subtitle = t('calendar.task_event', 'Task'); }
             if (item._itemType === 'goal') { icon = 'target'; subtitle = t('calendar.goal_deadline_event', 'Goal Deadline'); }
+            if (item._itemType === 'event' && item.type) {
+              const typeKey = item.type === 'event' || item.type === 'deadline' || item.type === 'reminder'
+                ? `calendar.type_${item.type}`
+                : '';
+              subtitle = typeKey ? t(typeKey, item.type) : item.type;
+            }
             
             const safeId = window.escapeHTML(item.id || '');
             const safeColor = window.escapeHTML(item.color || (item._itemType === 'task' ? 'var(--accent-warning)' : 'var(--accent-success)'));

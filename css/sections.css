@@ -1,4 +1,7 @@
 /* Section Common */
+.section.active {
+  animation: sectionFadeIn var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
 .section-header {
   display: flex;
   justify-content: space-between;
@@ -8,6 +11,11 @@
 .section-title {
   margin: 0;
   font-size: 2rem;
+}
+.mobile-only-notes-title,
+.sidebar .nav-item .mobile-only-notes-title,
+.section-subtitle-mobile {
+  display: none;
 }
 
 /* Brain Dump */
@@ -118,7 +126,10 @@
   gap: 1rem !important;
   background-color: var(--bg-secondary) !important;
   color: var(--text-primary) !important;
-  border: 1px solid var(--border) !important;
+  border-top: 1px solid var(--border) !important;
+  border-bottom: 1px solid var(--border) !important;
+  border-inline-end: 1px solid var(--border) !important;
+  border-inline-start-color: var(--border);
   border-inline-start-width: 5px !important;
   border-inline-start-style: solid !important;
   border-radius: var(--radius-md) !important;
@@ -131,7 +142,9 @@
   background-color: var(--bg-tertiary) !important;
   transform: translateX(3px) !important;
   box-shadow: var(--shadow-sm) !important;
-  border-color: var(--border-hover, var(--accent-primary)) !important;
+  border-top-color: var(--border-hover, var(--accent-primary)) !important;
+  border-bottom-color: var(--border-hover, var(--accent-primary)) !important;
+  border-inline-end-color: var(--border-hover, var(--accent-primary)) !important;
 }
 
 [dir="rtl"] .braindump-grid.braindump-list-view .braindump-card.braindump-list-item:hover {
