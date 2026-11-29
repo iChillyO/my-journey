@@ -50,6 +50,50 @@ window.Dashboard = (function() {
     return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   }
 
+  function getScrollBehavior() {
+    if (typeof window !== 'undefined' && window.App && typeof window.App.getScrollBehavior === 'function') {
+      return window.App.getScrollBehavior();
+    }
+    if (typeof document !== 'undefined') {
+      if (document.body && document.body.dataset && document.body.dataset.reducedMotion === 'true') {
+        return 'auto';
+      }
+      if (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.reducedMotion === 'true') {
+        return 'auto';
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mql && mql.matches) return 'auto';
+      } catch (e) {}
+    }
+    return 'smooth';
+  }
+
+  function formatDateSafe(dateInput, options) {
+    const date = (dateInput instanceof Date) ? dateInput : new Date(dateInput);
+    if (isNaN(date.getTime())) return '';
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.formatDate === 'function') {
+      try {
+        const formatted = window.I18n.formatDate(date, options);
+        if (formatted) return formatted;
+      } catch (e) {}
+    }
+    try {
+      return date.toLocaleDateString(undefined, options);
+    } catch (e) {
+      return date.toLocaleDateString();
+    }
+  }
+
+  function getPriorityLabel(priority) {
+    if (priority === 'high') return t('tasks.priority_high', 'High Priority');
+    if (priority === 'medium') return t('tasks.priority_medium', 'Medium Priority');
+    if (priority === 'low') return t('tasks.priority_low', 'Low Priority');
+    return priority || '';
+  }
+
   function init() {
     if (!container) return;
     container.addEventListener('click', function(e) {
@@ -65,7 +109,7 @@ window.Dashboard = (function() {
           setTimeout(() => {
             const entry = document.querySelector(`.journal-entry[data-id="${id}"]`);
             if (entry) {
-              entry.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              entry.scrollIntoView({ behavior: getScrollBehavior(), block: 'center' });
               const header = entry.querySelector('.journal-entry-header');
               if (header) header.click();
             }
@@ -179,7 +223,7 @@ window.Dashboard = (function() {
           <button type="button" class="getting-started-item${done ? ' is-done' : ''}" data-navigate="${item.section}">
             <span class="getting-started-mark" aria-hidden="true"></span>
             <span class="getting-started-label">${window.escapeHTML(item.label)}</span>
-            <span class="getting-started-action">${window.escapeHTML(done ? 'Done' : item.action)}</span>
+            <span class="getting-started-action">${window.escapeHTML(done ? t('common.done', 'Done') : item.action)}</span>
           </button>
         </li>`;
     }).join('');
@@ -259,6 +303,10 @@ window.Dashboard = (function() {
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 3);
 
+    const isMobileLayout = window.MobileNav && typeof window.MobileNav.isMobile === 'function'
+      ? window.MobileNav.isMobile()
+      : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
+
     // Resurfacing Logic (From Your Past)
     const now = new Date();
     const resurfacedNotes = [];
@@ -268,14 +316,14 @@ window.Dashboard = (function() {
       ...braindump.map(b => ({
         ...b,
         type: 'braindump',
-        typeName: 'Brain Dump',
+        typeName: isMobileLayout ? t('nav.notes', 'Notes') : t('nav.braindump', 'Brain Dump'),
         date: new Date(b.createdAt),
         content: (b.text || '').replace(/<[^>]*>?/gm, '').trim()
       })),
       ...journal.map(j => ({
         ...j,
         type: 'journal',
-        typeName: 'Journal Entry',
+        typeName: t('search.journal_entry', 'Journal Entry'),
         date: parseLocalDate(j.date),
         content: (j.content || '').replace(/<[^>]*>?/gm, '').trim(),
         color: null
@@ -290,21 +338,21 @@ window.Dashboard = (function() {
       
       // Tier 1: Milestone anniversaries
       if (diffDays >= 360 && diffDays <= 370) {
-        resurfacedNotes.push({ ...item, label: '1 Year Ago', priority: 1 });
+        resurfacedNotes.push({ ...item, label: t('dashboard.milestone_1_year', '1 Year Ago'), priority: 1 });
       } else if (diffDays >= 720 && diffDays <= 740) {
-        resurfacedNotes.push({ ...item, label: '2 Years Ago', priority: 1 });
+        resurfacedNotes.push({ ...item, label: t('dashboard.milestone_2_years', '2 Years Ago'), priority: 1 });
       } else if (diffDays >= 175 && diffDays <= 190) {
-        resurfacedNotes.push({ ...item, label: '6 Months Ago', priority: 2 });
+        resurfacedNotes.push({ ...item, label: t('dashboard.milestone_6_months', '6 Months Ago'), priority: 2 });
       } else if (diffDays >= 85 && diffDays <= 95) {
-        resurfacedNotes.push({ ...item, label: '3 Months Ago', priority: 2 });
+        resurfacedNotes.push({ ...item, label: t('dashboard.milestone_3_months', '3 Months Ago'), priority: 2 });
       } else if (diffDays >= 55 && diffDays <= 65) {
-        resurfacedNotes.push({ ...item, label: '2 Months Ago', priority: 2 });
+        resurfacedNotes.push({ ...item, label: t('dashboard.milestone_2_months', '2 Months Ago'), priority: 2 });
       } else if (diffDays >= 27 && diffDays <= 33) {
-        resurfacedNotes.push({ ...item, label: '1 Month Ago', priority: 2 });
+        resurfacedNotes.push({ ...item, label: t('dashboard.milestone_1_month', '1 Month Ago'), priority: 2 });
       } else if (diffDays >= 13 && diffDays <= 15) {
-        resurfacedNotes.push({ ...item, label: '2 Weeks Ago', priority: 3 });
+        resurfacedNotes.push({ ...item, label: t('dashboard.milestone_2_weeks', '2 Weeks Ago'), priority: 3 });
       } else if (diffDays >= 6 && diffDays <= 8) {
-        resurfacedNotes.push({ ...item, label: '1 Week Ago', priority: 3 });
+        resurfacedNotes.push({ ...item, label: t('dashboard.milestone_1_week', '1 Week Ago'), priority: 3 });
       }
     });
 
@@ -324,15 +372,23 @@ window.Dashboard = (function() {
         let label = '';
         if (item.diffDays >= 365) {
           const yrs = Math.floor(item.diffDays / 365);
-          label = `~${yrs} Year${yrs > 1 ? 's' : ''} Ago`;
+          label = yrs === 1
+            ? t('dashboard.milestone_year_ago', '~1 Year Ago')
+            : t('dashboard.milestone_years_ago', '~{count} Years Ago', { count: yrs });
         } else if (item.diffDays >= 30) {
           const mos = Math.floor(item.diffDays / 30);
-          label = `~${mos} Month${mos > 1 ? 's' : ''} Ago`;
+          label = mos === 1
+            ? t('dashboard.milestone_month_ago', '~1 Month Ago')
+            : t('dashboard.milestone_months_ago', '~{count} Months Ago', { count: mos });
         } else if (item.diffDays >= 7) {
           const wks = Math.floor(item.diffDays / 7);
-          label = `~${wks} Week${wks > 1 ? 's' : ''} Ago`;
+          label = wks === 1
+            ? t('dashboard.milestone_week_ago', '~1 Week Ago')
+            : t('dashboard.milestone_weeks_ago', '~{count} Weeks Ago', { count: wks });
         } else {
-          label = `${item.diffDays} Days Ago`;
+          label = item.diffDays === 1
+            ? t('dashboard.milestone_day_ago', '1 Day Ago')
+            : t('dashboard.milestone_days_ago', '{count} Days Ago', { count: item.diffDays });
         }
         resurfacedNotes.push({ ...item, label, priority: 4 });
       }
@@ -343,11 +399,11 @@ window.Dashboard = (function() {
     const finalResurfaced = resurfacedNotes.slice(0, 3);
 
     const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    const todayStr = (window.I18n && window.I18n.formatDate) ? window.I18n.formatDate(new Date(), dateOptions) : new Date().toLocaleDateString(undefined, dateOptions);
+    const todayStr = formatDateSafe(new Date(), dateOptions);
 
     let html = `
       <div class="section-header">
-        <h2 class="section-title">${window.escapeHTML(getGreeting())}</h2>
+        <h2 class="section-title" dir="auto">${window.escapeHTML(getGreeting())}</h2>
         <p>${todayStr}</p>
       </div>
 
@@ -375,8 +431,6 @@ window.Dashboard = (function() {
       </div>
 
       ${(() => {
-        const isMobileLayout = window.MobileNav && typeof window.MobileNav.isMobile === 'function' ? window.MobileNav.isMobile() : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
-
         if (isMobileLayout) {
           return `
             <div class="dashboard-split-grid">
@@ -390,7 +444,7 @@ window.Dashboard = (function() {
                     <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; cursor: pointer;" data-navigate="tasks">
                       <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
                         <span style="font-weight: 600; font-size: 1rem;" dir="auto">${window.escapeHTML(taskItem.title)}</span>
-                        ${taskItem.priority ? `<span class="status-badge ${window.escapeHTML(taskItem.priority)}" style="background: var(--bg-tertiary); font-size: 0.75rem; text-transform: capitalize;">${window.escapeHTML(taskItem.priority)}</span>` : ''}
+                        ${taskItem.priority ? `<span class="status-badge ${window.escapeHTML(taskItem.priority)}" style="background: var(--bg-tertiary); font-size: 0.75rem; text-transform: capitalize;">${window.escapeHTML(getPriorityLabel(taskItem.priority))}</span>` : ''}
                       </div>
                       ${taskItem.dueDate ? `<div style="font-size: 0.8rem; color: var(--text-secondary);"><i data-lucide="calendar" style="width: 12px; height: 12px; vertical-align: middle;"></i> ${window.escapeHTML(taskItem.dueDate)}</div>` : ''}
                     </div>
@@ -418,7 +472,7 @@ window.Dashboard = (function() {
                         <div class="progress-fill" style="background: var(--accent-primary); height: 100%; width: ${percent}%;"></div>
                       </div>
                       <div style="margin-top: 0.5rem; font-size: 0.75rem; color: var(--text-secondary);">
-                        ${completed} / ${total} ${t('goals.milestones') || 'Milestones'}
+                        ${completed} / ${total} ${t('goals.milestones', 'Milestones')}
                       </div>
                     </div>
                   `;}).join('')}
@@ -439,7 +493,7 @@ window.Dashboard = (function() {
                   <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; cursor: pointer;" data-navigate="progress">
                     <div>
                       <h4 style="margin: 0; font-size: 1rem;" dir="auto">${window.escapeHTML(h.name)}</h4>
-                      <span style="font-size: 0.8rem; color: var(--text-secondary);">${doneToday ? (t('common.done') || 'Done') : t('dashboard.action_add_habit')}</span>
+                      <span style="font-size: 0.8rem; color: var(--text-secondary);">${doneToday ? t('common.done', 'Done') : t('dashboard.action_add_habit')}</span>
                     </div>
                     <div style="width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: ${doneToday ? 'var(--accent-primary)' : 'var(--bg-tertiary)'}; color: ${doneToday ? 'var(--accent-contrast, #fff)' : 'var(--text-secondary)'};">
                       <i data-lucide="${doneToday ? 'check' : 'circle'}" style="width: 16px; height: 16px;"></i>
@@ -465,7 +519,7 @@ window.Dashboard = (function() {
               <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
                 ${upcomingTasks.length === 0 ? `<p class="empty-state">${t('dashboard.no_upcoming_tasks')}</p>` : upcomingTasks.map(taskItem => `
                   <div style="display:flex; justify-content:space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--border);">
-                    <span>${window.escapeHTML(taskItem.title)}</span>
+                    <span dir="auto">${window.escapeHTML(taskItem.title)}</span>
                     <span class="tag">${window.escapeHTML(taskItem.dueDate)}</span>
                   </div>
                 `).join('')}
@@ -485,7 +539,7 @@ window.Dashboard = (function() {
                   return `
                   <div style="margin-bottom: 1rem;">
                     <div style="display:flex; justify-content:space-between; margin-bottom: 0.25rem;">
-                      <span>${window.escapeHTML(g.title)}</span>
+                      <span dir="auto">${window.escapeHTML(g.title)}</span>
                       <span>${percent}%</span>
                     </div>
                     <div class="progress-bar" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
@@ -539,8 +593,8 @@ window.Dashboard = (function() {
             ${b.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${window.escapeHTML(b.title)}</h3>` : ''}
             ${previewHtml}
             <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
-              <span style="opacity: 0.7;">${new Date(b.createdAt).toLocaleDateString()}</span>
-              ${b.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(b.folder)}</span>` : ''}
+              <span style="opacity: 0.7;">${formatDateSafe(b.createdAt)}</span>
+              ${b.folder ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(b.folder)}</span>` : ''}
             </div>
           </div>
         `}).join('')}
@@ -561,7 +615,7 @@ window.Dashboard = (function() {
           </div>
         ` : finalResurfaced.map(n => {
           const hasColor = !!n.color && n.color !== 'var(--bg-secondary)';
-          const formattedDate = n.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+          const formattedDate = formatDateSafe(n.date, { month: 'short', day: 'numeric', year: 'numeric' });
           return `
           <div class="resurfaced-card ${hasColor ? 'has-color' : ''}" data-id="${window.escapeHTML(n.id)}" data-type="${window.escapeHTML(n.type)}" style="${hasColor ? `background-color: ${window.escapeHTML(n.color)};` : ''}">
             <div>

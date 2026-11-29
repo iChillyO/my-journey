@@ -23,8 +23,16 @@ window.MobileNav = (function() {
   }
 
   function prefersReducedMotion() {
-    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.reducedMotion === 'true') {
-      return true;
+    if (typeof window !== 'undefined' && window.App && typeof window.App.prefersReducedMotion === 'function') {
+      return window.App.prefersReducedMotion();
+    }
+    if (typeof document !== 'undefined') {
+      if (document.body && document.body.dataset && document.body.dataset.reducedMotion === 'true') {
+        return true;
+      }
+      if (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.reducedMotion === 'true') {
+        return true;
+      }
     }
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       try {
@@ -33,6 +41,13 @@ window.MobileNav = (function() {
       } catch (e) {}
     }
     return false;
+  }
+
+  function getScrollBehavior() {
+    if (typeof window !== 'undefined' && window.App && typeof window.App.getScrollBehavior === 'function') {
+      return window.App.getScrollBehavior();
+    }
+    return prefersReducedMotion() ? 'auto' : 'smooth';
   }
 
   function isElementVisible(el) {
@@ -115,8 +130,32 @@ window.MobileNav = (function() {
     return 'dashboard';
   }
 
+  function syncBraindumpNavLabel(section) {
+    if (typeof document === 'undefined') return;
+    const mobile = isMobile();
+    const label = mobile ? tSafe('nav.notes', 'Notes') : tSafe('nav.braindump', 'Brain Dump');
+    if (typeof document.querySelector === 'function') {
+      const navItem = document.querySelector('#sidebar-nav .nav-item[data-section="braindump"]');
+      if (navItem) {
+        if (typeof navItem.setAttribute === 'function') {
+          navItem.setAttribute('title', label);
+        }
+        const hasDualHooks = typeof navItem.querySelector === 'function' && navItem.querySelector('.mobile-only-notes-title');
+        if (!hasDualHooks && typeof navItem.querySelector === 'function') {
+          const span = navItem.querySelector('span');
+          if (span) span.textContent = label;
+        }
+      }
+    }
+    const activeSection = section || getActiveSection();
+    if (activeSection === 'braindump') {
+      document.title = `${tSafe('onboarding.app_title', 'My Journey')} - ${label}`;
+    }
+  }
+
   function updateActiveTab(section) {
     const currentSection = section || getActiveSection();
+    syncBraindumpNavLabel(currentSection);
     const tabItems = document.querySelectorAll('.mobile-tab-bar .tab-item');
     if (!tabItems || tabItems.length === 0) return;
 
@@ -252,7 +291,7 @@ window.MobileNav = (function() {
         try {
           scrollTarget.scrollIntoView({
             block: 'start',
-            behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+            behavior: getScrollBehavior()
           });
         } catch (e) {
           try { scrollTarget.scrollIntoView(); } catch (err) {}
@@ -490,6 +529,9 @@ window.MobileNav = (function() {
       } else if (action === 'task' || action === 'goal') {
         if (window.QuickCapture && typeof window.QuickCapture.open === 'function') {
           const source = getActiveSection();
+          const fab = typeof document !== 'undefined' && typeof document.getElementById === 'function'
+            ? document.getElementById('mobile-fab')
+            : null;
           if (window.App && typeof window.App.replaceLayer === 'function') {
             window.App.replaceLayer('create-menu', 'quick-capture', () => {
               if (window.QuickCapture && typeof window.QuickCapture.close === 'function') {
@@ -499,7 +541,7 @@ window.MobileNav = (function() {
           } else {
             closeCreateMenuDOM();
           }
-          window.QuickCapture.open({ kind: action, source });
+          window.QuickCapture.open({ kind: action, source, returnFocusEl: fab });
           syncFormOpen(source);
         } else {
           const actionConfig = {
@@ -805,6 +847,9 @@ window.MobileNav = (function() {
     }
 
     if (typeof window !== 'undefined') {
+      window.addEventListener('myjourney:locale-changed', () => {
+        syncBraindumpNavLabel();
+      });
       window.addEventListener('resize', checkBreakpoint);
       if (window.matchMedia) {
         const mql = window.matchMedia('(max-width: 768px)');

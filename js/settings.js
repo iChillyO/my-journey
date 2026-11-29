@@ -20,6 +20,27 @@ window.Settings = (function() {
     return key || '';
   }
 
+  function getScrollBehavior() {
+    if (typeof window !== 'undefined' && window.App && typeof window.App.getScrollBehavior === 'function') {
+      return window.App.getScrollBehavior();
+    }
+    if (typeof document !== 'undefined') {
+      if (document.body && document.body.dataset && document.body.dataset.reducedMotion === 'true') {
+        return 'auto';
+      }
+      if (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.reducedMotion === 'true') {
+        return 'auto';
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mql && mql.matches) return 'auto';
+      } catch (e) {}
+    }
+    return 'smooth';
+  }
+
   const UI_SETTINGS_KEY = 'mj_ui_settings';
   const NOTE_SETTINGS_KEY = 'mj_note_settings';
   const NOTIFICATION_SETTINGS_KEY = 'mj_notification_settings';
@@ -547,7 +568,7 @@ window.Settings = (function() {
       if (isActive) activeNavItem = item;
     }
     if (activeNavItem && typeof activeNavItem.scrollIntoView === 'function') {
-      activeNavItem.scrollIntoView({ block: 'nearest', inline: 'center' });
+      activeNavItem.scrollIntoView({ block: 'nearest', inline: 'center', behavior: getScrollBehavior() });
     }
 
     let activePane = null;
@@ -883,7 +904,7 @@ window.Settings = (function() {
           requestAnimationFrame(() => {
             const activeItem = document.querySelector('#modal-settings .settings-nav-item.active');
             if (activeItem && typeof activeItem.scrollIntoView === 'function') {
-              activeItem.scrollIntoView({ block: 'nearest', inline: 'center' });
+              activeItem.scrollIntoView({ block: 'nearest', inline: 'center', behavior: getScrollBehavior() });
             }
           });
         }

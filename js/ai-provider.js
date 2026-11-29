@@ -68,10 +68,18 @@ window.AIProvider = (function() {
   }
   loadSettings();
 
+  function tSafe(key, fallback) {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key);
+      if (val && val !== key) return val;
+    }
+    return fallback;
+  }
+
   function saveSettings() {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     if (window.App && window.App.showToast) {
-      window.App.showToast('AI Settings saved locally in browser.', 'success');
+      window.App.showToast(tSafe('toast.ai_settings_saved', 'AI settings saved on this device'), 'success');
     }
   }
 
