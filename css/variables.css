@@ -56,6 +56,12 @@
   --transition-fast: 0.15s ease;
   --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-fast: 120ms;
+  --motion-in: 220ms;
+  --motion-out: 180ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --backdrop-scrim: rgba(0, 0, 0, 0.38);
   
   --priority-high: #C62828;
   --priority-medium: #926200;
@@ -118,6 +124,21 @@
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.5);
   --shadow-md: 0 4px 12px rgba(0,0,0,0.6);
   --shadow-lg: 0 8px 30px rgba(0,0,0,0.8);
+  --backdrop-scrim: rgba(0, 0, 0, 0.56);
+}
+
+[data-contrast="high"] {
+  --backdrop-scrim: rgba(0, 0, 0, 0.68);
+}
+
+[data-theme="dark"][data-contrast="high"],
+body[data-contrast="high"][data-theme="dark"] {
+  --backdrop-scrim: rgba(0, 0, 0, 0.78);
+}
+
+:lang(ar) {
+  --font-body: 'Noto Naskh Arabic', 'Inter', system-ui, sans-serif;
+  --font-heading: 'Noto Naskh Arabic', serif;
 }
 
 .braindump-card:not(.braindump-list-item) {
