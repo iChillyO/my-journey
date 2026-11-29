@@ -1143,7 +1143,6 @@ window.QuickCapture = (function() {
     const descId = `${prefix}-goal-desc`;
     const pitfallsId = `${prefix}-goal-pitfalls`;
     const catId = `${prefix}-goal-cat`;
-    const deadlineId = `${prefix}-goal-deadline`;
     const msId = `${prefix}-goal-milestones`;
 
     return `
@@ -1151,11 +1150,10 @@ window.QuickCapture = (function() {
         <textarea id="${descId}" class="textarea qc-goal-desc" rows="2" dir="auto" placeholder="${escapeHtml(t('goals.description_placeholder', 'Description'))}" aria-label="${escapeHtml(t('goals.description_placeholder', 'Description'))}"></textarea>
         <div class="qc-goal-field">
           <label for="${pitfallsId}" class="qc-field-label">${escapeHtml(t('quick_capture.pitfalls_optional', 'What might get in the way? (optional)'))}</label>
-          <textarea id="${pitfallsId}" class="textarea qc-goal-pitfalls" rows="2" dir="auto" placeholder="${escapeHtml(t('quick_capture.pitfalls_optional', 'What might get in the way? (optional)'))}"></textarea>
+          <textarea id="${pitfallsId}" class="textarea qc-goal-pitfalls" rows="2" dir="auto" placeholder="${escapeHtml(t('goals.pitfalls_placeholder', 'List the traps, distractions, and anti-goals you need to avoid to make this successful.'))}"></textarea>
         </div>
         <div class="qc-goal-meta-row">
           <input type="text" id="${catId}" class="input qc-goal-cat" dir="auto" placeholder="${escapeHtml(t('goals.category_placeholder', 'Category'))}" aria-label="${escapeHtml(t('goals.category_placeholder', 'Category'))}" />
-          <input type="date" id="${deadlineId}" class="input qc-goal-deadline" aria-label="${escapeHtml(t('goals.deadline', 'Target Deadline'))}" />
         </div>
         <div class="qc-milestones-block">
           <div class="qc-milestones-header">

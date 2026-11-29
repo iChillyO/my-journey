@@ -710,6 +710,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
   padding: 6px 14px;
   border-radius: var(--radius-full);
   font-size: 0.85rem;
