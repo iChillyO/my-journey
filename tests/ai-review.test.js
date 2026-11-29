@@ -139,7 +139,7 @@ it('Settings UI no longer offers an overwrite toggle', () => {
   assert.ok(html.includes('Review AI changes'), 'review dialog title is present');
   assert.ok(html.includes('id="btn-ai-review-discard"'), 'Discard button is present');
   assert.ok(html.includes('>Apply</span>'), 'Apply is the primary action');
-  assert.ok(html.includes('id="ai-review-before-label">Before'), 'before label is present');
+  assert.ok(html.includes('id="ai-review-before-label" data-i18n="ai.writing_before">Before</span>'), 'before label is present');
   assert.ok(html.includes('id="ai-review-after-label"'), 'after label is present');
 });
 
@@ -216,7 +216,7 @@ it('New migration turns confirmApply on without editing the original migration',
 
 it('Service worker cache version was bumped for the changed assets', () => {
   const sw = fs.readFileSync('sw.js', 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v85'"));
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v86'"));
 });
 
 it('Review dialog traps focus and restores it when closed', () => {
