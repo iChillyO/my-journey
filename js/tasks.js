@@ -16,6 +16,31 @@ window.Tasks = (function() {
     return key;
   }
 
+  const DEFAULT_CATEGORY_KEYS = {
+    work: 'categories.work',
+    personal: 'categories.personal',
+    health: 'categories.health',
+    learning: 'categories.learning',
+    career: 'categories.career',
+    general: 'categories.general',
+    ideas: 'categories.ideas',
+    projects: 'categories.projects',
+    finance: 'categories.finance'
+  };
+
+  function translateCategory(cat) {
+    if (!cat) return '';
+    const key = DEFAULT_CATEGORY_KEYS[String(cat).trim().toLowerCase()];
+    return key ? t(key, cat) : cat;
+  }
+
+  function translateStatus(status) {
+    if (status === 'todo') return t('tasks.status_todo', 'Todo');
+    if (status === 'in-progress') return t('tasks.filter_inprogress', 'In Progress');
+    if (status === 'done') return t('common.done', 'Done');
+    return status || '';
+  }
+
   function getLocalDateStr(d = new Date()) {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
@@ -176,6 +201,21 @@ window.Tasks = (function() {
     withTransition(render);
   }
 
+  function openAddTaskFlow() {
+    if (window.QuickCapture) {
+      if (isMobileLayout() && typeof window.QuickCapture.open === 'function') {
+        window.QuickCapture.open({ kind: 'task', source: 'tasks' });
+        return;
+      }
+      if (!isMobileLayout() && typeof window.QuickCapture.focusInline === 'function') {
+        window.QuickCapture.focusInline('task');
+        return;
+      }
+    }
+    editingId = null;
+    withTransition(renderForm);
+  }
+
   function init() {
     if (!container) return;
 
@@ -201,19 +241,9 @@ window.Tasks = (function() {
       if (e.target.closest('#export-tasks-csv-btn')) {
         if (window.Backup) window.Backup.exportTasksCSV();
       }
-      if (e.target.closest('#add-task-btn')) {
-        if (window.QuickCapture) {
-          if (isMobileLayout() && typeof window.QuickCapture.open === 'function') {
-            window.QuickCapture.open({ kind: 'task', source: 'tasks' });
-            return;
-          }
-          if (!isMobileLayout() && typeof window.QuickCapture.focusInline === 'function') {
-            window.QuickCapture.focusInline('task');
-            return;
-          }
-        }
-        editingId = null;
-        withTransition(renderForm);
+      if (e.target.closest('#add-task-btn') || e.target.closest('.empty-state-cta[data-empty-action="add-task"]')) {
+        openAddTaskFlow();
+        return;
       }
       if (e.target.closest('#cancel-task')) {
         withTransition(render);
@@ -304,12 +334,12 @@ window.Tasks = (function() {
       </div>
       <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: grid; gap: 1rem;">
-          <input type="text" id="task-title" class="input" dir="auto" placeholder="${t('tasks.task_title_placeholder')}" aria-label="Task title" value="${safeTitle}">
-          <textarea id="task-desc" class="textarea" dir="auto" placeholder="${t('tasks.description_placeholder')}" aria-label="Task description">${safeDesc}</textarea>
+          <input type="text" id="task-title" class="input" dir="auto" placeholder="${t('tasks.task_title_placeholder')}" aria-label="${window.escapeHTML(t('tasks.task_title_placeholder', 'Task Title'))}" value="${safeTitle}">
+          <textarea id="task-desc" class="textarea" dir="auto" placeholder="${t('tasks.description_placeholder')}" aria-label="${window.escapeHTML(t('tasks.description_placeholder', 'Description'))}">${safeDesc}</textarea>
           <div class="responsive-form-grid">
-            <input type="text" id="task-cat" class="input" dir="auto" placeholder="${t('tasks.category_placeholder')}" aria-label="Task category" value="${safeCat}">
-            <input type="date" id="task-due" class="input" aria-label="Task due date" value="${safeDue}">
-            <select id="task-priority" class="select" aria-label="Task priority">
+            <input type="text" id="task-cat" class="input" dir="auto" placeholder="${t('tasks.category_placeholder')}" aria-label="${window.escapeHTML(t('tasks.category_placeholder', 'Category'))}" value="${safeCat}">
+            <input type="date" id="task-due" class="input" aria-label="${window.escapeHTML(t('tasks.due_date', 'Due Date'))}" value="${safeDue}">
+            <select id="task-priority" class="select" aria-label="${window.escapeHTML(t('tasks.priority_aria', 'Task priority'))}">
               <option value="low" ${task.priority === 'low' ? 'selected' : ''}>${t('tasks.priority_low')}</option>
               <option value="medium" ${task.priority === 'medium' ? 'selected' : ''}>${t('tasks.priority_medium')}</option>
               <option value="high" ${task.priority === 'high' ? 'selected' : ''}>${t('tasks.priority_high')}</option>
@@ -392,7 +422,7 @@ window.Tasks = (function() {
       <div class="section-header">
         <h2 class="section-title">${t('tasks.title')}</h2>
         <div style="display: flex; gap: 0.5rem; align-items: center;">
-          <button id="export-tasks-csv-btn" class="btn btn-secondary btn-sm" title="Export tasks to CSV spreadsheet" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+          <button id="export-tasks-csv-btn" class="btn btn-secondary btn-sm" title="${window.escapeHTML(t('tasks.export_csv', 'Export CSV'))}" style="display: inline-flex; align-items: center; gap: 0.4rem;">
             <i data-lucide="download" style="width: 14px; height: 14px;"></i>
             <span>${t('tasks.export_csv')}</span>
           </button>
@@ -401,14 +431,14 @@ window.Tasks = (function() {
       </div>
 
       <div class="filter-bar" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div style="display: flex; gap: 1rem;" role="tablist" aria-label="Task status filters">
+        <div style="display: flex; gap: 1rem;" role="tablist" aria-label="${window.escapeHTML(t('tasks.title', 'Tasks'))}">
           <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">${t('tasks.filter_all')}</button>
           <button type="button" class="btn filter-btn ${currentFilter === 'todo' ? 'btn-primary' : 'btn-secondary'}" data-filter="todo" role="tab" aria-selected="${currentFilter === 'todo'}">${t('tasks.filter_todo')}</button>
           <button type="button" class="btn filter-btn ${currentFilter === 'in-progress' ? 'btn-primary' : 'btn-secondary'}" data-filter="in-progress" role="tab" aria-selected="${currentFilter === 'in-progress'}">${t('tasks.filter_inprogress')}</button>
           <button type="button" class="btn filter-btn ${currentFilter === 'done' ? 'btn-primary' : 'btn-secondary'}" data-filter="done" role="tab" aria-selected="${currentFilter === 'done'}">${t('tasks.filter_done')}</button>
         </div>
         <div>
-          <select id="sort-select" class="select" aria-label="Sort tasks by" style="width: auto;">
+          <select id="sort-select" class="select" aria-label="${window.escapeHTML(t('tasks.sort_by_aria', 'Sort tasks by'))}" style="width: auto;">
             <option value="dueDate" ${currentSort === 'dueDate' ? 'selected' : ''}>${t('tasks.sort_due')}</option>
             <option value="priority" ${currentSort === 'priority' ? 'selected' : ''}>${t('tasks.sort_priority')}</option>
             <option value="createdAt" ${currentSort === 'createdAt' ? 'selected' : ''}>${t('tasks.sort_created')}</option>
@@ -425,30 +455,49 @@ window.Tasks = (function() {
             const priorityColor = taskItem.priority === 'high' ? 'var(--priority-high)' : taskItem.priority === 'medium' ? 'var(--priority-medium)' : 'var(--priority-low)';
             const taskAriaLabel = window.escapeHTML(t('cards.open_task', 'Task: {title}', { title: taskItem.title || '' }));
             const expandedAttr = taskItem.description ? ' aria-expanded="false"' : '';
+            const toggleAriaLabel = window.escapeHTML(`${taskItem.status === 'done' ? t('braindump.mark_incomplete', 'Mark incomplete') : t('braindump.mark_complete', 'Mark complete')}: ${taskItem.title || ''}`);
+            const editLabel = window.escapeHTML(t('common.edit', 'Edit'));
+            const deleteLabel = window.escapeHTML(t('common.delete', 'Delete'));
+            const categoryLabel = translateCategory(taskItem.category);
+            const statusLabel = translateStatus(taskItem.status);
             return `
-            <div class="task-item card" data-id="${window.escapeHTML(taskItem.id)}" role="button" tabindex="0" aria-label="${taskAriaLabel}"${expandedAttr} style="padding: 1rem; border-left: 4px solid ${priorityColor}; border-inline-start: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${window.escapeHTML(taskItem.id)};">
+            <div class="task-item card" data-id="${window.escapeHTML(taskItem.id)}" role="button" tabindex="0" aria-label="${taskAriaLabel}"${expandedAttr} style="padding: 1rem; border-inline-start: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${window.escapeHTML(taskItem.id)};">
               <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
-                <input type="checkbox" class="task-checkbox" ${taskItem.status === 'done' ? 'checked' : ''} aria-label="Mark task ${window.escapeHTML(taskItem.title)} as ${taskItem.status === 'done' ? 'incomplete' : 'complete'}" style="cursor: pointer; flex-shrink: 0;">
+                <input type="checkbox" class="task-checkbox" ${taskItem.status === 'done' ? 'checked' : ''} aria-label="${toggleAriaLabel}" style="cursor: pointer; flex-shrink: 0;">
                 <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                   <span style="font-weight: 500; font-size: 1.1rem; ${taskItem.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${window.escapeHTML(taskItem.title)}</span>
-                  ${taskItem.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(taskItem.category)}</span>` : ''}
+                  ${categoryLabel ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(categoryLabel)}</span>` : ''}
                   ${taskItem.dueDate ? `<span class="tag ${isOverdue ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; ${isOverdue ? 'color: var(--priority-high); font-weight: bold;' : ''}"><i data-lucide="calendar" style="width:12px;height:12px;"></i> ${window.escapeHTML(taskItem.dueDate)}</span>` : ''}
-                  <span class="status-badge ${window.escapeHTML(taskItem.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize; cursor: pointer; user-select: none;">${window.escapeHTML(taskItem.status)}</span>
+                  <span class="status-badge ${window.escapeHTML(taskItem.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize; cursor: pointer; user-select: none;">${window.escapeHTML(statusLabel)}</span>
                 </div>
-                <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">
-                  <button class="btn-icon edit-btn" title="Edit task" aria-label="Edit task ${window.escapeHTML(taskItem.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
-                  <button class="btn-icon delete-btn" title="Delete task" aria-label="Delete task ${window.escapeHTML(taskItem.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                <div style="display: flex; gap: 0.5rem; margin-inline-start: 1rem;">
+                  <button class="btn-icon edit-btn" title="${editLabel}" aria-label="${editLabel} ${window.escapeHTML(taskItem.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
+                  <button class="btn-icon delete-btn" title="${deleteLabel}" aria-label="${deleteLabel} ${window.escapeHTML(taskItem.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
                 </div>
               </div>
               ${taskItem.description ? `
-              <div class="task-details" style="display: none; margin-top: 1rem; padding-left: 2.5rem; color: var(--text-secondary);" dir="auto">
+              <div class="task-details" style="display: none; margin-top: 1rem; padding-inline-start: 2.5rem; color: var(--text-secondary);" dir="auto">
                 ${window.escapeHTML(taskItem.description)}
               </div>` : ''}
             </div>`;
           }
 
           if (filtered.length === 0) {
-            return `<p class="empty-state" style="text-align: center; padding: 2rem;">${t('tasks.no_tasks_found')}</p>`;
+            const isEmptyWorkspace = tasks.length === 0;
+            const emptyTitle = isEmptyWorkspace
+              ? t('tasks.empty_title', 'No tasks yet')
+              : t('tasks.no_tasks_found', 'No tasks found.');
+            const emptySubtitle = isEmptyWorkspace
+              ? t('tasks.empty_subtitle', 'Capture what needs doing so nothing slips through the cracks.')
+              : t('tasks.empty_filtered_subtitle', 'No tasks match this filter right now.');
+            return `
+              <div class="empty-state empty-state-block">
+                <i data-lucide="check-square" class="empty-state-icon" aria-hidden="true"></i>
+                <h3 class="empty-state-title">${window.escapeHTML(emptyTitle)}</h3>
+                <p class="empty-state-subtitle">${window.escapeHTML(emptySubtitle)}</p>
+                <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-task">${window.escapeHTML(t('tasks.add_task', 'Add Task'))}</button>
+              </div>
+            `;
           }
 
           if (isMobileLayout() && currentFilter === 'all') {

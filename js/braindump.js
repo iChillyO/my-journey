@@ -31,6 +31,21 @@ window.BrainDump = (function() {
 
   const colors = ['#FFF9C4', '#B3E5FC', '#C8E6C9', '#F8BBD0', '#E1BEE7', '#FFE0B2'];
 
+  const DEFAULT_FOLDER_KEYS = {
+    ideas: 'folders.sug_ideas',
+    work: 'folders.sug_work',
+    personal: 'folders.sug_personal',
+    journal: 'folders.sug_journal',
+    projects: 'folders.sug_projects',
+    general: 'braindump.general_folder'
+  };
+
+  function translateFolderName(name) {
+    if (!name) return '';
+    const key = DEFAULT_FOLDER_KEYS[String(name).trim().toLowerCase()];
+    return key ? t(key, name) : name;
+  }
+
   function generateItemId() {
     if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.generateId === 'function') {
       return window.MJStorage.generateId();
@@ -1136,6 +1151,7 @@ window.BrainDump = (function() {
           window.Dashboard.render();
         }
         showBrainDumpUndoToast(t('quick_capture.note_saved', 'Note saved'), savedId);
+        runPostSaveNoteIntelligence(savedId, title, text);
         return { saved: true, id: savedId };
       }
 
@@ -1312,6 +1328,16 @@ window.BrainDump = (function() {
       });
 
       container.addEventListener('click', function(e) {
+        if (e.target.closest('.empty-state-cta[data-empty-action="add-thought"]')) {
+          e._mjKeepInternal = true;
+          const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+          if (isMobile) {
+            openNewThoughtModal('note');
+          } else {
+            expandDesktopComposer('note');
+          }
+          return;
+        }
         if (e.target.closest('#toggle-form-btn')) {
           e._mjKeepInternal = true;
           if (!isFormVisible) {
@@ -1600,7 +1626,7 @@ window.BrainDump = (function() {
           const menu = (typeof container.querySelector === 'function' && container.querySelector('#quick-folder-dropdown-menu'))
             || document.getElementById('quick-folder-dropdown-menu');
           if (hiddenInput) hiddenInput.value = selected;
-          if (labelEl) labelEl.textContent = selected || t('braindump.general_folder', 'General');
+          if (labelEl) labelEl.textContent = selected ? translateFolderName(selected) : t('braindump.general_folder', 'General');
           populateFolderDropdownMenu(menu, selected);
           if (menu && menu.classList) menu.classList.remove('open');
           return;
@@ -1728,7 +1754,7 @@ window.BrainDump = (function() {
           const hiddenInput = document.getElementById('view-braindump-folder');
           const labelEl = document.getElementById('view-folder-selected-name');
           if (hiddenInput) hiddenInput.value = selected;
-          if (labelEl) labelEl.textContent = selected || t('braindump.general_folder', 'General');
+          if (labelEl) labelEl.textContent = selected ? translateFolderName(selected) : t('braindump.general_folder', 'General');
           populateFolderDropdownMenu(document.getElementById('view-folder-dropdown-menu'), selected);
           document.getElementById('view-folder-dropdown-menu').classList.remove('open');
           if (viewModal.dataset) viewModal.dataset.dirty = 'true';
@@ -2198,7 +2224,7 @@ window.BrainDump = (function() {
       window.AIAssistant.reviewTextChange({
         before: textToImprove,
         after: improvedText,
-        subtitle: 'Highlighted text stays as it is until you choose Apply.',
+        subtitle: t('braindump.review_selection_subtitle', 'Highlighted text stays as it is until you choose Apply.'),
         onApply(finalText) {
           quill.deleteText(index, length);
           quill.insertText(index, finalText, { 'background': '#FFF9C4' });
@@ -2224,18 +2250,18 @@ window.BrainDump = (function() {
 
     menuEl.innerHTML = `
       <button type="button" class="custom-folder-option ${!active ? 'active' : ''}" data-folder="">
-        <span class="opt-left"><i data-lucide="inbox"></i> General</span>
+        <span class="opt-left"><i data-lucide="inbox"></i> ${window.escapeHTML(t('braindump.general_folder', 'General'))}</span>
         ${!active ? '<i data-lucide="check" class="opt-check"></i>' : ''}
       </button>
       ${folders.map(f => `
         <button type="button" class="custom-folder-option ${active === f ? 'active' : ''}" data-folder="${window.escapeHTML(f)}">
-          <span class="opt-left"><i data-lucide="folder"></i> ${window.escapeHTML(f)}</span>
+          <span class="opt-left" dir="auto"><i data-lucide="folder"></i> ${window.escapeHTML(translateFolderName(f))}</span>
           ${active === f ? '<i data-lucide="check" class="opt-check"></i>' : ''}
         </button>
       `).join('')}
       <div class="custom-folder-divider"></div>
       <button type="button" class="custom-folder-new-action" id="dropdown-new-folder-action">
-        <i data-lucide="plus"></i> New Folder...
+        <i data-lucide="plus"></i> ${window.escapeHTML(t('braindump.new_folder', 'New Folder'))}...
       </button>
     `;
 
@@ -2418,14 +2444,18 @@ window.BrainDump = (function() {
     }
 
     const dateEl = document.getElementById('view-braindump-date');
-    if (dateEl) dateEl.textContent = new Date(item.createdAt).toLocaleDateString();
+    if (dateEl) {
+      dateEl.textContent = (window.I18n && typeof window.I18n.formatDate === 'function')
+        ? window.I18n.formatDate(item.createdAt)
+        : new Date(item.createdAt).toLocaleDateString();
+    }
 
     const modalMenu = document.getElementById('view-folder-dropdown-menu');
     const modalHidden = document.getElementById('view-braindump-folder');
     const modalLabel = document.getElementById('view-folder-selected-name');
     if (modalHidden && modalLabel) {
       modalHidden.value = item.folder || '';
-      modalLabel.textContent = item.folder || t('braindump.general_folder', 'General');
+      modalLabel.textContent = item.folder ? translateFolderName(item.folder) : t('braindump.general_folder', 'General');
       populateFolderDropdownMenu(modalMenu, item.folder || '');
     }
 
@@ -2573,13 +2603,25 @@ window.BrainDump = (function() {
     const ariaTitle = (thought.title || ariaSnippet || t('braindump.untitled_note', 'Untitled Note')).trim();
     const openNoteAria = window.escapeHTML(t('cards.open_note', 'Open note: {title}', { title: ariaTitle }));
 
+    const shareLabel = window.escapeHTML(t('braindump.share_card', 'Share as card'));
+    const pinLabel = window.escapeHTML(thought.pinned ? t('braindump.unpin', 'Unpin') : t('braindump.pin', 'Pin'));
+    const archiveLabel = window.escapeHTML(thought.archived ? t('braindump.unarchive', 'Unarchive') : t('braindump.archive', 'Archive'));
+    const deleteLabel = window.escapeHTML(t('common.delete', 'Delete'));
+    const folderLabel = thought.folder ? translateFolderName(thought.folder) : '';
+
     if (viewMode === 'list') {
-      const displayTitle = thought.title ? window.escapeHTML(thought.title) : (cleanSnippet ? window.escapeHTML(cleanSnippet.slice(0, 45)) : 'Untitled Note');
+      const displayTitle = thought.title ? window.escapeHTML(thought.title) : (cleanSnippet ? window.escapeHTML(cleanSnippet.slice(0, 45)) : window.escapeHTML(t('braindump.untitled_note', 'Untitled Note')));
       const snippetText = thought.title ? cleanSnippet : cleanSnippet.slice(45);
+      const pinnedTitle = window.escapeHTML(t('braindump.pinned', 'Pinned'));
+      const listDateStr = showTimestamps
+        ? ((window.I18n && typeof window.I18n.formatDate === 'function')
+            ? window.I18n.formatDate(thought.createdAt)
+            : new Date(thought.createdAt).toLocaleDateString())
+        : '';
       return `
-            <div class="braindump-card braindump-list-item card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} role="button" tabindex="0" aria-label="${openNoteAria}" style="border-left-color: ${window.escapeHTML(thought.color || '#FFF9C4')}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
+            <div class="braindump-card braindump-list-item card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} role="button" tabindex="0" aria-label="${openNoteAria}" style="border-inline-start-color: ${window.escapeHTML(thought.color || '#FFF9C4')}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
               <div class="list-item-left">
-                ${thought.pinned ? `<span class="list-pin-indicator" title="Pinned note"><i data-lucide="pin" style="width: 13px; height: 13px; fill: currentColor;"></i></span>` : ''}
+                ${thought.pinned ? `<span class="list-pin-indicator" title="${pinnedTitle}"><i data-lucide="pin" style="width: 13px; height: 13px; fill: currentColor;"></i></span>` : ''}
                 <span class="list-item-title" dir="auto">${displayTitle}</span>
                 ${isChecklist ? `<span class="checklist-progress-badge" style="margin-inline: 4px;">${progressStr}</span>` : ''}
                 ${snippetText ? `
@@ -2588,13 +2630,13 @@ window.BrainDump = (function() {
                 ` : ''}
               </div>
               <div class="list-item-right">
-                ${thought.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(thought.folder)}</span>` : ''}
-                ${showTimestamps ? `<span class="list-item-date">${new Date(thought.createdAt).toLocaleDateString()}</span>` : ''}
+                ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
+                ${showTimestamps ? `<span class="list-item-date">${window.escapeHTML(listDateStr)}</span>` : ''}
                 <div class="list-item-actions">
-                  <button class="btn-icon share-card-btn" title="Share as card" aria-label="Share note as card" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
-                  <button class="btn-icon pin-btn ${thought.pinned ? 'is-pinned' : ''}" title="${thought.pinned ? 'Unpin' : 'Pin'}" aria-label="${thought.pinned ? 'Unpin note' : 'Pin note'}" aria-pressed="${!!thought.pinned}" style="background:none;border:none;cursor:pointer;"><i data-lucide="pin" style="${thought.pinned ? 'fill: currentColor;' : ''}"></i></button>
-                  <button class="btn-icon archive-btn ${thought.archived ? 'is-archived' : ''}" title="Archive note" aria-label="${thought.archived ? 'Unarchive note' : 'Archive note'}" aria-pressed="${!!thought.archived}" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" style="color: ${thought.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-                  <button class="btn-icon delete-btn" title="Delete note" aria-label="Delete note" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                  <button class="btn-icon share-card-btn" title="${shareLabel}" aria-label="${shareLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
+                  <button class="btn-icon pin-btn ${thought.pinned ? 'is-pinned' : ''}" title="${pinLabel}" aria-label="${pinLabel}" aria-pressed="${!!thought.pinned}" style="background:none;border:none;cursor:pointer;"><i data-lucide="pin" style="${thought.pinned ? 'fill: currentColor;' : ''}"></i></button>
+                  <button class="btn-icon archive-btn ${thought.archived ? 'is-archived' : ''}" title="${archiveLabel}" aria-label="${archiveLabel}" aria-pressed="${!!thought.archived}" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" style="color: ${thought.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+                  <button class="btn-icon delete-btn" title="${deleteLabel}" aria-label="${deleteLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
                 </div>
               </div>
             </div>
@@ -2623,11 +2665,12 @@ window.BrainDump = (function() {
     }
 
     const moreLabel = window.escapeHTML(t('braindump.more_actions', 'More actions'));
-    const shareLabel = window.escapeHTML(t('braindump.share_card', 'Share as card'));
-    const pinLabel = window.escapeHTML(thought.pinned ? t('braindump.unpin', 'Unpin') : t('braindump.pin', 'Pin'));
-    const archiveLabel = window.escapeHTML(thought.archived ? t('braindump.unarchive', 'Unarchive') : t('braindump.archive', 'Archive'));
-    const deleteLabel = window.escapeHTML(t('common.delete', 'Delete'));
     const menuId = 'card-menu-' + window.escapeHTML(thought.id);
+    const gridDateStr = showTimestamps
+      ? ((window.I18n && typeof window.I18n.formatDate === 'function')
+          ? window.I18n.formatDate(thought.createdAt)
+          : new Date(thought.createdAt).toLocaleDateString())
+      : '';
     return `
           <div class="braindump-card card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} role="button" tabindex="0" aria-label="${openNoteAria}" style="background-color: ${window.escapeHTML(thought.color)}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
             <div class="braindump-card-top" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
@@ -2649,18 +2692,32 @@ window.BrainDump = (function() {
             ${thought.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${window.escapeHTML(thought.title)}</h3>` : ''}
             ${cardContentHtml}
             <div class="braindump-card-meta" style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
-              ${showTimestamps ? `<span style="opacity: 0.7;">${new Date(thought.createdAt).toLocaleDateString()}</span>` : '<span></span>'}
-              ${thought.folder ? `<span class="thought-folder-tag"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(thought.folder)}</span>` : ''}
+              ${showTimestamps ? `<span style="opacity: 0.7;">${window.escapeHTML(gridDateStr)}</span>` : '<span></span>'}
+              ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
             </div>
           </div>
         `;
   }
 
-  function renderNotesArea(thoughts, viewMode, showPreview, showTimestamps) {
+  function renderNotesArea(thoughts, viewMode, showPreview, showTimestamps, totalThoughtsCount) {
     const list = Array.isArray(thoughts) ? thoughts : [];
     if (!list.length) {
       const listClass = viewMode === 'list' ? ' braindump-list-view' : '';
-      const empty = `<p class="empty-state" style="grid-column: 1 / -1; width: 100%; text-align: center;">${t('braindump.no_thoughts_found')}</p>`;
+      const isEmptyWorkspace = totalThoughtsCount === 0;
+      const emptyTitle = isEmptyWorkspace
+        ? t('braindump.empty_title', 'No thoughts yet')
+        : t('braindump.no_thoughts_found', 'No thoughts found.');
+      const emptySubtitle = isEmptyWorkspace
+        ? t('braindump.empty_subtitle', 'Jot down a quick note, checklist, or idea before it slips away.')
+        : t('braindump.empty_filtered_subtitle', 'No notes match this folder or filter yet.');
+      const empty = `
+        <div class="empty-state empty-state-block" style="grid-column: 1 / -1; width: 100%;">
+          <i data-lucide="lightbulb" class="empty-state-icon" aria-hidden="true"></i>
+          <h3 class="empty-state-title">${window.escapeHTML(emptyTitle)}</h3>
+          <p class="empty-state-subtitle">${window.escapeHTML(emptySubtitle)}</p>
+          <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-thought">${window.escapeHTML(t('braindump.add_thought', 'Add Thought'))}</button>
+        </div>
+      `;
       return `<div class="braindump-grid${listClass}">${empty}</div>`;
     }
     const pinned = list.filter(thought => thought && thought.pinned);
@@ -2912,8 +2969,12 @@ window.BrainDump = (function() {
     let html = `
       <div class="section-header" style="align-items: flex-start;">
         <div>
-          <h2 class="section-title">${t('braindump.title')}</h2>
-          <p style="color: var(--text-secondary); margin-top: 0.5rem; max-width: 600px; font-size: 0.95rem;">${t('braindump.subtitle')}</p>
+          <h2 class="section-title">
+            <span class="desktop-only-braindump-title">${t('braindump.title')}</span>
+            <span class="mobile-only-notes-title">${t('nav.notes', 'Notes')}</span>
+          </h2>
+          <p class="desktop-only-braindump-title" style="color: var(--text-secondary); margin-top: 0.5rem; max-width: 600px; font-size: 0.95rem;">${t('braindump.subtitle')}</p>
+          <p class="section-subtitle-mobile">${t('braindump.title')}</p>
         </div>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
           <button id="add-checklist-btn" class="btn btn-secondary" style="flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;">
@@ -2936,25 +2997,27 @@ window.BrainDump = (function() {
           ${folders.map(f => {
             const count = activeThoughts.filter(t => t.folder === f).length;
             const isActive = currentFolder === f;
+            const safeFolderAttr = window.escapeHTML(f);
+            const displayFolderName = window.escapeHTML(translateFolderName(f));
             return `
-              <button class="folder-tab-pill ${isActive ? 'active' : ''}" data-folder="${f}">
+              <button class="folder-tab-pill ${isActive ? 'active' : ''}" data-folder="${safeFolderAttr}">
                 <i data-lucide="folder" style="width: 14px; height: 14px;"></i>
-                ${f}
+                <span dir="auto">${displayFolderName}</span>
                 <span class="folder-count">${count}</span>
                 ${isActive ? `
-                  <span class="folder-tab-action rename-folder-btn" data-folder="${f}" title="Rename folder">
+                  <span class="folder-tab-action rename-folder-btn" data-folder="${safeFolderAttr}" title="${window.escapeHTML(t('braindump.rename_folder', 'Rename Folder'))}">
                     <i data-lucide="edit-2" style="width: 12px; height: 12px;"></i>
                   </span>
-                  <span class="folder-tab-action delete-folder-btn" data-folder="${f}" title="Delete folder">
+                  <span class="folder-tab-action delete-folder-btn" data-folder="${safeFolderAttr}" title="${window.escapeHTML(t('braindump.delete_folder', 'Delete Folder'))}">
                     <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i>
                   </span>
                 ` : ''}
               </button>
             `;
           }).join('')}
-          <button id="open-add-folder-btn" class="add-folder-pill" title="Create new folder">
+          <button id="open-add-folder-btn" class="add-folder-pill" title="${window.escapeHTML(t('braindump.new_folder', 'New Folder'))}">
             <i data-lucide="plus" style="width: 13px; height: 13px;"></i>
-            New Folder
+            ${t('braindump.new_folder', 'New Folder')}
           </button>
         </div>
       </div>
@@ -3017,15 +3080,15 @@ window.BrainDump = (function() {
                 </button>
                 <div class="keep-popover-menu keep-color-menu${openKeepMenu === 'color' ? ' active' : ''}" id="keep-color-menu" role="radiogroup" aria-label="${window.escapeHTML(t('note.color_label', 'Note color'))}">
                   ${colors.map(c => `
-                    <button type="button" class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" role="radio" aria-checked="${c === selectedColor}" aria-label="Card color ${c}" style="background-color: ${c}; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></button>
+                    <button type="button" class="color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" role="radio" aria-checked="${c === selectedColor}" aria-label="${window.escapeHTML(t('note.color_label', 'Note color'))} ${c}" style="background-color: ${c}; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></button>
                   `).join('')}
                 </div>
               </div>
 
               <div class="custom-folder-dropdown" id="quick-folder-dropdown-container">
-                <button type="button" class="custom-folder-trigger" id="quick-folder-trigger" title="Select folder">
+                <button type="button" class="custom-folder-trigger" id="quick-folder-trigger" title="${window.escapeHTML(t('braindump.select_folder', 'Select folder'))}">
                   <i data-lucide="folder"></i>
-                  <span id="quick-folder-selected-name">${window.escapeHTML(currentFolder === 'all' ? t('braindump.general_folder', 'General') : currentFolder)}</span>
+                  <span id="quick-folder-selected-name">${window.escapeHTML(currentFolder === 'all' ? t('braindump.general_folder', 'General') : translateFolderName(currentFolder))}</span>
                   <i data-lucide="chevron-down" id="quick-folder-chevron"></i>
                 </button>
                 <div class="custom-folder-menu open-up" id="quick-folder-dropdown-menu"></div>
@@ -3037,19 +3100,19 @@ window.BrainDump = (function() {
                   <i data-lucide="sparkles" aria-hidden="true"></i>
                 </button>
                 <div class="keep-popover-menu keep-ai-menu${openKeepMenu === 'ai' ? ' active' : ''}" id="keep-ai-menu" role="menu" aria-label="${window.escapeHTML(t('quick_capture.ai_menu', 'AI actions'))}">
-                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="grammar" data-target="quick-add" title="Correct grammar and spelling while strictly preserving your voice">
+                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="grammar" data-target="quick-add" title="${window.escapeHTML(t('braindump.fix_grammar', 'Fix Grammar'))}">
                     <i data-lucide="check-check" aria-hidden="true"></i> <span>${t('braindump.fix_grammar', 'Fix Grammar')}</span>
                   </button>
-                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="refine" data-target="quick-add" title="Refine into articulate prose while strictly preserving your voice">
+                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="refine" data-target="quick-add" title="${window.escapeHTML(t('braindump.refine_voice', 'Refine Voice'))}">
                     <i data-lucide="sparkles" aria-hidden="true"></i> <span>${t('braindump.refine_voice', 'Refine Voice')}</span>
                   </button>
-                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="summarize" data-target="quick-add" title="Summarize into core idea and key takeaways">
+                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="summarize" data-target="quick-add" title="${window.escapeHTML(t('braindump.summarize', 'Summarize'))}">
                     <i data-lucide="file-text" aria-hidden="true"></i> <span>${t('braindump.summarize', 'Summarize')}</span>
                   </button>
-                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="expand" data-target="quick-add" title="Expand on your note idea with practical considerations">
+                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="expand" data-target="quick-add" title="${window.escapeHTML(t('braindump.expand_idea', 'Expand Idea'))}">
                     <i data-lucide="maximize-2" aria-hidden="true"></i> <span>${t('braindump.expand_idea', 'Expand Idea')}</span>
                   </button>
-                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="tasks" data-target="quick-add" title="Extract actionable to-dos into your task manager">
+                  <button type="button" class="ai-toolbar-btn" role="menuitem" data-ai-action="tasks" data-target="quick-add" title="${window.escapeHTML(t('braindump.extract_tasks', 'Extract Tasks'))}">
                     <i data-lucide="list-todo" aria-hidden="true"></i> <span>${t('braindump.extract_tasks', 'Extract Tasks')}</span>
                   </button>
                 </div>
@@ -3063,24 +3126,24 @@ window.BrainDump = (function() {
       ` : ''}
 
       <div class="filter-bar" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div style="display: flex; gap: 0.5rem;" role="tablist" aria-label="Note status filters">
-          <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">All</button>
+        <div style="display: flex; gap: 0.5rem;" role="tablist" aria-label="${window.escapeHTML(t('braindump.title', 'Brain Dump'))}">
+          <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">${t('braindump.filter_all', 'All')}</button>
           <button type="button" class="btn filter-btn ${currentFilter === 'pinned' ? 'btn-primary' : 'btn-secondary'}" data-filter="pinned" role="tab" aria-selected="${currentFilter === 'pinned'}">${t('braindump.filter_pinned')}</button>
           <button type="button" class="btn filter-btn ${currentFilter === 'archived' ? 'btn-primary' : 'btn-secondary'}" data-filter="archived" role="tab" aria-selected="${currentFilter === 'archived'}">${t('braindump.filter_archived')}</button>
         </div>
-        <div class="view-toggle-container" role="tablist" aria-label="View layout" style="display: flex; align-items: center; gap: 4px; background: var(--bg-tertiary); padding: 3px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-          <button type="button" class="view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}" data-view="grid" title="Grid View" role="tab" aria-selected="${viewMode === 'grid'}" aria-label="Grid layout" style="display: inline-flex; align-items: center; gap: 4px; padding-inline: 10px; padding-block: 4px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'grid' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'grid' ? 'var(--shadow-sm)' : 'none'};">
+        <div class="view-toggle-container" role="tablist" aria-label="${window.escapeHTML(t('braindump.view_grid', 'Grid'))}" style="display: flex; align-items: center; gap: 4px; background: var(--bg-tertiary); padding: 3px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+          <button type="button" class="view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}" data-view="grid" title="${window.escapeHTML(t('braindump.view_grid', 'Grid'))}" role="tab" aria-selected="${viewMode === 'grid'}" aria-label="${window.escapeHTML(t('braindump.view_grid', 'Grid'))}" style="display: inline-flex; align-items: center; gap: 4px; padding-inline: 10px; padding-block: 4px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'grid' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'grid' ? 'var(--shadow-sm)' : 'none'};">
             <i data-lucide="layout-grid" style="width: 14px; height: 14px;"></i>
             <span>${t('braindump.view_grid')}</span>
           </button>
-          <button type="button" class="view-toggle-btn ${viewMode === 'list' ? 'active' : ''}" data-view="list" title="List View" role="tab" aria-selected="${viewMode === 'list'}" aria-label="List layout" style="display: inline-flex; align-items: center; gap: 4px; padding-inline: 10px; padding-block: 4px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'list' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'list' ? 'var(--shadow-sm)' : 'none'};">
+          <button type="button" class="view-toggle-btn ${viewMode === 'list' ? 'active' : ''}" data-view="list" title="${window.escapeHTML(t('braindump.view_list', 'List'))}" role="tab" aria-selected="${viewMode === 'list'}" aria-label="${window.escapeHTML(t('braindump.view_list', 'List'))}" style="display: inline-flex; align-items: center; gap: 4px; padding-inline: 10px; padding-block: 4px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'list' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'list' ? 'var(--shadow-sm)' : 'none'};">
             <i data-lucide="list" style="width: 14px; height: 14px;"></i>
             <span>${t('braindump.view_list')}</span>
           </button>
         </div>
       </div>
 
-      ${renderNotesArea(filtered, viewMode, showPreview, showTimestamps)}
+      ${renderNotesArea(filtered, viewMode, showPreview, showTimestamps, allThoughts.length)}
     `;
 
     container.innerHTML = html;
@@ -3099,7 +3162,7 @@ window.BrainDump = (function() {
       const folderInput = container.querySelector('#thought-folder') || document.getElementById('thought-folder');
       const folderLabel = container.querySelector('#quick-folder-selected-name') || document.getElementById('quick-folder-selected-name');
       if (folderInput) folderInput.value = activeFolder;
-      if (folderLabel) folderLabel.textContent = activeFolder || t('braindump.general_folder', 'General');
+      if (folderLabel) folderLabel.textContent = activeFolder ? translateFolderName(activeFolder) : t('braindump.general_folder', 'General');
       populateFolderDropdownMenu(
         container.querySelector('#quick-folder-dropdown-menu') || document.getElementById('quick-folder-dropdown-menu'),
         activeFolder
@@ -3256,7 +3319,11 @@ window.BrainDump = (function() {
     }
 
     const dateEl = document.getElementById('view-braindump-date');
-    if (dateEl) dateEl.textContent = new Date().toLocaleDateString();
+    if (dateEl) {
+      dateEl.textContent = (window.I18n && typeof window.I18n.formatDate === 'function')
+        ? window.I18n.formatDate(new Date())
+        : new Date().toLocaleDateString();
+    }
 
     const modalMenu = document.getElementById('view-folder-dropdown-menu');
     const modalHidden = document.getElementById('view-braindump-folder');

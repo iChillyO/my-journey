@@ -69,6 +69,26 @@ window.Progress = (function() {
     return { habit, entries, isNowCompleted };
   }
 
+  function isMobileLayout() {
+    return window.MobileNav && typeof window.MobileNav.isMobile === 'function'
+      ? window.MobileNav.isMobile()
+      : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
+  }
+
+  function getNarrowWeekday(dayIdx, fallbackLetter) {
+    try {
+      const locale = (typeof window !== 'undefined' && window.I18n && typeof window.I18n.getLocale === 'function')
+        ? window.I18n.getLocale()
+        : undefined;
+      if (locale && typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+        // 2024-01-07 is a Sunday (dayIdx 0)
+        const refDate = new Date(2024, 0, 7 + dayIdx);
+        return new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(refDate);
+      }
+    } catch (err) {}
+    return fallbackLetter;
+  }
+
   function init() {
     if (!container) return;
 
@@ -80,11 +100,41 @@ window.Progress = (function() {
       }
     }
 
+    function openAddHabitFlow() {
+      withTransition(() => {
+        const panel = document.getElementById('habit-form-panel');
+        if (panel) panel.style.display = 'block';
+      });
+      const habitName = document.getElementById('habit-name');
+      if (habitName && typeof habitName.focus === 'function') {
+        try {
+          habitName.focus({ preventScroll: true });
+        } catch (err) {
+          habitName.focus();
+        }
+      }
+    }
+
     container.addEventListener('click', function(e) {
-      if (e.target.closest('#add-habit-btn')) {
-        withTransition(() => {
-          document.getElementById('habit-form-panel').style.display = 'block';
-        });
+      if (e.target.closest('#add-habit-btn') || e.target.closest('.empty-state-cta[data-empty-action="add-habit"]')) {
+        openAddHabitFlow();
+        return;
+      }
+      if (e.target.closest('.empty-state-cta[data-empty-action="add-goal"]')) {
+        if (isMobileLayout() && window.QuickCapture && typeof window.QuickCapture.open === 'function') {
+          window.QuickCapture.open({ kind: 'goal', source: 'progress' });
+          return;
+        }
+        if (window.App && typeof window.App.navigate === 'function') {
+          window.App.navigate('goals');
+        }
+        if (window.QuickCapture && typeof window.QuickCapture.focusInline === 'function') {
+          window.QuickCapture.focusInline('goal');
+        } else {
+          const addGoalBtn = document.getElementById('add-goal-btn');
+          if (addGoalBtn) addGoalBtn.click();
+        }
+        return;
       }
       if (e.target.closest('#cancel-habit')) {
         withTransition(() => {
@@ -231,18 +281,18 @@ window.Progress = (function() {
         const contentEl = document.getElementById('progress-insights-content');
         const btn = document.getElementById('btn-generate-trend-insights');
         if (btn) btn.disabled = true;
-        if (contentEl) contentEl.textContent = 'Analyzing your completion trends and milestones...';
-        window.App.showToast('Generating AI trend insights...', 'info');
+        if (contentEl) contentEl.textContent = t('progress.analyzing_trends', 'Analyzing your completion trends and milestones...');
+        window.App.showToast(t('progress.generating_insights', 'Generating AI trend insights...'), 'info');
 
         window.AIProvider.generateInsights(summaryText, { metrics })
           .then(res => {
             if (contentEl) contentEl.textContent = res;
             localStorage.setItem('mj_progress_insights', res);
-            window.App.showToast('Trend insights generated.', 'success');
+            window.App.showToast(t('progress.insights_generated', 'Trend insights generated.'), 'success');
           })
           .catch(err => {
             console.error('Insights generation error:', err);
-            window.App.showToast(err.message || 'Falling back to offline heuristics.', 'warning');
+            window.App.showToast(err.message || t('progress.insights_fallback', 'Falling back to offline heuristics.'), 'warning');
             const fallback = window.AIProvider.generateInsightsLocal(metrics);
             if (contentEl) contentEl.textContent = fallback;
             localStorage.setItem('mj_progress_insights', fallback);
@@ -300,7 +350,7 @@ window.Progress = (function() {
 
       <div id="habit-form-panel" class="card" style="display: none; padding: 1.5rem; margin-bottom: 2rem;">
         <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
-          <input type="text" id="habit-name" class="input" placeholder="${t('progress.habit_name_placeholder')}" style="flex: 1; min-width: 200px;">
+          <input type="text" id="habit-name" class="input" dir="auto" placeholder="${t('progress.habit_name_placeholder')}" style="flex: 1; min-width: 200px;">
           <div style="display: flex; gap: 0.5rem;">
             ${vividColors.map(c => `
               <div class="habit-color-circle ${c === selectedColor ? 'selected' : ''}" data-color="${c}" style="width: 28px; height: 28px; border-radius: 50%; background-color: ${c}; cursor: pointer; border: ${c === selectedColor ? '2px solid var(--text-primary)' : '1px solid var(--border)'};"></div>
@@ -342,14 +392,21 @@ window.Progress = (function() {
             <i data-lucide="sparkles" style="width: 13px; height: 13px; color: var(--accent-primary);"></i> <span>${t('progress.generate_insights')}</span>
           </button>
         </div>
-        <div id="progress-insights-content" style="font-size: 0.875rem; line-height: 1.5; color: var(--text-primary); white-space: pre-line; background: var(--bg-primary); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-          ${window.escapeHTML(localStorage.getItem('mj_progress_insights') || 'Click "Generate Insights" to examine completion patterns, peak momentum days, and actionable recommendations based on your actual data.')}
+        <div id="progress-insights-content" dir="auto" style="font-size: 0.875rem; line-height: 1.5; color: var(--text-primary); white-space: pre-line; background: var(--bg-primary); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+          ${window.escapeHTML(localStorage.getItem('mj_progress_insights') || t('progress.insights_placeholder', 'Click "Generate Insights" to examine completion patterns, peak momentum days, and actionable recommendations based on your actual data.'))}
         </div>
       </div>
 
       <h3>${t('progress.habit_tracker')}</h3>
       <div class="habit-list" style="display: flex; flex-direction: column; gap: 1.5rem; margin-bottom: 2rem;">
-        ${habits.length === 0 ? `<p class="empty-state">${t('progress.no_habits_tracked')}</p>` : habits.map(h => {
+        ${habits.length === 0 ? `
+          <div class="empty-state empty-state-block">
+            <i data-lucide="flame" class="empty-state-icon" aria-hidden="true"></i>
+            <h3 class="empty-state-title">${window.escapeHTML(t('progress.empty_habits_title', 'No habits tracked yet'))}</h3>
+            <p class="empty-state-subtitle">${window.escapeHTML(t('progress.empty_habits_subtitle', 'Start a daily habit to build momentum and track your streaks.'))}</p>
+            <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-habit">${window.escapeHTML(t('progress.add_habit', 'Add Habit'))}</button>
+          </div>
+        ` : habits.map(h => {
           let streak = 0;
           let d = new Date(todayObj);
           while (h.entries[getLocalDateString(d)]) {
@@ -366,6 +423,12 @@ window.Progress = (function() {
           const todayToggleLabel = isDoneToday
             ? t('progress.logged_today', 'Logged Today')
             : t('progress.log_today', 'Log Today');
+          const streakLabel = streak === 1
+            ? t('progress.streak_count_single', '1-day streak')
+            : t('progress.streak_count', '{count}-day streak', { count: streak });
+          const challengeLabel = window.escapeHTML(t('progress.challenge_badge', 'Challenge'));
+          const shareLabel = window.escapeHTML(t('goals.share_challenge', 'Invite a friend to this goal'));
+          const deleteLabel = window.escapeHTML(t('common.delete', 'Delete'));
 
           let gridCells = '';
           const currentDayOfWeek = todayObj.getDay(); // 0 = Sunday
@@ -384,7 +447,9 @@ window.Progress = (function() {
             // Strictly check if cell is in the future
             const isFuture = dateStr > todayStr;
             
-            const tooltipDate = cellDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+            const tooltipDate = (window.I18n && typeof window.I18n.formatDate === 'function')
+              ? window.I18n.formatDate(cellDate, { weekday: 'short', month: 'short', day: 'numeric' })
+              : cellDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
             
             // Styling logic for clear contrast
             const bgColor = isCompleted ? displayColor : (isFuture ? 'transparent' : 'rgba(0,0,0,0.05)');
@@ -394,9 +459,10 @@ window.Progress = (function() {
             const darkBgAdjustment = isCompleted ? displayColor : (isFuture ? 'transparent' : 'var(--bg-tertiary)');
             
             const safeDateStr = window.escapeHTML(dateStr);
-            const tooltipText = isFuture ? '' : (tooltipDate + (isCompleted ? ' (Completed)' : ''));
+            const completedSuffix = isCompleted ? ` (${t('progress.completed_label', 'Completed')})` : '';
+            const tooltipText = isFuture ? '' : (tooltipDate + completedSuffix);
             const safeTooltip = window.escapeHTML(tooltipText);
-            gridCells += `<button type="button" class="habit-cell ${isCompleted ? 'completed' : ''} ${isFuture ? 'future' : ''}" data-date="${safeDateStr}" role="button" aria-pressed="${isCompleted}" aria-label="${safeHabitName} on ${safeTooltip}" style="width: 24px; height: 24px; border-radius: 4px; background-color: var(--theme-adjust-bg, ${darkBgAdjustment}); cursor: ${cursor}; opacity: ${opacity}; border: none; padding: 0;" title="${safeTooltip}"></button>`;
+            gridCells += `<button type="button" class="habit-cell ${isCompleted ? 'completed' : ''} ${isFuture ? 'future' : ''}" data-date="${safeDateStr}" role="button" aria-pressed="${isCompleted}" aria-label="${safeHabitName} ${safeTooltip}" style="width: 24px; height: 24px; border-radius: 4px; background-color: var(--theme-adjust-bg, ${darkBgAdjustment}); cursor: ${cursor}; opacity: ${opacity}; border: none; padding: 0;" title="${safeTooltip}"></button>`;
           }
 
           return `
@@ -406,27 +472,27 @@ window.Progress = (function() {
                 <div style="width: 16px; height: 16px; border-radius: 50%; background-color: ${displayColor};"></div>
                 <h4 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;" dir="auto">
                   ${safeHabitName}
-                  ${h.isChallenge ? '<span class="tag" style="background: rgba(139, 92, 246, 0.1); color: #8B5CF6; font-size: 0.7rem; border: 1px solid rgba(139, 92, 246, 0.2);"><i data-lucide="users" style="width: 12px; height: 12px;"></i> Challenge</span>' : ''}
+                  ${h.isChallenge ? `<span class="tag" style="background: rgba(139, 92, 246, 0.1); color: #8B5CF6; font-size: 0.7rem; border: 1px solid rgba(139, 92, 246, 0.2);"><i data-lucide="users" style="width: 12px; height: 12px;"></i> ${challengeLabel}</span>` : ''}
                 </h4>
               </div>
               <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
                 <button type="button" class="btn btn-secondary btn-sm habit-toggle-today-btn" data-habit-id="${safeHabitId}" aria-pressed="${isDoneToday}" aria-label="${safeHabitName}: ${window.escapeHTML(todayToggleLabel)}">${window.escapeHTML(todayToggleLabel)}</button>
-                <span class="tag" style="background-color: ${displayColor}15; color: ${displayColor}; font-weight: 600; font-size: 0.8rem; border: 1px solid ${displayColor}30; display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="flame" style="width: 14px; height: 14px;"></i> ${streak} Day Streak</span>
-                <button class="btn-icon share-challenge-btn" title="Invite a friend to this challenge" aria-label="Invite a friend to ${safeHabitName}" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
-                <button class="btn-icon delete-habit-btn" title="Delete habit" aria-label="Delete habit ${safeHabitName}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                <span class="tag" style="background-color: ${displayColor}15; color: ${displayColor}; font-weight: 600; font-size: 0.8rem; border: 1px solid ${displayColor}30; display: inline-flex; align-items: center; gap: 4px;"><i data-lucide="flame" style="width: 14px; height: 14px;"></i> ${window.escapeHTML(streakLabel)}</span>
+                <button class="btn-icon share-challenge-btn" title="${shareLabel}" aria-label="${shareLabel}: ${safeHabitName}" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
+                <button class="btn-icon delete-habit-btn" title="${deleteLabel}" aria-label="${deleteLabel}: ${safeHabitName}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
               </div>
             </div>
             
             <div class="habit-grid-container" data-id="${safeHabitId}" style="display: flex; gap: 1rem; overflow-x: auto; padding-bottom: 0.5rem; width: 100%;">
               <!-- Weekday Labels -->
-              <div style="display: grid; grid-template-rows: repeat(7, 24px); gap: 6px; font-size: 0.75rem; color: var(--text-tertiary); font-weight: 500; text-align: right; user-select: none; align-items: center;">
-                <div style="visibility: hidden;">S</div>
-                <div>M</div>
-                <div style="visibility: hidden;">T</div>
-                <div>W</div>
-                <div style="visibility: hidden;">T</div>
-                <div>F</div>
-                <div style="visibility: hidden;">S</div>
+              <div style="display: grid; grid-template-rows: repeat(7, 24px); gap: 6px; font-size: 0.75rem; color: var(--text-tertiary); font-weight: 500; text-align: end; user-select: none; align-items: center;">
+                <div style="visibility: hidden;">${window.escapeHTML(getNarrowWeekday(0, 'S'))}</div>
+                <div>${window.escapeHTML(getNarrowWeekday(1, 'M'))}</div>
+                <div style="visibility: hidden;">${window.escapeHTML(getNarrowWeekday(2, 'T'))}</div>
+                <div>${window.escapeHTML(getNarrowWeekday(3, 'W'))}</div>
+                <div style="visibility: hidden;">${window.escapeHTML(getNarrowWeekday(4, 'T'))}</div>
+                <div>${window.escapeHTML(getNarrowWeekday(5, 'F'))}</div>
+                <div style="visibility: hidden;">${window.escapeHTML(getNarrowWeekday(6, 'S'))}</div>
               </div>
               
               <!-- Grid -->
@@ -440,9 +506,16 @@ window.Progress = (function() {
       </div>
 
       <!-- Goals Progress Overview -->
-      <h3>Goals Progress</h3>
+      <h3>${t('progress.goals_progress', 'Goals Progress')}</h3>
       <div class="goals-progress-list card" style="padding: 1.5rem;">
-        ${goals.length === 0 ? '<p class="empty-state" style="margin:0;">No goals set.</p>' : goals.map(g => {
+        ${goals.length === 0 ? `
+          <div class="empty-state empty-state-block">
+            <i data-lucide="target" class="empty-state-icon" aria-hidden="true"></i>
+            <h3 class="empty-state-title">${window.escapeHTML(t('progress.empty_goals_title', 'No goals set yet'))}</h3>
+            <p class="empty-state-subtitle">${window.escapeHTML(t('progress.empty_goals_subtitle', 'Create a goal with milestones to track your progress here.'))}</p>
+            <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-goal">${window.escapeHTML(t('goals.add_goal', 'Add Goal'))}</button>
+          </div>
+        ` : goals.map(g => {
           const total = g.milestones ? g.milestones.length : 0;
           const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
           const pct = total === 0 ? 0 : Math.round((completed / total) * 100);
@@ -452,7 +525,7 @@ window.Progress = (function() {
                 <span style="font-weight: 500;" dir="auto">${window.escapeHTML(g.title)}</span>
                 <span style="color: var(--text-secondary); font-size: 0.9rem;">${pct}%</span>
               </div>
-              <div class="progress-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} progress">
+              <div class="progress-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} ${window.escapeHTML(t('goals.progress', 'Progress'))}">
                 <div class="progress-fill" style="width: ${pct}%; background-color: ${pct === 100 ? 'var(--accent-success)' : 'var(--accent-primary)'};"></div>
               </div>
             </div>

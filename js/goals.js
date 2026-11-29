@@ -20,6 +20,31 @@ window.Goals = (function() {
   let activePlan = null;
   let activePlannerContext = null;
 
+  const DEFAULT_CATEGORY_KEYS = {
+    work: 'categories.work',
+    personal: 'categories.personal',
+    health: 'categories.health',
+    learning: 'categories.learning',
+    career: 'categories.career',
+    general: 'categories.general',
+    ideas: 'categories.ideas',
+    projects: 'categories.projects',
+    finance: 'categories.finance'
+  };
+
+  function translateCategory(cat) {
+    if (!cat) return '';
+    const key = DEFAULT_CATEGORY_KEYS[String(cat).trim().toLowerCase()];
+    return key ? t(key, cat) : cat;
+  }
+
+  function translateGoalStatus(status) {
+    if (status === 'active') return t('goals.status_active', 'Active');
+    if (status === 'completed') return t('goals.status_completed', 'Completed');
+    if (status === 'paused') return t('goals.status_paused', 'Paused');
+    return status || '';
+  }
+
   const DEFAULT_GROUP_EXPANDED = {
     'group-goals-active': true,
     'group-goals-completed': false
@@ -109,8 +134,8 @@ window.Goals = (function() {
     div.style.display = 'flex';
     div.style.gap = '0.5rem';
     div.style.marginBottom = '0.5rem';
-    const valAttr = value ? ` value="${window.escapeHTML(value)}"` : ' placeholder="Milestone"';
-    div.innerHTML = `<input type="text" class="input milestone-input" dir="auto" data-id="${window.escapeHTML(id)}"${valAttr} style="flex:1;"><button class="btn btn-icon remove-ms-btn" type="button"><i data-lucide="x"></i></button>`;
+    const valAttr = value ? ` value="${window.escapeHTML(value)}"` : ` placeholder="${window.escapeHTML(t('goals.milestone_placeholder', 'Milestone'))}"`;
+    div.innerHTML = `<input type="text" class="input milestone-input" dir="auto" data-id="${window.escapeHTML(id)}"${valAttr} style="flex:1;"><button class="btn btn-icon remove-ms-btn" type="button" aria-label="${window.escapeHTML(t('common.delete', 'Delete'))}"><i data-lucide="x"></i></button>`;
     return div;
   }
 
@@ -184,7 +209,7 @@ window.Goals = (function() {
     const vals = ctx.getValues() || {};
     const title = (vals.title || '').trim();
     if (!title) {
-      return window.App.showToast('Please enter a goal title first.', 'warning');
+      return window.App.showToast(t('goals.enter_title_first', 'Please enter a goal title first.'), 'warning');
     }
 
     const desc = (vals.description || '').trim();
@@ -192,7 +217,7 @@ window.Goals = (function() {
     const deadline = vals.deadline || '';
 
     activePlannerContext = ctx;
-    window.App.showToast('Generating action plan for your goal...', 'info');
+    window.App.showToast(t('goals.generating_plan', 'Generating action plan for your goal...'), 'info');
 
     return window.AIProvider.planGoal(title, { description: desc, category: cat, deadline })
       .then(res => {
@@ -207,7 +232,7 @@ window.Goals = (function() {
           return;
         }
         console.error('Goal planning error:', err);
-        window.App.showToast(err.message || 'Failed to generate plan. Using offline planner.', 'warning');
+        window.App.showToast(err.message || t('goals.plan_fallback', 'Failed to generate plan. Using offline planner.'), 'warning');
         const fallbackPlan = window.AIProvider.planGoalLocal(title, { description: desc, category: cat, deadline });
         openGoalPlannerModal(fallbackPlan, ctx);
       });
@@ -252,6 +277,21 @@ window.Goals = (function() {
     withTransition(render);
   }
 
+  function openAddGoalFlow() {
+    if (window.QuickCapture) {
+      if (isMobileLayout() && typeof window.QuickCapture.open === 'function') {
+        window.QuickCapture.open({ kind: 'goal', source: 'goals' });
+        return;
+      }
+      if (!isMobileLayout() && typeof window.QuickCapture.focusInline === 'function') {
+        window.QuickCapture.focusInline('goal');
+        return;
+      }
+    }
+    editingId = null;
+    withTransition(renderForm);
+  }
+
   function init() {
     setupGoalPlannerListeners();
     if (!container) return;
@@ -261,19 +301,8 @@ window.Goals = (function() {
         launchGoalPlanner();
         return;
       }
-      if (e.target.closest('#add-goal-btn')) {
-        if (window.QuickCapture) {
-          if (isMobileLayout() && typeof window.QuickCapture.open === 'function') {
-            window.QuickCapture.open({ kind: 'goal', source: 'goals' });
-            return;
-          }
-          if (!isMobileLayout() && typeof window.QuickCapture.focusInline === 'function') {
-            window.QuickCapture.focusInline('goal');
-            return;
-          }
-        }
-        editingId = null;
-        withTransition(renderForm);
+      if (e.target.closest('#add-goal-btn') || e.target.closest('.empty-state-cta[data-empty-action="add-goal"]')) {
+        openAddGoalFlow();
         return;
       }
       if (e.target.closest('#cancel-goal')) {
@@ -415,17 +444,17 @@ window.Goals = (function() {
             window.MJStorage.updateItem('mj_goals', goalId, { status: 'completed' });
             if (statusBadge) {
               statusBadge.className = 'status-badge completed';
-              statusBadge.textContent = 'completed';
+              statusBadge.textContent = translateGoalStatus('completed');
             }
             if (window.App && window.App.showToast) {
-              window.App.showToast('Goal completed! Outstanding achievement.', 'success');
+              window.App.showToast(t('goals.completed_toast', 'Goal completed! Outstanding achievement.'), 'success');
             }
           } else if (newPercent < 100 && goal.status === 'completed') {
             goal.status = 'active';
             window.MJStorage.updateItem('mj_goals', goalId, { status: 'active' });
             if (statusBadge) {
               statusBadge.className = 'status-badge active';
-              statusBadge.textContent = 'active';
+              statusBadge.textContent = translateGoalStatus('active');
             }
           }
         }
@@ -478,7 +507,7 @@ window.Goals = (function() {
     const milestonesList = document.getElementById('ai-goal-plan-milestones-list');
 
     if (titleInput) titleInput.value = plan.goalTitle || '';
-    if (timeframeEl) timeframeEl.textContent = plan.timeframe || '30 Days';
+    if (timeframeEl) timeframeEl.textContent = plan.timeframe || t('ai.goal_timeframe_val', '30 Days');
     if (pitfallsInput) {
       pitfallsInput.value = Array.isArray(plan.pitfalls) ? plan.pitfalls.join('\n\n') : (plan.pitfalls || '');
     }
@@ -489,15 +518,15 @@ window.Goals = (function() {
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
             <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.95rem; cursor: pointer;">
               <input type="checkbox" class="ai-goal-ms-check" data-ms-idx="${msIdx}" checked style="accent-color: var(--accent-primary); width: 16px; height: 16px;">
-              <span>${window.escapeHTML(ms.title || 'Milestone ' + (msIdx + 1))}</span>
+              <span dir="auto">${window.escapeHTML(ms.title || `${t('goals.milestone_placeholder', 'Milestone')} ${msIdx + 1}`)}</span>
             </label>
-            ${ms.targetDay ? `<span class="tag" style="font-size: 0.75rem; background: var(--accent-subtle); color: var(--accent-primary); font-weight: 600;">Day ${ms.targetDay}</span>` : ''}
+            ${ms.targetDay ? `<span class="tag" style="font-size: 0.75rem; background: var(--accent-subtle); color: var(--accent-primary); font-weight: 600;">${window.escapeHTML(t('goals.plan_day', 'Day {day}', { day: ms.targetDay }))}</span>` : ''}
           </div>
-          <div style="padding-left: 1.5rem; display: flex; flex-direction: column; gap: 0.4rem;">
-            ${(ms.tasks || []).map((t, tIdx) => `
+          <div style="padding-inline-start: 1.5rem; display: flex; flex-direction: column; gap: 0.4rem;">
+            ${(ms.tasks || []).map((tItem, tIdx) => `
               <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); cursor: pointer;">
                 <input type="checkbox" class="ai-goal-task-check" data-ms-idx="${msIdx}" data-t-idx="${tIdx}" checked style="accent-color: var(--accent-primary); width: 14px; height: 14px;">
-                <span>${window.escapeHTML(t)}</span>
+                <span dir="auto">${window.escapeHTML(tItem)}</span>
               </label>
             `).join('')}
           </div>
@@ -592,7 +621,7 @@ window.Goals = (function() {
             window.Tasks.render();
           }
 
-          window.App.showToast(`Plan applied with ${selectedMsIndices.length} milestones and ${tasksCreated} new tasks.`, 'success');
+          window.App.showToast(t('goals.plan_applied', 'Plan applied with {milestones} milestones and {tasks} new tasks.', { milestones: selectedMsIndices.length, tasks: tasksCreated }), 'success');
           if (window.lucide) window.lucide.createIcons();
         };
 
@@ -607,7 +636,7 @@ window.Goals = (function() {
         }
 
         if (!window.AIAssistant || typeof window.AIAssistant.reviewTextChange !== 'function') {
-          window.App.showToast('Could not open review. The goal was not changed.', 'error');
+          window.App.showToast(t('goals.review_open_failed', 'Could not open review. The goal was not changed.'), 'error');
           return;
         }
 
@@ -615,7 +644,7 @@ window.Goals = (function() {
         const opened = window.AIAssistant.reviewTextChange({
           before: beforeText,
           after: afterText,
-          subtitle: 'The goal form stays as it is until you choose Apply.',
+          subtitle: t('goals.review_subtitle', 'The goal form stays as it is until you choose Apply.'),
           onApply() {
             commitGoalPlan();
             setTimeout(closePlanner, 0);
@@ -653,19 +682,19 @@ window.Goals = (function() {
                 <i data-lucide="sparkles" style="width: 13px; height: 13px; color: var(--accent-primary);"></i> ${t('goals.ai_action_planner')}
               </button>
             </div>
-            <input type="text" id="goal-title" class="input" dir="auto" placeholder="${t('goals.goal_title_placeholder')}" aria-label="Goal title" value="${safeTitle}">
+            <input type="text" id="goal-title" class="input" dir="auto" placeholder="${t('goals.goal_title_placeholder')}" aria-label="${window.escapeHTML(t('goals.goal_title_placeholder', 'What do you want to accomplish?'))}" value="${safeTitle}">
           </div>
-          <textarea id="goal-desc" class="textarea" dir="auto" placeholder="${t('goals.description_placeholder')}" aria-label="Goal description">${safeDesc}</textarea>
+          <textarea id="goal-desc" class="textarea" dir="auto" placeholder="${t('goals.description_placeholder')}" aria-label="${window.escapeHTML(t('goals.description_placeholder', 'Description'))}">${safeDesc}</textarea>
           
           <div>
             <label for="goal-pitfalls" style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">${t('quick_capture.pitfalls_optional', t('goals.pitfalls_label'))}</label>
-            <textarea id="goal-pitfalls" class="textarea" dir="auto" placeholder="${t('goals.pitfalls_placeholder')}" style="border-left: 3px solid var(--accent-primary);">${safePitfalls}</textarea>
+            <textarea id="goal-pitfalls" class="textarea" dir="auto" placeholder="${t('goals.pitfalls_placeholder')}" style="border-inline-start: 3px solid var(--accent-primary);">${safePitfalls}</textarea>
           </div>
 
           <div class="responsive-form-grid">
-            <input type="text" id="goal-cat" class="input" dir="auto" placeholder="${t('goals.category_placeholder')}" aria-label="Goal category" value="${safeCat}">
-            <input type="date" id="goal-deadline" class="input" aria-label="Goal target deadline" value="${safeDeadline}">
-            <select id="goal-status" class="select" aria-label="Goal status">
+            <input type="text" id="goal-cat" class="input" dir="auto" placeholder="${t('goals.category_placeholder')}" aria-label="${window.escapeHTML(t('goals.category_placeholder', 'Category'))}" value="${safeCat}">
+            <input type="date" id="goal-deadline" class="input" aria-label="${window.escapeHTML(t('goals.deadline', 'Target Deadline'))}" value="${safeDeadline}">
+            <select id="goal-status" class="select" aria-label="${window.escapeHTML(t('goals.status_aria', 'Goal status'))}">
               <option value="active" ${goal.status === 'active' ? 'selected' : ''}>${t('goals.status_active')}</option>
               <option value="completed" ${goal.status === 'completed' ? 'selected' : ''}>${t('goals.status_completed')}</option>
               <option value="paused" ${goal.status === 'paused' ? 'selected' : ''}>${t('goals.status_paused')}</option>
@@ -745,8 +774,8 @@ window.Goals = (function() {
         <button id="add-goal-btn" class="btn btn-primary">${t('goals.add_goal')}</button>
       </div>
 
-      <div class="filter-bar" style="margin-bottom: 1rem; display: flex; gap: 1rem;" role="tablist" aria-label="Goal status filters">
-        <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">${t('goals.status_active') ? t('common.all') : 'All'}</button>
+      <div class="filter-bar" style="margin-bottom: 1rem; display: flex; gap: 1rem;" role="tablist" aria-label="${window.escapeHTML(t('goals.title', 'Goals'))}">
+        <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">${t('common.all', 'All')}</button>
         <button type="button" class="btn filter-btn ${currentFilter === 'active' ? 'btn-primary' : 'btn-secondary'}" data-filter="active" role="tab" aria-selected="${currentFilter === 'active'}">${t('goals.status_active')}</button>
         <button type="button" class="btn filter-btn ${currentFilter === 'completed' ? 'btn-primary' : 'btn-secondary'}" data-filter="completed" role="tab" aria-selected="${currentFilter === 'completed'}">${t('goals.status_completed')}</button>
         <button type="button" class="btn filter-btn ${currentFilter === 'paused' ? 'btn-primary' : 'btn-secondary'}" data-filter="paused" role="tab" aria-selected="${currentFilter === 'paused'}">${t('goals.status_paused')}</button>
@@ -761,26 +790,33 @@ window.Goals = (function() {
             const completed = g.milestones ? g.milestones.filter(m => m.completed).length : 0;
             const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
             const goalAriaLabel = window.escapeHTML(t('cards.open_goal', 'Open goal: {title}', { title: g.title || '' }));
+            const categoryLabel = translateCategory(g.category);
+            const daysLeftText = getDaysLeft(g.deadline);
+            const isOverdue = Boolean(g.deadline && daysLeftText === t('goals.overdue'));
+            const statusLabel = translateGoalStatus(g.status);
+            const shareLabel = window.escapeHTML(t('goals.share_challenge', 'Invite a friend to this goal'));
+            const editLabel = window.escapeHTML(t('goals.edit_goal', 'Edit Goal'));
+            const deleteLabel = window.escapeHTML(t('common.delete', 'Delete'));
             return `
             <div class="goal-card card" data-id="${window.escapeHTML(g.id)}" role="button" tabindex="0" aria-label="${goalAriaLabel}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; cursor: pointer; view-transition-name: goal-${window.escapeHTML(g.id)};">
               <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap;">
                 <div>
                   <h3 style="margin: 0 0 0.5rem 0;" dir="auto">${window.escapeHTML(g.title)}</h3>
                   <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    ${g.category ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(g.category)}</span>` : ''}
-                    ${g.deadline ? `<span class="tag ${getDaysLeft(g.deadline) === 'Overdue' ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">${window.escapeHTML(getDaysLeft(g.deadline))}</span>` : ''}
-                    <span class="status-badge ${window.escapeHTML(g.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize;">${window.escapeHTML(g.status)}</span>
+                    ${categoryLabel ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(categoryLabel)}</span>` : ''}
+                    ${g.deadline ? `<span class="tag ${isOverdue ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">${window.escapeHTML(daysLeftText)}</span>` : ''}
+                    <span class="status-badge ${window.escapeHTML(g.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize;">${window.escapeHTML(statusLabel)}</span>
                   </div>
                 </div>
                 <div style="display: flex; gap: 0.5rem;">
-                  <button class="btn-icon share-goal-btn" title="Invite a friend to this goal" aria-label="Invite a friend to ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
-                  <button class="btn-icon edit-btn" title="Edit goal" aria-label="Edit goal ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
-                  <button class="btn-icon delete-btn" title="Delete goal" aria-label="Delete goal ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                  <button class="btn-icon share-goal-btn" title="${shareLabel}" aria-label="${shareLabel}: ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);"><i data-lucide="users"></i></button>
+                  <button class="btn-icon edit-btn" title="${editLabel}" aria-label="${editLabel}: ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="edit-2"></i></button>
+                  <button class="btn-icon delete-btn" title="${deleteLabel}" aria-label="${deleteLabel}: ${window.escapeHTML(g.title)}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
                 </div>
               </div>
               ${g.description ? `<p style="margin: 0; color: var(--text-secondary); line-height: 1.5;" dir="auto">${window.escapeHTML(g.description)}</p>` : ''}
               ${g.pitfalls ? `
-                <div style="background: rgba(255, 82, 82, 0.05); border-left: 3px solid var(--accent-secondary); padding: 0.75rem 1rem; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
+                <div style="background: rgba(255, 82, 82, 0.05); border-inline-start: 3px solid var(--accent-secondary); padding: 0.75rem 1rem; border-start-start-radius: 0; border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); border-end-start-radius: 0;">
                   <div style="font-weight: 600; font-size: 0.75rem; color: var(--accent-secondary); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">${t('goals.guardrails')}</div>
                   <p style="margin: 0; font-size: 0.9rem; color: var(--text-primary); line-height: 1.4;" dir="auto">${window.escapeHTML(g.pitfalls)}</p>
                 </div>
@@ -790,7 +826,7 @@ window.Goals = (function() {
                   <span style="font-weight: 500;">${t('goals.progress')}</span>
                   <span class="goal-percent-text" style="font-weight: 600; color: ${percent === 100 ? 'var(--accent-success)' : 'var(--text-primary)'}; transition: color 0.3s ease;">${percent}%</span>
                 </div>
-                <div class="progress-bar" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} progress" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden; position: relative;">
+                <div class="progress-bar" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} ${window.escapeHTML(t('goals.progress', 'Progress'))}" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden; position: relative;">
                   <div class="progress-fill ${percent === 100 ? 'celebration' : ''}" style="background: ${percent === 100 ? 'var(--accent-success)' : 'var(--accent-primary)'}; height: 100%; width: ${percent}%;"></div>
                 </div>
               </div>
@@ -798,7 +834,7 @@ window.Goals = (function() {
                 <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
                   ${g.milestones.map(m => `
                     <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer; user-select: none;">
-                      <input type="checkbox" class="ms-checkbox" data-id="${window.escapeHTML(m.id)}" ${m.completed ? 'checked' : ''} aria-label="Milestone: ${window.escapeHTML(m.text)}" style="accent-color: var(--accent-primary); width: 16px; height: 16px; cursor: pointer;">
+                      <input type="checkbox" class="ms-checkbox" data-id="${window.escapeHTML(m.id)}" ${m.completed ? 'checked' : ''} aria-label="${window.escapeHTML(t('goals.milestone_placeholder', 'Milestone'))}: ${window.escapeHTML(m.text)}" style="accent-color: var(--accent-primary); width: 16px; height: 16px; cursor: pointer;">
                       <span class="ms-text" style="transition: opacity 0.25s ease, text-decoration 0.25s ease, color 0.25s ease; ${m.completed ? 'text-decoration: line-through; opacity: 0.55;' : ''}" dir="auto">${window.escapeHTML(m.text)}</span>
                     </label>
                   `).join('')}
@@ -809,7 +845,21 @@ window.Goals = (function() {
           }
 
           if (filtered.length === 0) {
-            return `<p class="empty-state" style="grid-column: 1 / -1; text-align: center;">${t('goals.no_goals_found')}</p>`;
+            const isEmptyWorkspace = goals.length === 0;
+            const emptyTitle = isEmptyWorkspace
+              ? t('goals.empty_title', 'No goals yet')
+              : t('goals.no_goals_found', 'No goals found.');
+            const emptySubtitle = isEmptyWorkspace
+              ? t('goals.empty_subtitle', 'Set a meaningful goal with milestones and guardrails to stay on track.')
+              : t('goals.empty_filtered_subtitle', 'No goals match this filter right now.');
+            return `
+              <div class="empty-state empty-state-block" style="grid-column: 1 / -1;">
+                <i data-lucide="target" class="empty-state-icon" aria-hidden="true"></i>
+                <h3 class="empty-state-title">${window.escapeHTML(emptyTitle)}</h3>
+                <p class="empty-state-subtitle">${window.escapeHTML(emptySubtitle)}</p>
+                <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-goal">${window.escapeHTML(t('goals.add_goal', 'Add Goal'))}</button>
+              </div>
+            `;
           }
 
           if (isMobileLayout() && currentFilter === 'all') {
