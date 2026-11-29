@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-journey-v85';
+const CACHE_NAME = 'my-journey-v86';
 const ASSETS = [
   './',
   './index.html',
@@ -81,6 +81,8 @@ const ASSETS = [
   './fonts/lora-400-italic.woff2',
   './fonts/lora-400.woff2',
   './fonts/lora-500.woff2',
+  './fonts/noto-naskh-arabic-400.woff2',
+  './fonts/noto-naskh-arabic-700.woff2',
   './fonts/playfair-display-700.woff2'
 ];
 

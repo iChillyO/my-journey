@@ -138,7 +138,7 @@
           <i data-lucide="layout-dashboard"></i><span data-i18n="nav.dashboard">Dashboard</span>
         </a>
         <a class="nav-item" data-section="braindump" href="#" title="Brain Dump" data-i18n-title="nav.braindump">
-          <i data-lucide="brain"></i><span data-i18n="nav.braindump">Brain Dump</span>
+          <i data-lucide="brain"></i><span class="desktop-only-braindump-title" data-i18n="nav.braindump">Brain Dump</span><span class="mobile-only-notes-title" data-i18n="nav.notes">Notes</span>
         </a>
         <a class="nav-item" data-section="goals" href="#" title="Goals" data-i18n-title="nav.goals">
           <i data-lucide="target"></i><span data-i18n="nav.goals">Goals</span>
@@ -161,7 +161,7 @@
         <!-- User Info -->
         <div class="user-info">
           <i data-lucide="user" style="width:16px;height:16px;flex-shrink:0;"></i>
-          <span class="user-email" id="user-email"></span>
+          <span class="user-email" id="user-email" dir="auto"></span>
         </div>
 
         <!-- Connectivity & Offline Sync Status Indicator -->
@@ -306,7 +306,7 @@
             <span style="color: var(--text-tertiary); font-size: 0.72rem;" data-i18n="search.keyboard_hint">Navigate with &uarr;&darr; &bull; Enter to open</span>
           </div>
         </div>
-        <div id="search-results" class="search-results" aria-live="polite" aria-label="Search results" data-i18n-aria="search.results_aria"></div>
+        <div id="search-results" class="search-results" dir="auto" aria-live="polite" aria-label="Search results" data-i18n-aria="search.results_aria"></div>
       </div>
     </div>
 
@@ -321,14 +321,14 @@
         <h3 id="ask-notes-title" tabindex="-1" style="margin: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; font-family: var(--font-heading);"><i data-lucide="bot" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> <span data-i18n="ai_notes.title">Ask My Notes</span></h3>
         <button id="close-ask-notes" class="btn-icon" style="background: transparent; border: none; padding: 4px; cursor: pointer; color: var(--text-secondary);" aria-label="Close Ask My Notes" data-i18n-aria="ai_notes.close_aria"><i data-lucide="x" style="width: 18px; height: 18px;"></i></button>
       </div>
-      <div id="ask-notes-chat" style="flex: 1; padding: 1.25rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; background: var(--bg-secondary);">
+      <div id="ask-notes-chat" dir="auto" style="flex: 1; padding: 1.25rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; background: var(--bg-secondary);">
         <div style="background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02);" data-i18n="ai_notes.greeting">
           Hi! Ask me anything about your past thoughts, goals, or journals.
         </div>
       </div>
       <div class="chat-input-area" style="padding: 1rem 1.25rem; background: var(--bg-primary); border-top: 1px solid rgba(0,0,0,0.05);">
         <form id="ask-notes-form" style="display: flex; gap: 0.5rem; align-items: center; margin: 0;">
-          <input type="text" id="ask-notes-input" placeholder="Message..." data-i18n-placeholder="ai_notes.input_placeholder" style="flex: 1; border-radius: 24px; padding: 0.75rem 1.25rem; border: 1px solid var(--border-strong); background: var(--bg-secondary); color: var(--text-primary); outline: none; font-family: var(--font-body); font-size: 0.95rem;" autocomplete="off">
+          <input type="text" id="ask-notes-input" dir="auto" placeholder="Message..." data-i18n-placeholder="ai_notes.input_placeholder" style="flex: 1; border-radius: 24px; padding: 0.75rem 1.25rem; border: 1px solid var(--border-strong); background: var(--bg-secondary); color: var(--text-primary); outline: none; font-family: var(--font-body); font-size: 0.95rem;" autocomplete="off">
           <button type="submit" aria-label="Send" data-i18n-aria="ai_notes.send_aria" style="background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); border: none; border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; box-shadow: 0 2px 6px rgba(var(--accent-primary-rgb, 0,0,0), 0.2);"><i data-lucide="send" style="width: 18px; height: 18px; margin-right: 2px;"></i></button>
         </form>
       </div>
@@ -723,7 +723,7 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
                   <div style="display: flex; align-items: center; gap: 0.5rem;">
                     <i data-lucide="sparkles" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.ai_allowance_title">
+                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.ai_allowance_title">Monthly AI Allowance</span>
                     <span id="ai-settings-plan-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);" data-i18n="settings.ai_plan_free">Free</span>
                   </div>
                   <span id="ai-settings-quota-count" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">5 / 5 credits</span>
@@ -732,8 +732,8 @@
                   <div id="ai-settings-quota-bar" style="height: 100%; width: 100%; background: var(--accent-primary); border-radius: 3px; transition: width 0.4s ease;"></div>
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.725rem; color: var(--text-tertiary); flex-wrap: wrap; gap: 0.5rem;">
-                  <span id="ai-settings-quota-reset" data-i18n="settings.ai_resets_desc">
-                  <button type="button" class="btn-text-link" id="link-view-all-plans" style="background:none;border:none;padding:0;color:var(--accent-primary);cursor:pointer;font-size:0.725rem;font-weight:600;" data-i18n="settings.ai_view_plan_btn">
+                  <span id="ai-settings-quota-reset" data-i18n="settings.ai_resets_desc">Resets on the 1st of each calendar month (UTC)</span>
+                  <button type="button" class="btn-text-link" id="link-view-all-plans" style="background:none;border:none;padding:0;color:var(--accent-primary);cursor:pointer;font-size:0.725rem;font-weight:600;" data-i18n="settings.ai_view_plan_btn">View Plan Details</button>
                 </div>
               </div>
 
@@ -743,7 +743,7 @@
                   <i data-lucide="shield-alert" style="width: 16px; height: 16px;"></i>
                   <span data-i18n="settings.ai_notice_title">Storage &amp; Privacy Notice</span>
                 </div>
-                <p style="margin: 0; font-size: 0.775rem; color: var(--text-secondary); line-height: 1.5;">
+                <p dir="auto" style="margin: 0; font-size: 0.775rem; color: var(--text-secondary); line-height: 1.5;">
                   API keys are stored directly in your browser's local storage (not encrypted server storage). When cloud AI providers (OpenAI, Groq, Anthropic) are enabled, your note text and prompts are transmitted to their respective servers. To keep all data strictly on your machine, turn off remote processing below.
                 </p>
               </div>
@@ -753,7 +753,7 @@
                 <label class="settings-label" for="ai-wording-mode" data-i18n="settings.ai_style_label">Correction &amp; Suggestion Style</label>
                 <select id="ai-wording-mode" class="select" style="margin-bottom: 1.25rem;">
                   <option value="clearer" data-i18n="settings.ai_style_clearer">Suggest clearer wording &amp; fluency</option>
-                  <option value="grammar_only">Strict grammar and spelling only</option>
+                  <option value="grammar_only" data-i18n="settings.ai_style_strict">Strict grammar and spelling only</option>
                 </select>
 
                 <div style="background: var(--bg-tertiary); padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
@@ -822,7 +822,7 @@
                 <div style="color: var(--accent-success); font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
                   <i data-lucide="shield-check" style="width:18px;height:18px;"></i> <span data-i18n="settings.ai_guarantee_title">Privacy &amp; Data Control Guarantee</span>
                 </div>
-                <ul style="margin: 0 0 1rem 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.35rem;">
+                <ul dir="auto" style="margin: 0 0 1rem 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.35rem;">
                   <li><strong data-i18n="settings.ai_heuristic_label">Local Heuristic Engine:</strong> By default, writing tools run entirely in your browser with zero network calls and zero telemetry.</li>
                   <li><strong data-i18n="settings.ai_byok_label">BYOK Cloud Processing:</strong> When enabled, text is sent directly from your browser to your selected provider (OpenAI, Groq, Anthropic) under your own API key. No intermediate proxy or log retention.</li>
                   <li><strong data-i18n="settings.ai_notraining_label">Zero Training:</strong> Your notes and journal entries are never collected, logged, or used for model training.</li>
@@ -849,24 +849,24 @@
               <div style="background: rgba(16, 185, 129, 0.08); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2); margin-bottom: 1.5rem;">
                 <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--accent-success); font-weight: 600; font-size: 0.9rem; margin-bottom: 0.4rem;">
                   <i data-lucide="shield-check" style="width: 18px; height: 18px;"></i>
-                  <span data-i18n="settings.plan_zero_paywall_title">
+                  <span data-i18n="settings.plan_zero_paywall_title">Zero Paywalls on Core Productivity</span>
                 </div>
-                <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0; line-height: 1.5;">
-                  Your notes, brain dumps, habits, goals, reminders, encrypted backups, and data exports remain completely free forever on your device without ads or data collection.
+                <p data-i18n="settings.plan_zero_paywall_desc" style="font-size: 0.8rem; color: var(--text-secondary); margin: 0; line-height: 1.5;">
+                  Core notes, habits, goals, local backup, and plain data export remain 100% free and unpaywalled forever. Subscriptions only extend cloud AI generation capacity.
                 </p>
               </div>
 
               <!-- Current Plan Card -->
               <div class="settings-section">
-                <label class="settings-label" data-i18n="settings.plan_current_label">
+                <label class="settings-label" data-i18n="settings.plan_current_label">Current Workspace Plan</label>
                 <div style="background: var(--bg-tertiary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 1.5rem;">
                   <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
                     <div>
                       <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
-                        <span id="plan-status-title" style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);" data-i18n="settings.plan_free_name">
-                        <span id="plan-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);">Free Plan</span>
+                        <span id="plan-status-title" style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);" data-i18n="settings.plan_free_name">Free Workspace Plan</span>
+                        <span id="plan-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);" data-i18n="settings.plan_free_badge">Free Plan</span>
                       </div>
-                      <p id="plan-status-desc" style="font-size: 0.8rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                      <p id="plan-status-desc" dir="auto" style="font-size: 0.8rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
                         All core notes, habits, goals, local backups, and exports are free forever. Includes 5 AI credits each calendar month.
                       </p>
                     </div>
@@ -875,8 +875,8 @@
                   <!-- Monthly AI Credit Meter -->
                   <div style="padding-top: 1rem; border-top: 1px solid var(--border);">
                     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem;">
-                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.ai_allowance_title">
-                      <span id="plan-credits-count" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">5 of 5 credits available</span>
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.ai_allowance_title">Monthly AI Allowance</span>
+                      <span id="plan-credits-count" dir="auto" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">5 of 5 credits available</span>
                     </div>
 
                     <div style="width: 100%; height: 8px; background: var(--bg-primary); border-radius: 4px; overflow: hidden; margin-bottom: 0.6rem; border: 1px solid var(--border);">
@@ -884,8 +884,8 @@
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-tertiary); flex-wrap: wrap; gap: 0.5rem;">
-                      <span id="plan-reset-date">Credits reset automatically on the 1st of each calendar month (UTC).</span>
-                      <span data-i18n="settings.plan_never_blocked">
+                      <span id="plan-reset-date" data-i18n="settings.ai_resets_desc">Credits reset automatically on the 1st of each calendar month (UTC).</span>
+                      <span data-i18n="settings.plan_never_blocked">Never blocked: local AI fallbacks remain available</span>
                     </div>
                   </div>
                 </div>
@@ -921,72 +921,72 @@
 
               <!-- Operation Cost Reference -->
               <div class="settings-section">
-                <label class="settings-label" data-i18n="settings.plan_ref_title">
+                <label class="settings-label" data-i18n="settings.plan_ref_title">AI Operation Credits Reference</label>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem;">
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="check" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_grammar">
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_grammar">Grammar &amp; Spelling</span>
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">1 credit</span>
                   </div>
 
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="sparkles" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_voice">
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_voice">Voice Refinement</span>
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">1 credit</span>
                   </div>
 
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="file-text" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_summarize">
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_summarize">Summarize Content</span>
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">1 credit</span>
                   </div>
 
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="layers" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_organize">
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_organize">Brain Dump Organizer</span>
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_2_credits">
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_2_credits">2 credits</span>
                   </div>
 
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="target" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_goal">
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_goal">Goal Action Planner</span>
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_2_credits">
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_2_credits">2 credits</span>
                   </div>
 
                   <div style="background: var(--bg-tertiary); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                       <i data-lucide="trending-up" style="width: 15px; height: 15px; color: var(--accent-primary);"></i>
-                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_insights">
+                      <span style="font-size: 0.825rem; font-weight: 500;" data-i18n="settings.plan_op_insights">Trend Insights</span>
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);" data-i18n="settings.plan_1_credit">1 credit</span>
                   </div>
                 </div>
               </div>
 
               <!-- My Journey Plus Preview Card -->
               <div id="plan-upgrade-box" class="settings-section">
-                <label class="settings-label" data-i18n="settings.plan_upgrade_label">
+                <label class="settings-label" data-i18n="settings.plan_upgrade_label">Upgrade to My Journey Plus</label>
                 <div style="background: linear-gradient(135deg, rgba(91, 127, 255, 0.08) 0%, rgba(139, 92, 246, 0.08) 100%); padding: 1.5rem; border-radius: var(--radius-md); border: 1px solid rgba(139, 92, 246, 0.25);">
                   <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
                     <div>
-                      <h5 style="margin: 0 0 0.25rem 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary);" data-i18n="settings.plan_plus_name">
+                      <h5 style="margin: 0 0 0.25rem 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary);" data-i18n="settings.plan_plus_name">My Journey Plus</h5>
                       <p id="plan-price-line" style="margin: 0; font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.5rem; min-height: 1.25rem;" aria-live="polite">
                         <span id="plan-price-skeleton" class="price-skeleton" aria-busy="true" aria-label="Loading price" data-i18n-aria="paywall.loading_price"></span>
                         <span id="plan-price-text" dir="ltr" style="unicode-bidi: isolate;"></span>
-                        <button type="button" id="btn-plan-retry-prices" class="paywall-retry-prices" hidden>Prices unavailable right now. Try again</button>
+                        <button type="button" id="btn-plan-retry-prices" class="paywall-retry-prices" hidden data-i18n="settings.plan_prices_unavailable">Prices unavailable right now. Try again</button>
                       </p>
                     </div>
-                    <span style="font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 12px; background: rgba(139, 92, 246, 0.15); color: #8B5CF6;" data-i18n="settings.plan_plus_quota">
+                    <span style="font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 12px; background: rgba(139, 92, 246, 0.15); color: #8B5CF6;" data-i18n="settings.plan_plus_quota">100 Credits / mo</span>
                   </div>
 
                   <ul style="margin: 0 0 1.25rem 0; padding: 0 0 0 1.2rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.4rem; line-height: 1.4;">
@@ -1003,9 +1003,9 @@
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-restore-purchases-settings" style="display: inline-flex; align-items: center; gap: 4px;">
                       <i data-lucide="refresh-cw" style="width: 13px; height: 13px;"></i>
-                      <span data-i18n="settings.plan_restore_btn">
+                      <span data-i18n="settings.plan_restore_btn">Restore Purchases</span>
                     </button>
-                    <span style="font-size: 0.725rem; color: var(--text-tertiary);" data-i18n="settings.plan_billing_footer">
+                    <span style="font-size: 0.725rem; color: var(--text-tertiary);" data-i18n="settings.plan_billing_footer">Billing managed securely via Google Play / Supabase.</span>
                   </div>
                 </div>
               </div>
@@ -1024,7 +1024,7 @@
                   <div>
                     <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
                       <span class="settings-toggle-title" data-i18n="settings.notif_desktop_title">Background Notifications</span>
-                      <span id="notification-permission-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,0.06); color: var(--text-secondary);" data-i18n="settings.about_checking_updates">
+                      <span id="notification-permission-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,0.06); color: var(--text-secondary);" data-i18n="settings.about_checking_updates">Checking...</span>
                     </div>
                     <span class="settings-toggle-desc" data-i18n="settings.notif_desktop_desc">Receive reminder popups even when My Journey is in the background</span>
                   </div>
@@ -1039,7 +1039,7 @@
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-request-notification-perm" style="flex-shrink: 0;">
                       <i data-lucide="bell" style="width: 14px; height: 14px;"></i>
-                      <span id="btn-notification-perm-text" data-i18n="settings.notif_enable_btn">
+                      <span id="btn-notification-perm-text" data-i18n="settings.notif_enable_btn">Enable</span>
                     </button>
                   </div>
                 </div>
@@ -1104,7 +1104,7 @@
                       <select id="notif-sound-select" class="select" style="flex: 1;">
                         <option value="chime" data-i18n="settings.notif_sound_chime">Soft Chime</option>
                         <option value="gentle" data-i18n="settings.notif_sound_tap">Gentle Tap</option>
-                        <option value="mute">Mute (Silent)</option>
+                        <option value="mute" data-i18n="settings.notif_sound_mute">Mute (Silent)</option>
                       </select>
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-test-sound" title="Test reminder sound" style="padding: 0 10px;">
                         <i data-lucide="volume-2" style="width: 14px; height: 14px;"></i>
@@ -1139,10 +1139,10 @@
                     <div>
                       <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
                         <i data-lucide="smartphone" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                        <span class="settings-toggle-title" data-i18n="settings.notif_pwa_title">
-                        <span id="push-readiness-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--accent-subtle); color: var(--accent-primary);">Browser-First Active</span>
+                        <span class="settings-toggle-title" data-i18n="settings.notif_pwa_title">Web Push &amp; Mobile PWA Support</span>
+                        <span id="push-readiness-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--accent-subtle); color: var(--accent-primary);" data-i18n="settings.notif_pwa_badge">Browser-First Active</span>
                       </div>
-                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                      <p dir="auto" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
                         My Journey uses Web Push and background Service Workers. Browser desktop notifications are active now, and when installed as a PWA on mobile or wrapped as a native mobile app, push alerts operate via the integrated service worker push listener.
                       </p>
                     </div>
@@ -1181,15 +1181,15 @@
                   <div id="security-pin-config" style="display: none; padding: 1rem 0 0.5rem; border-top: 1px solid var(--border); margin-top: 0.5rem;">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
                       <div>
-                        <span style="font-size: 0.85rem; font-weight: 500; color: var(--text-primary); display: block;" data-i18n="settings.privacy_pin_title">
-                        <span style="font-size: 0.75rem; color: var(--text-secondary);" id="security-pin-status-text">Enter new 4-digit code</span>
+                        <span style="font-size: 0.85rem; font-weight: 500; color: var(--text-primary); display: block;" data-i18n="settings.privacy_pin_title">4-Digit Passcode</span>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary);" id="security-pin-status-text" data-i18n="settings.privacy_pin_hint">Enter new 4-digit code</span>
                       </div>
                       <div style="display: flex; gap: 0.5rem; align-items: center;">
                         <input type="password" id="security-pin-input" class="input" maxlength="4" placeholder="••••" style="width: 100px; text-align: center; letter-spacing: 0.3em; font-size: 1.1rem; padding: 6px;" autocomplete="off">
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-save-pin" data-i18n="settings.privacy_set_pin_btn">Set PIN</button>
                       </div>
                     </div>
-                    <p class="settings-hint" style="margin-top: 0.6rem;" data-i18n="settings.privacy_lock_caveat">
+                    <p class="settings-hint" style="margin-top: 0.6rem;" data-i18n="settings.privacy_lock_caveat">Screen lock prevents casual viewing when stepping away. It is not cryptographic disk encryption.</p>
                   </div>
 
                   <div class="settings-toggle-row">
@@ -1210,7 +1210,7 @@
                 <label class="settings-label" for="security-autolock-select" data-i18n="settings.privacy_autolock_label">Auto-Lock Inactivity Timer</label>
                 <select id="security-autolock-select" class="select">
                   <option value="never" data-i18n="settings.privacy_lock_never">Never (Manual lock only)</option>
-                  <option value="blur">Immediately when tab loses focus</option>
+                  <option value="blur" data-i18n="settings.privacy_lock_immediate">Immediately when tab loses focus</option>
                   <option value="1" data-i18n="settings.privacy_lock_1min">After 1 minute of inactivity</option>
                   <option value="5" data-i18n="settings.privacy_lock_5min">After 5 minutes of inactivity</option>
                   <option value="15" data-i18n="settings.privacy_lock_15min">After 15 minutes of inactivity</option>
@@ -1223,27 +1223,27 @@
                 <label class="settings-label" data-i18n="settings.privacy_cache_label">Local Data &amp; Search Cache</label>
                 <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                   <div>
-                    <span class="settings-toggle-title" style="display: block; margin-bottom: 0.2rem;" data-i18n="settings.privacy_clear_cache_title">
+                    <span class="settings-toggle-title" style="display: block; margin-bottom: 0.2rem;" data-i18n="settings.privacy_clear_cache_title">Clear Search &amp; AI Cache</span>
                     <span class="settings-toggle-desc" data-i18n="settings.privacy_clear_cache_desc">Purge locally cached semantic search queries and temporary index data</span>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-search-cache">
                     <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
-                    <span data-i18n="settings.privacy_clear_cache_btn">
+                    <span data-i18n="settings.privacy_clear_cache_btn">Clear Cache</span>
                   </button>
                 </div>
               </div>
 
               <!-- Three-Layer Storage & Backup Architecture -->
               <div class="settings-section">
-                <label class="settings-label" data-i18n="settings.privacy_layers_title">
+                <label class="settings-label" data-i18n="settings.privacy_layers_title">Three-Layer Storage &amp; Privacy Architecture</label>
                 <div style="display: flex; flex-direction: column; gap: 0.85rem;">
                   <!-- Layer 1 -->
                   <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border-left: 4px solid #10B981; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
                     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem;">
                       <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);" data-i18n="settings.privacy_layer1_title">Layer 1: Local-First Storage (Active)</span>
-                      <span class="tag" style="background: rgba(16, 185, 129, 0.15); color: #10B981; font-size: 0.7rem; font-weight: 600;">100% Free Forever</span>
+                      <span class="tag" style="background: rgba(16, 185, 129, 0.15); color: #10B981; font-size: 0.7rem; font-weight: 600;" data-i18n="settings.privacy_layer1_badge">100% Free Forever</span>
                     </div>
-                    <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
+                    <p dir="auto" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
                       All notes, brain dumps, habits, goals, and settings are saved locally in your device's IndexedDB. Fully accessible offline, no third-party trackers, no ad networks.
                     </p>
                   </div>
@@ -1252,9 +1252,9 @@
                   <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border-left: 4px solid var(--accent-primary); border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
                     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem;">
                       <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);" data-i18n="settings.privacy_layer2_title">Layer 2: Encrypted Personal Backup (Active)</span>
-                      <span class="tag" style="background: var(--accent-subtle); color: var(--accent-primary); font-size: 0.7rem; font-weight: 600;">AES-256-GCM</span>
+                      <span class="tag" style="background: var(--accent-subtle); color: var(--accent-primary); font-size: 0.7rem; font-weight: 600;" data-i18n="settings.privacy_layer2_badge">AES-256-GCM</span>
                     </div>
-                    <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
+                    <p dir="auto" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
                       Export on-demand password-protected backup archives (.mjenc) encrypted directly in your browser with WebCrypto. Safe for Google Drive, iCloud, USB, or local disk. My Journey never sees your password or unencrypted content.
                     </p>
                   </div>
@@ -1263,9 +1263,9 @@
                   <div style="background: var(--bg-tertiary); padding: 1rem 1.25rem; border-radius: var(--radius-md); border-left: 4px solid #8B5CF6; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);">
                     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem;">
                       <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);" data-i18n="settings.privacy_layer3_title">Layer 3: Optional Cloud Sync (In Progress)</span>
-                      <span class="tag" style="background: rgba(139, 92, 246, 0.15); color: #8B5CF6; font-size: 0.7rem; font-weight: 600;">Server Encrypted</span>
+                      <span class="tag" style="background: rgba(139, 92, 246, 0.15); color: #8B5CF6; font-size: 0.7rem; font-weight: 600;" data-i18n="settings.privacy_layer3_badge">Server Encrypted</span>
                     </div>
-                    <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
+                    <p dir="auto" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
                       Enables seamless synchronization across devices via Supabase Postgres. Protected in transit (TLS) and encrypted at rest on server. Client-side zero-knowledge ciphertext sync is planned for a future layer.
                     </p>
                   </div>
@@ -1274,16 +1274,16 @@
 
               <!-- AI Privacy & Telemetry Guarantee -->
               <div style="background: rgba(16, 185, 129, 0.08); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2); margin-top: 1rem;">
-                <div style="color: var(--accent-success); font-weight: 600; font-size: 0.875rem; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
+                <div dir="auto" style="color: var(--accent-success); font-weight: 600; font-size: 0.875rem; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
                   <i data-lucide="shield-check" style="width:16px;height:16px;"></i> Content-Free Telemetry Guarantee
                 </div>
-                <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0 0 0.5rem 0; line-height: 1.5;">
+                <p dir="auto" style="font-size: 0.8rem; color: var(--text-secondary); margin: 0 0 0.5rem 0; line-height: 1.5;">
                   Operational usage logs in Supabase record strictly operational metadata (token counts, operation type, latency, cost) and <strong>NEVER record prompt text, note content, or AI responses</strong>.
                 </p>
                 <div style="display: flex; justify-content: flex-end; margin-top: 0.5rem;">
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-revoke-ai-consent" style="font-size: 0.75rem; padding: 4px 8px;">
                     <i data-lucide="x-circle" style="width: 13px; height: 13px;"></i>
-                    <span data-i18n="settings.privacy_revoke_ai_consent_btn">
+                    <span data-i18n="settings.privacy_revoke_ai_consent_btn">Revoke Remote AI Processing Consent</span>
                   </button>
                 </div>
               </div>
@@ -1300,7 +1300,7 @@
                 <button type="button" class="btn btn-primary" id="settings-open-sign-in" data-i18n="settings.sync_signin_btn">Sign in</button>
               </div>
               <div class="settings-section" id="sync-account-signed-in" hidden>
-                <p id="settings-sync-account-email" style="margin-top: 0;"></p>
+                <p id="settings-sync-account-email" dir="auto" style="margin-top: 0;"></p>
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                   <button type="button" class="btn btn-primary btn-sm" id="settings-sync-now" data-i18n="settings.sync_now_btn">Sync now</button>
                   <button type="button" class="btn btn-secondary btn-sm" id="settings-sign-out" data-i18n="settings.sync_signout_btn">Sign out</button>
@@ -1325,13 +1325,13 @@
                       </div>
                       <div>
                         <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.15rem;">
-                          <span style="font-size: 0.925rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.backup_cloud_sync_title">
-                          <span id="sync-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success);">Connected</span>
+                          <span style="font-size: 0.925rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.backup_cloud_sync_title">Supabase Cloud Sync</span>
+                          <span id="sync-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success);" data-i18n="settings.sync_connected">Connected</span>
                         </div>
                         <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.775rem; color: var(--text-secondary);">
-                          <span id="sync-user-info" data-i18n="settings.backup_connected_account">
+                          <span id="sync-user-info" dir="auto" data-i18n="settings.backup_connected_account">Connected account</span>
                           <span style="color: var(--text-tertiary);">&bull;</span>
-                          <span id="sync-last-time" style="color: var(--text-tertiary);">Last synced: Just now</span>
+                          <span id="sync-last-time" dir="auto" style="color: var(--text-tertiary);" data-i18n="settings.sync_last_recently">Last synced: Recently</span>
                         </div>
                       </div>
                     </div>
@@ -1339,15 +1339,15 @@
                     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-sync-now" style="display: flex; align-items: center; gap: 6px;">
                         <i data-lucide="refresh-cw" id="sync-btn-icon" style="width: 14px; height: 14px;"></i>
-                        <span id="sync-btn-text" data-i18n="settings.backup_sync_now_btn">
+                        <span id="sync-btn-text" data-i18n="settings.backup_sync_now_btn">Sync Now</span>
                       </button>
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-delete-cloud-data" title="Delete cloud copy only" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.25); display: flex; align-items: center; gap: 5px;">
                         <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
-                        <span data-i18n="settings.backup_delete_cloud_btn">
+                        <span data-i18n="settings.backup_delete_cloud_btn">Delete Cloud Copy</span>
                       </button>
                     </div>
                   </div>
-                  <div style="margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); font-size: 0.725rem; color: var(--text-tertiary);">
+                  <div dir="auto" style="margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); font-size: 0.725rem; color: var(--text-tertiary);">
                     Cloud sync is protected in transit (TLS) and encrypted at rest on server. For client-side zero-knowledge encryption where only you possess the private key, use an Encrypted Backup (.mjenc) below.
                   </div>
                 </div>
@@ -1358,13 +1358,13 @@
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
                   <i data-lucide="history" style="width: 20px; height: 20px; color: var(--accent-primary);"></i>
                   <div>
-                    <span style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.backup_snapshot_title">
-                    <p id="restore-undo-timestamp" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0;" data-i18n="settings.backup_snapshot_desc">
+                    <span style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.backup_snapshot_title">Safety Snapshot Available</span>
+                    <p id="restore-undo-timestamp" dir="auto" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0;" data-i18n="settings.backup_snapshot_desc">A safety snapshot was saved before your last restore.</p>
                   </div>
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-undo-restore" style="display: flex; align-items: center; gap: 6px;">
                   <i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i>
-                  <span data-i18n="settings.backup_undo_restore_btn">
+                  <span data-i18n="settings.backup_undo_restore_btn">Undo Last Restore</span>
                 </button>
               </div>
 
@@ -1379,11 +1379,11 @@
                           <i data-lucide="download" style="width: 17px; height: 17px;"></i>
                         </div>
                         <div>
-                          <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: block;" data-i18n="settings.backup_workspace_label">
-                          <span style="font-size: 0.75rem; color: var(--text-secondary);">Save a full local copy of your data</span>
+                          <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: block;" data-i18n="settings.backup_workspace_label">Backup Workspace</span>
+                          <span style="font-size: 0.75rem; color: var(--text-secondary);" data-i18n="settings.backup_workspace_desc">Save a full local copy of your data</span>
                         </div>
                       </div>
-                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
+                      <p dir="auto" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
                         Saves all your notes, journal, habits, goals, and settings to an offline file on your device.
                       </p>
                     </div>
@@ -1408,11 +1408,11 @@
                           <i data-lucide="upload-cloud" style="width: 17px; height: 17px;"></i>
                         </div>
                         <div>
-                          <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: block;" data-i18n="settings.backup_restore_label">
-                          <span style="font-size: 0.75rem; color: var(--text-secondary);">Recover from a previous backup file</span>
+                          <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); display: block;" data-i18n="settings.backup_restore_label">Restore Workspace</span>
+                          <span style="font-size: 0.75rem; color: var(--text-secondary);" data-i18n="settings.backup_restore_desc">Recover from a previous backup file</span>
                         </div>
                       </div>
-                      <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
+                      <p dir="auto" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.45;">
                         Load an encrypted backup (.mjenc) or standard JSON snapshot. You can preview changes before merging.
                       </p>
                     </div>
@@ -1420,10 +1420,10 @@
                     <div>
                       <button type="button" class="btn btn-secondary btn-sm" id="import-btn" style="width: 100%; justify-content: center; padding: 0.6rem 0.8rem; font-weight: 600; background: var(--bg-secondary);">
                         <i data-lucide="upload" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
-                        <span data-i18n="settings.backup_select_file_btn">
+                        <span data-i18n="settings.backup_select_file_btn">Select File to Restore...</span>
                       </button>
                       <input type="file" id="import-file" accept=".json,.mjenc,.md,.txt,.csv" style="display:none">
-                      <span style="display: block; font-size: 0.7rem; color: var(--text-tertiary); text-align: center; margin-top: 0.4rem;">
+                      <span dir="auto" style="display: block; font-size: 0.7rem; color: var(--text-tertiary); text-align: center; margin-top: 0.4rem;">
                         Accepts .mjenc, .json, .md, and .csv
                       </span>
                     </div>
@@ -1437,8 +1437,8 @@
                   <summary class="faq-accordion-summary" style="padding: 0.85rem 1.15rem; font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">
                     <div style="display: flex; align-items: center; gap: 0.6rem;">
                       <i data-lucide="folder-output" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                      <span data-i18n="settings.backup_exports_label">
-                      <span style="font-size: 0.75rem; font-weight: 400; color: var(--text-secondary);">(Markdown, Obsidian Vault, CSVs)</span>
+                      <span data-i18n="settings.backup_exports_label">Individual File &amp; Spreadsheet Exports</span>
+                      <span style="font-size: 0.75rem; font-weight: 400; color: var(--text-secondary);" data-i18n="settings.backup_exports_desc">(Markdown, Obsidian Vault, CSVs)</span>
                     </div>
                     <i data-lucide="chevron-down" style="width: 16px; height: 16px; color: var(--text-tertiary);"></i>
                   </summary>
@@ -1446,7 +1446,7 @@
                   <div class="faq-accordion-content" style="padding: 0.9rem 1.15rem 1.15rem 1.15rem;">
                     <!-- Markdown Formats -->
                     <div style="margin-bottom: 1rem;">
-                      <span style="display: block; font-size: 0.775rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="settings.backup_export_md_title">
+                      <span style="display: block; font-size: 0.775rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="settings.backup_export_md_title">Notes &amp; Journal (Markdown)</span>
                       <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-export-vault-zip" style="flex: 1; min-width: 170px; justify-content: center;">
                           <i data-lucide="folder-archive" style="width: 13px; height: 13px;"></i>
@@ -1461,7 +1461,7 @@
 
                     <!-- CSV Formats -->
                     <div>
-                      <span style="display: block; font-size: 0.775rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="settings.backup_spreadsheets_title">
+                      <span style="display: block; font-size: 0.775rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="settings.backup_spreadsheets_title">Spreadsheets (CSV for Excel / Sheets)</span>
                       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem;">
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-export-tasks-csv" style="justify-content: center;">
                           <i data-lucide="check-square" style="width: 13px; height: 13px;"></i>
@@ -1494,12 +1494,12 @@
                 <div style="background: var(--bg-tertiary); padding: 1.15rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.5rem;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
-                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.backup_device_storage_label">
-                      <span id="storage-engine-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(91, 127, 255, 0.12); color: var(--accent-primary);">IndexedDB (Local-First)</span>
-                      <span id="storage-persisted-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success);">Persistent</span>
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.backup_device_storage_label">Device Storage</span>
+                      <span id="storage-engine-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(91, 127, 255, 0.12); color: var(--accent-primary);" data-i18n="settings.storage_engine_idb">IndexedDB (Local-First)</span>
+                      <span id="storage-persisted-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success);" data-i18n="settings.storage_persist_active">Persistent Storage Active</span>
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-request-persistence" style="display: none; padding: 1px 7px; font-size: 0.7rem;">
                         <i data-lucide="shield" style="width: 11px; height: 11px;"></i>
-                        <span data-i18n="settings.backup_request_persist_btn">
+                        <span data-i18n="settings.backup_request_persist_btn">Request Persistence</span>
                       </button>
                     </div>
                     <span id="storage-usage-text" style="font-size: 0.8rem; font-weight: 500; color: var(--text-secondary);">Calculating...</span>
@@ -1512,28 +1512,28 @@
 
                   <!-- Compact Breakdown Badges -->
                   <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.75rem; color: var(--text-secondary); padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); margin-bottom: 0.75rem;">
-                    <span>Notes: <strong id="storage-notes-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
+                    <span><span data-i18n="settings.backup_storage_notes">Notes:</span> <strong id="storage-notes-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
                     <span style="color: var(--text-tertiary);">&bull;</span>
-                    <span>Journal: <strong id="storage-journal-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
+                    <span><span data-i18n="settings.backup_storage_journal">Journal:</span> <strong id="storage-journal-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
                     <span style="color: var(--text-tertiary);">&bull;</span>
-                    <span>Tasks &amp; Goals: <strong id="storage-tasks-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
+                    <span><span data-i18n="settings.backup_storage_tasks_goals">Tasks &amp; Goals:</span> <strong id="storage-tasks-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
                     <span style="color: var(--text-tertiary);">&bull;</span>
-                    <span>Other: <strong id="storage-other-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
+                    <span><span data-i18n="settings.backup_storage_other">Other:</span> <strong id="storage-other-count" style="color: var(--text-primary); font-weight: 600;">0 KB</strong></span>
                   </div>
 
                   <!-- Cache & Reset Actions Row -->
                   <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
-                      <span style="font-size: 0.775rem; color: var(--text-secondary);" data-i18n="settings.backup_temp_cache_title">
+                      <span style="font-size: 0.775rem; color: var(--text-secondary);" data-i18n="settings.backup_temp_cache_title">Temporary offline &amp; search cache</span>
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-app-cache" style="font-size: 0.725rem; padding: 3px 8px;">
                         <i data-lucide="refresh-cw" style="width: 12px; height: 12px;"></i>
-                        <span data-i18n="settings.backup_purge_cache_btn">
+                        <span data-i18n="settings.backup_purge_cache_btn">Purge Cache</span>
                       </button>
                     </div>
 
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-wipe-workspace" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.3); font-size: 0.725rem; padding: 3px 8px;">
                       <i data-lucide="alert-triangle" style="width: 12px; height: 12px;"></i>
-                      <span data-i18n="settings.backup_reset_local_btn">
+                      <span data-i18n="settings.backup_reset_local_btn">Reset Local Data</span>
                     </button>
                   </div>
                 </div>
@@ -1635,10 +1635,10 @@
                     </div>
                     <div>
                       <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.25rem;">
-                        <h4 style="margin: 0; font-size: 1.1rem; color: var(--text-primary); font-family: var(--font-heading);" data-i18n="settings.about_app_name">
+                        <h4 style="margin: 0; font-size: 1.1rem; color: var(--text-primary); font-family: var(--font-heading);" data-i18n="settings.about_app_name">My Journey</h4>
                         <span style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--accent-subtle); color: var(--accent-primary);">v2.4.0</span>
                       </div>
-                      <p style="margin: 0; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4;">
+                      <p dir="auto" style="margin: 0; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4;">
                         Calm, local-first companion for your daily thoughts, habits, and personal growth.
                       </p>
                     </div>
@@ -1646,7 +1646,7 @@
                   <div>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-check-updates">
                       <i data-lucide="refresh-cw" id="check-updates-icon" style="width: 14px; height: 14px;"></i>
-                      <span id="check-updates-text" data-i18n="settings.about_check_updates_btn">
+                      <span id="check-updates-text" data-i18n="settings.about_check_updates_btn">Check for Updates</span>
                     </button>
                   </div>
                 </div>
@@ -1658,40 +1658,40 @@
                 
                 <details class="faq-accordion-item" open>
                   <summary class="faq-accordion-summary">
-                    <span data-i18n="settings.about_faq_q1">
+                    <span data-i18n="settings.about_faq_q1">Where is my data stored?</span>
                     <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
                   </summary>
-                  <div class="faq-accordion-content">
+                  <div class="faq-accordion-content" dir="auto">
                     My Journey operates on a strict local-first architecture. All thoughts, notes, and habits are stored inside your device browser memory (IndexedDB and LocalStorage). If you link a Supabase account, your data is securely synced to your private database table.
                   </div>
                 </details>
 
                 <details class="faq-accordion-item">
                   <summary class="faq-accordion-summary">
-                    <span data-i18n="settings.about_faq_q2">
+                    <span data-i18n="settings.about_faq_q2">Can I use My Journey completely offline?</span>
                     <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
                   </summary>
-                  <div class="faq-accordion-content">
+                  <div class="faq-accordion-content" dir="auto">
                     Yes. As an installed Progressive Web App (PWA), all core assets, scripts, stylesheets, and fonts are cached on your machine. You can read, write, and create entries without an active internet connection.
                   </div>
                 </details>
 
                 <details class="faq-accordion-item">
                   <summary class="faq-accordion-summary">
-                    <span data-i18n="settings.about_faq_q3">
+                    <span data-i18n="settings.about_faq_q3">How do I backup and restore my notes?</span>
                     <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
                   </summary>
-                  <div class="faq-accordion-content">
+                  <div class="faq-accordion-content" dir="auto">
                     Navigate to the <strong>Data &amp; Backup</strong> tab to export your complete workspace as a JSON backup, or download a formatted Markdown (.md) or Plain Text (.txt) archive. You can restore your data anytime using the Import tool.
                   </div>
                 </details>
 
                 <details class="faq-accordion-item">
                   <summary class="faq-accordion-summary">
-                    <span data-i18n="settings.about_faq_q4">
+                    <span data-i18n="settings.about_faq_q4">How does the AI writing assistant work?</span>
                     <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
                   </summary>
-                  <div class="faq-accordion-content">
+                  <div class="faq-accordion-content" dir="auto">
                     The writing assistant operates on a Bring Your Own Key (BYOK) model supporting OpenAI, Groq, and Anthropic. Remote processing is strictly opt-in and your API keys never leave your device browser storage.
                   </div>
                 </details>
@@ -1704,15 +1704,15 @@
                   <div>
                     <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
                       <i data-lucide="message-square" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
-                      <span class="settings-toggle-title" data-i18n="settings.about_feedback_desc">
+                      <span class="settings-toggle-title" data-i18n="settings.about_feedback_desc">Help us improve My Journey</span>
                     </div>
-                    <p style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                    <p dir="auto" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
                       Report an issue, suggest a feature, or submit questions about your workspace.
                     </p>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-open-feedback-modal">
                     <i data-lucide="send" style="width: 14px; height: 14px;"></i>
-                    <span data-i18n="settings.about_send_feedback_btn">
+                    <span data-i18n="settings.about_send_feedback_btn">Send Feedback</span>
                   </button>
                 </div>
               </div>
@@ -1724,9 +1724,9 @@
                   <div style="background: var(--bg-tertiary); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
                     <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
                       <i data-lucide="shield" style="width: 16px; height: 16px; color: var(--accent-success);"></i>
-                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.about_privacy_guarantee">
+                      <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.about_privacy_guarantee">Privacy Guarantee</span>
                     </div>
-                    <p style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                    <p dir="auto" style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
                       Zero telemetry, zero ads, zero user tracking. Your journals are strictly yours.
                     </p>
                   </div>
@@ -1736,7 +1736,7 @@
                       <i data-lucide="code" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
                       <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.about_opensource_stack">Open Source Stack</span>
                     </div>
-                    <p style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+                    <p dir="auto" style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
                       Built with Lucide Icons, Quill.js, KaTeX, Supabase JS, and standard Web APIs.
                     </p>
                   </div>
@@ -1873,20 +1873,20 @@
               <i data-lucide="file-text"></i> <span data-i18n="braindump.summarize">Summarize</span>
             </button>
             <button type="button" class="ai-toolbar-btn" data-ai-action="expand" data-target="modal-quill" title="Expand on your note idea with practical considerations">
-              <i data-lucide="maximize-2"></i> <span>Expand Idea</span>
+              <i data-lucide="maximize-2"></i> <span data-i18n="braindump.expand_idea">Expand Idea</span>
             </button>
             <button type="button" class="ai-toolbar-btn" data-ai-action="tasks" data-target="modal-quill" title="Extract actionable to-dos into your task manager">
               <i data-lucide="list-todo"></i> <span data-i18n="braindump.extract_tasks">Extract Tasks</span>
             </button>
             <button type="button" class="ai-toolbar-btn" data-ai-action="organize_dump" data-target="modal-quill" title="Organize note into structured tasks, ideas, goals, and habits">
-              <i data-lucide="layout-grid"></i> <span>Organize Note</span>
+              <i data-lucide="layout-grid"></i> <span data-i18n="braindump.organize_note">Organize Note</span>
             </button>
           </div>
           <div id="view-braindump-editor-container" style="margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 200px; overflow: hidden;"><div id="view-braindump-editor" dir="auto" style="min-height: 180px; font-family: var(--font-body); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;"></div></div>
-          <div id="view-braindump-checklist-container" style="display: none; margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); padding: 1rem; flex-direction: column; flex: 1 1 auto; overflow-y: auto;"></div>
+          <div id="view-braindump-checklist-container" dir="auto" style="display: none; margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); padding: 1rem; flex-direction: column; flex: 1 1 auto; overflow-y: auto;"></div>
           <div id="view-braindump-related" style="margin-top: 1.5rem; display: none; padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.1);">
             <h4 style="margin: 0 0 0.5rem 0; font-size: 0.9rem; opacity: 0.8; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="link" style="width: 14px; height: 14px;"></i> <span data-i18n="braindump.related_notes">Related Notes</span></h4>
-            <div id="view-braindump-related-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+            <div id="view-braindump-related-list" dir="auto" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
           </div>
         </div>
         <div class="note-actions-sheet" id="note-actions-sheet" role="menu" aria-label="More actions" data-i18n-aria-label="braindump.more_actions" style="display: none;">
@@ -1905,9 +1905,9 @@
         </div>
         <div class="note-sheet-footer">
           <div class="custom-folder-dropdown" id="view-folder-dropdown-container">
-            <button type="button" class="custom-folder-trigger" id="view-folder-dropdown-trigger" title="Assign Folder">
+            <button type="button" class="custom-folder-trigger" id="view-folder-dropdown-trigger" title="Assign Folder" data-i18n-title="braindump.select_folder">
               <i data-lucide="folder"></i>
-              <span id="view-folder-selected-name">General</span>
+              <span id="view-folder-selected-name" dir="auto" data-i18n="braindump.general_folder">General</span>
               <i data-lucide="chevron-down" id="view-folder-chevron"></i>
             </button>
             <div class="custom-folder-menu open-up" id="view-folder-dropdown-menu"></div>
@@ -1966,12 +1966,12 @@
     <div class="modal-overlay" id="modal-share-card" role="dialog" aria-modal="true" aria-labelledby="share-card-title">
       <div class="modal-content" style="max-width: 580px; width: 94%; padding: 0; overflow: hidden; border-radius: var(--radius-lg);">
         <div class="modal-header" style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--border);">
-          <h3 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="sparkles" style="color: var(--accent-primary); width: 18px; height: 18px;"></i> Share as Aesthetic Card</h3>
-          <button class="modal-close" data-close-modal="modal-share-card" aria-label="Close dialog"><i data-lucide="x"></i></button>
+          <h3 id="share-card-title" dir="auto" style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="sparkles" style="color: var(--accent-primary); width: 18px; height: 18px;"></i> Share as Aesthetic Card</h3>
+          <button class="modal-close" data-close-modal="modal-share-card" aria-label="Close dialog" data-i18n-aria="common.close_dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.25rem; background: var(--bg-secondary);">
           <!-- Card Palette & Art Banner Selector -->
-          <div style="background: var(--bg-primary); border: 1px solid var(--border); border-radius: 14px; padding: 0.85rem 1.15rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+          <div dir="auto" style="background: var(--bg-primary); border: 1px solid var(--border); border-radius: 14px; padding: 0.85rem 1.15rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 10px;">
               <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;">Card Palette</span>
               <div id="share-card-themes" style="display: flex; gap: 0.5rem; align-items: center;">
@@ -2003,9 +2003,9 @@
               <!-- Overlay Scrim / Frosted Area (Active in Art Banner mode) -->
               <div id="share-card-scrim" style="min-height: 260px; padding: 2rem; display: flex; flex-direction: column; justify-content: space-between; transition: background 0.25s ease;">
                 <div>
-                  <div id="share-card-date" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.6rem; font-weight: 600;">October 12, 2026</div>
-                  <h4 id="share-card-title" style="margin: 0 0 0.5rem 0; font-family: var(--font-heading); font-size: 1.35rem; line-height: 1.3; color: inherit;"></h4>
-                  <div id="share-card-text" style="font-size: 1.05rem; line-height: 1.6; white-space: pre-wrap; font-family: var(--font-body); color: inherit;"></div>
+                  <div id="share-card-date" dir="auto" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.6rem; font-weight: 600;">October 12, 2026</div>
+                  <h4 id="share-card-title" dir="auto" style="margin: 0 0 0.5rem 0; font-family: var(--font-heading); font-size: 1.35rem; line-height: 1.3; color: inherit;"></h4>
+                  <div id="share-card-text" dir="auto" style="font-size: 1.05rem; line-height: 1.6; white-space: pre-wrap; font-family: var(--font-body); color: inherit;"></div>
                 </div>
                 <div id="share-card-footer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.1);">
                   <div style="font-size: 0.8rem; font-weight: 600; display: flex; align-items: center; gap: 6px;">
@@ -2019,7 +2019,7 @@
             </div>
           </div>
 
-          <div style="display: flex; gap: 0.75rem; justify-content: flex-end;">
+          <div dir="auto" style="display: flex; gap: 0.75rem; justify-content: flex-end;">
             <button id="share-card-copy-btn" class="btn btn-secondary" style="display:flex; align-items:center; gap:6px;"><i data-lucide="copy" style="width: 16px; height: 16px;"></i> Copy Image</button>
             <button id="share-card-download-btn" class="btn btn-primary" style="display:flex; align-items:center; gap:6px;"><i data-lucide="download" style="width: 16px; height: 16px;"></i> Download Card</button>
           </div>
@@ -2030,17 +2030,17 @@
     <!-- Accept Challenge Invite Modal -->
     <div class="modal-overlay" id="modal-accept-challenge" role="dialog" aria-modal="true" aria-labelledby="challenge-modal-title">
       <div class="modal-content" style="max-width: 440px; width: 90%; border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
-        <div style="background: linear-gradient(135deg, var(--accent-solid, var(--accent-primary)), #8B5CF6); padding: 2rem 1.5rem; text-align: center; color: white;">
+        <div dir="auto" style="background: linear-gradient(135deg, var(--accent-solid, var(--accent-primary)), #8B5CF6); padding: 2rem 1.5rem; text-align: center; color: white;">
           <div style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
             <i data-lucide="flame" style="width: 28px; height: 28px; color: white;"></i>
           </div>
-          <h3 style="margin: 0 0 0.5rem 0; font-family: var(--font-heading); color: white;">Challenge Invitation!</h3>
+          <h3 id="challenge-modal-title" style="margin: 0 0 0.5rem 0; font-family: var(--font-heading); color: white;">Challenge Invitation!</h3>
           <p style="margin: 0; font-size: 0.9rem; opacity: 0.9;">A friend invited you to build a streak together.</p>
         </div>
         <div class="modal-body" style="padding: 1.5rem; text-align: center; background: var(--bg-primary);">
-          <div style="background: var(--bg-secondary); padding: 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.5rem; border: 1px solid var(--border);">
+          <div dir="auto" style="background: var(--bg-secondary); padding: 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.5rem; border: 1px solid var(--border);">
             <div id="incoming-challenge-badge" style="display: inline-block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-primary); margin-bottom: 0.25rem;">30-Day Challenge</div>
-            <h4 id="incoming-challenge-title" style="margin: 0 0 0.5rem 0; font-size: 1.2rem;">Morning Workout</h4>
+            <h4 id="incoming-challenge-title" dir="auto" style="margin: 0 0 0.5rem 0; font-size: 1.2rem;">Morning Workout</h4>
             <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Start your streak today and stay accountable together.</p>
           </div>
           <div style="display: flex; gap: 0.75rem; justify-content: center;">
@@ -2066,7 +2066,7 @@
           </div>
           <button class="modal-close" data-close-modal="modal-today-reminders" aria-label="Close dialog" data-i18n-aria="common.close_dialog"><i data-lucide="x"></i></button>
         </div>
-        <div class="modal-body" id="today-reminders-body" style="padding: 1.5rem; background: var(--bg-primary); max-height: 480px; overflow-y: auto;">
+        <div class="modal-body" id="today-reminders-body" dir="auto" style="padding: 1.5rem; background: var(--bg-primary); max-height: 480px; overflow-y: auto;">
           <!-- Dynamically populated by Reminders.renderRemindersModal() -->
         </div>
       </div>
@@ -2207,7 +2207,7 @@
         <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary);">
           <div id="decrypt-hint-banner" style="display: none; background: var(--accent-subtle); border: 1px solid var(--accent-subtle-border); border-radius: var(--radius-md); padding: 0.75rem 1rem; margin-bottom: 1.25rem;">
             <div style="font-size: 0.75rem; font-weight: 600; color: var(--accent-primary); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px;" data-i18n="backup.hint_label">Password Hint</div>
-            <div id="decrypt-hint-text" style="font-size: 0.85rem; color: var(--text-primary);"></div>
+            <div id="decrypt-hint-text" dir="auto" style="font-size: 0.85rem; color: var(--text-primary);"></div>
           </div>
 
           <div style="margin-bottom: 1.25rem;">
@@ -2245,13 +2245,13 @@
             </div>
             <div>
               <h3 id="md-import-heading" style="margin: 0; font-size: 1.15rem;" data-i18n="backup.import_md_title">Import Markdown Document</h3>
-              <div id="md-import-title" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;"></div>
+              <div id="md-import-title" dir="auto" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;"></div>
             </div>
           </div>
           <button class="modal-close" data-close-modal="modal-import-markdown" aria-label="Close dialog" data-i18n-aria="common.close_dialog"><i data-lucide="x"></i></button>
         </div>
         <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary);">
-          <div style="background: var(--bg-tertiary); padding: 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 1.25rem; font-size: 0.8rem; color: var(--text-secondary); max-height: 120px; overflow-y: auto; white-space: pre-wrap;" id="md-import-snippet"></div>
+          <div style="background: var(--bg-tertiary); padding: 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 1.25rem; font-size: 0.8rem; color: var(--text-secondary); max-height: 120px; overflow-y: auto; white-space: pre-wrap;" id="md-import-snippet" dir="auto"></div>
           <p style="font-size: 0.85rem; color: var(--text-primary); margin-bottom: 1rem;" data-i18n="backup.import_md_desc">Choose how you want to add this document into your workspace:</p>
           <div style="display: flex; gap: 0.75rem; justify-content: flex-end;">
             <button type="button" class="btn btn-secondary" id="btn-cancel-md-import" data-close-modal="modal-import-markdown" data-i18n="common.cancel">Cancel</button>
@@ -2287,10 +2287,10 @@
           <div class="ai-preview-container">
             <div class="ai-preview-pane">
               <div class="ai-preview-header">
-                <span id="ai-review-before-label">Before</span>
+                <span id="ai-review-before-label" data-i18n="ai.writing_before">Before</span>
                 <span id="ai-preview-original-count" style="font-weight: normal; opacity: 0.75;"></span>
               </div>
-              <div id="ai-preview-original" class="ai-preview-box" tabindex="0" role="region" aria-labelledby="ai-review-before-label"></div>
+              <div id="ai-preview-original" class="ai-preview-box" dir="auto" tabindex="0" role="region" aria-labelledby="ai-review-before-label"></div>
             </div>
             <div class="ai-preview-pane">
               <div class="ai-preview-header">
@@ -2334,7 +2334,7 @@
         </div>
         <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary);">
           <p id="ai-cloud-consent-desc" style="margin: 0; line-height: 1.6; color: var(--text-secondary);" data-i18n="ai.cloud_consent_body">
-            To provide advanced suggestions, your note or journal text snippet is sent securely to our cloud AI gateway. Cloud AI is completely optional. If you decline, all writing tools stay local on this device with zero data transmitted.
+            To provide advanced suggestions, your note or journal text snippet is sent securely to our cloud AI gateway. For Ask My Notes, your question and the text of up to 5 of your notes that match your question are sent. Cloud AI is completely optional. If you decline, all writing tools stay local on this device with zero data transmitted.
           </p>
         </div>
         <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.5rem;">
@@ -2362,11 +2362,11 @@
         <div class="modal-body" style="padding: 1.5rem; background: var(--bg-primary); display: flex; flex-direction: column; gap: 1rem;">
           <div id="ai-metadata-preview-title-group" class="ai-metadata-preview-card" style="display: none;">
             <div class="ai-metadata-label" data-i18n="ai.metadata_preview_title_label">Suggested Title</div>
-            <div id="ai-metadata-preview-title-val" class="ai-metadata-title-value"></div>
+            <div id="ai-metadata-preview-title-val" class="ai-metadata-title-value" dir="auto"></div>
           </div>
           <div id="ai-metadata-preview-tags-group" class="ai-metadata-preview-card" style="display: none;">
             <div class="ai-metadata-label" data-i18n="ai.metadata_preview_tags_label">Suggested Tags</div>
-            <div id="ai-metadata-preview-tags-val" class="ai-metadata-tags-list"></div>
+            <div id="ai-metadata-preview-tags-val" class="ai-metadata-tags-list" dir="auto"></div>
           </div>
         </div>
         <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.5rem;">
@@ -2399,7 +2399,7 @@
             </div>
             <span id="ai-tasks-count-badge" style="font-size: 0.775rem; color: var(--text-secondary); font-weight: 500;"></span>
           </div>
-          <div id="ai-tasks-list"></div>
+          <div id="ai-tasks-list" dir="auto"></div>
         </div>
         <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
           <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-ai-actionable-tasks" data-i18n="common.cancel">Cancel</button>
@@ -2428,7 +2428,7 @@
         <div class="modal-body" style="padding: 1.25rem 1.5rem; background: var(--bg-primary); max-height: 520px; overflow-y: auto;">
           <div style="margin-bottom: 1rem; padding: 0.75rem 1rem; background: var(--bg-secondary); border-radius: var(--radius-md); border-left: 3px solid var(--accent-primary);">
             <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.25rem;" data-i18n="ai.organize_summary">Summary</div>
-            <div id="ai-organize-summary" style="font-size: 0.9rem; line-height: 1.4;"></div>
+            <div id="ai-organize-summary" dir="auto" style="font-size: 0.9rem; line-height: 1.4;"></div>
           </div>
 
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
@@ -2439,7 +2439,7 @@
             </div>
           </div>
 
-          <div id="ai-organize-items-container" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+          <div id="ai-organize-items-container" dir="auto" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
           
           <div style="margin-top: 1rem; padding: 0.75rem; background: rgba(59, 130, 246, 0.05); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: var(--radius-sm); font-size: 0.775rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.5rem;">
             <i data-lucide="shield-check" style="width: 16px; height: 16px; color: var(--accent-primary); flex-shrink: 0;"></i>
@@ -2474,7 +2474,7 @@
           <div style="display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: center; margin-bottom: 1rem; padding: 0.75rem 1rem; background: var(--bg-secondary); border-radius: var(--radius-md);">
             <div>
               <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 2px;" data-i18n="ai.goal_focus">Goal Focus</div>
-              <input type="text" id="ai-goal-plan-title-input" class="input" style="font-weight: 600; font-size: 1rem; padding: 4px 8px; margin: 0; background: var(--bg-primary);">
+              <input type="text" id="ai-goal-plan-title-input" dir="auto" class="input" style="font-weight: 600; font-size: 1rem; padding: 4px 8px; margin: 0; background: var(--bg-primary);">
             </div>
             <div style="text-align: right;">
               <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 2px;" data-i18n="ai.goal_timeframe">Estimated Timeframe</div>
@@ -2486,7 +2486,7 @@
             <label style="display: block; font-size: 0.825rem; font-weight: 600; margin-bottom: 0.4rem; color: var(--text-primary);" data-i18n="ai.goal_pitfalls">
               Project Pitfalls & Guardrails (What NOT to do)
             </label>
-            <textarea id="ai-goal-plan-pitfalls" class="textarea" rows="3" style="border-left: 3px solid var(--accent-primary); font-size: 0.85rem;" placeholder="Identified obstacles and mitigations..." data-i18n-placeholder="ai.goal_pitfalls_placeholder"></textarea>
+            <textarea id="ai-goal-plan-pitfalls" dir="auto" class="textarea" rows="3" style="border-left: 3px solid var(--accent-primary); font-size: 0.85rem;" placeholder="Identified obstacles and mitigations..." data-i18n-placeholder="ai.goal_pitfalls_placeholder"></textarea>
           </div>
 
           <div>
@@ -2496,7 +2496,7 @@
               </label>
               <span style="font-size: 0.75rem; color: var(--text-secondary);" data-i18n="ai.goal_select_hint">Select items to apply</span>
             </div>
-            <div id="ai-goal-plan-milestones-list" style="display: flex; flex-direction: column; gap: 1rem;"></div>
+            <div id="ai-goal-plan-milestones-list" dir="auto" style="display: flex; flex-direction: column; gap: 1rem;"></div>
           </div>
         </div>
         <div class="modal-footer" style="padding: 1rem 1.5rem; background: var(--bg-secondary); border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
