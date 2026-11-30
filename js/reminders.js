@@ -662,8 +662,8 @@ window.Reminders = (function() {
 
     if (hasSW && 'serviceWorker' in navigator) {
       try {
-        const reg = await navigator.serviceWorker.ready;
-        if (reg.pushManager) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && reg.pushManager) {
           const sub = await reg.pushManager.getSubscription();
           report.push(`Active Push Subscription: ${sub ? 'Connected' : 'Ready to subscribe'}`);
         }

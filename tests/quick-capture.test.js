@@ -1744,7 +1744,7 @@ test('Notes (Keep-style): desktop markup has no #save-thought, Keep bar expands,
 // 5. Static & Privacy Guards (TABLE_COLUMNS, Zero Console/Emoji, i18n, SW, HTML, CSS)
 // ============================================================================
 
-test('Static & privacy guards: TABLE_COLUMNS, zero console/emoji, 29 i18n keys across 4 catalogs, sw.js v86 + ASSETS, index.html order, CSS invariants', () => {
+test('Static & privacy guards: TABLE_COLUMNS, zero console/emoji, 29 i18n keys across 4 catalogs, sw.js v87 + ASSETS, index.html order, CSS invariants', () => {
   // 1. TABLE_COLUMNS exact sets in js/auth.js
   const authSrc = readRel('js/auth.js');
   const tcMatch = authSrc.match(/const\s+TABLE_COLUMNS\s*=\s*\{[\s\S]*?\n\s*\};/);
@@ -1844,10 +1844,10 @@ test('Static & privacy guards: TABLE_COLUMNS, zero console/emoji, 29 i18n keys a
     assert.equal(I18n.locales.ar[key], arJson[key], `js/i18n.js AR mismatch for ${key}`);
   }
 
-  // 5. sw.js CACHE_NAME === 'my-journey-v86' + ASSETS precaching & index.html script order
+  // 5. sw.js CACHE_NAME === 'my-journey-v87' + ASSETS precaching & index.html script order
   const swSrc = readRel('sw.js');
   const cacheMatch = swSrc.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
-  assert.ok(cacheMatch && cacheMatch[1] === 'my-journey-v86', 'sw.js CACHE_NAME must be my-journey-v86');
+  assert.ok(cacheMatch && cacheMatch[1] === 'my-journey-v87', 'sw.js CACHE_NAME must be my-journey-v87');
   assert.ok(swSrc.includes("'./js/quick-parse.js'"));
   assert.ok(swSrc.includes("'./js/quick-capture.js'"));
 

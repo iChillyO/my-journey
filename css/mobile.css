@@ -1273,6 +1273,7 @@
 
   /* --------------------------------------------
    * 12. Mobile Touch Targets (>= 44x44px, P1-04)
+   * Items in this list that live in a horizontal scroll row must also have flex-shrink: 0.
    * -------------------------------------------- */
   .modal-close,
   .btn,

@@ -1652,16 +1652,42 @@ html.mj-local-app #main-content {
 }
 
 .getting-started-mark {
+  position: relative;
+  box-sizing: border-box;
   width: 1.05rem;
   height: 1.05rem;
   border: 2px solid var(--text-secondary);
   border-radius: 0.2rem;
+  background: transparent;
   flex: 0 0 auto;
 }
 
 .getting-started-item.is-done .getting-started-mark {
   background: var(--accent-primary);
   border-color: var(--accent-primary);
+}
+
+/* Checkmark glyph: physical left/top + centering so it never mirrors in RTL */
+.getting-started-item.is-done .getting-started-mark::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 0.28rem;
+  height: 0.55rem;
+  border: solid var(--accent-contrast);
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.getting-started-item.is-done .getting-started-label {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+.getting-started-item:not(.is-done) .getting-started-action {
+  color: var(--accent-primary);
+  font-weight: 600;
 }
 
 .getting-started-label {
@@ -2205,6 +2231,11 @@ body[data-contrast="high"][data-theme="dark"] {
   flex-shrink: 0;
 }
 
+.ai-assistant-toolbar > .ai-toolbar-btn,
+.ai-assistant-toolbar > .ai-toolbar-label {
+  flex: 0 0 auto;
+}
+
 .ai-toolbar-label i,
 .ai-toolbar-label svg {
   width: 14px;
@@ -2259,11 +2290,12 @@ body[data-contrast="high"][data-theme="dark"] {
   transform: scale(1.12);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .ai-assistant-toolbar {
     flex-wrap: nowrap;
     overflow-x: auto;
     padding: 6px 8px;
+    scroll-padding-inline: 8px;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
