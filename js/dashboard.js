@@ -217,7 +217,7 @@ window.Dashboard = (function() {
       const item = meta[id];
       if (!item) return '';
       const list = window.MJStorage.getData(item.key) || [];
-      const done = list.length > 0;
+      const done = Array.isArray(list) && list.some(entry => entry && entry.isStarter !== true);
       return `
         <li>
           <button type="button" class="getting-started-item${done ? ' is-done' : ''}" data-navigate="${item.section}">

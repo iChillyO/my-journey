@@ -175,8 +175,8 @@ test('scrollable chip and tab rows keep full-width items', () => {
 
   const components = read('css/components.css');
   assert.ok(
-    components.includes('.ai-assistant-toolbar .ai-toolbar-btn') &&
-    /@media \(max-width: 640px\) \{[\s\S]*?flex: 0 0 auto;/.test(components),
+    /\.ai-assistant-toolbar > \.ai-toolbar-btn,[\s\S]*?flex:\s*0 0 auto;/.test(components) &&
+    /@media \(max-width: 768px\) \{\s*\.ai-assistant-toolbar \{[\s\S]*?flex:\s*0 0 auto;/.test(components),
     'AI toolbar buttons must not shrink on small screens'
   );
 });

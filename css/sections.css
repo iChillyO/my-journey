@@ -712,8 +712,12 @@
   align-items: center;
   gap: 0.5rem;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 2px 2px 8px;
+  scroll-padding-inline: 2px;
   scrollbar-width: none;
+}
+.folder-tabs-strip > * {
+  flex-shrink: 0;
 }
 .folder-tabs-strip::-webkit-scrollbar {
   display: none;
@@ -782,6 +786,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  flex-shrink: 0;
   padding: 6px 12px;
   border-radius: var(--radius-full);
   font-size: 0.82rem;

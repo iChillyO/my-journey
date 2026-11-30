@@ -26,5 +26,26 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+  const isNativeApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  if ('serviceWorker' in navigator) {
+    if (isNativeApp) {
+      // Native builds bundle their assets; a leftover web service worker would serve stale CSS/JS.
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.getRegistrations()
+        .then(regs => Promise.all(regs.map(r => r.unregister())))
+        .then(() => (window.caches && caches.keys) ? caches.keys() : [])
+        .then(keys => Promise.all(keys.filter(k => k.indexOf('my-journey-') === 0).map(k => caches.delete(k))))
+        .then(() => {
+          let reloaded = false;
+          try { reloaded = sessionStorage.getItem('mj_sw_purged') === '1'; } catch (e) {}
+          if (hadController && !reloaded) {
+            try { sessionStorage.setItem('mj_sw_purged', '1'); } catch (e) {}
+            window.location.reload();
+          }
+        })
+        .catch(() => {});
+    } else {
+      navigator.serviceWorker.register('./sw.js');
+    }
+  }
 });
