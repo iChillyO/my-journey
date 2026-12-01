@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-journey-v88';
+const CACHE_NAME = 'my-journey-v89';
 const ASSETS = [
   './',
   './index.html',
@@ -68,6 +68,16 @@ const ASSETS = [
   './js/privacy.js',
   './js/boot.js',
   './assets/favicon.svg',
+  './assets/favicon.png',
+  './assets/favicon-16.png',
+  './assets/favicon-32.png',
+  './assets/logo.png',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './assets/icon-192-maskable.png',
+  './assets/icon-512-maskable.png',
+  './assets/apple-touch-icon.png',
+  './assets/og-image.png',
   './assets/banners/cozycats.jpg',
   './assets/banners/monomoon.jpg',
   './assets/banners/paperplanes.jpg',
@@ -178,8 +188,8 @@ self.addEventListener('push', event => {
   const title = data.title || 'My Journey Reminder';
   const options = {
     body: data.body || 'You have an upcoming reminder.',
-    icon: './assets/favicon.svg',
-    badge: './assets/favicon.svg',
+    icon: './assets/icon-192.png',
+    badge: './assets/icon-192.png',
     tag: data.tag || 'my-journey-push',
     data: data.data || { section: 'dashboard' },
     renotify: true

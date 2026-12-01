@@ -10,6 +10,21 @@
     <link rel="manifest" href="manifest.json">
     
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <meta name="description" content="Notes, tasks, habits and goals in one private place. Works offline, no account needed.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://my-journey-mu-puce.vercel.app/">
+    <meta property="og:title" content="My Journey">
+    <meta property="og:description" content="Notes, tasks, habits and goals in one private place. Works offline, no account needed.">
+    <meta property="og:image" content="https://my-journey-mu-puce.vercel.app/assets/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="My Journey">
+    <meta name="twitter:description" content="Notes, tasks, habits and goals in one private place. Works offline, no account needed.">
+    <meta name="twitter:image" content="https://my-journey-mu-puce.vercel.app/assets/og-image.png">
     
     <!-- Fonts -->
     <link rel="stylesheet" href="css/fonts.css">
@@ -39,6 +54,7 @@
       <div class="auth-card" id="auth-card">
 
         <div id="auth-step-welcome" class="auth-step">
+          <img src="assets/logo.png" width="68" height="68" alt="" class="onboard-logo">
           <h1 id="onboard-welcome-title" class="onboard-title" data-i18n="onboarding.app_title">My Journey</h1>
           <p class="onboard-lead" data-i18n="onboarding.welcome_lead">Notes, tasks, habits and goals in one private place. Works offline, no account needed.</p>
           <button type="button" class="btn btn-primary auth-btn" id="onboard-get-started" data-i18n="onboarding.get_started">Get started</button>
@@ -126,7 +142,7 @@
     <!-- ========== SIDEBAR ========== -->
     <aside class="sidebar" id="sidebar" style="display: none;" aria-label="Application Sidebar">
       <div class="sidebar-header">
-        <span class="logo-badge"><i data-lucide="compass"></i></span>
+        <span class="logo-badge"><img src="assets/logo.png" width="34" height="34" alt=""></span>
         <h1 class="logo-text">My Journey</h1>
         <button class="sidebar-toggle" id="sidebar-toggle" title="Collapse/Expand Menu" aria-label="Collapse or expand sidebar menu" data-i18n-title="nav.collapse_menu" data-i18n-aria="nav.collapse_menu">
           <i data-lucide="menu"></i>
@@ -198,7 +214,7 @@
       </button>
       <div style="display: flex; align-items: center; gap: 10px; margin: 0;">
         <button type="button" class="logo-badge" id="mobile-logo-btn" aria-label="Open navigation menu" data-i18n-aria-label="nav.open_menu">
-          <i data-lucide="compass" aria-hidden="true"></i>
+          <img src="assets/logo.png" width="34" height="34" alt="">
         </button>
         <h1 class="logo-text" style="font-size: 1.25rem; margin: 0;">My Journey</h1>
       </div>
@@ -1632,8 +1648,8 @@
               <div class="settings-section">
                 <div style="background: var(--bg-tertiary); padding: 1.25rem 1.5rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; flex-wrap: wrap;">
                   <div style="display: flex; align-items: center; gap: 1rem;">
-                    <div class="icon-badge icon-badge-lg" style="box-shadow: 0 4px 14px var(--accent-glow);">
-                      <i data-lucide="compass" class="icon-md"></i>
+                    <div class="icon-badge icon-badge-lg about-logo-badge" style="box-shadow: 0 4px 14px var(--accent-glow);">
+                      <img src="assets/logo.png" width="44" height="44" alt="">
                     </div>
                     <div>
                       <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.25rem;">

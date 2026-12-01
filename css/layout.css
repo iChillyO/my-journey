@@ -47,6 +47,21 @@
   overflow: hidden;
 }
 
+.logo-badge {
+  background-color: transparent;
+  border: none;
+  padding: 0;
+}
+
+.logo-badge img {
+  width: 34px;
+  height: 34px;
+  display: block;
+  object-fit: contain;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+
 button.logo-badge {
   padding: 0;
   font: inherit;

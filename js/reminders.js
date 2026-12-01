@@ -225,8 +225,8 @@ window.Reminders = (function() {
           if (reg && typeof reg.showNotification === 'function') {
             await reg.showNotification(title, {
               body,
-              icon: './assets/favicon.svg',
-              badge: './assets/favicon.svg',
+              icon: './assets/icon-192.png',
+              badge: './assets/icon-192.png',
               tag: tag || 'my-journey-alert',
               data: { section: section || 'dashboard' },
               renotify: false
@@ -242,7 +242,7 @@ window.Reminders = (function() {
         try {
           const notif = new window.Notification(title, {
             body,
-            icon: './assets/favicon.svg',
+            icon: './assets/icon-192.png',
             tag: tag || 'my-journey-alert'
           });
           notif.onclick = function() {
