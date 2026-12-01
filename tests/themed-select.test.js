@@ -1476,12 +1476,12 @@ function createThemedSelectHarness(options = {}) {
 // 1. Static, Precaching, i18n, CSS, Privacy & Zero-Emoji Invariants
 // ============================================================================
 
-test('ThemedSelect static invariants: sw.js v88 precache order, index.html script order & fixed labels, 4-catalog i18n, CSS & zero-console/emoji', () => {
+test('ThemedSelect static invariants: sw.js v89 precache order, index.html script order & fixed labels, 4-catalog i18n, CSS & zero-console/emoji', () => {
   // sw.js CACHE_NAME and ASSETS order
   const sw = readRel('sw.js');
   const cacheMatch = sw.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheMatch[1], 'my-journey-v88');
+  assert.equal(cacheMatch[1], 'my-journey-v89');
 
   const swI18nIdx = sw.indexOf("'./js/i18n.js'");
   const swThemedIdx = sw.indexOf("'./js/themed-select.js'");
