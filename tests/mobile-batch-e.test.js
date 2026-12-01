@@ -1054,10 +1054,10 @@ function createBatchEHarness(options = {}) {
 // 1. Service Worker, Self-Hosted Arabic Font, and CSS Invariants
 // ============================================================================
 
-test('Batch E SW & Fonts: sw.js v87 precaches Noto Naskh Arabic woff2 files with valid wOF2 bytes and expected size', () => {
+test('Batch E SW & Fonts: sw.js v88 precaches Noto Naskh Arabic woff2 files with valid wOF2 bytes and expected size', () => {
   const swSrc = readRel('sw.js');
   const cacheMatch = swSrc.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
-  assert.ok(cacheMatch && cacheMatch[1] === 'my-journey-v87', 'sw.js CACHE_NAME must be my-journey-v87');
+  assert.ok(cacheMatch && cacheMatch[1] === 'my-journey-v88', 'sw.js CACHE_NAME must be my-journey-v88');
 
   const fontFiles = [
     './fonts/noto-naskh-arabic-400.woff2',

@@ -1165,7 +1165,13 @@
     "folders.renamed": "Folder renamed to \"{name}\"",
     "folders.created": "Folder \"{name}\" created!",
     "backup.import_success": "Data imported successfully",
-    "backup.import_failed": "Failed to import data"
+    "backup.import_failed": "Failed to import data",
+    "permissions.sheet_title": "App permissions",
+    "permissions.sheet_intro": "My Journey works fully offline and does not need an account. One optional permission helps reminders reach you on this device.",
+    "permissions.notifications_title": "Notifications",
+    "permissions.notifications_body": "Used for reminders about habits, tasks, and goal deadlines. You can change this later in Settings.",
+    "permissions.allow": "Allow",
+    "permissions.not_now": "Not now"
   };
 
   const AR = {
@@ -2323,7 +2329,13 @@
     "folders.renamed": "تمت إعادة تسمية المجلد إلى \"{name}\"",
     "folders.created": "تم إنشاء المجلد \"{name}\"!",
     "backup.import_success": "تم استيراد البيانات بنجاح",
-    "backup.import_failed": "فشل استيراد البيانات"
+    "backup.import_failed": "فشل استيراد البيانات",
+    "permissions.sheet_title": "أذونات التطبيق",
+    "permissions.sheet_intro": "يعمل تطبيق رحلتي بالكامل دون اتصال ودون الحاجة إلى حساب. إذن اختياري واحد يساعد في وصول التذكيرات إليك على هذا الجهاز.",
+    "permissions.notifications_title": "الإشعارات",
+    "permissions.notifications_body": "تُستخدم لتذكيرات العادات والمهام ومواعيد الأهداف. يمكنك تغيير ذلك لاحقا من الإعدادات.",
+    "permissions.allow": "السماح",
+    "permissions.not_now": "ليس الآن"
   };
 
   const locales = {

@@ -24,6 +24,16 @@
     display: none !important;
   }
 
+  #mobile-logo-btn {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   #sidebar {
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));

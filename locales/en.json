@@ -1153,5 +1153,11 @@
   "folders.renamed": "Folder renamed to \"{name}\"",
   "folders.created": "Folder \"{name}\" created!",
   "backup.import_success": "Data imported successfully",
-  "backup.import_failed": "Failed to import data"
+  "backup.import_failed": "Failed to import data",
+  "permissions.sheet_title": "App permissions",
+  "permissions.sheet_intro": "My Journey works fully offline and does not need an account. One optional permission helps reminders reach you on this device.",
+  "permissions.notifications_title": "Notifications",
+  "permissions.notifications_body": "Used for reminders about habits, tasks, and goal deadlines. You can change this later in Settings.",
+  "permissions.allow": "Allow",
+  "permissions.not_now": "Not now"
 }

@@ -1191,6 +1191,9 @@ window.Auth = (function() {
         window.Billing.refreshStorePrices();
       }
       if (window.Settings && window.Settings.updateSyncStatusDisplay) window.Settings.updateSyncStatusDisplay();
+      if (window.PermissionsSheet && typeof window.PermissionsSheet.maybeShow === 'function') {
+        window.PermissionsSheet.maybeShow();
+      }
     } finally {
       authenticating = false;
     }
@@ -1259,6 +1262,9 @@ window.Auth = (function() {
       window.Dashboard.render();
     }
     if (window.Settings && window.Settings.updateSyncStatusDisplay) window.Settings.updateSyncStatusDisplay();
+    if (window.PermissionsSheet && typeof window.PermissionsSheet.maybeShow === 'function') {
+      window.PermissionsSheet.maybeShow();
+    }
   }
 
   function finishOnboarding() {
