@@ -10,6 +10,12 @@
   --text-primary: #2D2B28;
   --text-secondary: #6B6966;
   --text-tertiary: #6E6B67;
+  --app-bg-primary: #FAF8F5;
+  --app-bg-secondary: #FFFFFF;
+  --app-bg-tertiary: #F0EDE8;
+  --app-text-primary: #2D2B28;
+  --app-text-secondary: #6B6966;
+  --app-text-tertiary: #6E6B67;
 
   /* Common Accent & Brand Identity System (Default: Periwinkle, hue ~227) */
   --accent-primary: #2A59FF;
@@ -87,6 +93,12 @@
   --text-primary: #F3F4F6;
   --text-secondary: #9CA3AF;
   --text-tertiary: #7F8694;
+  --app-bg-primary: #0a0a0a;
+  --app-bg-secondary: #141414;
+  --app-bg-tertiary: #1f1f1f;
+  --app-text-primary: #F3F4F6;
+  --app-text-secondary: #9CA3AF;
+  --app-text-tertiary: #7F8694;
 
   /* Links and icons keep the lighter periwinkle. Fills under white text use --accent-solid. */
   --accent-primary: #6B8AFF;
@@ -150,4 +162,14 @@ body[data-contrast="high"][data-theme="dark"] {
 .braindump-card:not(.braindump-list-item) .tag {
   background: rgba(0,0,0,0.08) !important;
   color: var(--text-primary) !important;
+}
+.braindump-card:not(.braindump-list-item) .card-actions-menu {
+  --text-primary: var(--app-text-primary);
+  --text-secondary: var(--app-text-secondary);
+  --text-tertiary: var(--app-text-tertiary, var(--app-text-secondary));
+  --bg-primary: var(--app-bg-primary);
+  --bg-secondary: var(--app-bg-secondary);
+  --bg-tertiary: var(--app-bg-tertiary);
+  color: var(--text-primary);
+  background: var(--bg-secondary);
 }

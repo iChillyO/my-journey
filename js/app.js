@@ -108,6 +108,10 @@ window.App = (function() {
     if (window.Reminders) {
       window.Reminders.updateRemindersBadge();
     }
+
+    if (window.PermissionsSheet && typeof window.PermissionsSheet.maybeShow === 'function') {
+      window.PermissionsSheet.maybeShow();
+    }
   }
 
   let drawerTriggerEl = null;
@@ -125,8 +129,13 @@ window.App = (function() {
   function getDrawerFallbackTrigger() {
     if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
     const isMobileViewport = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768;
-    return document.getElementById(isMobileViewport ? 'mobile-tab-more' : 'mobile-menu-btn')
-      || document.getElementById('mobile-menu-btn')
+    if (isMobileViewport) {
+      return document.getElementById('mobile-logo-btn')
+        || document.getElementById('mobile-tab-more')
+        || document.getElementById('mobile-menu-btn');
+    }
+    return document.getElementById('mobile-menu-btn')
+      || document.getElementById('mobile-logo-btn')
       || document.getElementById('mobile-tab-more');
   }
 
@@ -275,6 +284,13 @@ window.App = (function() {
     const mobileMenuBtn = document.getElementById('mobile-menu-btn');
     if (mobileMenuBtn) {
       mobileMenuBtn.addEventListener('click', () => {
+        openDrawer();
+      });
+    }
+
+    const mobileLogoBtn = document.getElementById('mobile-logo-btn');
+    if (mobileLogoBtn) {
+      mobileLogoBtn.addEventListener('click', () => {
         openDrawer();
       });
     }
@@ -1231,6 +1247,9 @@ window.App = (function() {
     }
     if (id === 'modal-settings' && window.Settings && window.Settings.onModalClosed) {
       window.Settings.onModalClosed();
+    }
+    if (id === 'modal-permissions' && window.PermissionsSheet && typeof window.PermissionsSheet.markSeen === 'function') {
+      window.PermissionsSheet.markSeen();
     }
     const returnTo = focusStack.pop();
     if (returnTo && typeof document.contains === 'function' && document.contains(returnTo) && typeof returnTo.focus === 'function') {

@@ -2758,12 +2758,15 @@ body[data-contrast="high"][data-theme="dark"] {
   bottom: calc(100% + 4px);
 }
 
+.braindump-card:not(.braindump-list-item) .card-actions-menu {
+  background: var(--app-bg-secondary, var(--bg-secondary));
+}
 .braindump-card:not(.braindump-list-item) .card-actions-menu,
 .braindump-card:not(.braindump-list-item) .card-actions-menu span,
 .braindump-card:not(.braindump-list-item) .card-actions-menu i,
 .braindump-card:not(.braindump-list-item) .card-actions-menu svg,
 .braindump-card:not(.braindump-list-item) .card-actions-menu button {
-  color: var(--text-primary) !important;
+  color: var(--app-text-primary, var(--text-primary)) !important;
 }
 
 .card-action-item {

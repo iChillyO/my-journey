@@ -47,6 +47,20 @@
   overflow: hidden;
 }
 
+button.logo-badge {
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button.logo-badge:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
 .logo-badge svg,
 .logo-badge i,
 .logo-icon svg,
