@@ -1765,8 +1765,24 @@ window.Auth = (function() {
       }
     }
 
+    // Fields the cloud schema has no column for (goal pitfalls, habit history,
+    // streak and challenge data) never come back from the cloud. When the cloud
+    // copy wins, keep those local-only fields instead of silently dropping them.
+    const withLocalOnlyFields = merged.map(item => {
+      if (!item || item.id == null) return item;
+      const local = localMap.get(item.id);
+      if (!local || local === item || cloudMap.get(item.id) !== item) return item;
+      let out = item;
+      for (const key of Object.keys(local)) {
+        if (key === 'deleted' || key in item) continue;
+        if (out === item) out = { ...item };
+        out[key] = local[key];
+      }
+      return out;
+    });
+
     // Strip deleted:true rows from local merged active list
-    const cleanMerged = merged
+    const cleanMerged = withLocalOnlyFields
       .filter(item => item && !item.deleted)
       .map(item => {
         if ('deleted' in item) {
