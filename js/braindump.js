@@ -1811,9 +1811,7 @@ window.BrainDump = (function() {
           return;
         }
         if (e.target.closest('.braindump-card')) {
-          const openMenu = typeof container.querySelector === 'function'
-            ? container.querySelector('.card-actions-menu:not([hidden])')
-            : null;
+          const openMenu = findOpenCardMenu();
           if (openMenu && !e.target.closest('.card-actions-menu') && !e.target.closest('.card-more-btn')) {
             closeCardMenu();
             return;

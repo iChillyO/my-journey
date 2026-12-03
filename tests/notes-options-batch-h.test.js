@@ -121,6 +121,107 @@ test('menu is portaled above the tab bar, FAB and header', () => {
   assert.match(js, /closeCardMenu\(\{ restoreFocus: false \}\);\s*container\.innerHTML = html;/);
 });
 
+function makeClassList() {
+  const set = new Set();
+  return {
+    add: (c) => set.add(c), remove: (c) => set.delete(c),
+    contains: (c) => set.has(c), toggle: (c) => (set.has(c) ? set.delete(c) : set.add(c))
+  };
+}
+
+// Builds a fake DOM where the card options menu lives on document.body (portaled),
+// outside #section-braindump, and returns the registered container click handler.
+function loadWithPortaledMenu() {
+  const src = read('js/braindump.js');
+  const listeners = {};
+  const state = { storageReads: [], menuHidden: false };
+  const menu = {
+    hidden: false,
+    classList: makeClassList(),
+    style: {},
+    dataset: {},
+    contains: () => false,
+    setAttribute() {},
+    removeAttribute() {}
+  };
+  Object.defineProperty(menu, 'hidden', {
+    get: () => state.menuHidden,
+    set: (v) => { state.menuHidden = !!v; }
+  });
+  const modal = { classList: makeClassList(), dataset: {}, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}, setAttribute() {}, removeAttribute() {} };
+  const container = {
+    id: 'section-braindump',
+    innerHTML: '',
+    classList: makeClassList(),
+    dataset: {},
+    addEventListener(ev, fn) { listeners[ev] = fn; },
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+  const document = {
+    getElementById: (id) => (id === 'section-braindump' ? container : id === 'modal-view-braindump' ? modal : null),
+    querySelector: (sel) => (sel === '.card-actions-menu:not([hidden])' && !state.menuHidden ? menu : null),
+    querySelectorAll: (sel) => (sel === '.card-actions-menu' ? [menu] : []),
+    addEventListener() {},
+    removeEventListener() {},
+    body: { appendChild() {}, classList: makeClassList() },
+    documentElement: { dataset: {}, style: { setProperty() {} } },
+    activeElement: null
+  };
+  const window = {
+    innerWidth: 412,
+    innerHeight: 915,
+    escapeHTML: (x) => String(x),
+    addEventListener() {},
+    MJStorage: {
+      getItem: (...a) => { state.storageReads.push(a); return null; },
+      getItems: () => [],
+      updateItem() {}
+    }
+  };
+  window.window = window;
+  const sandbox = { window, document, console, setTimeout: () => 0, clearTimeout() {} };
+  vm.createContext(sandbox);
+  vm.runInContext(src, sandbox);
+  sandbox.window.BrainDump.init();
+  assert.equal(typeof listeners.click, 'function', 'container click handler registered');
+  const cardTarget = (id) => {
+    const card = { dataset: { id } };
+    const target = {
+      closest: (sel) => (sel === '.braindump-card' ? card : null)
+    };
+    return { target, preventDefault() {}, stopPropagation() {} };
+  };
+  return { click: (id) => listeners.click.call(container, cardTarget(id)), state, modal };
+}
+
+test('open card menu on document.body: clicking a card only closes the menu', () => {
+  const { click, state, modal } = loadWithPortaledMenu();
+  click('note-1');
+  assert.equal(state.menuHidden, true, 'menu is closed');
+  assert.equal(state.storageReads.length, 0, 'note editor lookup was not started');
+  assert.ok(!modal.classList.contains('active'), 'modal-view-braindump is not opened');
+});
+
+test('open card menu on document.body: clicking a different card only closes the menu', () => {
+  const { click, state, modal } = loadWithPortaledMenu();
+  click('note-2');
+  assert.equal(state.menuHidden, true, 'menu is closed');
+  assert.equal(state.storageReads.length, 0, 'note editor lookup was not started');
+  assert.ok(!modal.classList.contains('active'), 'modal-view-braindump is not opened');
+});
+
+test('with no open menu, clicking a card still opens the note editor', () => {
+  const { click, state } = loadWithPortaledMenu();
+  state.menuHidden = true;
+  click('note-1');
+  assert.equal(state.storageReads.length, 1, 'openThoughtModal ran');
+});
+
+test('card click handler uses findOpenCardMenu, not container.querySelector, for the open menu', () => {
+  assert.ok(!/container\.querySelector\('\.card-actions-menu/.test(read('js/braindump.js')));
+});
+
 test('sw.js cache name is bumped', () => {
   assert.match(read('sw.js'), /CACHE_NAME = 'my-journey-v90'/);
 });
