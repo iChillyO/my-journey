@@ -23,7 +23,11 @@ window.SettingsSecurity = (function() {
   let lockoutInterval = null;
 
   function getSecuritySettings() {
-    return (window.Settings && window.Settings._securitySettings) || {
+    if (window.Settings && typeof window.Settings.getSecuritySettings === 'function') {
+      const live = window.Settings.getSecuritySettings();
+      if (live) return live;
+    }
+    return {
       pinEnabled: false,
       hashedPin: '',
       privacyBlur: false,

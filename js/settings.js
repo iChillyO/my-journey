@@ -248,6 +248,8 @@ window.Settings = (function() {
     initSecurity();
     setupEventListeners();
     captureSettingsSnapshot();
+    // Lock at launch when a PIN is configured.
+    lockApp();
   }
 
   function loadSettings() {
