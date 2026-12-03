@@ -1194,6 +1194,55 @@ window.App = (function() {
     if (navBell && typeof navBell.setAttribute === 'function') navBell.setAttribute('aria-expanded', val);
   }
 
+  let initialFocusTimer = null;
+
+  function cancelInitialFocus() {
+    if (initialFocusTimer !== null) {
+      clearTimeout(initialFocusTimer);
+      initialFocusTimer = null;
+    }
+  }
+
+  function focusNoScroll(el) {
+    if (!el || typeof el.focus !== 'function') return;
+    try {
+      el.focus({ preventScroll: true });
+    } catch (e) {
+      el.focus();
+    }
+  }
+
+  // Pick what to focus when a modal opens and when. The note modal needs
+  // special handling so the Android keyboard opens only once and only when
+  // the user is about to write.
+  function scheduleInitialFocus(modal, id) {
+    cancelInitialFocus();
+    let target = null;
+    let delay = 60;
+    if (id === 'modal-view-braindump') {
+      const ds = modal.dataset || {};
+      if (ds.isNew === 'true') {
+        const title = modal.querySelector('#view-braindump-title');
+        const firstItem = ds.type === 'checklist' ? modal.querySelector('.checklist-item-input') : null;
+        target = firstItem || title;
+        delay = prefersReducedMotion() ? 16 : 240;
+      } else {
+        target = modal;
+      }
+    } else {
+      const preferred = modal.querySelector('[data-initial-focus]');
+      target = (preferred && !preferred.disabled) ? preferred : getFocusableElements(modal)[0];
+    }
+    if (!target) return;
+    initialFocusTimer = setTimeout(() => {
+      initialFocusTimer = null;
+      if (!modal.classList.contains('active')) return;
+      const current = document.activeElement;
+      if (current && current !== modal && current !== document.body && modal.contains(current)) return;
+      focusNoScroll(target);
+    }, delay);
+  }
+
   function showModalDOM(modalId) {
     const modal = typeof modalId === 'string' ? document.getElementById(modalId) : modalId;
     if (!modal) return null;
@@ -1213,13 +1262,7 @@ window.App = (function() {
         window.I18n.translateDOM(modal);
       }
 
-      const preferred = modal.querySelector('[data-initial-focus]');
-      const focusable = (preferred && !preferred.disabled) ? preferred : getFocusableElements(modal)[0];
-      if (focusable) {
-        setTimeout(() => {
-          if (modal.classList.contains('active')) focusable.focus();
-        }, 60);
-      }
+      scheduleInitialFocus(modal, id);
     }
     return id;
   }
@@ -1235,6 +1278,7 @@ window.App = (function() {
       } catch (e) {}
     }
 
+    cancelInitialFocus();
     modal.classList.remove('active');
     if (id === 'modal-today-reminders') {
       setRemindersBellExpanded(false);
