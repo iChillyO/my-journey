@@ -10,6 +10,8 @@ window.MobileNav = (function() {
   let initialized = false;
   let keyboardOpen = false;
   let focusedInputEl = null;
+  let focusOutTimer = null;
+  const FOCUS_OUT_DEBOUNCE_MS = 80;
   let formObserver = null;
   let formClickListener = null;
   let formClickTarget = null;
@@ -702,6 +704,13 @@ window.MobileNav = (function() {
       updateFab();
     }
 
+    function cancelFocusOutTimer() {
+      if (focusOutTimer !== null) {
+        clearTimeout(focusOutTimer);
+        focusOutTimer = null;
+      }
+    }
+
     function isTextInput(el) {
       if (!el) return false;
       if (el.tagName === 'TEXTAREA' || el.isContentEditable) return true;
@@ -722,6 +731,7 @@ window.MobileNav = (function() {
       if (!isMobile()) return;
       const target = e.target;
       if (isTextInput(target)) {
+        cancelFocusOutTimer();
         focusedInputEl = target;
         setKeyboardHiddenState(true);
       }
@@ -729,8 +739,20 @@ window.MobileNav = (function() {
 
     function onFocusOut() {
       if (!isMobile()) return;
-      focusedInputEl = null;
-      setKeyboardHiddenState(false);
+      cancelFocusOutTimer();
+      // Wait a short tick: moving between two fields fires focusout before
+      // focusin, and that gap must not look like the keyboard closing.
+      focusOutTimer = setTimeout(() => {
+        focusOutTimer = null;
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        if (isTextInput(active)) {
+          focusedInputEl = active;
+          setKeyboardHiddenState(true);
+          return;
+        }
+        focusedInputEl = null;
+        setKeyboardHiddenState(false);
+      }, FOCUS_OUT_DEBOUNCE_MS);
     }
 
     document.addEventListener('focusin', onFocusIn);
@@ -772,6 +794,10 @@ window.MobileNav = (function() {
       window.visualViewport.addEventListener('resize', () => {
         syncVV();
         if (!isMobile()) return;
+        if (focusOutTimer !== null) {
+          // Focus is moving between fields: keep the current state.
+          return;
+        }
         if (!isInputFocused()) {
           resetBaseline();
           return;
@@ -922,6 +948,10 @@ window.MobileNav = (function() {
       initialized = false;
       keyboardOpen = false;
       focusedInputEl = null;
+      if (focusOutTimer !== null) {
+        clearTimeout(focusOutTimer);
+        focusOutTimer = null;
+      }
       if (formObserver) {
         formObserver.disconnect();
         formObserver = null;

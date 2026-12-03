@@ -2251,6 +2251,8 @@ test('Batch B: MobileNav.init() syncs --vvh, --kb-inset, and .kb-open via visual
     assert.equal(root.style.getPropertyValue('--vvh'), '844px');
     assert.equal(root.style.getPropertyValue('--kb-inset'), '0px');
     assert.equal(root.classList.contains('kb-open'), false);
+    // focusout is debounced, so the tab bar comes back after the short delay
+    h.flushTimers();
     assert.equal(tabBar.classList.contains('keyboard-open'), false);
     assert.equal(mobFab.classList.contains('hidden'), false);
     assert.equal(askFab.classList.contains('hidden'), false);
@@ -3122,11 +3124,11 @@ test('Batch A+B+C+D i18n parity, sw.js CACHE_NAME v89, pre-caching, and zero emo
     assert.ok(/[\u0600-\u06FF]/.test(arJson[key]), `AR translation for ${key} must contain Arabic script`);
   }
 
-  // sw.js CACHE_NAME is bumped to my-journey-v90 and all scripts in index.html are precached
+  // sw.js CACHE_NAME is bumped to my-journey-v91 and all scripts in index.html are precached
   const swSrc = readRel('sw.js');
   const cacheMatch = swSrc.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheMatch[1], 'my-journey-v90', 'sw.js CACHE_NAME must be my-journey-v90');
+  assert.equal(cacheMatch[1], 'my-journey-v91', 'sw.js CACHE_NAME must be my-journey-v91');
 
   const scriptTags = [...INDEX_HTML.matchAll(/<script\s+src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   assert.ok(scriptTags.length > 0);

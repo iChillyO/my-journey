@@ -307,6 +307,10 @@ input[type="checkbox"].ms-checkbox:active {
   z-index: 1000;
   will-change: opacity;
 }
+#modal-view-braindump:focus {
+  outline: none;
+}
+
 .modal-overlay.active {
   opacity: 1;
   visibility: visible;
