@@ -214,6 +214,17 @@ window.BrainDump = (function() {
   let cardMenuDocClick = null;
   let cardMenuDocKey = null;
   let cardMenuSkipRestoreFocus = false;
+  let cardMenuScrollClose = null;
+  let cardMenuViewportClose = null;
+  let containerClickHandler = null;
+
+  function cardIdFromTarget(target) {
+    if (!target || typeof target.closest !== 'function') return '';
+    const card = target.closest('.braindump-card');
+    if (card && card.dataset) return card.dataset.id;
+    const menu = target.closest('.card-actions-menu');
+    return menu && menu.dataset ? (menu.dataset.cardId || '') : '';
+  }
 
   function findOpenCardMenu() {
     if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
@@ -228,6 +239,30 @@ window.BrainDump = (function() {
     menu.style.right = '';
     menu.style.bottom = '';
     menu.style.zIndex = '';
+    menu.style.maxHeight = '';
+    menu.style.overflowY = '';
+  }
+
+  function restoreCardMenuHome(menu) {
+    if (!menu || !menu._mjHome) return;
+    const home = menu._mjHome;
+    delete menu._mjHome;
+    if (menu.removeAttribute) menu.removeAttribute('dir');
+    if (home.parent && typeof home.parent.insertBefore === 'function') {
+      const ref = home.next && home.next.parentNode === home.parent ? home.next : null;
+      home.parent.insertBefore(menu, ref);
+    } else if (menu.parentNode && typeof menu.parentNode.removeChild === 'function') {
+      menu.parentNode.removeChild(menu);
+    }
+  }
+
+  function restoreCardAnimation(card) {
+    if (!card || !Object.prototype.hasOwnProperty.call(card, '_mjAnim')) return;
+    if (card.style) {
+      card.style.animation = card._mjAnim.animation;
+      card.style.transform = card._mjAnim.transform;
+    }
+    delete card._mjAnim;
   }
 
   function restoreCardMenuTransitionNames() {
@@ -244,21 +279,38 @@ window.BrainDump = (function() {
     const skipRestoreFocus = cardMenuSkipRestoreFocus || !!(options && options.restoreFocus === false);
     cardMenuSkipRestoreFocus = false;
     const menu = findOpenCardMenu();
-    const btn = menu && menu.parentElement && typeof menu.parentElement.querySelector === 'function'
-      ? menu.parentElement.querySelector('.card-more-btn')
-      : null;
+    const btn = menu && menu._mjBtn
+      ? menu._mjBtn
+      : (menu && menu.parentElement && typeof menu.parentElement.querySelector === 'function'
+        ? menu.parentElement.querySelector('.card-more-btn')
+        : null);
     const restoreFocus = !skipRestoreFocus && !!(btn && menu && typeof menu.contains === 'function' && document.activeElement && menu.contains(document.activeElement));
     if (typeof document.querySelectorAll === 'function') {
       document.querySelectorAll('.card-actions-menu').forEach((el) => {
         el.hidden = true;
         if (el.classList) el.classList.remove('open-up');
         resetCardMenuPosition(el);
+        restoreCardMenuHome(el);
+        delete el._mjBtn;
       });
+      document.querySelectorAll('.braindump-card').forEach(restoreCardAnimation);
       document.querySelectorAll('.card-more-btn').forEach((el) => {
         if (el.setAttribute) el.setAttribute('aria-expanded', 'false');
       });
     }
     restoreCardMenuTransitionNames();
+    if (cardMenuScrollClose) {
+      document.removeEventListener('scroll', cardMenuScrollClose, true);
+      cardMenuScrollClose = null;
+    }
+    if (cardMenuViewportClose) {
+      const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+      if (vv && typeof vv.removeEventListener === 'function') {
+        vv.removeEventListener('scroll', cardMenuViewportClose);
+        vv.removeEventListener('resize', cardMenuViewportClose);
+      }
+      cardMenuViewportClose = null;
+    }
     if (cardMenuDocClick) {
       document.removeEventListener('click', cardMenuDocClick);
       cardMenuDocClick = null;
@@ -286,6 +338,74 @@ window.BrainDump = (function() {
     }
   }
 
+  const CARD_MENU_GAP = 4;
+  const CARD_MENU_SIDE_MARGIN = 8;
+
+  // Pure placement math. The menu stays right-aligned to the button in both
+  // text directions because the dots live on the physical right.
+  function computeCardMenuPosition(opts) {
+    const o = opts || {};
+    const btnRect = o.btnRect || { top: 0, bottom: 0, left: 0, right: 0 };
+    const width = o.menuWidth || 200;
+    const height = o.menuHeight || 196;
+    const viewW = o.viewW || 0;
+    const viewH = o.viewH || 0;
+    const side = typeof o.sideMargin === 'number' ? o.sideMargin : CARD_MENU_SIDE_MARGIN;
+    const topSafe = typeof o.topSafe === 'number' ? o.topSafe : side;
+    const bottomSafe = typeof o.bottomSafe === 'number' ? o.bottomSafe : (viewH - side);
+    const belowTop = btnRect.bottom + CARD_MENU_GAP;
+    const spaceBelow = bottomSafe - belowTop;
+    const spaceAbove = (btnRect.top - CARD_MENU_GAP) - topSafe;
+    const band = Math.max(0, bottomSafe - topSafe);
+    let top;
+    let openUp = false;
+    let maxHeight = null;
+    if (height <= spaceBelow) {
+      top = belowTop;
+    } else if (height <= spaceAbove) {
+      openUp = true;
+      top = btnRect.top - CARD_MENU_GAP - height;
+    } else {
+      const effective = Math.min(height, band);
+      openUp = spaceAbove > spaceBelow;
+      const preferred = openUp ? (btnRect.top - CARD_MENU_GAP - effective) : belowTop;
+      top = Math.min(Math.max(preferred, topSafe), bottomSafe - effective);
+      if (height > band) maxHeight = band;
+    }
+    let left = btnRect.right - width;
+    if (viewW) {
+      if (left + width > viewW - side) left = viewW - side - width;
+      if (left < side) left = side;
+    }
+    return { top, left, openUp, maxHeight };
+  }
+
+  function readCardMenuSafeArea(viewH) {
+    let topSafe = CARD_MENU_SIDE_MARGIN;
+    let bottomSafe = viewH - CARD_MENU_SIDE_MARGIN;
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') {
+      return { topSafe, bottomSafe };
+    }
+    const rectOf = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el || typeof el.getBoundingClientRect !== 'function') return null;
+      const r = el.getBoundingClientRect();
+      if (!r || !(r.width > 0) || !(r.height > 0)) return null;
+      return r;
+    };
+    const header = rectOf('.mobile-header');
+    if (header) topSafe = Math.max(topSafe, header.bottom + CARD_MENU_SIDE_MARGIN);
+    const filter = rectOf('#section-braindump .filter-bar') || rectOf('.section.active .filter-bar');
+    if (filter && filter.bottom > 0 && filter.top < viewH / 2) {
+      topSafe = Math.max(topSafe, filter.bottom + CARD_MENU_SIDE_MARGIN);
+    }
+    const tabBar = rectOf('.mobile-tab-bar');
+    if (tabBar && tabBar.top < viewH) bottomSafe = Math.min(bottomSafe, tabBar.top - CARD_MENU_SIDE_MARGIN);
+    const fab = rectOf('.mobile-fab');
+    if (fab && fab.top < viewH) bottomSafe = Math.min(bottomSafe, fab.top - CARD_MENU_SIDE_MARGIN);
+    return { topSafe, bottomSafe };
+  }
+
   function positionCardMenu(menu, btn) {
     if (!menu || !btn || typeof btn.getBoundingClientRect !== 'function' || typeof menu.getBoundingClientRect !== 'function') return;
     const card = typeof btn.closest === 'function' ? btn.closest('.braindump-card') : null;
@@ -293,34 +413,61 @@ window.BrainDump = (function() {
       card._mjVt = card.style.viewTransitionName || '';
       card.style.viewTransitionName = 'none';
     }
+    // A transform or running animation on the card (new notes use
+    // item-new-appear) would become the containing block for fixed children.
+    if (card && card.style && !Object.prototype.hasOwnProperty.call(card, '_mjAnim')) {
+      card._mjAnim = { animation: card.style.animation || '', transform: card.style.transform || '' };
+      card.style.animation = 'none';
+      card.style.transform = 'none';
+    }
+    // Portal to the body so the card stacking context cannot trap the menu
+    // under the header, tab bar or FAB.
+    if (typeof document !== 'undefined' && document.body && menu.parentNode && menu.parentNode !== document.body) {
+      menu._mjHome = { parent: menu.parentNode, next: menu.nextSibling };
+      if (menu.dataset && card && card.dataset) menu.dataset.cardId = card.dataset.id;
+      document.body.appendChild(menu);
+      if (!menu._mjForward && typeof menu.addEventListener === 'function') {
+        menu._mjForward = true;
+        menu.addEventListener('click', function(e) {
+          if (containerClickHandler && container) containerClickHandler.call(container, e);
+        });
+      }
+    }
+    menu._mjBtn = btn;
+    const docEl = typeof document !== 'undefined' ? document.documentElement : null;
+    const dir = docEl && docEl.getAttribute ? (docEl.getAttribute('dir') || 'ltr') : 'ltr';
+    if (menu.setAttribute) menu.setAttribute('dir', dir);
+    if (menu.style) {
+      menu.style.position = 'fixed';
+      menu.style.top = '0px';
+      menu.style.left = '0px';
+      menu.style.right = 'auto';
+      menu.style.bottom = 'auto';
+      menu.style.maxHeight = '';
+      menu.style.overflowY = '';
+      menu.style.zIndex = '120';
+    }
     const btnRect = btn.getBoundingClientRect();
     const menuRect = menu.getBoundingClientRect();
     const width = menuRect.width || menu.offsetWidth || 200;
     const height = menuRect.height || menu.offsetHeight || 196;
-    const viewW = window.innerWidth || 0;
-    const viewH = window.innerHeight || 0;
-    const margin = 8;
-    const rtl = document.documentElement && document.documentElement.getAttribute && document.documentElement.getAttribute('dir') === 'rtl';
-    let top = btnRect.bottom + 4;
-    let openUp = false;
-    if (viewH && top + height > viewH - margin && btnRect.top - height - 4 >= margin) {
-      top = Math.max(margin, btnRect.top - height - 4);
-      openUp = true;
-    }
-    let left = rtl ? btnRect.left : (btnRect.right - width);
-    if (viewW) {
-      if (left + width > viewW - margin) left = viewW - margin - width;
-      if (left < margin) left = margin;
-    }
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    const viewW = (typeof window !== 'undefined' && window.innerWidth) || 0;
+    const viewH = (vv && vv.height) || (typeof window !== 'undefined' && window.innerHeight) || 0;
+    const safe = readCardMenuSafeArea(viewH);
+    const pos = computeCardMenuPosition({
+      btnRect, menuWidth: width, menuHeight: height, viewW, viewH,
+      topSafe: safe.topSafe, bottomSafe: safe.bottomSafe, sideMargin: CARD_MENU_SIDE_MARGIN
+    });
     if (menu.style) {
-      menu.style.position = 'fixed';
-      menu.style.top = top + 'px';
-      menu.style.left = left + 'px';
-      menu.style.right = 'auto';
-      menu.style.bottom = 'auto';
-      menu.style.zIndex = '80';
+      menu.style.top = pos.top + 'px';
+      menu.style.left = pos.left + 'px';
+      if (pos.maxHeight) {
+        menu.style.maxHeight = pos.maxHeight + 'px';
+        menu.style.overflowY = 'auto';
+      }
     }
-    if (menu.classList) menu.classList.toggle('open-up', openUp);
+    if (menu.classList) menu.classList.toggle('open-up', pos.openUp);
   }
 
   function getVisibleFocusableElements(root, anchorBtn) {
@@ -389,6 +536,19 @@ window.BrainDump = (function() {
       setTimeout(() => {
         if (!menu.hidden) first.focus();
       }, 0);
+    }
+
+    cardMenuScrollClose = (e) => {
+      const target = e && e.target;
+      if (target && typeof menu.contains === 'function' && target !== document && menu.contains(target)) return;
+      closeCardMenu({ restoreFocus: false });
+    };
+    document.addEventListener('scroll', cardMenuScrollClose, true);
+    const vvp = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (vvp && typeof vvp.addEventListener === 'function') {
+      cardMenuViewportClose = () => closeCardMenu({ restoreFocus: false });
+      vvp.addEventListener('scroll', cardMenuViewportClose);
+      vvp.addEventListener('resize', cardMenuViewportClose);
     }
 
     if (cardMenuDocClick) document.removeEventListener('click', cardMenuDocClick);
@@ -1327,7 +1487,7 @@ window.BrainDump = (function() {
         }
       });
 
-      container.addEventListener('click', function(e) {
+      containerClickHandler = function(e) {
         if (e.target.closest('.empty-state-cta[data-empty-action="add-thought"]')) {
           e._mjKeepInternal = true;
           const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
@@ -1547,7 +1707,7 @@ window.BrainDump = (function() {
         }
         if (e.target.closest('.share-card-btn')) {
           e.stopPropagation();
-          const id = e.target.closest('.braindump-card').dataset.id;
+          const id = cardIdFromTarget(e.target);
           const fromMenu = !!e.target.closest('.card-actions-menu');
           const item = window.MJStorage.getItem('mj_braindump', id);
           if (fromMenu) {
@@ -1566,7 +1726,7 @@ window.BrainDump = (function() {
         }
         if (e.target.closest('.pin-btn')) {
           e.stopPropagation();
-          const id = e.target.closest('.braindump-card').dataset.id;
+          const id = cardIdFromTarget(e.target);
           if (e.target.closest('.card-actions-menu')) closeCardMenu();
           update(() => {
             const item = window.MJStorage.getItem('mj_braindump', id);
@@ -1576,7 +1736,7 @@ window.BrainDump = (function() {
         }
         if (e.target.closest('.archive-btn')) {
           e.stopPropagation();
-          const id = e.target.closest('.braindump-card').dataset.id;
+          const id = cardIdFromTarget(e.target);
           if (e.target.closest('.card-actions-menu')) closeCardMenu();
           update(() => {
             const item = window.MJStorage.getItem('mj_braindump', id);
@@ -1586,7 +1746,7 @@ window.BrainDump = (function() {
         }
         if (e.target.closest('.delete-btn')) {
           e.stopPropagation();
-          const id = e.target.closest('.braindump-card').dataset.id;
+          const id = cardIdFromTarget(e.target);
           const fromMenu = !!e.target.closest('.card-actions-menu');
           const shouldConfirm = window.Settings ? (window.Settings.getNoteSetting('confirmDelete') !== false) : true;
           if (shouldConfirm) {
@@ -1651,9 +1811,7 @@ window.BrainDump = (function() {
           return;
         }
         if (e.target.closest('.braindump-card')) {
-          const openMenu = typeof container.querySelector === 'function'
-            ? container.querySelector('.card-actions-menu:not([hidden])')
-            : null;
+          const openMenu = findOpenCardMenu();
           if (openMenu && !e.target.closest('.card-actions-menu') && !e.target.closest('.card-more-btn')) {
             closeCardMenu();
             return;
@@ -1661,7 +1819,8 @@ window.BrainDump = (function() {
           const id = e.target.closest('.braindump-card').dataset.id;
           openThoughtModal(id);
         }
-      });
+      };
+      container.addEventListener('click', containerClickHandler);
 
       container.addEventListener('input', function(e) {
         if (e.target.classList.contains('composer-item-input')) {
@@ -3146,6 +3305,7 @@ window.BrainDump = (function() {
       ${renderNotesArea(filtered, viewMode, showPreview, showTimestamps, allThoughts.length)}
     `;
 
+    closeCardMenu({ restoreFocus: false });
     container.innerHTML = html;
     rebalanceMasonryGrids();
     bindMasonryWatchers();
@@ -3370,6 +3530,7 @@ window.BrainDump = (function() {
     reorderOnToggle,
     formatProgress,
     masonryColumnCount,
+    computeCardMenuPosition,
     distributeMasonry,
     mirrorMasonryColumns,
     buildMasonryMarkup,

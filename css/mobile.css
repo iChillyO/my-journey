@@ -493,10 +493,21 @@
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions {
     position: absolute !important;
     top: 0;
-    inset-inline-end: 0;
+    right: 0;
+    left: auto;
     z-index: 3;
     gap: 0 !important;
     margin-inline-start: 0 !important;
+  }
+
+  /* The dots stay on the physical right and the Pinned badge on the physical
+     left in both text directions (intentional exception to RTL mirroring). */
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-top {
+    direction: ltr;
+  }
+
+  [dir="rtl"] #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-pin-badge {
+    direction: rtl;
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions .card-action-icon {
@@ -513,12 +524,44 @@
     min-height: 44px !important;
     padding: 0 !important;
     flex: 0 0 auto;
+    position: relative;
+    background: transparent !important;
+    color: #ffffff !important;
+  }
+
+  /* Small dark translucent chip behind white dots, centered in the 44px target */
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-actions .card-more-btn::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 30px;
+    height: 30px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.5);
+    transition: background-color 120ms ease;
+    z-index: 0;
+  }
+
+  #section-braindump .braindump-grid:not(.braindump-list-view) .card-more-btn:hover::before,
+  #section-braindump .braindump-grid:not(.braindump-list-view) .card-more-btn:active::before {
+    background: rgba(0, 0, 0, 0.68);
+  }
+
+  #section-braindump .braindump-grid:not(.braindump-list-view) .card-more-btn:focus-visible {
+    outline: 2px solid var(--accent-primary, #4f46e5);
+    outline-offset: 2px;
+    border-radius: 50%;
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) .card-more-btn svg,
   #section-braindump .braindump-grid:not(.braindump-list-view) .card-more-btn i {
-    width: 20px !important;
-    height: 20px !important;
+    width: 18px !important;
+    height: 18px !important;
+    position: relative;
+    z-index: 1;
+    color: #ffffff !important;
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card:has(.card-actions-menu:not([hidden])) {
@@ -539,7 +582,8 @@
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-pin-badge,
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card .braindump-card-meta,
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card > div:last-child {
-    padding-inline-end: 48px;
+    padding-right: 48px;
+    padding-left: 0;
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card h3 {

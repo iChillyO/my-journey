@@ -146,9 +146,9 @@ describe('Arabic translation and RTL gaps verification', () => {
     assert.ok(!privacyAr.includes('Google Fonts'), 'privacy-ar.html should not state fonts are loaded from Google Fonts');
   });
 
-  test('Service worker cache is bumped to my-journey-v89', () => {
+  test('Service worker cache is bumped to my-journey-v90', () => {
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v89';"), 'sw.js CACHE_NAME must be my-journey-v89');
+    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v90';"), 'sw.js CACHE_NAME must be my-journey-v90');
   });
 
   test('Calendar events heading renders real date without "{date}" placeholder', () => {

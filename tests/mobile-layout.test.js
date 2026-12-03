@@ -30,7 +30,7 @@ test('mobile files are registered in sw.js ASSETS', () => {
   // Verify CACHE_NAME bumped
   const cacheNameMatch = sw.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheNameMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheNameMatch[1], 'my-journey-v89', 'sw.js CACHE_NAME must be bumped to my-journey-v89');
+  assert.equal(cacheNameMatch[1], 'my-journey-v90', 'sw.js CACHE_NAME must be bumped to my-journey-v90');
 });
 
 test('mobile assets and markup exist in index.html', () => {
@@ -475,7 +475,7 @@ test('section-braindump grid packs Keep-style masonry columns on phone and deskt
     'empty state must span the full notes width'
   );
   assert.ok(
-    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s+\.braindump-card-actions\s*\{[^}]*position:\s*absolute\s*!important;[^}]*inset-inline-end:\s*0/m.test(mobileCss),
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s+\.braindump-card-actions\s*\{[^}]*position:\s*absolute\s*!important;[^}]*right:\s*0;[^}]*left:\s*auto/m.test(mobileCss),
     'the compact More button is taken out of flow at the inline-end corner'
   );
   assert.equal(mobileCss.includes('columns: 2'), false, 'mobile notes must not use CSS columns');
@@ -673,8 +673,8 @@ test('Batch C P1-08, P1-10, P1-17, P2-08, and Leftover #4 mobile CSS & markup', 
 
   // Leftover #4: compact card padding-inline-end: 48px and .braindump-card-meta
   assert.ok(
-    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s+\.braindump-card\s+\.braindump-card-meta[\s\S]*?padding-inline-end:\s*48px;/m.test(mobileCss),
-    'compact note cards must apply padding-inline-end: 48px including .braindump-card-meta'
+    /#section-braindump\s+\.braindump-grid:not\(\.braindump-list-view\)\s+\.braindump-card\s+\.braindump-card-meta[\s\S]*?padding-right:\s*48px;/m.test(mobileCss),
+    'compact note cards must clear a 48px gutter on the physical right including .braindump-card-meta'
   );
   assert.equal(mobileCss.includes('padding-inline-end: 40px'), false, 'stale padding-inline-end: 40px must be replaced with 48px');
   assert.ok(braindumpJs.includes('class="braindump-card-meta"'), 'js/braindump.js must render .braindump-card-meta on cards');
@@ -1111,7 +1111,8 @@ test('compact note card More menu reuses actions and follows row order in both d
 
   root.setAttribute('dir', 'rtl');
   dispatchOn(more, 'click');
-  assert.equal(menu.style.left, '20px', 'RTL menu anchors to the trigger');
+  assert.equal(menu.style.left, '8px', 'RTL menu aligns to the trigger right edge, clamped inside the viewport');
+  assert.equal(menu.getAttribute('dir'), 'rtl', 'portaled menu carries the document direction');
   dispatchOn(items[0], 'keydown', { key: 'Escape' });
 
   root.setAttribute('dir', 'ltr');
