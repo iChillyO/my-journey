@@ -485,7 +485,9 @@ test('isStarter items never appear in any upload payload', async () => {
       select() {
         return {
           eq() {
-            return Promise.resolve({ data: [], error: null });
+            const result = Promise.resolve({ data: [], error: null });
+            result.in = () => Promise.resolve({ data: [], error: null });
+            return result;
           }
         };
       },
@@ -814,5 +816,5 @@ test('index.html loads starter-content.js and sw.js precaches it with bumped CAC
 
   assert.ok(html.includes('<script src="js/starter-content.js"></script>'), 'index.html must include script tag');
   assert.ok(sw.includes("'./js/starter-content.js'"), 'sw.js ASSETS must include ./js/starter-content.js');
-  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v94';"), 'sw.js CACHE_NAME must be my-journey-v94');
+  assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v95';"), 'sw.js CACHE_NAME must be my-journey-v95');
 });
