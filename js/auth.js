@@ -2038,6 +2038,7 @@ window.Auth = (function() {
         const err = result && result.error;
         const status = err && err.status ? err.status : 0;
         const networkIssue = !!err && /fetch|network/i.test(String(err.message || ''));
+        if (status === 429 || (err && err.code === 'over_request_rate_limit')) return { success: false, reason: 'rate_limited' };
         return { success: false, reason: (status >= 500 || networkIssue) ? 'offline' : 'invalid' };
       }
       if (result.data.user.id !== currentUser.id) return { success: false, reason: 'invalid' };

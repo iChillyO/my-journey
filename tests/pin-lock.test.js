@@ -171,12 +171,12 @@ test("initSecurity works when Capacitor is absent", () => {
   assert.doesNotThrow(() => h.sec.initSecurity());
 });
 
-test("privacy blur CSS also covers modals, header and tab bar", () => {
+test("privacy blur CSS covers content, modals, header, tab bar, sidebar, quick capture and toasts", () => {
   const css = fs.readFileSync(path.join(__dirname, "..", "css", "components.css"), "utf8");
   const m = css.match(/body\.privacy-blurred[^{]*\{/);
   assert.ok(m, "blur rule exists");
   const sel = m[0];
-  ["#main-content", ".modal-overlay", "#mobile-header", "#mobile-tab-bar"].forEach((s) => assert.ok(sel.includes(s), s));
+  ["#main-content", ".modal-overlay", "#mobile-header", "#mobile-tab-bar", "#sidebar", "#quick-capture-sheet", "#quick-capture-scrim", "#toast-container"].forEach((s) => assert.ok(sel.includes(s), s));
 });
 
 test("changing the PIN after Cancel saves the new hashed PIN", async () => {
@@ -269,7 +269,7 @@ test("forgot PIN when signed out shows the no-reset message and offers no form",
   h.sec.lockApp();
   h.sec.startForgotPin();
   assert.equal(h.els["forgot-pin-form"].style.display, "none");
-  assert.match(h.els["forgot-pin-msg"].textContent, /cannot be reset without signing in/);
+  assert.match(h.els["forgot-pin-msg"].textContent, /PIN cannot be reset/);
   assert.equal(h.getLive().hashedPin, "abc");
   assert.equal(h.els["app-lock-screen"].style.display, "flex");
   const res = await h.sec.submitForgotPin();
@@ -278,12 +278,21 @@ test("forgot PIN when signed out shows the no-reset message and offers no form",
   assert.equal(h.getLive().hashedPin, "abc");
 });
 
-test("one-time notice shows on the first lock and not again", () => {
+test("one-time notice shows until the user dismisses it", () => {
   const h = loadSecurity(PIN_ON);
+  h.sec.initSecurity();
   h.sec.lockApp();
   assert.equal(h.els["lock-notice"].style.display, "block");
-  assert.equal(h.store.mj_pin_lock_notice_seen, "1");
+  assert.equal(h.store.mj_pin_lock_notice_seen, undefined, "not marked seen just by showing it");
+  // Locked again without dismissing: the notice is still due.
+  h.els["app-lock-screen"].style.display = "none";
   h.els["lock-notice"].style.display = "none";
+  h.sec.lockApp();
+  assert.equal(h.els["lock-notice"].style.display, "block");
+  h.els["btn-lock-notice-ok"].fire("click");
+  assert.equal(h.els["lock-notice"].style.display, "none");
+  assert.equal(h.store.mj_pin_lock_notice_seen, "1");
+  h.els["app-lock-screen"].style.display = "none";
   h.sec.lockApp();
   assert.equal(h.els["lock-notice"].style.display, "none");
 });
@@ -297,17 +306,137 @@ test("notice flag set by saving a new PIN suppresses the notice", async () => {
   assert.equal(h.store.mj_pin_lock_notice_seen, "1");
 });
 
-test("lock screen markup, i18n keys and launch lock are wired", () => {
+test("lock screen markup and i18n keys are wired", () => {
   const root = path.join(__dirname, "..");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   ["btn-forgot-pin", "forgot-pin-panel", "forgot-pin-password", "btn-forgot-pin-submit", "lock-notice"].forEach((id) =>
     assert.ok(html.includes('id="' + id + '"'), id));
-  const settingsSrc = fs.readFileSync(path.join(root, "js", "settings.js"), "utf8");
-  assert.match(settingsSrc, /captureSettingsSnapshot\(\);\s*\n\s*\/\/ Lock at launch[^\n]*\n\s*lockApp\(\);/);
+  assert.ok(html.includes('id="forgot-pin-password"') && /id="forgot-pin-password"[^>]*autocomplete="off"/.test(html));
   const en = JSON.parse(fs.readFileSync(path.join(root, "locales", "en.json"), "utf8"));
   const ar = JSON.parse(fs.readFileSync(path.join(root, "locales", "ar.json"), "utf8"));
-  ["lock.forgot_pin", "lock.reset_failed", "lock.reset_done", "lock.reset_signed_out", "lock.notice_body"].forEach((k) => {
+  ["lock.forgot_pin", "lock.reset_failed", "lock.reset_done", "lock.reset_signed_out", "lock.notice_body", "lock.reset_rate_limited", "lock.reset_no_password", "settings.pin_signed_out_warning"].forEach((k) => {
     assert.ok(en[k] && ar[k], k);
     assert.ok(!/encrypt/i.test(en[k]), k + " must not call the PIN encryption");
   });
+});
+
+test("launch order: init with a saved PIN shows the lock screen and the notice together", () => {
+  const root = path.join(__dirname, "..");
+  const lockScreen = makeEl();
+  lockScreen.style.display = "none";
+  const notice = makeEl();
+  notice.style.display = "none";
+  const real = { "app-lock-screen": lockScreen, "lock-notice": notice };
+  function loose() {
+    const f = function () {};
+    return new Proxy(f, {
+      get: (t, k) => {
+        if (k === Symbol.toPrimitive) return () => "";
+        if (k === "then") return undefined;
+        if (k === "length") return 0;
+        if (k === "value" || k === "textContent" || k === "innerHTML") return "";
+        return loose();
+      },
+      set: () => true,
+      apply: () => loose(),
+    });
+  }
+  const store = { mj_security_settings: JSON.stringify({ pinEnabled: true, hashedPin: "abc", privacyBlur: false, autoLock: "never" }) };
+  const doc = {
+    visibilityState: "visible",
+    getElementById: (id) => real[id] || loose(),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: () => loose(),
+    body: loose(),
+    documentElement: loose(),
+  };
+  const win = { addEventListener() {}, navigator: { onLine: true }, matchMedia: () => ({ matches: false, addEventListener() {} }), App: { showToast() {} } };
+  const sandbox = {
+    window: win, document: doc, navigator: win.navigator, console,
+    localStorage: {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; },
+    },
+    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    TextEncoder, Date, Math, JSON, parseInt, isNaN, Promise,
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(root, "js", "settings.js"), "utf8"), sandbox);
+  vm.runInContext(fs.readFileSync(path.join(root, "js", "settings", "security.js"), "utf8"), sandbox);
+  win.Settings.init();
+  assert.equal(lockScreen.style.display, "flex");
+  assert.equal(notice.style.display, "block");
+});
+
+test("lockApp while already locked keeps the typed password and the open forgot panel", () => {
+  const auth = authStub({ id: "u1", email: "a@b.c" }, { success: true });
+  const h = loadSecurity(PIN_ON, { auth });
+  h.sec.lockApp();
+  h.sec.startForgotPin();
+  h.els["forgot-pin-password"].value = "typing-in-progress";
+  h.els["unlock-pin-input"].value = "12";
+  h.sec.lockApp();
+  h.sec.onBackground();
+  assert.equal(h.els["forgot-pin-password"].value, "typing-in-progress");
+  assert.equal(h.els["unlock-pin-input"].value, "12");
+  assert.equal(h.els["forgot-pin-panel"].style.display, "block");
+  assert.equal(h.els["app-lock-screen"].style.display, "flex");
+});
+
+test("rate limited re-auth says try again later", async () => {
+  const auth = authStub({ id: "u1", email: "a@b.c" }, { success: false, reason: "rate_limited" });
+  const h = loadSecurity(PIN_ON, { auth });
+  h.sec.lockApp();
+  h.sec.startForgotPin();
+  h.els["forgot-pin-password"].value = "x";
+  await h.sec.submitForgotPin();
+  assert.match(h.els["forgot-pin-msg"].textContent, /Try again later/);
+  assert.doesNotMatch(h.els["forgot-pin-msg"].textContent, /did not work/);
+  assert.equal(h.getLive().hashedPin, "abc");
+});
+
+test("account without a password gets the no-password message instead of the form", () => {
+  const auth = authStub({ id: "u1", email: "a@b.c", app_metadata: { provider: "google" } }, { success: false });
+  const h = loadSecurity(PIN_ON, { auth });
+  h.sec.lockApp();
+  h.sec.startForgotPin();
+  assert.equal(h.els["forgot-pin-form"].style.display, "none");
+  assert.match(h.els["forgot-pin-msg"].textContent, /without a password/);
+});
+
+test("signed-out message is honest about clearing app data", () => {
+  const h = loadSecurity(PIN_ON, { auth: authStub(null, {}) });
+  h.sec.lockApp();
+  h.sec.startForgotPin();
+  const m = h.els["forgot-pin-msg"].textContent;
+  assert.match(m, /clearing the app data/);
+  assert.match(m, /deletes the notes/);
+  assert.doesNotMatch(m, /notes stay on this device/i);
+});
+
+test("signed-out user saving a PIN gets a warning, signed-in user does not", async () => {
+  for (const [user, expectWarn] of [[null, true], [{ id: "u1", email: "a@b.c" }, false]]) {
+    const h = loadSecurity({ pinEnabled: false, hashedPin: "", privacyBlur: false, autoLock: "never" }, { auth: authStub(user, {}) });
+    let current = { pinEnabled: false, hashedPin: "", privacyBlur: false, autoLock: "never" };
+    h.sec.setupEventListeners({ markSettingsDirty() {}, saveSettings() {}, getSecuritySettings: () => current });
+    h.els["security-pin-input"].value = "4321";
+    await h.els["btn-save-pin"].fire("click");
+    const warned = h.toasts.some((t) => t.kind === "warning" && /clearing the app data/.test(t.m));
+    assert.equal(warned, expectWarn);
+    assert.equal(current.hashedPin.length > 0, true, "PIN still saved, no bypass or block");
+  }
+});
+
+test("window blur without focus does not leave the backgrounded flag stuck", () => {
+  const h = loadSecurity({ ...PIN_ON, privacyBlur: true });
+  h.sec.initSecurity();
+  h.emitWin("blur");
+  assert.ok(h.classes.has("privacy-blurred"));
+  h.emitDoc("visibilitychange"); // document is visible
+  assert.ok(!h.classes.has("privacy-blurred"));
+  h.emitWin("blur");
+  assert.ok(h.classes.has("privacy-blurred"), "a later blur is handled again");
 });

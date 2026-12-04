@@ -116,6 +116,7 @@ window.SettingsSecurity = (function() {
   }
 
   const NOTICE_FLAG = 'mj_pin_lock_notice_seen';
+  const SIGNED_OUT_FALLBACK = 'Without signing in, the PIN cannot be reset. The only other way is clearing the app data, which deletes the notes on this device.';
 
   function byId(id) {
     return document.getElementById(id);
@@ -143,7 +144,7 @@ window.SettingsSecurity = (function() {
     let seen = null;
     try { seen = localStorage.getItem(NOTICE_FLAG); } catch (e) { seen = null; }
     if (seen) return false;
-    try { localStorage.setItem(NOTICE_FLAG, '1'); } catch (e) { /* ignore */ }
+    // Marked as seen only when the user dismisses it.
     if (notice) notice.style.display = 'block';
     return true;
   }
@@ -160,7 +161,11 @@ window.SettingsSecurity = (function() {
     const form = byId('forgot-pin-form');
     if (!hasPasswordAccount) {
       if (form) form.style.display = 'none';
-      setForgotMessage('lock.reset_signed_out', 'The PIN cannot be reset without signing in. Your notes stay on this device.', false);
+      if (user && user.email) {
+        setForgotMessage('lock.reset_no_password', 'This account signs in without a password, so the PIN cannot be reset here. The only other way is clearing the app data, which deletes the notes on this device.', false);
+      } else {
+        setForgotMessage('lock.reset_signed_out', SIGNED_OUT_FALLBACK, false);
+      }
       return;
     }
     if (form) form.style.display = '';
@@ -175,7 +180,7 @@ window.SettingsSecurity = (function() {
     if (!password) return { success: false, reason: 'invalid' };
     const auth = window.Auth;
     if (!auth || typeof auth.reauthenticateWithPassword !== 'function') {
-      setForgotMessage('lock.reset_signed_out', 'The PIN cannot be reset without signing in. Your notes stay on this device.', true);
+      setForgotMessage('lock.reset_signed_out', SIGNED_OUT_FALLBACK, true);
       return { success: false, reason: 'signed_out' };
     }
     const result = await auth.reauthenticateWithPassword(password);
@@ -184,9 +189,11 @@ window.SettingsSecurity = (function() {
       if (result && result.reason === 'offline') {
         setForgotMessage('lock.reset_offline', 'Could not reach the server. Check your connection and try again.', true);
       } else if (result && result.reason === 'signed_out') {
-        setForgotMessage('lock.reset_signed_out', 'The PIN cannot be reset without signing in. Your notes stay on this device.', true);
+        setForgotMessage('lock.reset_signed_out', SIGNED_OUT_FALLBACK, true);
+      } else if (result && result.reason === 'rate_limited') {
+        setForgotMessage('lock.reset_rate_limited', 'Too many attempts. Try again later. Your PIN was not changed.', true);
       } else {
-        setForgotMessage('lock.reset_failed', 'That password did not work. Your PIN was not changed.', true);
+        setForgotMessage('lock.reset_failed', 'Could not verify your account. Check your password and try again. Your PIN was not changed.', true);
       }
       return result || { success: false, reason: 'invalid' };
     }
@@ -214,6 +221,9 @@ window.SettingsSecurity = (function() {
     if (!securitySettings.pinEnabled || !securitySettings.hashedPin) return;
     const lockScreen = document.getElementById('app-lock-screen');
     if (lockScreen) {
+      // A stray blur or background event while the lock screen is already
+      // up must not wipe what the user is typing or close the forgot panel.
+      if (lockScreen.style.display === 'flex') return;
       lockScreen.style.display = 'flex';
       showForgotPanel(false);
       maybeShowLockNotice();
@@ -362,8 +372,13 @@ window.SettingsSecurity = (function() {
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (documentIsHidden()) onBackground();
-      else onForeground();
+      if (documentIsHidden()) {
+        onBackground();
+      } else {
+        // Visible again: clear the flag even if a window blur never got its focus event.
+        onForeground();
+        backgrounded = false;
+      }
     });
 
     // Capacitor (Android). Absent in the plain web build.
@@ -408,6 +423,7 @@ window.SettingsSecurity = (function() {
       noticeOk.addEventListener('click', () => {
         const notice = document.getElementById('lock-notice');
         if (notice) notice.style.display = 'none';
+        markLockNoticeSeen();
       });
     }
 
@@ -498,6 +514,10 @@ window.SettingsSecurity = (function() {
         commitSecurity({ hashedPin: hashed, pinEnabled: true });
         // A PIN set after this update needs no "lock is now active" notice.
         markLockNoticeSeen();
+        const authUser = window.Auth && typeof window.Auth.getUser === 'function' ? window.Auth.getUser() : null;
+        if (!authUser && window.App && window.App.showToast) {
+          window.App.showToast(t('settings.pin_signed_out_warning', 'You are not signed in. If you forget this PIN you cannot recover it without clearing the app data, which deletes your notes on this device. Export a backup first in Settings, Backup.'), 'warning');
+        }
         pinInput.value = '';
         const statusText = document.getElementById('security-pin-status-text');
         if (statusText) statusText.textContent = t('settings.pin_saved', 'PIN saved securely. Enter 4 digits to change.');
