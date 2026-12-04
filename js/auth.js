@@ -2023,12 +2023,37 @@ window.Auth = (function() {
 
   function getUser() { return currentUser; }
 
+  // Check the current user's account password without touching the session
+  // state held by this module. The password is only passed to the client.
+  async function reauthenticateWithPassword(password) {
+    if (!currentUser || !currentUser.email) return { success: false, reason: 'signed_out' };
+    if (!password) return { success: false, reason: 'invalid' };
+    const client = getSupabaseClient();
+    if (!client || !client.auth || typeof client.auth.signInWithPassword !== 'function') {
+      return { success: false, reason: 'offline' };
+    }
+    try {
+      const result = await client.auth.signInWithPassword({ email: currentUser.email, password });
+      if (!result || result.error || !result.data || !result.data.user) {
+        const err = result && result.error;
+        const status = err && err.status ? err.status : 0;
+        const networkIssue = !!err && /fetch|network/i.test(String(err.message || ''));
+        return { success: false, reason: (status >= 500 || networkIssue) ? 'offline' : 'invalid' };
+      }
+      if (result.data.user.id !== currentUser.id) return { success: false, reason: 'invalid' };
+      return { success: true };
+    } catch (err) {
+      return { success: false, reason: 'offline' };
+    }
+  }
+
   return {
     init,
     signOut,
     openSignIn,
     deleteCloudAccountAndData,
     getUser,
+    reauthenticateWithPassword,
     getDisplayName,
     needsOnboarding,
     resolveFocusOrder,

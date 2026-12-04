@@ -1036,6 +1036,7 @@ window.Settings = (function() {
       getNoteSettings: () => noteSettings,
       getNotificationSettings: () => notificationSettings,
       getSecuritySettings: () => securitySettings,
+      commitSecurity: commitSecuritySettings,
       getAccessibilitySettings: () => accessibilitySettings,
       recomputeDirtyState,
       setDraftThemeMode: (mode) => {
@@ -1118,6 +1119,21 @@ window.Settings = (function() {
     return { ...securitySettings };
   }
 
+  // Apply a change to the live security settings and mark it as saved, so a
+  // later Cancel does not roll it back. Only the security key is written.
+  function commitSecuritySettings(patch) {
+    if (!patch || typeof patch !== 'object') return;
+    Object.assign(securitySettings, patch);
+    if (savedSnapshot && savedSnapshot.security) Object.assign(savedSnapshot.security, patch);
+    try {
+      localStorage.setItem(SECURITY_SETTINGS_KEY, JSON.stringify(securitySettings));
+    } catch (e) {
+      console.error('Failed to save security settings', e);
+    }
+    syncControlsWithState();
+    recomputeDirtyState();
+  }
+
   function getAccessibilitySetting(key) {
     return accessibilitySettings[key];
   }
@@ -1142,6 +1158,7 @@ window.Settings = (function() {
     getNotificationSettings,
     getSecuritySetting,
     getSecuritySettings,
+    commitSecuritySettings,
     getAccessibilitySetting,
     getAccessibilitySettings,
     setAccessibilitySetting,

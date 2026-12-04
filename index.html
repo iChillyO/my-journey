@@ -2683,6 +2683,22 @@
         <button type="button" class="btn btn-primary" id="btn-unlock-app" style="width: 100%;">
           <span data-i18n="lock.unlock_btn">Unlock</span>
         </button>
+        <button type="button" class="btn btn-ghost" id="btn-forgot-pin" style="margin-top: 0.75rem; font-size: 0.8rem;" data-i18n="lock.forgot_pin">Forgot PIN?</button>
+        <div id="lock-notice" role="note" style="display: none; margin-top: 1rem; text-align: start; font-size: 0.8rem; color: var(--text-secondary);">
+          <strong data-i18n="lock.notice_title">PIN lock is now active</strong>
+          <p style="margin: 0.35rem 0 0.5rem 0;" data-i18n="lock.notice_body">Your PIN now locks the app. Enter the PIN you set earlier. If you forgot it, tap Forgot PIN and enter your account password. The PIN is a screen lock only.</p>
+          <button type="button" class="btn btn-secondary" id="btn-lock-notice-ok" style="width: 100%;" data-i18n="lock.notice_ok">Got it</button>
+        </div>
+        <div id="forgot-pin-panel" style="display: none; margin-top: 1rem; text-align: start;">
+          <strong style="font-size: 0.9rem;" data-i18n="lock.reset_title">Reset your PIN</strong>
+          <p id="forgot-pin-msg" style="margin: 0.35rem 0 0.75rem 0; font-size: 0.8rem; color: var(--text-secondary);" data-i18n="lock.reset_desc">Enter your account password to remove the PIN.</p>
+          <div id="forgot-pin-form">
+            <label for="forgot-pin-password" class="sr-only" data-i18n="lock.reset_password_label">Account password</label>
+            <input type="password" id="forgot-pin-password" class="input" aria-label="Account password" data-i18n-aria="lock.reset_password_label" autocomplete="current-password" style="width: 100%; margin-bottom: 0.75rem;">
+            <button type="button" class="btn btn-primary" id="btn-forgot-pin-submit" style="width: 100%;" data-i18n="lock.reset_submit">Remove PIN</button>
+          </div>
+          <button type="button" class="btn btn-ghost" id="btn-forgot-pin-cancel" style="width: 100%; margin-top: 0.5rem;" data-i18n="lock.reset_cancel">Back</button>
+        </div>
       </div>
     </div>
 

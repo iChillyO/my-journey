@@ -2003,7 +2003,11 @@ textarea::placeholder {
 }
 
 /* Privacy Blur on window blur */
-body.privacy-blurred #main-content {
+body.privacy-blurred #main-content,
+body.privacy-blurred .modal-overlay,
+body.privacy-blurred #mobile-header,
+body.privacy-blurred #mobile-tab-bar,
+body.privacy-blurred #ask-notes-modal {
   filter: blur(12px) !important;
   pointer-events: none !important;
   user-select: none !important;
