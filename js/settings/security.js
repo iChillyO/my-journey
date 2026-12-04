@@ -23,7 +23,11 @@ window.SettingsSecurity = (function() {
   let lockoutInterval = null;
 
   function getSecuritySettings() {
-    return (window.Settings && window.Settings._securitySettings) || {
+    if (window.Settings && typeof window.Settings.getSecuritySettings === 'function') {
+      const live = window.Settings.getSecuritySettings();
+      if (live) return live;
+    }
+    return {
       pinEnabled: false,
       hashedPin: '',
       privacyBlur: false,
@@ -111,12 +115,118 @@ window.SettingsSecurity = (function() {
     }, 1000);
   }
 
+  const NOTICE_FLAG = 'mj_pin_lock_notice_seen';
+  const SIGNED_OUT_FALLBACK = 'Without signing in, the PIN cannot be reset. The only other way is clearing the app data, which deletes the notes on this device.';
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function showForgotPanel(show) {
+    const panel = byId('forgot-pin-panel');
+    if (panel) panel.style.display = show ? 'block' : 'none';
+    const forgotBtn = byId('btn-forgot-pin');
+    if (forgotBtn) forgotBtn.style.display = show ? 'none' : '';
+    const pw = byId('forgot-pin-password');
+    if (pw) pw.value = '';
+  }
+
+  function setForgotMessage(key, fallback, isError) {
+    const msg = byId('forgot-pin-msg');
+    if (!msg) return;
+    msg.textContent = t(key, fallback);
+    msg.style.color = isError ? '#ef4444' : 'var(--text-secondary)';
+  }
+
+  // One-time notice shown on the first lock screen after the PIN lock started working.
+  function maybeShowLockNotice() {
+    const notice = byId('lock-notice');
+    let seen = null;
+    try { seen = localStorage.getItem(NOTICE_FLAG); } catch (e) { seen = null; }
+    if (seen) return false;
+    // Marked as seen only when the user dismisses it.
+    if (notice) notice.style.display = 'block';
+    return true;
+  }
+
+  function markLockNoticeSeen() {
+    try { localStorage.setItem(NOTICE_FLAG, '1'); } catch (e) { /* ignore */ }
+  }
+
+  function startForgotPin() {
+    const user = window.Auth && typeof window.Auth.getUser === 'function' ? window.Auth.getUser() : null;
+    const hasPasswordAccount = !!(user && user.email &&
+      (!user.app_metadata || !user.app_metadata.provider || user.app_metadata.provider === 'email'));
+    showForgotPanel(true);
+    const form = byId('forgot-pin-form');
+    if (!hasPasswordAccount) {
+      if (form) form.style.display = 'none';
+      if (user && user.email) {
+        setForgotMessage('lock.reset_no_password', 'This account signs in without a password, so the PIN cannot be reset here. The only other way is clearing the app data, which deletes the notes on this device.', false);
+      } else {
+        setForgotMessage('lock.reset_signed_out', SIGNED_OUT_FALLBACK, false);
+      }
+      return;
+    }
+    if (form) form.style.display = '';
+    setForgotMessage('lock.reset_desc', 'Enter your account password to remove the PIN.', false);
+    const pw = byId('forgot-pin-password');
+    if (pw) setTimeout(() => pw.focus(), 50);
+  }
+
+  async function submitForgotPin() {
+    const pwEl = byId('forgot-pin-password');
+    const password = pwEl ? pwEl.value : '';
+    if (!password) return { success: false, reason: 'invalid' };
+    const auth = window.Auth;
+    if (!auth || typeof auth.reauthenticateWithPassword !== 'function') {
+      setForgotMessage('lock.reset_signed_out', SIGNED_OUT_FALLBACK, true);
+      return { success: false, reason: 'signed_out' };
+    }
+    const result = await auth.reauthenticateWithPassword(password);
+    if (pwEl) pwEl.value = '';
+    if (!result || !result.success) {
+      if (result && result.reason === 'offline') {
+        setForgotMessage('lock.reset_offline', 'Could not reach the server. Check your connection and try again.', true);
+      } else if (result && result.reason === 'signed_out') {
+        setForgotMessage('lock.reset_signed_out', SIGNED_OUT_FALLBACK, true);
+      } else if (result && result.reason === 'rate_limited') {
+        setForgotMessage('lock.reset_rate_limited', 'Too many attempts. Try again later. Your PIN was not changed.', true);
+      } else {
+        setForgotMessage('lock.reset_failed', 'Could not verify your account. Check your password and try again. Your PIN was not changed.', true);
+      }
+      return result || { success: false, reason: 'invalid' };
+    }
+    if (window.Settings && typeof window.Settings.commitSecuritySettings === 'function') {
+      window.Settings.commitSecuritySettings({ pinEnabled: false, hashedPin: '' });
+    }
+    localStorage.removeItem('mj_pin_failed_attempts');
+    localStorage.removeItem('mj_pin_lockout_until');
+    if (lockoutInterval) { clearInterval(lockoutInterval); lockoutInterval = null; }
+    const lockScreen = byId('app-lock-screen');
+    if (lockScreen) lockScreen.style.display = 'none';
+    showForgotPanel(false);
+    markLockNoticeSeen();
+    const notice = byId('lock-notice');
+    if (notice) notice.style.display = 'none';
+    if (inactivityTimer) { clearTimeout(inactivityTimer); inactivityTimer = null; }
+    if (window.App && window.App.showToast) {
+      window.App.showToast(t('lock.reset_done', 'PIN removed. You can set a new one in Settings.'), 'success');
+    }
+    return { success: true };
+  }
+
   function lockApp() {
     const securitySettings = getSecuritySettings();
     if (!securitySettings.pinEnabled || !securitySettings.hashedPin) return;
     const lockScreen = document.getElementById('app-lock-screen');
     if (lockScreen) {
+      // A stray blur or background event while the lock screen is already
+      // up must not wipe what the user is typing or close the forgot panel.
+      if (lockScreen.style.display === 'flex') return;
       lockScreen.style.display = 'flex';
+      showForgotPanel(false);
+      maybeShowLockNotice();
       const input = document.getElementById('unlock-pin-input');
       const submitBtn = document.getElementById('btn-unlock-app');
       const desc = document.getElementById('lock-screen-desc');
@@ -165,6 +275,8 @@ window.SettingsSecurity = (function() {
       localStorage.removeItem('mj_pin_lockout_until');
       const lockScreen = document.getElementById('app-lock-screen');
       if (lockScreen) lockScreen.style.display = 'none';
+      const noticeEl = document.getElementById('lock-notice');
+      if (noticeEl) noticeEl.style.display = 'none';
       resetInactivityTimer();
       if (window.App && window.App.showToast) {
         window.App.showToast(t('lock.unlocked', 'Workspace unlocked.'), 'success');
@@ -210,20 +322,78 @@ window.SettingsSecurity = (function() {
     }, minutes * 60 * 1000);
   }
 
+  // The app can lose focus through three signals: window blur, document
+  // visibilitychange and the Capacitor appStateChange event. WebViews do not
+  // fire window blur reliably, so all three feed one state machine. The flag
+  // makes sure a single trip to the background is handled once.
+  let backgrounded = false;
+  let backgroundedAt = 0;
+  let listenersWired = false;
+
+  function onBackground() {
+    if (backgrounded) return;
+    backgrounded = true;
+    backgroundedAt = Date.now();
+    const securitySettings = getSecuritySettings();
+    if (securitySettings.privacyBlur) {
+      document.body.classList.add('privacy-blurred');
+    }
+    if (securitySettings.pinEnabled && securitySettings.hashedPin && securitySettings.autoLock === 'blur') {
+      lockApp();
+    }
+  }
+
+  function onForeground() {
+    if (!backgrounded) return;
+    backgrounded = false;
+    document.body.classList.remove('privacy-blurred');
+    const securitySettings = getSecuritySettings();
+    if (!securitySettings.pinEnabled || !securitySettings.hashedPin) return;
+    const minutes = parseInt(securitySettings.autoLock, 10);
+    if (!isNaN(minutes) && minutes > 0 && Date.now() - backgroundedAt >= minutes * 60 * 1000) {
+      lockApp();
+    }
+  }
+
+  function documentIsHidden() {
+    return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  }
+
   function initSecurity() {
-    window.addEventListener('blur', () => {
-      const securitySettings = getSecuritySettings();
-      if (securitySettings.privacyBlur) {
-        document.body.classList.add('privacy-blurred');
-      }
-      if (securitySettings.pinEnabled && securitySettings.hashedPin && securitySettings.autoLock === 'blur') {
-        lockApp();
+    if (listenersWired) return;
+    listenersWired = true;
+
+    // Fallback for desktop browsers and the PWA.
+    window.addEventListener('blur', onBackground);
+    window.addEventListener('focus', () => {
+      // A hidden document is still in the background, wait for visibilitychange.
+      if (documentIsHidden()) return;
+      onForeground();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (documentIsHidden()) {
+        onBackground();
+      } else {
+        // Visible again: clear the flag even if a window blur never got its focus event.
+        onForeground();
+        backgrounded = false;
       }
     });
 
-    window.addEventListener('focus', () => {
-      document.body.classList.remove('privacy-blurred');
-    });
+    // Capacitor (Android). Absent in the plain web build.
+    try {
+      const cap = window.Capacitor;
+      const appPlugin = cap && cap.Plugins && cap.Plugins.App;
+      if (appPlugin && typeof appPlugin.addListener === 'function') {
+        appPlugin.addListener('appStateChange', (state) => {
+          if (state && state.isActive) onForeground();
+          else onBackground();
+        });
+      }
+    } catch (e) {
+      // Capacitor not available, other signals still work.
+    }
 
     // Inactivity activity tracking
     ['mousemove', 'keydown', 'click', 'touchstart'].forEach(evt => {
@@ -235,6 +405,27 @@ window.SettingsSecurity = (function() {
     // Hook unlock screen button
     const unlockBtn = document.getElementById('btn-unlock-app');
     const unlockInput = document.getElementById('unlock-pin-input');
+
+    const forgotBtn = document.getElementById('btn-forgot-pin');
+    if (forgotBtn) forgotBtn.addEventListener('click', startForgotPin);
+    const forgotCancel = document.getElementById('btn-forgot-pin-cancel');
+    if (forgotCancel) forgotCancel.addEventListener('click', () => showForgotPanel(false));
+    const forgotSubmit = document.getElementById('btn-forgot-pin-submit');
+    if (forgotSubmit) forgotSubmit.addEventListener('click', () => { submitForgotPin(); });
+    const forgotPw = document.getElementById('forgot-pin-password');
+    if (forgotPw) {
+      forgotPw.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitForgotPin();
+      });
+    }
+    const noticeOk = document.getElementById('btn-lock-notice-ok');
+    if (noticeOk) {
+      noticeOk.addEventListener('click', () => {
+        const notice = document.getElementById('lock-notice');
+        if (notice) notice.style.display = 'none';
+        markLockNoticeSeen();
+      });
+    }
 
     if (unlockBtn && unlockInput) {
       unlockBtn.addEventListener('click', () => {
@@ -286,17 +477,21 @@ window.SettingsSecurity = (function() {
     const markSettingsDirty = opts.markSettingsDirty || function() {};
     const saveSettings = opts.saveSettings || function() {};
     const getSecuritySettingsFn = opts.getSecuritySettings || getSecuritySettings;
-    const securitySettings = getSecuritySettingsFn();
-    const savedSnapshot = (window.Settings && window.Settings.captureSettingsSnapshot) ? {} : {};
+    // Always read the live settings object inside each handler. Settings
+    // replaces that object on Cancel and on modal close, so a reference
+    // captured once here would go stale.
+    const live = () => getSecuritySettingsFn();
+    const commitSecurity = opts.commitSecurity || function() {};
 
     const pinToggle = document.getElementById('security-pin-toggle');
     const pinConfigArea = document.getElementById('security-pin-config');
     if (pinToggle) {
       pinToggle.addEventListener('change', (e) => {
-        securitySettings.pinEnabled = e.target.checked;
+        const current = live();
+        current.pinEnabled = e.target.checked;
         if (pinConfigArea) pinConfigArea.style.display = e.target.checked ? 'block' : 'none';
         if (!e.target.checked) {
-          securitySettings.hashedPin = '';
+          current.hashedPin = '';
         }
         markSettingsDirty();
       });
@@ -311,12 +506,17 @@ window.SettingsSecurity = (function() {
           if (window.App && window.App.showToast) window.App.showToast(t('settings.pin_invalid', 'PIN must be exactly 4 numeric digits.'), 'warning');
           return;
         }
-        securitySettings.hashedPin = await hashPin(pin);
-        securitySettings.pinEnabled = true;
+        const hashed = await hashPin(pin);
+        const current = live();
+        current.hashedPin = hashed;
+        current.pinEnabled = true;
         saveSettings();
-        if (savedSnapshot && savedSnapshot.security) {
-          savedSnapshot.security.hashedPin = securitySettings.hashedPin;
-          savedSnapshot.security.pinEnabled = true;
+        commitSecurity({ hashedPin: hashed, pinEnabled: true });
+        // A PIN set after this update needs no "lock is now active" notice.
+        markLockNoticeSeen();
+        const authUser = window.Auth && typeof window.Auth.getUser === 'function' ? window.Auth.getUser() : null;
+        if (!authUser && window.App && window.App.showToast) {
+          window.App.showToast(t('settings.pin_signed_out_warning', 'You are not signed in. If you forget this PIN you cannot recover it without clearing the app data, which deletes your notes on this device. Export a backup first in Settings, Backup.'), 'warning');
         }
         pinInput.value = '';
         const statusText = document.getElementById('security-pin-status-text');
@@ -328,7 +528,7 @@ window.SettingsSecurity = (function() {
     const privacyBlurToggle = document.getElementById('security-privacy-blur');
     if (privacyBlurToggle) {
       privacyBlurToggle.addEventListener('change', (e) => {
-        securitySettings.privacyBlur = e.target.checked;
+        live().privacyBlur = e.target.checked;
         markSettingsDirty();
       });
     }
@@ -336,7 +536,7 @@ window.SettingsSecurity = (function() {
     const autolockSelect = document.getElementById('security-autolock-select');
     if (autolockSelect) {
       autolockSelect.addEventListener('change', (e) => {
-        securitySettings.autoLock = e.target.value;
+        live().autoLock = e.target.value;
         markSettingsDirty();
         resetInactivityTimer();
       });
@@ -371,6 +571,10 @@ window.SettingsSecurity = (function() {
     lockApp,
     attemptUnlock,
     resetInactivityTimer,
+    startForgotPin,
+    submitForgotPin,
+    onBackground,
+    onForeground,
     initSecurity,
     syncControls,
     readControls,
