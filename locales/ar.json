@@ -728,6 +728,7 @@
   "billing.verifying_purchase": "جاري التحقق من عملية الشراء مع Google Play...",
   "billing.subscription_active": "اشتراك بلس نشط الآن. شكراً لدعمك!",
   "billing.purchase_failed": "تعذر إتمام عملية الشراء.",
+  "billing.payment_pending": "الدفع قيد الانتظار. سيتم تفعيل بلس بمجرد تأكيد الدفع من Google Play.",
   "billing.signin_required_restore": "يرجى تسجيل الدخول لاستعادة المشتريات المرتبطة بحسابك.",
   "billing.checking_subscriptions": "جاري التحقق من Google Play للاشتراكات النشطة...",
   "billing.purchases_restored": "تمت استعادة المشتريات. اشتراك بلس نشط الآن.",

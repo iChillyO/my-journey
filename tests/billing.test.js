@@ -650,4 +650,78 @@ test('store price loading, ready, and failure states', async () => {
     assert.ok(!confirmed.includes(needle), confirmed);
   });
 });
+
+test('pending native purchases show payment pending without verifying or granting Plus', async () => {
+  const Entitlements = global.window.Entitlements;
+  const toasts = [];
+  const originalFetch = global.fetch;
+  const originalToast = global.window.App.showToast;
+  const realRefresh = Entitlements.refresh;
+  const realGetState = Entitlements.getState;
+  const verifyCalls = [];
+
+  global.fetch = async (url) => {
+    verifyCalls.push(url);
+    throw new Error('must not verify a pending purchase');
+  };
+  global.window.App.showToast = (message, level) => {
+    toasts.push({ message, level });
+  };
+  Entitlements.refresh = async () => ({ plan: 'free', status: 'active' });
+  Entitlements.getState = () => ({ plan: 'free', status: 'active' });
+  global.window.SupabaseClient = {
+    client: {
+      auth: {
+        getSession: async () => ({
+          data: { session: { user: { id: 'user-pending' }, access_token: 'tok-session' } }
+        })
+      }
+    }
+  };
+  global.window.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      GooglePlayBilling: {
+        querySkuDetails: async () => ({
+          products: [
+            { productId: 'plus_monthly', price: money(4, 'USD'), currency: 'USD', priceAmountMicros: 4000000 },
+            { productId: 'plus_annual', price: money(36, 'USD'), currency: 'USD', priceAmountMicros: 36000000 }
+          ]
+        }),
+        launchBillingFlow: async () => ({
+          state: 'pending',
+          purchaseToken: 'tok-pending-purchase',
+          orderId: null
+        }),
+        queryPurchases: async () => ({
+          purchases: [
+            { productId: 'plus_annual', purchaseToken: 'tok-pending-purchase', orderId: null, state: 'pending' }
+          ]
+        })
+      }
+    }
+  };
+
+  try {
+    await Billing.loadStorePrices();
+
+    toasts.length = 0;
+    await Billing.purchase('plus_annual');
+    assert.strictEqual(verifyCalls.length, 0);
+    assert.ok(toasts.some((t) => t.level === 'info' && /payment pending/i.test(t.message)));
+    assert.strictEqual(Entitlements.getState().plan, 'free');
+
+    toasts.length = 0;
+    await Billing.restorePurchases();
+    assert.strictEqual(verifyCalls.length, 0);
+    assert.ok(toasts.some((t) => t.level === 'info' && /payment pending/i.test(t.message)));
+    assert.strictEqual(Entitlements.getState().plan, 'free');
+  } finally {
+    global.fetch = originalFetch;
+    global.window.App.showToast = originalToast;
+    Entitlements.refresh = realRefresh;
+    Entitlements.getState = realGetState;
+    delete global.window.Capacitor;
+  }
+});
 });

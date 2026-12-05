@@ -728,6 +728,7 @@
   "billing.verifying_purchase": "Verifying purchase with Google Play...",
   "billing.subscription_active": "Your Plus subscription is active. Thank you for your support!",
   "billing.purchase_failed": "Purchase could not be completed.",
+  "billing.payment_pending": "Payment pending. Plus will activate once Google Play confirms payment.",
   "billing.signin_required_restore": "Please sign in to restore purchases linked to your account.",
   "billing.checking_subscriptions": "Checking Google Play for active subscriptions...",
   "billing.purchases_restored": "Purchases restored. Your Plus subscription is active.",
