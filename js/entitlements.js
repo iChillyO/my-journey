@@ -87,6 +87,11 @@ window.Entitlements = (function() {
   function snapshotGrantsPlus(snapshot) {
     if (!snapshot || snapshot.source !== 'server' || !snapshot.isAuthenticated) return false;
     if (snapshot.plan !== PLANS.PLUS) return false;
+    if (snapshot.status === 'cancelled') {
+      // Auto-renew was turned off, but the paid period runs until expiry.
+      const cancelledExpiry = Date.parse(snapshot.expiresAt || '');
+      return !Number.isNaN(cancelledExpiry) && Date.now() < cancelledExpiry;
+    }
     if (snapshot.status !== 'active' && snapshot.status !== 'grace_period') return false;
     if (snapshot.expiresAt) {
       const expiresAt = Date.parse(snapshot.expiresAt);
@@ -218,8 +223,10 @@ window.Entitlements = (function() {
     const isPlayActive = !!(
       entData &&
       entData.plan === PLANS.PLUS &&
-      (entData.status === 'active' || entData.status === 'grace_period') &&
-      (!entData.expires_at || Date.parse(entData.expires_at) > now || entData.status === 'grace_period')
+      (entData.status === 'active' || entData.status === 'grace_period' || entData.status === 'cancelled') &&
+      (entData.status === 'cancelled'
+        ? (!!entData.expires_at && Date.parse(entData.expires_at) > now)
+        : (!entData.expires_at || Date.parse(entData.expires_at) > now || entData.status === 'grace_period'))
     );
 
     // Referral credit active check (credit_until > now)

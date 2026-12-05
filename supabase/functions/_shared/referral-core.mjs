@@ -321,7 +321,11 @@ export async function computeServerEntitlement({ supabaseAdmin, userId, now = ne
   const playStatus = entData && typeof entData.status === "string" ? entData.status : "active";
   const playExpiresAt = entData && entData.expires_at ? entData.expires_at : null;
   let isPlayActive = false;
-  if (isPlayPlan && (playStatus === "active" || playStatus === "grace_period")) {
+  if (isPlayPlan && playStatus === "cancelled") {
+    // Auto-renew off: access continues until the paid period ends.
+    const cancelledExp = playExpiresAt ? new Date(playExpiresAt).getTime() : NaN;
+    isPlayActive = !isNaN(cancelledExp) && now.getTime() < cancelledExp;
+  } else if (isPlayPlan && (playStatus === "active" || playStatus === "grace_period")) {
     if (playExpiresAt) {
       const exp = new Date(playExpiresAt).getTime();
       isPlayActive = isNaN(exp) || now.getTime() < exp || playStatus === "grace_period";
