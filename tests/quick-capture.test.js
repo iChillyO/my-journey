@@ -1753,7 +1753,7 @@ test('Static & privacy guards: TABLE_COLUMNS, zero console/emoji, 29 i18n keys a
   vm.runInNewContext(tcMatch[0].replace('const TABLE_COLUMNS', 'this.TABLE_COLUMNS'), tcSandbox);
   const expectedCols = {
     braindump: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'text', 'color', 'pinned', 'archived', 'tags', 'type', 'items', 'folder'],
-    goals: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'tags', 'status', 'category', 'deadline', 'milestones'],
+    goals: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'pitfalls', 'tags', 'status', 'category', 'deadline', 'milestones'],
     tasks: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'tags', 'due_date', 'status', 'priority', 'category'],
     events: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'notes', 'color', 'date', 'type'],
     journal: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'content', 'tags', 'date', 'mood'],
@@ -1844,10 +1844,10 @@ test('Static & privacy guards: TABLE_COLUMNS, zero console/emoji, 29 i18n keys a
     assert.equal(I18n.locales.ar[key], arJson[key], `js/i18n.js AR mismatch for ${key}`);
   }
 
-  // 5. sw.js CACHE_NAME === 'my-journey-v93' + ASSETS precaching & index.html script order
+  // 5. sw.js CACHE_NAME === 'my-journey-v94' + ASSETS precaching & index.html script order
   const swSrc = readRel('sw.js');
   const cacheMatch = swSrc.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
-  assert.ok(cacheMatch && cacheMatch[1] === 'my-journey-v93', 'sw.js CACHE_NAME must be my-journey-v93');
+  assert.ok(cacheMatch && cacheMatch[1] === 'my-journey-v94', 'sw.js CACHE_NAME must be my-journey-v94');
   assert.ok(swSrc.includes("'./js/quick-parse.js'"));
   assert.ok(swSrc.includes("'./js/quick-capture.js'"));
 
