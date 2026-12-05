@@ -103,6 +103,9 @@ async function runWebhookSimulation(opts) {
     nowMs,
     sandboxEnv,
   } = opts;
+  const packageName = Object.prototype.hasOwnProperty.call(opts, "packageName")
+    ? opts.packageName
+    : "com.myjourney.app";
   const serviceAccountJson = Object.prototype.hasOwnProperty.call(opts, "serviceAccountJson")
     ? opts.serviceAccountJson
     : TEST_SA_JSON;
@@ -115,14 +118,21 @@ async function runWebhookSimulation(opts) {
     serviceAccountJson,
     purchaseToken,
     productId,
-    packageName: "com.myjourney.app",
+    packageName,
     notificationType,
     fetchImpl,
     nowMs,
   });
 
   if (!entitlementResult.ok) {
-    return { status: entitlementResult.status, error: entitlementResult.error, calls, requests };
+    return {
+      status: entitlementResult.status,
+      acknowledge: Boolean(entitlementResult.acknowledge),
+      reason: entitlementResult.reason,
+      error: entitlementResult.error,
+      calls,
+      requests,
+    };
   }
 
   const persistResult = await applyPlayEntitlementUpdate({
@@ -398,9 +408,9 @@ describe("Play Billing Webhook v2 refresh and expiry handling", () => {
       }),
     });
     assert.equal(pending.status, 200);
-    assert.equal(pending.calls.entitlementsUpdate[0].payload.plan, "free");
-    assert.equal(pending.calls.entitlementsUpdate[0].payload.status, "active");
     assert.equal(pending.calls.purchasesUpdate[0].payload.purchase_state, "pending");
+    assert.equal(pending.calls.entitlementsUpdate.length, 0, "PENDING must leave user_entitlements row unchanged when CHECK constraint has no pending status");
+    assert.equal(pending.persistResult.entitlementUnchanged, true);
     assert.equal(pending.calls.rpc.length, 0);
   });
 
@@ -415,6 +425,17 @@ describe("Play Billing Webhook v2 refresh and expiry handling", () => {
     assert.equal(httpError.calls.purchasesUpdate.length, 0);
     assert.equal(httpError.calls.entitlementsUpdate.length, 0);
     assert.equal(httpError.calls.rpc.length, 0);
+
+    const rateLimited = await runWebhookSimulation({
+      notificationType: 2,
+      nowMs: NOW,
+      playHandler: async () => ({ ok: false, status: 429, async json() { return {}; } }),
+    });
+    assert.ok(rateLimited.status >= 500 && rateLimited.status < 600);
+    assert.equal(rateLimited.error, "play_rate_limited");
+    assert.equal(rateLimited.calls.purchasesUpdate.length, 0);
+    assert.equal(rateLimited.calls.entitlementsUpdate.length, 0);
+    assert.equal(rateLimited.calls.rpc.length, 0);
 
     const networkError = await runWebhookSimulation({
       notificationType: 3,
@@ -458,6 +479,136 @@ describe("Play Billing Webhook v2 refresh and expiry handling", () => {
     const unknownState = mapPlaySubscriptionV2ToEntitlement({ subscriptionState: "SUBSCRIPTION_STATE_UNSPECIFIED" }, { nowMs: NOW });
     assert.equal(unknownState.ok, false);
     assert.ok(unknownState.status >= 500 && unknownState.status < 600);
+  });
+
+  test("8. Permanent Play 4xx errors (404, 410, other non-429 4xx) return 200 ack with zero DB writes", async () => {
+    for (const httpCode of [400, 404, 410]) {
+      const res = await runWebhookSimulation({
+        notificationType: 2,
+        nowMs: NOW,
+        purchaseToken: "secret_token_should_never_leak",
+        playHandler: async () => ({ ok: false, status: httpCode, async json() { return {}; } }),
+      });
+      assert.equal(res.status, 200, `Play HTTP ${httpCode} must be acknowledged with 200`);
+      assert.equal(res.acknowledge, true);
+      assert.equal(res.reason, `play_http_${httpCode}`);
+      assert.ok(!String(res.reason).includes("secret_token"));
+      assert.equal(res.calls.purchasesUpdate.length, 0);
+      assert.equal(res.calls.entitlementsUpdate.length, 0);
+      assert.equal(res.calls.rpc.length, 0);
+    }
+  });
+
+  test("9. Allowlist, past-expiry ACTIVE, PENDING_PURCHASE_CANCELED, and packageName pinning", async () => {
+    // Non-allowlisted lineItem products only -> 5xx unusable, zero DB writes
+    const unknownProductOnly = await runWebhookSimulation({
+      notificationType: 4,
+      nowMs: NOW,
+      playHandler: async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+            lineItems: [{ productId: "other_app_sku", expiryTime: FUTURE_EXPIRY }],
+          };
+        },
+      }),
+    });
+    assert.ok(unknownProductOnly.status >= 500 && unknownProductOnly.status < 600);
+    assert.equal(unknownProductOnly.calls.purchasesUpdate.length, 0);
+    assert.equal(unknownProductOnly.calls.entitlementsUpdate.length, 0);
+
+    // Allowlisted product with no expiry must NOT fall back to non-allowlisted item's expiry
+    const noFallbackToNonAllowlisted = await runWebhookSimulation({
+      notificationType: 2,
+      nowMs: NOW,
+      playHandler: async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+            lineItems: [
+              { productId: "plus_monthly" },
+              { productId: "other_app_sku", expiryTime: FUTURE_EXPIRY },
+            ],
+          };
+        },
+      }),
+    });
+    assert.ok(noFallbackToNonAllowlisted.status >= 500 && noFallbackToNonAllowlisted.status < 600);
+    assert.equal(noFallbackToNonAllowlisted.calls.entitlementsUpdate.length, 0);
+
+    // SUBSCRIPTION_STATE_ACTIVE with expiryTime in the past -> free / expired
+    const pastActive = await runWebhookSimulation({
+      notificationType: 4,
+      nowMs: NOW,
+      playHandler: async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+            lineItems: [{ productId: "plus_monthly", expiryTime: PAST_EXPIRY }],
+          };
+        },
+      }),
+    });
+    assert.equal(pastActive.status, 200);
+    assert.equal(pastActive.calls.entitlementsUpdate[0].payload.plan, "free");
+    assert.equal(pastActive.calls.entitlementsUpdate[0].payload.status, "expired");
+    assert.equal(pastActive.calls.entitlementsUpdate[0].payload.expires_at, PAST_EXPIRY);
+    assert.equal(pastActive.calls.purchasesUpdate[0].payload.purchase_state, "expired");
+    assert.equal(pastActive.calls.rpc.length, 0);
+
+    // SUBSCRIPTION_STATE_PENDING_PURCHASE_CANCELED -> free / expired, no Plus period allocation
+    const pendingCanceled = await runWebhookSimulation({
+      notificationType: 3,
+      nowMs: NOW,
+      playHandler: async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            subscriptionState: "SUBSCRIPTION_STATE_PENDING_PURCHASE_CANCELED",
+            lineItems: [{ productId: "plus_annual", expiryTime: PAST_EXPIRY }],
+          };
+        },
+      }),
+    });
+    assert.equal(pendingCanceled.status, 200);
+    assert.equal(pendingCanceled.calls.entitlementsUpdate[0].payload.plan, "free");
+    assert.equal(pendingCanceled.calls.entitlementsUpdate[0].payload.status, "expired");
+    assert.equal(pendingCanceled.calls.entitlementsUpdate[0].payload.expires_at, PAST_EXPIRY);
+    assert.equal(pendingCanceled.calls.purchasesUpdate[0].payload.purchase_state, "expired");
+    assert.equal(pendingCanceled.calls.rpc.length, 0);
+
+    // Mismatched or missing packageName -> 200 ignore, zero Play calls, zero DB writes
+    for (const badPackage of ["com.other.app", "", undefined]) {
+      const mismatch = await runWebhookSimulation({
+        notificationType: 4,
+        packageName: badPackage,
+        nowMs: NOW,
+        playHandler: async () => {
+          throw new Error("should not call Play when packageName mismatches");
+        },
+      });
+      assert.equal(mismatch.status, 200);
+      assert.equal(mismatch.acknowledge, true);
+      assert.equal(mismatch.reason, "package_mismatch");
+      assert.equal(mismatch.requests.length, 0);
+      assert.equal(mismatch.calls.purchasesUpdate.length, 0);
+      assert.equal(mismatch.calls.entitlementsUpdate.length, 0);
+      assert.equal(mismatch.calls.rpc.length, 0);
+    }
+
+    const webhookSource = fs.readFileSync(
+      path.join(root, "supabase", "functions", "play-billing-webhook", "index.ts"),
+      "utf8"
+    );
+    assert.match(webhookSource, /isExpectedPlayPackage\(notification\.packageName\)/);
+    assert.match(webhookSource, /packageName:\s*EXPECTED_PACKAGE_NAME/);
   });
 
   test("Sandbox mode is gated behind GOOGLE_PLAY_SANDBOX=true and test purchase tokens", async () => {

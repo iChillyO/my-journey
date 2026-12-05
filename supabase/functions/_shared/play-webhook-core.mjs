@@ -2,10 +2,19 @@ import { evaluatePlayVerificationPlan, getGoogleOAuthToken } from "./billing-sec
 
 const PLAY_API_BASE = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const EXPECTED_PACKAGE_NAME = "com.myjourney.app";
+export const ALLOWED_PLUS_PRODUCT_IDS = new Set(["plus_monthly", "plus_annual"]);
+
+export function isExpectedPlayPackage(packageName) {
+  return typeof packageName === "string" && packageName === EXPECTED_PACKAGE_NAME;
+}
 
 export function extractPlayV2ExpiryIso(subData, productId) {
   const lineItems = Array.isArray(subData?.lineItems) ? subData.lineItems : [];
   if (lineItems.length === 0) return null;
+
+  const allowlistedItems = lineItems.filter((item) => ALLOWED_PLUS_PRODUCT_IDS.has(item?.productId));
+  if (allowlistedItems.length === 0) return null;
 
   const findLatestValidMs = (items) => {
     let bestMs = null;
@@ -19,16 +28,16 @@ export function extractPlayV2ExpiryIso(subData, productId) {
     return bestMs;
   };
 
-  if (productId) {
-    const matchingItems = lineItems.filter((item) => item?.productId === productId);
+  if (productId && ALLOWED_PLUS_PRODUCT_IDS.has(productId)) {
+    const matchingItems = allowlistedItems.filter((item) => item?.productId === productId);
     const matchingMs = findLatestValidMs(matchingItems);
     if (matchingMs !== null) {
       return new Date(matchingMs).toISOString();
     }
   }
 
-  const fallbackMs = findLatestValidMs(lineItems);
-  return fallbackMs !== null ? new Date(fallbackMs).toISOString() : null;
+  const allowlistedMs = findLatestValidMs(allowlistedItems);
+  return allowlistedMs !== null ? new Date(allowlistedMs).toISOString() : null;
 }
 
 export async function fetchPlaySubscriptionV2(params) {
@@ -97,11 +106,25 @@ export async function fetchPlaySubscriptionV2(params) {
   }
 
   if (!getRes || !getRes.ok) {
+    const httpStatus = Number(getRes?.status || 0);
+    if (httpStatus >= 400 && httpStatus < 500 && httpStatus !== 429) {
+      return {
+        ok: false,
+        acknowledge: true,
+        status: 200,
+        error: "play_permanent_error",
+        reason: `play_http_${httpStatus}`,
+        message: `Google Play permanently rejected subscription lookup (${httpStatus})`,
+      };
+    }
+
     return {
       ok: false,
       status: 502,
-      error: "play_fetch_failed",
-      message: "Google Play returned an unsuccessful subscription status response",
+      error: httpStatus === 429 ? "play_rate_limited" : "play_fetch_failed",
+      message: httpStatus === 429
+        ? "Google Play rate limited subscription lookup"
+        : "Google Play returned an unsuccessful subscription status response",
     };
   }
 
@@ -135,6 +158,17 @@ export async function fetchPlaySubscriptionV2(params) {
 export function mapPlaySubscriptionV2ToEntitlement(subData, options = {}) {
   const nowMs = options.nowMs ?? Date.now();
   const state = typeof subData?.subscriptionState === "string" ? subData.subscriptionState.trim() : "";
+  const lineItems = Array.isArray(subData?.lineItems) ? subData.lineItems : [];
+  const allowlistedItems = lineItems.filter((item) => ALLOWED_PLUS_PRODUCT_IDS.has(item?.productId));
+  if (lineItems.length > 0 && allowlistedItems.length === 0) {
+    return {
+      ok: false,
+      status: 502,
+      error: "unusable_play_response",
+      message: "Play subscription response contains no allowlisted Plus products",
+    };
+  }
+
   const expiryIso = extractPlayV2ExpiryIso(subData, options.productId);
   const expiryMs = expiryIso ? Date.parse(expiryIso) : null;
 
@@ -148,13 +182,24 @@ export function mapPlaySubscriptionV2ToEntitlement(subData, options = {}) {
           message: "Active Play subscription response is missing a valid expiryTime",
         };
       }
+      if (expiryMs <= nowMs) {
+        return {
+          ok: true,
+          plan: "free",
+          status: "expired",
+          expiresAt: expiryIso,
+          purchaseState: "expired",
+          hasPlusAccess: false,
+          subscriptionState: state,
+        };
+      }
       return {
         ok: true,
         plan: "plus",
         status: "active",
         expiresAt: expiryIso,
         purchaseState: "active",
-        hasPlusAccess: expiryMs > nowMs,
+        hasPlusAccess: true,
         subscriptionState: state,
       };
     }
@@ -247,8 +292,9 @@ export function mapPlaySubscriptionV2ToEntitlement(subData, options = {}) {
     case "SUBSCRIPTION_STATE_PENDING":
       return {
         ok: true,
-        plan: "free",
-        status: "active",
+        plan: null,
+        status: null,
+        skipEntitlementUpdate: true,
         expiresAt: expiryIso,
         purchaseState: "pending",
         hasPlusAccess: false,
@@ -305,6 +351,17 @@ function buildSandboxSubscriptionV2Snapshot({ notificationType, productId, nowMs
 
 export async function resolveWebhookPlayEntitlement(input) {
   const nowMs = input.nowMs ?? Date.now();
+  if (!isExpectedPlayPackage(input.packageName)) {
+    return {
+      ok: false,
+      acknowledge: true,
+      status: 200,
+      error: "package_mismatch",
+      reason: "package_mismatch",
+      message: "Notification packageName does not match expected app package",
+    };
+  }
+
   const plan = evaluatePlayVerificationPlan({
     sandboxEnv: input.sandboxEnv,
     serviceAccountJson: input.serviceAccountJson,
@@ -344,6 +401,16 @@ export async function resolveWebhookPlayEntitlement(input) {
   });
 
   if (!fetchResult?.ok) {
+    if (fetchResult?.acknowledge) {
+      return {
+        ok: false,
+        acknowledge: true,
+        status: 200,
+        error: fetchResult.error || "play_permanent_error",
+        reason: fetchResult.reason || "play_permanent_error",
+        message: fetchResult.message || "Google Play permanently rejected subscription lookup",
+      };
+    }
     return {
       ok: false,
       status: fetchResult?.status && fetchResult.status >= 500 ? fetchResult.status : 502,
@@ -391,25 +458,27 @@ export async function applyPlayEntitlementUpdate(input) {
     };
   }
 
-  const updateFields = {
-    plan: entitlement.plan,
-    status: entitlement.status,
-    expires_at: entitlement.expiresAt ?? null,
-    updated_at: nowIso,
-  };
-
-  const { error: entitlementUpdateError } = await supabaseAdmin
-    .from("user_entitlements")
-    .update(updateFields)
-    .eq("user_id", ownerId);
-
-  if (entitlementUpdateError) {
-    console.error("RTDN webhook failed to update entitlement");
-    return {
-      ok: false,
-      status: 500,
-      error: "entitlement_update_failed",
+  if (!entitlement.skipEntitlementUpdate) {
+    const updateFields = {
+      plan: entitlement.plan,
+      status: entitlement.status,
+      expires_at: entitlement.expiresAt ?? null,
+      updated_at: nowIso,
     };
+
+    const { error: entitlementUpdateError } = await supabaseAdmin
+      .from("user_entitlements")
+      .update(updateFields)
+      .eq("user_id", ownerId);
+
+    if (entitlementUpdateError) {
+      console.error("RTDN webhook failed to update entitlement");
+      return {
+        ok: false,
+        status: 500,
+        error: "entitlement_update_failed",
+      };
+    }
   }
 
   if (entitlement.hasPlusAccess) {
@@ -431,7 +500,8 @@ export async function applyPlayEntitlementUpdate(input) {
     status: 200,
     plan: entitlement.plan,
     entitlementStatus: entitlement.status,
-    expiresAt: updateFields.expires_at,
+    entitlementUnchanged: Boolean(entitlement.skipEntitlementUpdate),
+    expiresAt: entitlement.expiresAt ?? null,
     hasPlusAccess: entitlement.hasPlusAccess,
   };
 }

@@ -12,15 +12,18 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 import { authorizePubSubPush, resolvePurchaseTokenClaim } from "../_shared/billing-security.mjs";
-import { applyPlayEntitlementUpdate, resolveWebhookPlayEntitlement } from "../_shared/play-webhook-core.mjs";
+import {
+  EXPECTED_PACKAGE_NAME,
+  applyPlayEntitlementUpdate,
+  isExpectedPlayPackage,
+  resolveWebhookPlayEntitlement,
+} from "../_shared/play-webhook-core.mjs";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
-const DEFAULT_PACKAGE_NAME = "com.myjourney.app";
 
 // Google Play Subscription Notification Types (v3)
 const NOTIFICATION_TYPES: Record<number, string> = {
@@ -128,6 +131,14 @@ Deno.serve(async (req: Request) => {
     return new Response(JSON.stringify({ received: true, ignored: true }), { status: 200, headers: CORS_HEADERS });
   }
 
+  if (!isExpectedPlayPackage(notification.packageName)) {
+    console.warn("[RTDN Webhook] Ignored notification for unexpected packageName");
+    return new Response(JSON.stringify({ received: true, ignored: true, reason: "package_mismatch" }), {
+      status: 200,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
+  }
+
   const notificationType = subNotif.notificationType;
   const typeName = NOTIFICATION_TYPES[notificationType] || `UNKNOWN_${notificationType}`;
   const purchaseToken = subNotif.purchaseToken;
@@ -193,12 +204,23 @@ Deno.serve(async (req: Request) => {
     serviceAccountJson: googleKeyJson,
     purchaseToken: purchaseToken.trim(),
     productId,
-    packageName: notification.packageName || DEFAULT_PACKAGE_NAME,
+    packageName: EXPECTED_PACKAGE_NAME,
     notificationType,
     onSandboxWarn: () => console.warn("[RTDN Webhook] Processing webhook in sandbox/test mode"),
   });
 
   if (!entitlementResult.ok) {
+    if (entitlementResult.acknowledge) {
+      console.warn(`[RTDN Webhook] Acknowledging permanent Play error (${entitlementResult.reason})`);
+      return new Response(JSON.stringify({
+        received: true,
+        ignored: true,
+        reason: entitlementResult.reason,
+      }), {
+        status: entitlementResult.status,
+        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+      });
+    }
     console.error("Google Play subscription refresh failed");
     return new Response(JSON.stringify({ error: entitlementResult.error }), {
       status: entitlementResult.status,
@@ -225,7 +247,11 @@ Deno.serve(async (req: Request) => {
   const newPlan = persistResult.plan;
   const newStatus = persistResult.entitlementStatus;
 
-  console.log(`[RTDN Webhook] Successfully updated entitlement to plan: ${newPlan}, status: ${newStatus}`);
+  if (persistResult.entitlementUnchanged) {
+    console.log("[RTDN Webhook] Purchase pending; user entitlement row left unchanged");
+  } else {
+    console.log(`[RTDN Webhook] Successfully updated entitlement to plan: ${newPlan}, status: ${newStatus}`);
+  }
 
   return new Response(JSON.stringify({
     success: true,
@@ -233,6 +259,7 @@ Deno.serve(async (req: Request) => {
     userId,
     newPlan,
     newStatus,
+    entitlementUnchanged: persistResult.entitlementUnchanged,
     expiresAt: persistResult.expiresAt,
   }), {
     status: 200,
