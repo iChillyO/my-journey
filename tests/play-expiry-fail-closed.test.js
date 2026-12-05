@@ -516,31 +516,33 @@ describe("Verification failure handling in edge functions", () => {
     assert.match(fnSource, /startTimeMillis:\s*string\s*\|\s*null/, "startTimeMillis must allow null");
   });
 
-  test("play-billing-webhook verifies renewal before touching database and returns 402 on failure", () => {
+  test("play-billing-webhook refreshes state from Play v2 before touching database and fails 5xx on error", () => {
     const fnSource = fs.readFileSync(
       path.join(root, "supabase", "functions", "play-billing-webhook", "index.ts"),
       "utf8"
     );
-
-    const renewalVerifyIndex = fnSource.indexOf("verifyPlaySubscriptionRenewal(");
-    const billingUpdateIndex = fnSource.indexOf('.from("billing_purchases")\n    .update(');
-    const entitlementUpdateIndex = fnSource.indexOf('.from("user_entitlements")\n    .update(');
-
-    assert.ok(renewalVerifyIndex !== -1, "Must call verifyPlaySubscriptionRenewal");
-    assert.ok(
-      renewalVerifyIndex < billingUpdateIndex || (billingUpdateIndex === -1 && renewalVerifyIndex < fnSource.indexOf(".update(")),
-      "Renewal verification must happen before updating billing_purchases"
-    );
-    assert.ok(
-      renewalVerifyIndex < entitlementUpdateIndex || (entitlementUpdateIndex === -1 && renewalVerifyIndex < fnSource.lastIndexOf(".update(")),
-      "Renewal verification must happen before updating user_entitlements"
+    const coreSource = fs.readFileSync(
+      path.join(root, "supabase", "functions", "_shared", "play-webhook-core.mjs"),
+      "utf8"
     );
 
-    // Verification failure returns status on failure
+    const resolveIndex = fnSource.indexOf("resolveWebhookPlayEntitlement(");
+    const applyIndex = fnSource.indexOf("applyPlayEntitlementUpdate(");
+
+    assert.ok(resolveIndex !== -1, "Must call resolveWebhookPlayEntitlement");
+    assert.ok(applyIndex !== -1, "Must call applyPlayEntitlementUpdate");
+    assert.ok(
+      resolveIndex < applyIndex,
+      "Play v2 state refresh must happen before any database update"
+    );
+    assert.doesNotMatch(fnSource, /verifyWithGooglePlay/, "Webhook must not call v1 verifyWithGooglePlay");
+    assert.doesNotMatch(coreSource, /:acknowledge/, "Webhook core must never acknowledge purchases");
+
+    // Verification/Play fetch failure returns status (5xx) before touching DB
     assert.match(
       fnSource,
-      /if\s*\(!renewalResult\.ok\)\s*\{[\s\S]*?status:\s*renewalResult\.status[\s\S]*?\}/,
-      "Must return error response with status on renewal verification failure"
+      /if\s*\(!entitlementResult\.ok\)\s*\{[\s\S]*?status:\s*entitlementResult\.status[\s\S]*?\}/,
+      "Must return error response with status on Play refresh failure"
     );
   });
 
@@ -557,11 +559,16 @@ describe("Verification failure handling in edge functions", () => {
       path.join(root, "supabase", "functions", "_shared", "billing-security.mjs"),
       "utf8"
     );
+    const webhookCoreSource = fs.readFileSync(
+      path.join(root, "supabase", "functions", "_shared", "play-webhook-core.mjs"),
+      "utf8"
+    );
 
     for (const [name, source] of [
       ["verify-play-purchase", verifySource],
       ["play-billing-webhook", webhookSource],
       ["billing-security", securitySource],
+      ["play-webhook-core", webhookCoreSource],
     ]) {
       assert.doesNotMatch(source, /console\.(?:log|warn|error|info)\(.*user\.id/, `${name} must not log user.id`);
       assert.doesNotMatch(source, /console\.(?:log|warn|error|info)\(.*userId/, `${name} must not log userId`);
@@ -575,6 +582,7 @@ describe("Verification failure handling in edge functions", () => {
 
     const files = [
       "supabase/functions/_shared/billing-security.mjs",
+      "supabase/functions/_shared/play-webhook-core.mjs",
       "supabase/functions/verify-play-purchase/index.ts",
       "supabase/functions/play-billing-webhook/index.ts",
       "tests/play-expiry-fail-closed.test.js",

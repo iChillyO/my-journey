@@ -11,7 +11,8 @@
 // ====================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
-import { authorizePubSubPush, resolvePurchaseTokenClaim, verifyWithGooglePlay, verifyPlaySubscriptionRenewal } from "../_shared/billing-security.mjs";
+import { authorizePubSubPush, resolvePurchaseTokenClaim } from "../_shared/billing-security.mjs";
+import { applyPlayEntitlementUpdate, resolveWebhookPlayEntitlement } from "../_shared/play-webhook-core.mjs";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -154,7 +155,15 @@ Deno.serve(async (req: Request) => {
     .eq("purchase_token_hash", tokenHash)
     .maybeSingle();
 
-  if (findError || !purchaseRecord) {
+  if (findError) {
+    console.error("RTDN webhook failed to query purchase record");
+    return new Response(JSON.stringify({ error: "purchase_lookup_failed" }), {
+      status: 500,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
+  }
+
+  if (!purchaseRecord) {
     console.warn("RTDN webhook purchase token was not found");
     // Acknowledge Pub/Sub so it stops retrying for unlinked tokens
     return new Response(JSON.stringify({ received: true, status: "token_not_found" }), { status: 200, headers: CORS_HEADERS });
@@ -174,134 +183,47 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  // 6. Map Google Play Notification Type to Entitlement Action
-  let newPlan = "plus";
-  let newStatus = "active";
-  let updatePurchaseState = "active";
+  // 6. Refresh authoritative subscription state and expiry from Google Play v2
+  // BEFORE any database write, regardless of notificationType.
+  const isSandbox = Deno.env.get("GOOGLE_PLAY_SANDBOX");
+  const googleKeyJson = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON");
+  const productId = subscriptionId || purchaseRecord.product_id;
+  const entitlementResult = await resolveWebhookPlayEntitlement({
+    sandboxEnv: isSandbox,
+    serviceAccountJson: googleKeyJson,
+    purchaseToken: purchaseToken.trim(),
+    productId,
+    packageName: notification.packageName || DEFAULT_PACKAGE_NAME,
+    notificationType,
+    onSandboxWarn: () => console.warn("[RTDN Webhook] Processing webhook in sandbox/test mode"),
+  });
 
-  switch (notificationType) {
-    case 1: // SUBSCRIPTION_RECOVERED
-    case 2: // SUBSCRIPTION_RENEWED
-    case 4: // SUBSCRIPTION_PURCHASED
-    case 7: // SUBSCRIPTION_RESTARTED
-      newPlan = "plus";
-      newStatus = "active";
-      updatePurchaseState = "active";
-      break;
-
-    case 3: // SUBSCRIPTION_CANCELED
-      // User cancelled auto-renew, but retains access until expiration
-      newPlan = "plus";
-      newStatus = "cancelled";
-      updatePurchaseState = "cancelled";
-      break;
-
-    case 5: // SUBSCRIPTION_ON_HOLD
-      newPlan = "plus";
-      newStatus = "on_hold";
-      updatePurchaseState = "on_hold";
-      break;
-
-    case 6: // SUBSCRIPTION_IN_GRACE_PERIOD
-      newPlan = "plus";
-      newStatus = "grace_period";
-      updatePurchaseState = "grace_period";
-      break;
-
-    case 10: // SUBSCRIPTION_PAUSED
-      newPlan = "plus";
-      newStatus = "paused";
-      updatePurchaseState = "paused";
-      break;
-
-    case 12: // SUBSCRIPTION_REVOKED
-    case 13: // SUBSCRIPTION_EXPIRED
-      // Downgrade to Free plan (NEVER deleting personal notes or blocking local data)
-      newPlan = "free";
-      newStatus = "expired";
-      updatePurchaseState = "expired";
-      break;
-
-    default:
-      console.log(`[RTDN Webhook] Notification type ${notificationType} does not require plan state modification.`);
-      break;
-  }
-
-  // 7. Verify renewal if required BEFORE touching the database
-  let renewalExpiresAt: string | undefined;
-  if (newPlan === "plus" && (notificationType === 2 || notificationType === 1)) {
-    // Verify token with Google Play Developer API and save Google's real expiryTimeMillis
-    const isSandbox = Deno.env.get("GOOGLE_PLAY_SANDBOX");
-    const googleKeyJson = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON");
-    const renewalResult = await verifyPlaySubscriptionRenewal({
-      sandboxEnv: isSandbox,
-      serviceAccountJson: googleKeyJson,
-      purchaseToken: purchaseToken.trim(),
-      productId: subscriptionId,
-      packageName: notification.packageName || DEFAULT_PACKAGE_NAME,
-      onSandboxWarn: () => console.warn("[RTDN Webhook] Processing renewal in sandbox/test mode"),
-      verifyWithGooglePlay,
-    });
-
-    if (!renewalResult.ok) {
-      console.error("Google Play renewal verification failed");
-      return new Response(JSON.stringify({ error: renewalResult.error }), {
-        status: renewalResult.status,
-        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-      });
-    }
-
-    renewalExpiresAt = renewalResult.expiresAt;
-  }
-
-  // 8. Update billing_purchases record. user_id is not writable here.
-  const { data: updatedPurchases, error: purchaseUpdateError } = await supabaseAdmin
-    .from("billing_purchases")
-    .update({
-      purchase_state: updatePurchaseState,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", purchaseRecord.id)
-    .eq("user_id", userId)
-    .select("id");
-
-  if (purchaseUpdateError) {
-    console.error("RTDN webhook failed to update purchase state");
-    return new Response(JSON.stringify({ error: "purchase_update_failed" }), {
-      status: 500,
-      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-    });
-  }
-  if (!updatedPurchases || updatedPurchases.length === 0) {
-    console.warn("RTDN webhook refused to bind purchase token");
-    return new Response(JSON.stringify({ error: "purchase_token_conflict" }), {
-      status: 409,
+  if (!entitlementResult.ok) {
+    console.error("Google Play subscription refresh failed");
+    return new Response(JSON.stringify({ error: entitlementResult.error }), {
+      status: entitlementResult.status,
       headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
     });
   }
 
-  // 9. Update user_entitlements record
-  const updateFields: Record<string, unknown> = {
-    plan: newPlan,
-    status: newStatus,
-    updated_at: new Date().toISOString(),
-  };
+  // 7. Apply Play's authoritative state to billing_purchases, user_entitlements,
+  // and period quota allocation (only when Plus access is currently active).
+  const persistResult = await applyPlayEntitlementUpdate({
+    supabaseAdmin,
+    purchaseRecordId: purchaseRecord.id,
+    userId,
+    entitlement: entitlementResult,
+  });
 
-  if (renewalExpiresAt) {
-    updateFields.expires_at = renewalExpiresAt;
-  } else if (newPlan === "free") {
-    updateFields.expires_at = new Date().toISOString();
+  if (!persistResult.ok) {
+    return new Response(JSON.stringify({ error: persistResult.error }), {
+      status: persistResult.status,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
   }
 
-  await supabaseAdmin
-    .from("user_entitlements")
-    .update(updateFields)
-    .eq("user_id", userId);
-
-  // 10. If Plan Renewed or Recovered, Ensure Period Has 100 Allocated Credits
-  if (newPlan === "plus" && newStatus === "active") {
-    await supabaseAdmin.rpc("get_or_create_current_period", { p_user_id: userId });
-  }
+  const newPlan = persistResult.plan;
+  const newStatus = persistResult.entitlementStatus;
 
   console.log(`[RTDN Webhook] Successfully updated entitlement to plan: ${newPlan}, status: ${newStatus}`);
 
@@ -311,6 +233,7 @@ Deno.serve(async (req: Request) => {
     userId,
     newPlan,
     newStatus,
+    expiresAt: persistResult.expiresAt,
   }), {
     status: 200,
     headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
