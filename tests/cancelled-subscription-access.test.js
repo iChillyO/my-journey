@@ -1,5 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 
 global.window = {
   addEventListener: () => {},
@@ -76,4 +78,31 @@ test("server computeServerEntitlement honors cancelled until expiry", async () =
   const b = await computeServerEntitlement({ supabaseAdmin: mk({ plan: "plus", status: "cancelled", expires_at: past }), userId: "u1" });
   assert.equal(a.isPlus, true);
   assert.equal(b.isPlus, false);
+});
+
+// Static check only (does not execute against Postgres).
+test("cancelled-keeps-plus-credits migration updates get_or_create_current_period safely", () => {
+  const migrationPath = path.join(
+    __dirname,
+    "..",
+    "supabase",
+    "migrations",
+    "20261205093000_cancelled_keeps_plus_credits.sql"
+  );
+  assert.equal(fs.existsSync(migrationPath), true, "Expected migration file to exist");
+
+  const sql = fs.readFileSync(migrationPath, "utf8");
+  assert.match(
+    sql,
+    /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+(?:public\.)?get_or_create_current_period\s*\(\s*p_user_id\s+UUID\s*\)/i
+  );
+  assert.match(sql, /SECURITY\s+DEFINER/i);
+  assert.match(sql, /SET\s+search_path\s*=\s*public/i);
+  assert.match(sql, /'cancelled'/);
+  assert.match(sql, /expires_at[\s\S]*?>\s*now\(\)/i);
+  assert.match(sql, /reviewed[\s-]+and[\s-]+applied[\s-]+manually/i);
+
+  const withoutDollarQuotes = sql.replace(/\$\$/g, "");
+  assert.doesNotMatch(withoutDollarQuotes, /\$\s*\d|\b(?:USD|EUR|GBP)\b|\b\d+\.\d{2}\b/i);
+  assert.doesNotMatch(sql, /\p{Extended_Pictographic}/u);
 });
