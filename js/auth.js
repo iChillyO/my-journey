@@ -44,6 +44,14 @@ window.Auth = (function() {
     habits: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'color', 'name', 'entries'])
   };
 
+  function isStorableColumn(table, key) {
+    const dbKey = CAMEL_TO_SNAKE[key] || key;
+    if (table && TABLE_COLUMNS[table]) {
+      return TABLE_COLUMNS[table].has(dbKey);
+    }
+    return Object.values(TABLE_COLUMNS).some(cols => cols.has(dbKey));
+  }
+
   function isStarterItem(item) {
     return !!(item && (item.isStarter === true || item.is_starter === true));
   }
@@ -1668,7 +1676,7 @@ window.Auth = (function() {
    * Local tombstones win over older cloud edits, but yield to newer cloud edits.
    * Cloud soft-deletes (deleted: true) act as remote tombstones.
    */
-  function mergeCollections(localItems, cloudItems, tombstones) {
+  function mergeCollections(localItems, cloudItems, tombstones, table) {
     const tableTombstones = tombstones || {};
     const cloudMap = new Map();
     (cloudItems || []).forEach(item => {
@@ -1766,14 +1774,15 @@ window.Auth = (function() {
     }
 
     // Preserve local fields whose cloud value is missing, null, or undefined
-    // (such as fields not yet backed by cloud columns like habit challenge
-    // fields or keepAsNote, or rows where a cloud column is still null), and
-    // re-queue the merged item for upload so the cloud copy gets populated.
+    // on the merged local copy, and re-queue the item for upload only when at
+    // least one restored field maps to a column in TABLE_COLUMNS (otherwise
+    // toDbFormat strips all restored fields and every sync would re-upload).
     const withLocalOnlyFields = merged.map(item => {
       if (!item || item.id == null) return item;
       const local = localMap.get(item.id);
       if (!local || local === item || cloudMap.get(item.id) !== item) return item;
       let out = item;
+      let hasStorableRestoredField = false;
       for (const key of Object.keys(local)) {
         if (key === 'deleted') continue;
         const cloudVal = item[key];
@@ -1782,8 +1791,11 @@ window.Auth = (function() {
         if (localVal === null || localVal === undefined) continue;
         if (out === item) out = { ...item };
         out[key] = localVal;
+        if (isStorableColumn(table, key)) {
+          hasStorableRestoredField = true;
+        }
       }
-      if (out !== item) {
+      if (out !== item && hasStorableRestoredField) {
         if ('deleted' in out) {
           const cleanForUpload = { ...out };
           delete cleanForUpload.deleted;
@@ -1858,7 +1870,7 @@ window.Auth = (function() {
 
         // 2. Local cache is the source of truth. Merge with conflict resolution.
         const localItems = readLocalCollection(localKey);
-        const mergedResult = mergeCollections(localItems, Array.from(cloudMap.values()), tableTombstones);
+        const mergedResult = mergeCollections(localItems, Array.from(cloudMap.values()), tableTombstones, table);
         const merged = mergedResult.merged;
         const toUpload = excludeStarter(mergedResult.toUpload);
 

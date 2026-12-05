@@ -103,7 +103,7 @@ function setupMockEnv() {
 }
 
 describe('Sync keeps fields the cloud schema cannot store', () => {
-  test('cloud copy wins on equal timestamps but local-only fields survive', () => {
+  test('cloud copy wins on equal timestamps but local-only fields survive without queueing upload', () => {
     const { auth } = setupMockEnv();
     const local = [
       { id: 'h1', name: 'Run', updatedAt: '2026-12-01T10:00:00.000Z', isChallenge: true, partner: 'Alex', challengeDays: 30 },
@@ -113,7 +113,7 @@ describe('Sync keeps fields the cloud schema cannot store', () => {
       { id: 'h1', name: 'Run (cloud)', updatedAt: '2026-12-01T10:00:00.000Z', entries: {} },
       { id: 'b1', text: 'Draft note (cloud)', updatedAt: '2026-12-02T10:00:00.000Z' }
     ];
-    const { merged } = auth.mergeCollections(local, cloud, {});
+    const { merged, toUpload } = auth.mergeCollections(local, cloud, {});
     const by = Object.fromEntries(merged.map(i => [i.id, i]));
     assert.equal(by.h1.name, 'Run (cloud)');
     assert.equal(by.h1.isChallenge, true);
@@ -121,6 +121,39 @@ describe('Sync keeps fields the cloud schema cannot store', () => {
     assert.equal(by.h1.challengeDays, 30);
     assert.equal(by.b1.text, 'Draft note (cloud)');
     assert.equal(by.b1.keepAsNote, true);
+    assert.equal(toUpload.length, 0);
+  });
+
+  test('habit restoring only challenge fields keeps them locally and is not queued for upload', () => {
+    const { auth } = setupMockEnv();
+    const local = [
+      { id: 'h1', name: 'Read', updatedAt: '2026-12-01T10:00:00.000Z', entries: { '2026-12-01': true }, isChallenge: true, partner: 'Sam', challengeDays: 21 }
+    ];
+    const cloud = [
+      { id: 'h1', name: 'Read (cloud)', updatedAt: '2026-12-02T10:00:00.000Z', entries: { '2026-12-01': true } }
+    ];
+    const { merged, toUpload } = auth.mergeCollections(local, cloud, {}, 'habits');
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].name, 'Read (cloud)');
+    assert.equal(merged[0].isChallenge, true);
+    assert.equal(merged[0].partner, 'Sam');
+    assert.equal(merged[0].challengeDays, 21);
+    assert.equal(toUpload.length, 0);
+  });
+
+  test('brain dump item restoring only keepAsNote keeps it locally and is not queued for upload', () => {
+    const { auth } = setupMockEnv();
+    const local = [
+      { id: 'b1', text: 'Meeting notes', updatedAt: '2026-12-01T10:00:00.000Z', keepAsNote: true }
+    ];
+    const cloud = [
+      { id: 'b1', text: 'Meeting notes (cloud)', updatedAt: '2026-12-02T10:00:00.000Z' }
+    ];
+    const { merged, toUpload } = auth.mergeCollections(local, cloud, {}, 'braindump');
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].text, 'Meeting notes (cloud)');
+    assert.equal(merged[0].keepAsNote, true);
+    assert.equal(toUpload.length, 0);
   });
 
   test('cloud goal with pitfalls null keeps local pitfalls and queues item for upload', () => {
@@ -141,14 +174,34 @@ describe('Sync keeps fields the cloud schema cannot store', () => {
     assert.equal(toUpload[0].pitfalls, 'Avoid skipping workouts');
     assert.equal('deleted' in toUpload[0], false);
 
+    const withTable = auth.mergeCollections(local, cloud, {}, 'goals');
+    assert.equal(withTable.merged[0].pitfalls, 'Avoid skipping workouts');
+    assert.equal(withTable.toUpload.length, 1);
+    assert.equal(withTable.toUpload[0].pitfalls, 'Avoid skipping workouts');
+
     const undefRes = auth.mergeCollections(
       local,
       [{ id: 'g1', title: 'Goal (cloud)', updatedAt: '2026-12-02T10:00:00.000Z', pitfalls: undefined }],
-      {}
+      {},
+      'goals'
     );
     assert.equal(undefRes.merged[0].pitfalls, 'Avoid skipping workouts');
     assert.equal(undefRes.toUpload.length, 1);
     assert.equal(undefRes.toUpload[0].pitfalls, 'Avoid skipping workouts');
+  });
+
+  test('cloud goal with cleared empty pitfalls keeps empty string and does not queue upload', () => {
+    const { auth } = setupMockEnv();
+    const local = [
+      { id: 'g3', title: 'Goal', updatedAt: '2026-12-01T10:00:00.000Z', pitfalls: 'Old local pitfalls' }
+    ];
+    const cloud = [
+      { id: 'g3', title: 'Goal (cloud)', updatedAt: '2026-12-02T10:00:00.000Z', pitfalls: '' }
+    ];
+    const { merged, toUpload } = auth.mergeCollections(local, cloud, {}, 'goals');
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].pitfalls, '');
+    assert.equal(toUpload.length, 0);
   });
 
   test('null pitfalls on both sides does not re-queue item for upload', () => {
