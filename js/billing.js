@@ -323,7 +323,16 @@ window.Billing = (function() {
 
       if (isNativeBillingSupported()) {
         // Native Google Play Billing Flow via Capacitor Bridge
-        purchaseToken = await launchNativeBillingFlow(product);
+        const flowResult = await launchNativeBillingFlow(product);
+        if (flowResult && flowResult.state === 'pending') {
+          window.App.showToast(
+            t('billing.payment_pending', 'Payment pending. Plus will activate once Google Play confirms payment.'),
+            'info'
+          );
+          return;
+        }
+        purchaseToken = flowResult ? flowResult.purchaseToken : null;
+        orderId = flowResult ? flowResult.orderId : null;
       } else {
         // Web Staging / Sandbox Flow
         const confirmed = window.confirm(
@@ -386,10 +395,15 @@ window.Billing = (function() {
     let activeToken = '';
 
     try {
+      let hasPendingPurchase = false;
       if (isNativeBillingSupported() && window.Capacitor?.Plugins?.GooglePlayBilling?.queryPurchases) {
         const result = await window.Capacitor.Plugins.GooglePlayBilling.queryPurchases();
-        const activePurchase = (result.purchases || []).find(p =>
-          p && ALLOWED_PRODUCTS.has(p.productId) && p.purchaseToken
+        const purchasesList = Array.isArray(result && result.purchases) ? result.purchases : [];
+        const activePurchase = purchasesList.find(p =>
+          p && ALLOWED_PRODUCTS.has(p.productId) && p.purchaseToken && p.state !== 'pending'
+        );
+        hasPendingPurchase = purchasesList.some(p =>
+          p && ALLOWED_PRODUCTS.has(p.productId) && p.state === 'pending'
         );
         if (activePurchase) {
           activeToken = activePurchase.purchaseToken;
@@ -413,6 +427,8 @@ window.Billing = (function() {
       const state = window.Entitlements.getState();
       if (state.plan === 'plus' && state.status === 'active') {
         window.App.showToast(t('billing.purchases_restored', 'Purchases restored. Your Plus subscription is active.'), 'success');
+      } else if (hasPendingPurchase) {
+        window.App.showToast(t('billing.payment_pending', 'Payment pending. Plus will activate once Google Play confirms payment.'), 'info');
       } else {
         window.App.showToast(t('billing.no_active_subscription', 'No active Google Play subscription found for this account.'), 'info');
       }
@@ -479,7 +495,14 @@ window.Billing = (function() {
         productId: product.id,
         basePlanId: product.basePlanId
       });
-      return res?.purchaseToken || null;
+      if (res && res.state === 'pending') {
+        return { state: 'pending', purchaseToken: null, orderId: res.orderId || null };
+      }
+      return {
+        state: (res && res.state) || 'purchased',
+        purchaseToken: res?.purchaseToken || null,
+        orderId: res?.orderId || null
+      };
     }
     return null;
   }

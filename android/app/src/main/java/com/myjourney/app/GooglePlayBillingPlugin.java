@@ -14,6 +14,7 @@ import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryProductDetailsResult;
 import com.android.billingclient.api.QueryPurchasesParams;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -34,8 +35,8 @@ import java.util.List;
  *
  * Methods used by the web layer:
  * - querySkuDetails({ productIds })      -> { products: [{ productId, price, currency, priceAmountMicros }] }
- * - launchBillingFlow({ productId, basePlanId }) -> { purchaseToken, orderId } (purchaseToken null when cancelled)
- * - queryPurchases()                     -> { purchases: [{ productId, purchaseToken, orderId }] }
+ * - launchBillingFlow({ productId, basePlanId }) -> { purchaseToken, orderId, state } (purchaseToken null when cancelled)
+ * - queryPurchases()                     -> { purchases: [{ productId, purchaseToken, orderId, state }] }
  *
  * Purchases are NOT acknowledged here. The server (verify-play-purchase)
  * verifies the token and is the authority for entitlement. Prices come only
@@ -44,37 +45,86 @@ import java.util.List;
 @CapacitorPlugin(name = "GooglePlayBilling")
 public class GooglePlayBillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
+    private final Object clientLock = new Object();
     private BillingClient billingClient;
+    private boolean isConnecting = false;
+    private final List<ConnectWaiter> pendingConnectWaiters = new ArrayList<>();
     private PluginCall pendingPurchaseCall;
 
     private interface Ready {
         void run(BillingClient client);
     }
 
-    private void withClient(final PluginCall call, final Ready ready) {
-        if (billingClient == null) {
-            billingClient = BillingClient.newBuilder(getContext())
-                .setListener(this)
-                .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
-                .build();
+    private static final class ConnectWaiter {
+        final PluginCall call;
+        final Ready ready;
+
+        ConnectWaiter(PluginCall call, Ready ready) {
+            this.call = call;
+            this.ready = ready;
         }
-        if (billingClient.isReady()) {
-            ready.run(billingClient);
+    }
+
+    private void withClient(final PluginCall call, final Ready ready) {
+        final BillingClient client;
+        final boolean shouldStartConnection;
+        synchronized (clientLock) {
+            if (billingClient == null) {
+                billingClient = BillingClient.newBuilder(getContext())
+                    .setListener(this)
+                    .enableAutoServiceReconnection()
+                    .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+                    .build();
+            }
+            client = billingClient;
+            if (client.isReady()) {
+                shouldStartConnection = false;
+            } else {
+                pendingConnectWaiters.add(new ConnectWaiter(call, ready));
+                if (isConnecting) {
+                    return;
+                }
+                isConnecting = true;
+                shouldStartConnection = true;
+            }
+        }
+
+        if (!shouldStartConnection) {
+            ready.run(client);
             return;
         }
-        billingClient.startConnection(new BillingClientStateListener() {
+
+        client.startConnection(new BillingClientStateListener() {
             @Override
             public void onBillingSetupFinished(@NonNull BillingResult result) {
-                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
-                    ready.run(billingClient);
-                } else {
-                    call.reject("billing_unavailable");
+                final List<ConnectWaiter> waiters;
+                final boolean ok = result.getResponseCode() == BillingClient.BillingResponseCode.OK;
+                synchronized (clientLock) {
+                    isConnecting = false;
+                    waiters = new ArrayList<>(pendingConnectWaiters);
+                    pendingConnectWaiters.clear();
+                }
+                for (ConnectWaiter waiter : waiters) {
+                    if (ok) {
+                        waiter.ready.run(client);
+                    } else {
+                        waiter.call.reject("billing_unavailable");
+                    }
                 }
             }
 
             @Override
             public void onBillingServiceDisconnected() {
-                // The next call reconnects.
+                final List<ConnectWaiter> waiters;
+                synchronized (clientLock) {
+                    if (!isConnecting) return;
+                    isConnecting = false;
+                    waiters = new ArrayList<>(pendingConnectWaiters);
+                    pendingConnectWaiters.clear();
+                }
+                for (ConnectWaiter waiter : waiters) {
+                    waiter.call.reject("billing_unavailable");
+                }
             }
         });
     }
@@ -88,11 +138,11 @@ public class GooglePlayBillingPlugin extends Plugin implements PurchasesUpdatedL
                 .build());
         }
         QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder().setProductList(products).build();
-        client.queryProductDetailsAsync(params, (result, detailsList) -> {
-            if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null) {
+        client.queryProductDetailsAsync(params, (result, productDetailsResult) -> {
+            if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || productDetailsResult == null) {
                 cb.done(null);
             } else {
-                cb.done(detailsList);
+                cb.done(productDetailsResult.getProductDetailsList());
             }
         });
     }
@@ -186,6 +236,10 @@ public class GooglePlayBillingPlugin extends Plugin implements PurchasesUpdatedL
             BillingFlowParams flow = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(Collections.singletonList(pdp))
                 .build();
+            if (pendingPurchaseCall != null) {
+                call.reject("purchase_in_progress");
+                return;
+            }
             pendingPurchaseCall = call;
             activity.runOnUiThread(() -> {
                 BillingResult started = client.launchBillingFlow(activity, flow);
@@ -218,14 +272,24 @@ public class GooglePlayBillingPlugin extends Plugin implements PurchasesUpdatedL
         for (Purchase purchase : purchases) {
             if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
                 JSObject res = new JSObject();
-                res.put("purchaseToken", purchase.getPurchaseToken());
-                res.put("orderId", purchase.getOrderId());
+                res.put("purchaseToken", purchase.getPurchaseToken() != null ? purchase.getPurchaseToken() : JSObject.NULL);
+                res.put("orderId", purchase.getOrderId() != null ? purchase.getOrderId() : JSObject.NULL);
+                res.put("state", "purchased");
                 call.resolve(res);
                 return;
             }
         }
-        // Pending purchases carry no usable token yet.
-        call.reject("purchase_pending");
+        for (Purchase purchase : purchases) {
+            if (purchase.getPurchaseState() == Purchase.PurchaseState.PENDING) {
+                JSObject res = new JSObject();
+                res.put("purchaseToken", purchase.getPurchaseToken() != null ? purchase.getPurchaseToken() : JSObject.NULL);
+                res.put("orderId", purchase.getOrderId() != null ? purchase.getOrderId() : JSObject.NULL);
+                res.put("state", "pending");
+                call.resolve(res);
+                return;
+            }
+        }
+        call.reject("purchase_failed");
     }
 
     @PluginMethod
@@ -239,12 +303,21 @@ public class GooglePlayBillingPlugin extends Plugin implements PurchasesUpdatedL
                 }
                 JSArray out = new JSArray();
                 for (Purchase purchase : purchases) {
-                    if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
+                    int purchaseState = purchase.getPurchaseState();
+                    String state;
+                    if (purchaseState == Purchase.PurchaseState.PURCHASED) {
+                        state = "purchased";
+                    } else if (purchaseState == Purchase.PurchaseState.PENDING) {
+                        state = "pending";
+                    } else {
+                        continue;
+                    }
                     for (String productId : purchase.getProducts()) {
                         JSObject item = new JSObject();
                         item.put("productId", productId);
-                        item.put("purchaseToken", purchase.getPurchaseToken());
-                        item.put("orderId", purchase.getOrderId());
+                        item.put("purchaseToken", purchase.getPurchaseToken() != null ? purchase.getPurchaseToken() : JSObject.NULL);
+                        item.put("orderId", purchase.getOrderId() != null ? purchase.getOrderId() : JSObject.NULL);
+                        item.put("state", state);
                         out.put(item);
                     }
                 }

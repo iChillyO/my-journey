@@ -18,8 +18,10 @@ test('MainActivity registers the plugin before super.onCreate', () => {
   assert.ok(reg > -1 && sup > -1 && reg < sup);
 });
 
-test('the Play Billing library is a dependency', () => {
-  assert.match(gradle, /implementation "com\.android\.billingclient:billing:\d+\.\d+\.\d+"/);
+test('the Play Billing library is version 8 or higher', () => {
+  const match = gradle.match(/implementation "com\.android\.billingclient:billing:(\d+)\.\d+\.\d+"/);
+  assert.ok(match, 'missing Play Billing dependency in android/app/build.gradle');
+  assert.ok(Number(match[1]) >= 8, 'Play Billing dependency must be version 8 or higher, found ' + match[0]);
 });
 
 test('plugin name and every method billing.js calls exist', () => {
@@ -31,10 +33,21 @@ test('plugin name and every method billing.js calls exist', () => {
   }
 });
 
-test('plugin returns the fields billing.js reads', () => {
-  for (const field of ['"products"', '"productId"', '"price"', '"currency"', '"priceAmountMicros"', '"purchaseToken"', '"orderId"', '"purchases"']) {
+test('plugin returns the fields billing.js reads including pending state', () => {
+  for (const field of ['"products"', '"productId"', '"price"', '"currency"', '"priceAmountMicros"', '"purchaseToken"', '"orderId"', '"purchases"', '"state"', '"pending"']) {
     assert.ok(plugin.includes(field), 'missing ' + field);
   }
+});
+
+test('plugin uses Billing Library 8 APIs and guards concurrent connection attempts', () => {
+  assert.match(plugin, /QueryProductDetailsResult/);
+  assert.match(plugin, /getProductDetailsList\(\)/);
+  assert.match(plugin, /enableAutoServiceReconnection\(\)/);
+  assert.match(plugin, /PendingPurchasesParams/);
+  assert.ok(!/queryPurchaseHistoryAsync/.test(plugin), 'queryPurchaseHistoryAsync was removed in Billing 8');
+  assert.match(plugin, /isConnecting/);
+  assert.match(plugin, /pendingConnectWaiters/);
+  assert.match(plugin, /Purchase\.PurchaseState\.PENDING/);
 });
 
 test('plugin never hardcodes a price and does not acknowledge purchases itself', () => {
