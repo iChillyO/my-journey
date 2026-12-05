@@ -278,4 +278,38 @@ describe('syncSetData last-write-wins guard', () => {
     assert.ok(Date.parse(mergedTask.updatedAt) > Date.parse('2026-12-03T10:00:00.000Z'));
     assert.ok(upserted.some(r => r.id === 'imp-3'));
   });
+
+  test('merge-mode restore keeps newer local item unchanged and does not re-stamp updatedAt', async () => {
+    const cloudRowsByTable = { tasks: [], braindump: [] };
+    const { storage, auth, backup } = setupFullEnv(cloudRowsByTable);
+    await auth.init();
+
+    const localTask = {
+      id: 't-keep',
+      title: 'Newer local edit',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-12-04T10:00:00.000Z'
+    };
+    storage.setLocalData('mj_tasks', [localTask]);
+
+    backup.restoreFromJSON({
+      version: 2,
+      data: {
+        mj_tasks: [
+          {
+            id: 't-keep',
+            title: 'Older backup copy',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-12-01T10:00:00.000Z'
+          }
+        ]
+      }
+    }, 'merge', false);
+
+    const tasks = storage.getData('mj_tasks');
+    assert.equal(tasks.length, 1);
+    assert.deepEqual(tasks[0], localTask);
+    assert.equal(tasks[0].title, 'Newer local edit');
+    assert.equal(tasks[0].updatedAt, '2026-12-04T10:00:00.000Z');
+  });
 });
