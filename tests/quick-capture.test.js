@@ -1753,7 +1753,7 @@ test('Static & privacy guards: TABLE_COLUMNS, zero console/emoji, 29 i18n keys a
   vm.runInNewContext(tcMatch[0].replace('const TABLE_COLUMNS', 'this.TABLE_COLUMNS'), tcSandbox);
   const expectedCols = {
     braindump: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'text', 'color', 'pinned', 'archived', 'tags', 'type', 'items', 'folder'],
-    goals: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'tags', 'status', 'category', 'deadline', 'milestones'],
+    goals: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'pitfalls', 'tags', 'status', 'category', 'deadline', 'milestones'],
     tasks: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'tags', 'due_date', 'status', 'priority', 'category'],
     events: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'notes', 'color', 'date', 'type'],
     journal: ['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'content', 'tags', 'date', 'mood'],

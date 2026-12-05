@@ -80,6 +80,7 @@ const tableColumns = parseTableColumns(authSource);
 const storageKeys = parseStorageKeys(storageSource);
 const migration = migrationSql();
 const checklistMigration = read('supabase/migrations/20261121120000_braindump_checklist.sql');
+const syncMissingMigration = read('supabase/migrations/20261205095000_sync_missing_columns.sql');
 const contentTables = Object.values(keyToTable);
 
 const EXPECTED_BODIES = {
@@ -167,6 +168,19 @@ describe('synced content tables', () => {
             checklistMigration,
             new RegExp(`ADD COLUMN IF NOT EXISTS ${column}\\b`, 'i'),
             `${table}.${column} is added idempotently in checklist migration`
+          );
+          continue;
+        }
+        if (table === 'goals' && column === 'pitfalls') {
+          assert.match(
+            syncMissingMigration,
+            /\bpitfalls\s+(TEXT|JSONB)\b/i,
+            'goals.pitfalls is defined in sync_missing_columns migration'
+          );
+          assert.match(
+            syncMissingMigration,
+            /ADD COLUMN IF NOT EXISTS pitfalls\b/i,
+            'goals.pitfalls is added idempotently in sync_missing_columns migration'
           );
           continue;
         }

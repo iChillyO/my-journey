@@ -37,7 +37,7 @@ window.Auth = (function() {
   // Explicit allowed column definitions per table in Supabase schema
   const TABLE_COLUMNS = {
     braindump: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'text', 'color', 'pinned', 'archived', 'tags', 'type', 'items', 'folder']),
-    goals: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'tags', 'status', 'category', 'deadline', 'milestones']),
+    goals: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'pitfalls', 'tags', 'status', 'category', 'deadline', 'milestones']),
     tasks: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'description', 'tags', 'due_date', 'status', 'priority', 'category']),
     events: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'notes', 'color', 'date', 'type']),
     journal: new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted', 'title', 'content', 'tags', 'date', 'mood']),
@@ -1765,18 +1765,32 @@ window.Auth = (function() {
       }
     }
 
-    // Fields the cloud schema has no column for (goal pitfalls, habit history,
-    // streak and challenge data) never come back from the cloud. When the cloud
-    // copy wins, keep those local-only fields instead of silently dropping them.
+    // Preserve local fields whose cloud value is missing, null, or undefined
+    // (such as fields not yet backed by cloud columns like habit challenge
+    // fields or keepAsNote, or rows where a cloud column is still null), and
+    // re-queue the merged item for upload so the cloud copy gets populated.
     const withLocalOnlyFields = merged.map(item => {
       if (!item || item.id == null) return item;
       const local = localMap.get(item.id);
       if (!local || local === item || cloudMap.get(item.id) !== item) return item;
       let out = item;
       for (const key of Object.keys(local)) {
-        if (key === 'deleted' || key in item) continue;
+        if (key === 'deleted') continue;
+        const cloudVal = item[key];
+        const localVal = local[key];
+        if (cloudVal !== null && cloudVal !== undefined) continue;
+        if (localVal === null || localVal === undefined) continue;
         if (out === item) out = { ...item };
-        out[key] = local[key];
+        out[key] = localVal;
+      }
+      if (out !== item) {
+        if ('deleted' in out) {
+          const cleanForUpload = { ...out };
+          delete cleanForUpload.deleted;
+          toUpload.push(cleanForUpload);
+        } else {
+          toUpload.push(out);
+        }
       }
       return out;
     });

@@ -106,33 +106,73 @@ describe('Sync keeps fields the cloud schema cannot store', () => {
   test('cloud copy wins on equal timestamps but local-only fields survive', () => {
     const { auth } = setupMockEnv();
     const local = [
-      { id: 'h1', name: 'Run', updatedAt: '2026-12-01T10:00:00.000Z', streak: 7, history: ['2026-11-30'], isChallenge: true, challengeDays: 30 },
-      { id: 'g1', title: 'Goal', updatedAt: '2026-12-01T10:00:00.000Z', pitfalls: ['procrastination'] }
+      { id: 'h1', name: 'Run', updatedAt: '2026-12-01T10:00:00.000Z', isChallenge: true, partner: 'Alex', challengeDays: 30 },
+      { id: 'b1', text: 'Draft note', updatedAt: '2026-12-01T10:00:00.000Z', keepAsNote: true }
     ];
     const cloud = [
       { id: 'h1', name: 'Run (cloud)', updatedAt: '2026-12-01T10:00:00.000Z', entries: {} },
-      { id: 'g1', title: 'Goal (cloud)', updatedAt: '2026-12-02T10:00:00.000Z' }
+      { id: 'b1', text: 'Draft note (cloud)', updatedAt: '2026-12-02T10:00:00.000Z' }
     ];
     const { merged } = auth.mergeCollections(local, cloud, {});
     const by = Object.fromEntries(merged.map(i => [i.id, i]));
     assert.equal(by.h1.name, 'Run (cloud)');
-    assert.equal(by.h1.streak, 7);
-    assert.deepEqual(by.h1.history, ['2026-11-30']);
     assert.equal(by.h1.isChallenge, true);
+    assert.equal(by.h1.partner, 'Alex');
     assert.equal(by.h1.challengeDays, 30);
-    assert.equal(by.g1.title, 'Goal (cloud)');
-    assert.deepEqual(by.g1.pitfalls, ['procrastination']);
+    assert.equal(by.b1.text, 'Draft note (cloud)');
+    assert.equal(by.b1.keepAsNote, true);
+  });
+
+  test('cloud goal with pitfalls null keeps local pitfalls and queues item for upload', () => {
+    const { auth } = setupMockEnv();
+    const local = [
+      { id: 'g1', title: 'Goal', updatedAt: '2026-12-01T10:00:00.000Z', pitfalls: 'Avoid skipping workouts' }
+    ];
+    const cloud = [
+      { id: 'g1', title: 'Goal (cloud)', updatedAt: '2026-12-02T10:00:00.000Z', pitfalls: null, deleted: false }
+    ];
+    const { merged, toUpload } = auth.mergeCollections(local, cloud, {});
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].title, 'Goal (cloud)');
+    assert.equal(merged[0].pitfalls, 'Avoid skipping workouts');
+    assert.equal(toUpload.length, 1);
+    assert.equal(toUpload[0].id, 'g1');
+    assert.equal(toUpload[0].title, 'Goal (cloud)');
+    assert.equal(toUpload[0].pitfalls, 'Avoid skipping workouts');
+    assert.equal('deleted' in toUpload[0], false);
+
+    const undefRes = auth.mergeCollections(
+      local,
+      [{ id: 'g1', title: 'Goal (cloud)', updatedAt: '2026-12-02T10:00:00.000Z', pitfalls: undefined }],
+      {}
+    );
+    assert.equal(undefRes.merged[0].pitfalls, 'Avoid skipping workouts');
+    assert.equal(undefRes.toUpload.length, 1);
+    assert.equal(undefRes.toUpload[0].pitfalls, 'Avoid skipping workouts');
+  });
+
+  test('null pitfalls on both sides does not re-queue item for upload', () => {
+    const { auth } = setupMockEnv();
+    const { merged, toUpload } = auth.mergeCollections(
+      [{ id: 'g2', title: 'Goal', updatedAt: '2026-12-01T10:00:00.000Z', pitfalls: null }],
+      [{ id: 'g2', title: 'Goal (cloud)', updatedAt: '2026-12-02T10:00:00.000Z', pitfalls: null }],
+      {}
+    );
+    assert.equal(merged[0].pitfalls, null);
+    assert.equal(toUpload.length, 0);
   });
 
   test('cloud values are never overwritten by stale local copies of the same field', () => {
     const { auth } = setupMockEnv();
-    const { merged } = auth.mergeCollections(
-      [{ id: 'a', title: 'old', updatedAt: '2026-12-01T00:00:00.000Z', color: 'red' }],
-      [{ id: 'a', title: 'new', updatedAt: '2026-12-01T00:00:00.000Z', color: 'blue' }],
+    const { merged, toUpload } = auth.mergeCollections(
+      [{ id: 'a', title: 'old', updatedAt: '2026-12-01T00:00:00.000Z', color: 'red', pitfalls: 'stale' }],
+      [{ id: 'a', title: 'new', updatedAt: '2026-12-01T00:00:00.000Z', color: 'blue', pitfalls: 'current' }],
       {}
     );
     assert.equal(merged[0].color, 'blue');
     assert.equal(merged[0].title, 'new');
+    assert.equal(merged[0].pitfalls, 'current');
+    assert.equal(toUpload.length, 0);
   });
 
   test('items only in the cloud are returned unchanged', () => {
@@ -140,5 +180,42 @@ describe('Sync keeps fields the cloud schema cannot store', () => {
     const cloudItem = { id: 'z', title: 'cloud only', updatedAt: '2026-12-01T00:00:00.000Z' };
     const { merged } = auth.mergeCollections([], [cloudItem], {});
     assert.deepEqual(merged, [cloudItem]);
+  });
+
+  test('TABLE_COLUMNS.goals includes pitfalls and keeps unmigrated columns out of uploads', () => {
+    const { auth } = setupMockEnv();
+    const authSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'auth.js'), 'utf8');
+    const goalsMatch = authSrc.match(/goals:\s*new Set\(\[([^\]]*)\]\)/);
+    assert.ok(goalsMatch, 'TABLE_COLUMNS.goals must be defined in js/auth.js');
+    assert.match(goalsMatch[1], /'pitfalls'/);
+
+    const dbGoal = auth.toDbFormat('goals', { id: 'g1', title: 'Run 5k', pitfalls: 'Pacing too fast' });
+    assert.equal(dbGoal.pitfalls, 'Pacing too fast');
+
+    const dbHabit = auth.toDbFormat('habits', { id: 'h1', name: 'Run', isChallenge: true, partner: 'Alex', challengeDays: 30 });
+    assert.equal('isChallenge' in dbHabit, false);
+    assert.equal('is_challenge' in dbHabit, false);
+    assert.equal('partner' in dbHabit, false);
+    assert.equal('challengeDays' in dbHabit, false);
+    assert.equal('challenge_days' in dbHabit, false);
+
+    const dbNote = auth.toDbFormat('braindump', { id: 'b1', text: 'Note', keepAsNote: true });
+    assert.equal('keepAsNote' in dbNote, false);
+    assert.equal('keep_as_note' in dbNote, false);
+  });
+
+  test('sync_missing_columns migration exists with expected columns and manual note', () => {
+    const dir = path.join(__dirname, '..', 'supabase', 'migrations');
+    const files = fs.readdirSync(dir).filter(f => f.endsWith('_sync_missing_columns.sql'));
+    assert.equal(files.length, 1, 'expected one *_sync_missing_columns.sql migration file');
+    const sql = fs.readFileSync(path.join(dir, files[0]), 'utf8');
+
+    assert.match(sql, /Not applied automatically\.\s*The owner applies this manually\./i);
+    assert.match(sql, /ALTER\s+TABLE\s+(?:public\.)?goals\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+pitfalls\b/i);
+    assert.match(sql, /ALTER\s+TABLE\s+(?:public\.)?habits\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+is_challenge\s+BOOLEAN\b/i);
+    assert.match(sql, /ALTER\s+TABLE\s+(?:public\.)?habits\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+partner\s+TEXT\b/i);
+    assert.match(sql, /ALTER\s+TABLE\s+(?:public\.)?habits\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+challenge_days\s+INT\b/i);
+    assert.match(sql, /ALTER\s+TABLE\s+(?:public\.)?braindump\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+keep_as_note\s+BOOLEAN\b/i);
+    assert.doesNotMatch(sql, /\p{Extended_Pictographic}/u);
   });
 });
