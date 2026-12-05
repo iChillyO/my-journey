@@ -1999,13 +1999,48 @@ window.Auth = (function() {
     });
   }
 
+  // Last-write-wins guard for whole-collection uploads. Looks up the cloud
+  // copy of each item and keeps only items that are new to the cloud or
+  // strictly newer locally, so a stale device cannot overwrite newer edits
+  // or bring back an item that was deleted on another device.
+  // Throws when the cloud lookup fails, so nothing is uploaded blindly.
+  async function filterStaleUploads(table, items) {
+    const withIds = items.filter(item => item && item.id != null);
+    if (withIds.length === 0) return [];
+    const client = window.SupabaseClient.client;
+    const cloudById = new Map();
+    const CHUNK = 100;
+    for (let i = 0; i < withIds.length; i += CHUNK) {
+      const ids = withIds.slice(i, i + CHUNK).map(item => item.id);
+      const { data: rows, error } = await client
+        .from(table)
+        .select('id, updated_at, deleted')
+        .eq('user_id', currentUser.id)
+        .in('id', ids);
+      if (error) throw error;
+      (rows || []).forEach(row => cloudById.set(row.id, row));
+    }
+    return withIds.filter(item => {
+      const cloud = cloudById.get(item.id);
+      if (!cloud) return true;
+      const localTime = parseTimestamp(item.updatedAt || item.createdAt);
+      const cloudTime = parseTimestamp(cloud.updated_at);
+      if (cloud.deleted) return localTime > cloudTime;
+      // Intentional: items lacking updatedAt/createdAt still upload so legacy
+      // untimestamped records are not silently dropped before an active cloud row.
+      if (!localTime) return true;
+      return localTime > cloudTime;
+    });
+  }
+
   async function syncSetData(localKey, data) {
     if (!currentUser) return;
     const table = KEY_TO_TABLE[localKey];
     if (!table) return;
 
     try {
-      const itemsToUpload = excludeStarter(data);
+      const candidates = excludeStarter(data);
+      const itemsToUpload = await filterStaleUploads(table, candidates);
       if (itemsToUpload.length > 0) {
         const rows = itemsToUpload.map(item => {
           const dbItem = toDbFormat(table, item);

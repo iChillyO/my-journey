@@ -68,6 +68,7 @@ window.Folders = (function() {
     thoughts.forEach(t => {
       if (t.folder === oldName) {
         t.folder = trimmed;
+        t.updatedAt = new Date().toISOString();
         updated = true;
       }
     });
@@ -84,6 +85,7 @@ window.Folders = (function() {
     thoughts.forEach(t => {
       if (t.folder === name) {
         t.folder = '';
+        t.updatedAt = new Date().toISOString();
         updated = true;
       }
     });
