@@ -115,14 +115,21 @@ describe('Modals focus trapping and Ask My Notes keyboard handling', () => {
 });
 
 describe('Google Play Billing Webhook real renewal expiry and fail-closed security', () => {
-  test('play-billing-webhook imports verifyPlaySubscriptionRenewal and verifyWithGooglePlay', () => {
+  test('play-billing-webhook refreshes state from Play v2 core without verifyWithGooglePlay or addMs', () => {
     const webhookSource = fs.readFileSync(
       path.join(root, 'supabase', 'functions', 'play-billing-webhook', 'index.ts'),
       'utf8'
     );
+    const coreSource = fs.readFileSync(
+      path.join(root, 'supabase', 'functions', '_shared', 'play-webhook-core.mjs'),
+      'utf8'
+    );
 
-    assert.match(webhookSource, /verifyPlaySubscriptionRenewal/, 'Must import verifyPlaySubscriptionRenewal');
-    assert.match(webhookSource, /verifyWithGooglePlay/, 'Must import verifyWithGooglePlay');
+    assert.match(webhookSource, /resolveWebhookPlayEntitlement/, 'Must call resolveWebhookPlayEntitlement');
+    assert.match(webhookSource, /applyPlayEntitlementUpdate/, 'Must apply Play entitlement update');
+    assert.doesNotMatch(webhookSource, /verifyWithGooglePlay/, 'Webhook must not use v1 verifyWithGooglePlay');
+    assert.doesNotMatch(coreSource, /:acknowledge/, 'Webhook helper must stay read-only and never call :acknowledge');
+    assert.match(coreSource, /purchases\/subscriptionsv2\/tokens\//, 'Must query Play purchases.subscriptionsv2.get');
     assert.doesNotMatch(
       webhookSource,
       /expires_at\s*=\s*new Date\(Date\.now\(\)\s*\+\s*addMs\)\.toISOString\(\)/,
@@ -135,10 +142,16 @@ describe('Google Play Billing Webhook real renewal expiry and fail-closed securi
       path.join(root, 'supabase', 'functions', 'play-billing-webhook', 'index.ts'),
       'utf8'
     );
+    const coreSource = fs.readFileSync(
+      path.join(root, 'supabase', 'functions', '_shared', 'play-webhook-core.mjs'),
+      'utf8'
+    );
 
-    assert.doesNotMatch(webhookSource, /console\.(?:log|warn|error|info)\(.*userId/, 'Must never log userId');
-    assert.doesNotMatch(webhookSource, /console\.(?:log|warn|error|info)\(.*user_id/, 'Must never log user_id');
-    assert.doesNotMatch(webhookSource, /console\.(?:log|warn|error|info)\(.*purchaseToken/, 'Must never log purchaseToken');
+    for (const src of [webhookSource, coreSource]) {
+      assert.doesNotMatch(src, /console\.(?:log|warn|error|info)\(.*userId/, 'Must never log userId');
+      assert.doesNotMatch(src, /console\.(?:log|warn|error|info)\(.*user_id/, 'Must never log user_id');
+      assert.doesNotMatch(src, /console\.(?:log|warn|error|info)\(.*purchaseToken/, 'Must never log purchaseToken');
+    }
   });
 
   test('verifyPlaySubscriptionRenewal fails closed with 503 when service account secret is missing', async () => {
@@ -276,9 +289,9 @@ describe('Service Worker precache assets and cache bump', () => {
     './assets/banners/twilight.jpg',
   ];
 
-  test('sw.js defines CACHE_NAME as my-journey-v96', () => {
+  test('sw.js defines CACHE_NAME as my-journey-v97', () => {
     const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-    assert.match(sw, /const\s+CACHE_NAME\s*=\s*['"]my-journey-v96['"]/, 'sw.js must define CACHE_NAME as my-journey-v96');
+    assert.match(sw, /const\s+CACHE_NAME\s*=\s*['"]my-journey-v97['"]/, 'sw.js must define CACHE_NAME as my-journey-v97');
   });
 
   test('sw.js ASSETS includes js/supabase-client.js, manifest.json and all share card banner images', () => {
@@ -316,6 +329,7 @@ describe('Zero emojis across all modified and new files', () => {
     'js/ai-notes.js',
     'sw.js',
     'supabase/functions/play-billing-webhook/index.ts',
+    'supabase/functions/_shared/play-webhook-core.mjs',
     'supabase/functions/_shared/billing-security.mjs',
     'tests/modals-renewal-precache.test.js',
   ];
