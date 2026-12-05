@@ -595,16 +595,23 @@ window.MJStorage = (function() {
     }
   }
 
+  function stampRestoredItems(items, nowIso) {
+    if (!Array.isArray(items)) return [];
+    const stamp = nowIso || new Date().toISOString();
+    return items.map(item => (item && typeof item === 'object' ? { ...item, updatedAt: stamp } : item));
+  }
+
   async function restoreSnapshot(snapshotId) {
     if (!dbInstance) return false;
     try {
       const snap = await idbGet('snapshots', snapshotId);
       if (!snap || !snap.data) return false;
 
+      const nowIso = new Date().toISOString();
       // Restore collections
       KEYS.forEach(k => {
         if (snap.data[k] !== undefined) {
-          setData(k, snap.data[k]);
+          setData(k, stampRestoredItems(snap.data[k], nowIso));
         }
       });
 
@@ -681,13 +688,14 @@ window.MJStorage = (function() {
       const data = parsed.data || parsed;
       const settings = parsed.settings || {};
       const mode = (options && options.mode) || 'overwrite';
+      const nowIso = new Date().toISOString();
       let isValid = false;
 
       KEYS.forEach(key => {
         const incoming = data[key];
         if (incoming !== undefined && Array.isArray(incoming)) {
           if (mode === 'merge') {
-            const existing = getData(key);
+            const existing = getData(key).slice();
             const existingMap = new Map();
             existing.forEach((item, idx) => {
               if (item && item.id) existingMap.set(item.id, idx);
@@ -701,15 +709,15 @@ window.MJStorage = (function() {
                 const inTime = inItem.updatedAt || inItem.createdAt || 0;
                 const exTime = exItem.updatedAt || exItem.createdAt || 0;
                 if (inTime >= exTime) {
-                  existing[exIdx] = inItem;
+                  existing[exIdx] = { ...inItem, updatedAt: nowIso };
                 }
               } else {
-                existing.push(inItem);
+                existing.push({ ...inItem, updatedAt: nowIso });
               }
             });
             setData(key, existing);
           } else {
-            setData(key, incoming);
+            setData(key, stampRestoredItems(incoming, nowIso));
           }
           isValid = true;
         }

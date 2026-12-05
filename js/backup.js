@@ -1081,14 +1081,21 @@ window.Backup = (function() {
     }
   }
 
+  function stampRestoredItems(items, nowIso) {
+    if (!Array.isArray(items)) return [];
+    const stamp = nowIso || new Date().toISOString();
+    return items.map(item => (item && typeof item === 'object' ? { ...item, updatedAt: stamp } : item));
+  }
+
   function restoreSafetySnapshot() {
     const snapshot = getSafetySnapshot();
     if (!snapshot || !snapshot.keys) return false;
 
     try {
+      const nowIso = new Date().toISOString();
       KEYS.forEach(key => {
         if (snapshot.keys[key] !== undefined) {
-          const list = Array.isArray(snapshot.keys[key]) ? snapshot.keys[key] : [];
+          const list = Array.isArray(snapshot.keys[key]) ? stampRestoredItems(snapshot.keys[key], nowIso) : [];
           if (window.MJStorage && typeof window.MJStorage.setData === 'function') {
             window.MJStorage.setData(key, list);
           }
@@ -1218,6 +1225,7 @@ window.Backup = (function() {
 
     const sourceData = parsedObj.data || parsedObj;
     const settings = parsedObj.settings || {};
+    const nowIso = new Date().toISOString();
     let totalRestored = 0;
 
     KEYS.forEach(key => {
@@ -1227,7 +1235,7 @@ window.Backup = (function() {
       const incomingList = Array.isArray(rawIncoming) ? rawIncoming : null;
 
       if (mode === 'overwrite') {
-        const listToSet = incomingList || [];
+        const listToSet = stampRestoredItems(incomingList || [], nowIso);
         if (window.MJStorage && typeof window.MJStorage.setData === 'function') {
           window.MJStorage.setData(key, listToSet);
         }
@@ -1246,14 +1254,14 @@ window.Backup = (function() {
           if (existingMap.has(incomingItem.id)) {
             const existingIdx = existingMap.get(incomingItem.id);
             const existingItem = existingList[existingIdx];
-            // Compare timestamps: update if incoming has equal or newer timestamp
+            // Compare timestamps before stamping so stale backup rows do not overwrite newer local edits
             const inTime = incomingItem.updatedAt || incomingItem.createdAt || 0;
             const exTime = existingItem.updatedAt || existingItem.createdAt || 0;
             if (inTime >= exTime) {
-              existingList[existingIdx] = incomingItem;
+              existingList[existingIdx] = { ...incomingItem, updatedAt: nowIso };
             }
           } else {
-            existingList.push(incomingItem);
+            existingList.push({ ...incomingItem, updatedAt: nowIso });
           }
         });
 

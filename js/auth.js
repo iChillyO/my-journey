@@ -2026,6 +2026,8 @@ window.Auth = (function() {
       const localTime = parseTimestamp(item.updatedAt || item.createdAt);
       const cloudTime = parseTimestamp(cloud.updated_at);
       if (cloud.deleted) return localTime > cloudTime;
+      // Intentional: items lacking updatedAt/createdAt still upload so legacy
+      // untimestamped records are not silently dropped before an active cloud row.
       if (!localTime) return true;
       return localTime > cloudTime;
     });
