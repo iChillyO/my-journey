@@ -291,6 +291,9 @@ window.Progress = (function() {
             window.App.showToast(t('progress.insights_generated', 'Trend insights generated.'), 'success');
           })
           .catch(err => {
+            if (err && err.idempotentReplay) {
+              return;
+            }
             console.error('Insights generation error:', err);
             window.App.showToast(err.message || t('progress.insights_fallback', 'Falling back to offline heuristics.'), 'warning');
             const fallback = window.AIProvider.generateInsightsLocal(metrics);

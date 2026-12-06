@@ -228,7 +228,7 @@ window.Goals = (function() {
         openGoalPlannerModal(plan, ctx);
       })
       .catch(err => {
-        if (err && err.cancelled) {
+        if (err && (err.cancelled || err.idempotentReplay)) {
           return;
         }
         console.error('Goal planning error:', err);

@@ -8,6 +8,11 @@
 // ====================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
+import {
+  computeAiRequestHash,
+  evaluateReservationForGateway,
+  normalizeIdempotencyKey,
+} from "../_shared/ai-idempotency.mjs";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -154,6 +159,12 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  const keyCheck = normalizeIdempotencyKey(idempotencyKey);
+  if (!keyCheck.ok) {
+    return jsonResponse({ error: keyCheck.error, message: keyCheck.message }, keyCheck.status);
+  }
+  const normalizedIdempotencyKey = keyCheck.key;
+
   // 6. Rate Limiting Check (Atomic Burst Protection)
   const limitPerMinute = parseInt(Deno.env.get("AI_RATE_LIMIT_PER_MINUTE") || "10", 10) || 10;
   const limitPerHour = parseInt(Deno.env.get("AI_RATE_LIMIT_PER_HOUR") || "60", 10) || 60;
@@ -162,7 +173,7 @@ Deno.serve(async (req: Request) => {
     p_user_id: user.id,
     p_limit_per_minute: limitPerMinute,
     p_limit_per_hour: limitPerHour,
-    p_idempotency_key: idempotencyKey || null,
+    p_idempotency_key: normalizedIdempotencyKey,
   });
 
   if (rateLimitError) {
@@ -207,44 +218,36 @@ Deno.serve(async (req: Request) => {
 
   const creditsRequired = opConfig.cost;
   const requestId = crypto.randomUUID();
+  const requestHash = await computeAiRequestHash({
+    operation,
+    text,
+    context: sanitizedContext,
+  });
 
-  // 8. Atomic Credit Reservation in Database
+  // 8. Atomic Credit Reservation in Database (Content-free hash binding)
   const { data: reserveResult, error: reserveError } = await supabaseAdmin.rpc("reserve_ai_credits", {
     p_user_id: user.id,
     p_credits: creditsRequired,
     p_request_id: requestId,
     p_operation: operation,
     p_model: MODEL_NAME,
-    p_idempotency_key: idempotencyKey || null,
+    p_idempotency_key: normalizedIdempotencyKey,
+    p_request_hash: requestHash,
   });
 
   if (reserveError) {
     console.error("reserve_ai_credits RPC error:", reserveError.code || "unknown");
-    return jsonResponse({ error: "reservation_failed", message: "Failed to verify quota reservation" }, 500);
   }
 
-  // Check quota reservation outcome
-  if (!reserveResult || !reserveResult.success) {
-    if (reserveResult?.reason === "quota_exceeded") {
-      return jsonResponse({
-        error: "quota_exceeded",
-        message: "You have reached your monthly AI credit allowance.",
-        availableCredits: reserveResult.available_credits ?? 0,
-        requiredCredits: creditsRequired,
-        periodEnd: reserveResult.period_end,
-      }, 429);
-    }
-    return jsonResponse({ error: "reservation_rejected", message: "Unable to process quota request" }, 400);
-  }
+  const reserveDecision = evaluateReservationForGateway({
+    reserveResult,
+    reserveError,
+    operation,
+    creditsRequired,
+  });
 
-  // If this was an idempotent repeat request that succeeded earlier
-  if (reserveResult.idempotent && reserveResult.status === "success") {
-    return jsonResponse({
-      success: true,
-      idempotent: true,
-      requestId: reserveResult.request_id,
-      message: "Request already processed successfully",
-    }, 200);
+  if (!reserveDecision.proceed) {
+    return jsonResponse(reserveDecision.body, reserveDecision.status);
   }
 
   // 9. Build Task-Specific System Prompt & Options
