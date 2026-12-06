@@ -81,18 +81,78 @@ window.MJStorage = (function() {
   const DB_NAME = 'MyJourneyDB';
   const DB_VERSION = 1;
   const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits', 'mj_folders'];
-  const SETTINGS_KEYS = [
+  const BACKUP_SETTINGS_ALLOWLIST = Object.freeze([
     'mj_theme',
     'mj_ui_settings',
     'mj_note_settings',
     'mj_notification_settings',
+    'mj_accessibility_settings'
+  ]);
+  const BACKUP_SETTINGS_DENYLIST = Object.freeze([
     'mj_security_settings',
-    'mj_accessibility_settings',
     'mj_ai_settings',
-    'mj_plugins_config'
-  ];
+    'mj_plugins_config',
+    'mj_pin_device_salt',
+    'mj_pin_lockout_until',
+    'mj_pin_failed_attempts',
+    'mj_pin_lock_notice_seen',
+    'mj_ai_remote_consent',
+    'supabase.auth.token'
+  ]);
+  const BACKUP_DENYLIST_SET = new Set(BACKUP_SETTINGS_DENYLIST);
+  const BACKUP_DENIED_PREFIXES = Object.freeze(['app_pin_', 'sb-']);
+  const SETTINGS_KEYS = BACKUP_SETTINGS_ALLOWLIST;
   const DELETED_KEY = 'mj_deleted_ids';
   const APP_STORAGE_PREFIXES = ['mj_', 'app_pin_'];
+
+  function isBackupDeniedKey(key) {
+    if (!key || typeof key !== 'string') return true;
+    if (BACKUP_DENYLIST_SET.has(key)) return true;
+    if (BACKUP_DENIED_PREFIXES.some(prefix => key.startsWith(prefix))) return true;
+    return /(?:^|_)(?:pin|salt|lockout|secret|token|password|credential|api_?key)(?:$|_)/i.test(key);
+  }
+
+  function isBackupSettingAllowed(key) {
+    return !isBackupDeniedKey(key) && BACKUP_SETTINGS_ALLOWLIST.includes(key);
+  }
+
+  function collectSafeBackupSettings(storageObj) {
+    const store = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
+    const out = {};
+    if (!store) return out;
+    BACKUP_SETTINGS_ALLOWLIST.forEach(sKey => {
+      if (!isBackupSettingAllowed(sKey)) return;
+      const val = store.getItem(sKey);
+      if (val !== null && val !== undefined) {
+        out[sKey] = val;
+      }
+    });
+    return out;
+  }
+
+  function sanitizeBackupSettings(rawSettingsObj, rawTopLevelObj) {
+    const clean = {};
+    BACKUP_SETTINGS_ALLOWLIST.forEach(sKey => {
+      if (!isBackupSettingAllowed(sKey)) return;
+      const hasNested = rawSettingsObj && Object.prototype.hasOwnProperty.call(rawSettingsObj, sKey);
+      const hasTop = rawTopLevelObj && Object.prototype.hasOwnProperty.call(rawTopLevelObj, sKey);
+      const incoming = hasNested ? rawSettingsObj[sKey] : (hasTop ? rawTopLevelObj[sKey] : undefined);
+      if (incoming !== undefined && incoming !== null) {
+        clean[sKey] = incoming;
+      }
+    });
+    return clean;
+  }
+
+  function applySafeBackupSettings(rawSettingsObj, rawTopLevelObj) {
+    const safeSettings = sanitizeBackupSettings(rawSettingsObj, rawTopLevelObj);
+    Object.keys(safeSettings).forEach(sKey => {
+      if (!isBackupSettingAllowed(sKey)) return;
+      const val = safeSettings[sKey];
+      localStorage.setItem(sKey, typeof val === 'object' ? JSON.stringify(val) : String(val));
+    });
+    return safeSettings;
+  }
 
   // In-memory cache for synchronous, zero-latency reads
   const cache = {};
@@ -556,11 +616,7 @@ window.MJStorage = (function() {
     const allData = {};
     KEYS.forEach(k => { allData[k] = getData(k); });
 
-    const allSettings = {};
-    SETTINGS_KEYS.forEach(sKey => {
-      const val = localStorage.getItem(sKey);
-      if (val !== null) allSettings[sKey] = val;
-    });
+    const allSettings = collectSafeBackupSettings(localStorage);
 
     const snapshot = {
       id: 'snap_' + generateId(),
@@ -615,13 +671,9 @@ window.MJStorage = (function() {
         }
       });
 
-      // Restore settings
-      if (snap.settings) {
-        SETTINGS_KEYS.forEach(sKey => {
-          if (snap.settings[sKey] !== undefined) {
-            localStorage.setItem(sKey, typeof snap.settings[sKey] === 'object' ? JSON.stringify(snap.settings[sKey]) : String(snap.settings[sKey]));
-          }
-        });
+      // Restore settings using shared allowlist (silently ignoring any denied keys)
+      if (snap.settings || typeof snap === 'object') {
+        applySafeBackupSettings(snap.settings, snap);
       }
       return true;
     } catch (e) {
@@ -663,11 +715,11 @@ window.MJStorage = (function() {
     };
 
     KEYS.forEach(key => { exportData[key] = data[key]; });
+    const safeSettings = collectSafeBackupSettings(localStorage);
     SETTINGS_KEYS.forEach(sKey => {
-      const val = localStorage.getItem(sKey);
-      if (val !== null) {
-        exportData.settings[sKey] = val;
-        exportData[sKey] = val;
+      if (safeSettings[sKey] !== undefined) {
+        exportData.settings[sKey] = safeSettings[sKey];
+        exportData[sKey] = safeSettings[sKey];
       }
     });
 
@@ -723,12 +775,7 @@ window.MJStorage = (function() {
         }
       });
 
-      SETTINGS_KEYS.forEach(sKey => {
-        const sVal = settings[sKey] !== undefined ? settings[sKey] : parsed[sKey];
-        if (sVal !== undefined && sVal !== null) {
-          localStorage.setItem(sKey, typeof sVal === 'object' ? JSON.stringify(sVal) : String(sVal));
-        }
-      });
+      applySafeBackupSettings(settings, parsed);
 
       return isValid;
     } catch (e) {
@@ -864,7 +911,14 @@ window.MJStorage = (function() {
     wipeDeviceData,
     formatLocalDate,
     getLocalDateStr,
-    parseLocalDate
+    parseLocalDate,
+    BACKUP_SETTINGS_ALLOWLIST,
+    BACKUP_SETTINGS_DENYLIST,
+    isBackupDeniedKey,
+    isBackupSettingAllowed,
+    collectSafeBackupSettings,
+    sanitizeBackupSettings,
+    applySafeBackupSettings
   };
 })();
 

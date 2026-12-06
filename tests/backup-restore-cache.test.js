@@ -627,3 +627,242 @@ test('Storage.restoreSnapshot stamps updatedAt while preserving createdAt', asyn
   assert.equal(restored[0].createdAt, '2026-01-01T00:00:00.000Z');
   assert.ok(Date.parse(restored[0].updatedAt) >= beforeRestore);
 });
+
+const PLANTED_SECRETS = {
+  mj_security_settings: JSON.stringify({ hashedPin: 'planted_hash_9f8e7d6c', pinEnabled: true }),
+  mj_ai_settings: JSON.stringify({ mode: 'byok', provider: 'openai', apiKey: 'sk-planted-secret-api-key-12345' }),
+  mj_plugins_config: JSON.stringify({ weatherEnabled: true }),
+  mj_pin_device_salt: 'planted_device_salt_abc',
+  mj_pin_lockout_until: '1999999999999',
+  mj_pin_failed_attempts: '4',
+  mj_pin_lock_notice_seen: '1',
+  mj_ai_remote_consent: 'true',
+  app_pin_hash: 'planted_legacy_app_pin_hash',
+  'sb-nikgaqbtuahtncbujgsn-auth-token': JSON.stringify({ access_token: 'sb_planted_access_token', refresh_token: 'sb_planted_refresh_token' }),
+  'supabase.auth.token': 'planted_legacy_sb_token'
+};
+
+function seedDeviceWithSecretsAndSafeSettings(localStorage) {
+  localStorage.setItem('mj_theme', 'dark');
+  localStorage.setItem('mj_ui_settings', JSON.stringify({ compactCards: true }));
+  localStorage.setItem('mj_note_settings', JSON.stringify({ fontSize: 'large' }));
+  localStorage.setItem('mj_notification_settings', JSON.stringify({ enabled: true }));
+  localStorage.setItem('mj_accessibility_settings', JSON.stringify({ reducedMotion: true }));
+  for (const [k, v] of Object.entries(PLANTED_SECRETS)) {
+    localStorage.setItem(k, v);
+  }
+}
+
+function assertNoSecretsInPayload(serialized, parsedObj, label) {
+  assert.equal(serialized.includes('planted_hash_9f8e7d6c'), false, `${label}: must omit planted hashedPin`);
+  assert.equal(serialized.includes('sk-planted-secret-api-key-12345'), false, `${label}: must omit planted apiKey`);
+  assert.equal(serialized.includes('planted_device_salt_abc'), false, `${label}: must omit planted device salt`);
+  assert.equal(serialized.includes('planted_legacy_app_pin_hash'), false, `${label}: must omit app_pin_* value`);
+  assert.equal(serialized.includes('sb_planted_access_token'), false, `${label}: must omit Supabase access token`);
+  assert.equal(serialized.includes('sb_planted_refresh_token'), false, `${label}: must omit Supabase refresh token`);
+  assert.equal(serialized.includes('planted_legacy_sb_token'), false, `${label}: must omit legacy Supabase token`);
+
+  const nested = parsedObj.settings || parsedObj.keys || {};
+  for (const deniedKey of Object.keys(PLANTED_SECRETS)) {
+    assert.equal(Object.prototype.hasOwnProperty.call(nested, deniedKey), false, `${label}: nested settings must omit ${deniedKey}`);
+    assert.equal(Object.prototype.hasOwnProperty.call(parsedObj, deniedKey), false, `${label}: top-level must omit ${deniedKey}`);
+  }
+}
+
+test('getBackupData, exportJSON, and Storage.exportAll (with & without Backup) omit all denied keys and secret values', async () => {
+  const { Storage, Backup, localStorage } = setupTestEnvironment();
+  await Storage.ready();
+  seedDeviceWithSecretsAndSafeSettings(localStorage);
+
+  // 1. Backup.getBackupData()
+  const backupData = Backup.getBackupData();
+  assertNoSecretsInPayload(JSON.stringify(backupData), backupData, 'Backup.getBackupData');
+  assert.equal(backupData.settings.mj_theme, 'dark');
+  assert.equal(backupData.mj_theme, 'dark');
+
+  // 2. Backup.exportJSON() captured via Blob / createObjectURL
+  let capturedJsonText = '';
+  const origBlob = global.Blob;
+  const origUrl = global.URL;
+  const origDocBody = global.document.body;
+  const origCreateEl = global.document.createElement;
+  global.Blob = class MockBlob {
+    constructor(parts) {
+      capturedJsonText = parts.join('');
+    }
+  };
+  global.URL = { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} };
+  global.document.body = { appendChild() {}, removeChild() {} };
+  global.document.createElement = () => ({ href: '', download: '', click() {} });
+  try {
+    Backup.exportJSON();
+  } finally {
+    global.Blob = origBlob;
+    global.URL = origUrl;
+    global.document.body = origDocBody;
+    global.document.createElement = origCreateEl;
+  }
+  const parsedExportJson = JSON.parse(capturedJsonText);
+  assertNoSecretsInPayload(capturedJsonText, parsedExportJson, 'Backup.exportJSON');
+  assert.equal(parsedExportJson.settings.mj_theme, 'dark');
+
+  // 3. Storage.exportAll() delegating to Backup
+  const exportAllViaBackup = Storage.exportAll();
+  assertNoSecretsInPayload(exportAllViaBackup, JSON.parse(exportAllViaBackup), 'Storage.exportAll via Backup');
+
+  // 4. Storage.exportAll() standalone fallback when Backup is not loaded
+  delete global.window.Backup;
+  const exportAllStandalone = Storage.exportAll();
+  const parsedStandalone = JSON.parse(exportAllStandalone);
+  assertNoSecretsInPayload(exportAllStandalone, parsedStandalone, 'Storage.exportAll fallback');
+  assert.equal(parsedStandalone.settings.mj_theme, 'dark');
+  assert.equal(parsedStandalone.mj_theme, 'dark');
+});
+
+test('saveSnapshot and createSafetySnapshot do not write PIN hashes, salts, API keys, or session tokens', async () => {
+  const { Storage, Backup, idb, localStorage } = setupTestEnvironment();
+  await Storage.ready();
+  seedDeviceWithSecretsAndSafeSettings(localStorage);
+
+  const idbSnap = await Storage.saveSnapshot('Manual test snapshot');
+  assertNoSecretsInPayload(JSON.stringify(idbSnap), idbSnap, 'Storage.saveSnapshot');
+  assert.equal(idbSnap.settings.mj_theme, 'dark');
+
+  const ok = Backup.createSafetySnapshot();
+  assert.equal(ok, true);
+
+  // Check localStorage pre-restore safety snapshot
+  const lsSnapRaw = localStorage.getItem('mj_pre_restore_snapshot');
+  assert.ok(lsSnapRaw);
+  const lsSnap = JSON.parse(lsSnapRaw);
+  assertNoSecretsInPayload(lsSnapRaw, lsSnap, 'mj_pre_restore_snapshot');
+  assert.equal(lsSnap.keys.mj_theme, 'dark');
+
+  // Flush microtask for Backup -> Storage.saveSnapshot IndexedDB write and inspect all IndexedDB snapshots
+  await new Promise(resolve => setTimeout(resolve, 10));
+  const allIdbSnaps = await Storage.listSnapshots();
+  assert.ok(allIdbSnaps.length >= 2);
+  for (const s of allIdbSnaps) {
+    assertNoSecretsInPayload(JSON.stringify(s), s, 'IndexedDB snapshot');
+  }
+  assert.equal(Boolean(idb), true);
+});
+
+test('Restoring backups or snapshots containing secrets leaves existing PIN hash, salt, lockout, API key, and tokens intact', async () => {
+  const { Storage, Backup, localStorage } = setupTestEnvironment();
+  await Storage.ready();
+
+  // Seed current device secrets (must remain untouched after every restore path)
+  const DEVICE_SEC = JSON.stringify({ hashedPin: 'current_device_pin_hash_keep', pinEnabled: true });
+  const DEVICE_AI = JSON.stringify({ mode: 'byok', provider: 'openai', apiKey: 'sk-current-device-key-keep' });
+  const DEVICE_SALT = 'current_device_salt_keep';
+  const DEVICE_LOCKOUT = '1777777777777';
+  const DEVICE_ATTEMPTS = '2';
+  const DEVICE_APP_PIN = 'current_legacy_app_pin_keep';
+  const DEVICE_SB = JSON.stringify({ access_token: 'current_sb_access_keep' });
+
+  localStorage.setItem('mj_theme', 'light');
+  localStorage.setItem('mj_security_settings', DEVICE_SEC);
+  localStorage.setItem('mj_ai_settings', DEVICE_AI);
+  localStorage.setItem('mj_pin_device_salt', DEVICE_SALT);
+  localStorage.setItem('mj_pin_lockout_until', DEVICE_LOCKOUT);
+  localStorage.setItem('mj_pin_failed_attempts', DEVICE_ATTEMPTS);
+  localStorage.setItem('app_pin_hash', DEVICE_APP_PIN);
+  localStorage.setItem('sb-nikgaqbtuahtncbujgsn-auth-token', DEVICE_SB);
+
+  const assertDeviceSecretsIntact = (stage) => {
+    assert.equal(localStorage.getItem('mj_security_settings'), DEVICE_SEC, `${stage}: mj_security_settings must not be overwritten`);
+    assert.equal(localStorage.getItem('mj_ai_settings'), DEVICE_AI, `${stage}: mj_ai_settings must not be overwritten`);
+    assert.equal(localStorage.getItem('mj_pin_device_salt'), DEVICE_SALT, `${stage}: mj_pin_device_salt must not be overwritten`);
+    assert.equal(localStorage.getItem('mj_pin_lockout_until'), DEVICE_LOCKOUT, `${stage}: lockout must not be overwritten`);
+    assert.equal(localStorage.getItem('mj_pin_failed_attempts'), DEVICE_ATTEMPTS, `${stage}: failed attempts must not be overwritten`);
+    assert.equal(localStorage.getItem('app_pin_hash'), DEVICE_APP_PIN, `${stage}: app_pin_hash must not be overwritten`);
+    assert.equal(localStorage.getItem('sb-nikgaqbtuahtncbujgsn-auth-token'), DEVICE_SB, `${stage}: sb token must not be overwritten`);
+  };
+
+  const incomingMaliciousBackup = {
+    version: 2,
+    data: { mj_tasks: [{ id: 't-safe', title: 'Safe task', createdAt: '2026-01-01T00:00:00.000Z' }] },
+    settings: {
+      mj_theme: 'dark',
+      mj_security_settings: PLANTED_SECRETS.mj_security_settings,
+      mj_ai_settings: PLANTED_SECRETS.mj_ai_settings,
+      mj_plugins_config: PLANTED_SECRETS.mj_plugins_config,
+      mj_pin_device_salt: PLANTED_SECRETS.mj_pin_device_salt,
+      mj_pin_lockout_until: PLANTED_SECRETS.mj_pin_lockout_until,
+      mj_pin_failed_attempts: PLANTED_SECRETS.mj_pin_failed_attempts,
+      mj_pin_lock_notice_seen: PLANTED_SECRETS.mj_pin_lock_notice_seen,
+      app_pin_hash: PLANTED_SECRETS.app_pin_hash,
+      'sb-nikgaqbtuahtncbujgsn-auth-token': PLANTED_SECRETS['sb-nikgaqbtuahtncbujgsn-auth-token']
+    },
+    mj_security_settings: PLANTED_SECRETS.mj_security_settings,
+    mj_ai_settings: PLANTED_SECRETS.mj_ai_settings,
+    mj_pin_device_salt: PLANTED_SECRETS.mj_pin_device_salt,
+    'sb-nikgaqbtuahtncbujgsn-auth-token': PLANTED_SECRETS['sb-nikgaqbtuahtncbujgsn-auth-token']
+  };
+
+  // 1. Backup.restoreFromJSON ignores denied keys at nested & top levels
+  const r1 = Backup.restoreFromJSON(incomingMaliciousBackup, 'overwrite', false);
+  assert.equal(r1.success, true);
+  assert.equal(localStorage.getItem('mj_theme'), 'dark', 'Allowlisted safe setting should restore');
+  assertDeviceSecretsIntact('Backup.restoreFromJSON');
+
+  // 2. Backup.restoreSafetySnapshot ignores denied keys even if present in legacy snapshot
+  localStorage.setItem('mj_theme', 'light');
+  localStorage.setItem('mj_pre_restore_snapshot', JSON.stringify({
+    timestamp: '2026-01-01T00:00:00.000Z',
+    keys: {
+      mj_tasks: [],
+      mj_theme: 'system',
+      mj_security_settings: PLANTED_SECRETS.mj_security_settings,
+      mj_ai_settings: PLANTED_SECRETS.mj_ai_settings,
+      mj_pin_device_salt: PLANTED_SECRETS.mj_pin_device_salt,
+      'sb-nikgaqbtuahtncbujgsn-auth-token': PLANTED_SECRETS['sb-nikgaqbtuahtncbujgsn-auth-token']
+    }
+  }));
+  const r2 = Backup.restoreSafetySnapshot();
+  assert.equal(r2, true);
+  assert.equal(localStorage.getItem('mj_theme'), 'system');
+  assertDeviceSecretsIntact('Backup.restoreSafetySnapshot');
+
+  // 3. Storage.restoreSnapshot ignores denied keys in pre-existing IndexedDB snapshots
+  const fakeDbReq = global.window.indexedDB.open('MyJourneyDB', 1);
+  const fakeDb = await new Promise((resolve) => {
+    fakeDbReq.onsuccess = (e) => resolve(e.target.result);
+  });
+  await new Promise((resolve) => {
+    const putReq = fakeDb.transaction(['snapshots'], 'readwrite').objectStore('snapshots').put({
+      id: 'snap_legacy_with_secrets',
+      name: 'Legacy snapshot',
+      timestamp: '2026-01-01T00:00:00.000Z',
+      data: { mj_tasks: [{ id: 't-snap', title: 'From snap' }] },
+      settings: {
+        mj_theme: 'light',
+        mj_security_settings: PLANTED_SECRETS.mj_security_settings,
+        mj_ai_settings: PLANTED_SECRETS.mj_ai_settings,
+        mj_pin_device_salt: PLANTED_SECRETS.mj_pin_device_salt,
+        app_pin_hash: PLANTED_SECRETS.app_pin_hash
+      }
+    });
+    putReq.onsuccess = resolve;
+  });
+  const r3 = await Storage.restoreSnapshot('snap_legacy_with_secrets');
+  assert.equal(r3, true);
+  assert.equal(localStorage.getItem('mj_theme'), 'light');
+  assertDeviceSecretsIntact('Storage.restoreSnapshot');
+
+  // 4. Storage.importAll standalone fallback without Backup ignores denied keys
+  delete global.window.Backup;
+  const r4 = Storage.importAll(JSON.stringify(incomingMaliciousBackup), { mode: 'overwrite' });
+  assert.equal(r4, true);
+  assert.equal(localStorage.getItem('mj_theme'), 'dark');
+  assertDeviceSecretsIntact('Storage.importAll fallback');
+});
+
+test('Zero emojis across storage.js, backup.js, and backup-restore-cache.test.js', () => {
+  const emojiRegex = /[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+  for (const rel of ['js/storage.js', 'js/backup.js', 'tests/backup-restore-cache.test.js']) {
+    const content = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+    assert.equal(emojiRegex.test(content), false, `${rel} must contain zero emojis`);
+  }
+});
