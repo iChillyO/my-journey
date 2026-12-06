@@ -21,14 +21,80 @@ window.Backup = (function() {
   }
 
   const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits', 'mj_folders'];
-  const SETTINGS_KEYS = [
+  const FALLBACK_SETTINGS_KEYS = Object.freeze([
     'mj_theme',
     'mj_ui_settings',
     'mj_note_settings',
     'mj_notification_settings',
-    'mj_accessibility_settings'
-  ];
+    'mj_accessibility_settings',
+    'mj_locale',
+    'mj_language',
+    'mj_plugins_config',
+    'mj_display_name',
+    'mj_onboarding_complete',
+    'mj_onboarding_done',
+    'mj_onboarding_focus_mode',
+    'mj_onboarding_focus'
+  ]);
+  const FALLBACK_DENIED_SET = new Set([
+    'mj_security_settings',
+    'mj_ai_settings',
+    'mj_pin_device_salt',
+    'mj_pin_lockout_until',
+    'mj_pin_failed_attempts',
+    'mj_pin_lock_notice_seen',
+    'mj_ai_remote_consent',
+    'mj_user_entitlement',
+    'mj_pending_offline_sync',
+    'mj_notified_reminders',
+    'mj_search_cache',
+    'mj_ai_cache',
+    'supabase.auth.token'
+  ]);
+  const SETTINGS_KEYS = (typeof window !== 'undefined' && window.MJStorage && window.MJStorage.BACKUP_SETTINGS_ALLOWLIST)
+    ? window.MJStorage.BACKUP_SETTINGS_ALLOWLIST
+    : FALLBACK_SETTINGS_KEYS;
   const SNAPSHOT_KEY = 'mj_pre_restore_snapshot';
+
+  function isBackupDeniedKey(key) {
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.isBackupDeniedKey === 'function') {
+      return window.MJStorage.isBackupDeniedKey(key);
+    }
+    if (!key || typeof key !== 'string') return true;
+    if (FALLBACK_DENIED_SET.has(key) || key.startsWith('app_pin_') || key.startsWith('sb-')) return true;
+    return /(?:^|_)(?:pin|salt|lockout|secret|token|password|credential|api_?key)(?:$|_)/i.test(key);
+  }
+
+  function collectAllowedSettings() {
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.collectSafeBackupSettings === 'function') {
+      return window.MJStorage.collectSafeBackupSettings(localStorage);
+    }
+    const collected = {};
+    SETTINGS_KEYS.forEach(sKey => {
+      if (isBackupDeniedKey(sKey)) return;
+      const val = localStorage.getItem(sKey);
+      if (val !== null && val !== undefined) collected[sKey] = val;
+    });
+    return collected;
+  }
+
+  function applyAllowedSettings(nestedSettings, topLevelObj) {
+    if (typeof window !== 'undefined' && window.MJStorage && typeof window.MJStorage.applySafeBackupSettings === 'function') {
+      return window.MJStorage.applySafeBackupSettings(nestedSettings, topLevelObj);
+    }
+    const applied = {};
+    SETTINGS_KEYS.forEach(sKey => {
+      if (isBackupDeniedKey(sKey)) return;
+      const hasNested = nestedSettings && Object.prototype.hasOwnProperty.call(nestedSettings, sKey);
+      const hasTop = topLevelObj && Object.prototype.hasOwnProperty.call(topLevelObj, sKey);
+      const val = hasNested ? nestedSettings[sKey] : (hasTop ? topLevelObj[sKey] : undefined);
+      if (val !== undefined && val !== null) {
+        localStorage.setItem(sKey, typeof val === 'object' ? JSON.stringify(val) : String(val));
+        applied[sKey] = val;
+      }
+    });
+    return applied;
+  }
 
   // ----------------------------------------------------
   // Utility Helpers
@@ -261,11 +327,7 @@ window.Backup = (function() {
       data[key] = (window.MJStorage && window.MJStorage.getData(key)) || [];
     });
 
-    const settings = {};
-    SETTINGS_KEYS.forEach(sKey => {
-      const val = localStorage.getItem(sKey);
-      if (val !== null) settings[sKey] = val;
-    });
+    const settings = collectAllowedSettings();
 
     const backupObject = {
       version: 2,
@@ -289,7 +351,9 @@ window.Backup = (function() {
       backupObject[key] = data[key];
     });
     SETTINGS_KEYS.forEach(sKey => {
-      if (settings[sKey] !== undefined) backupObject[sKey] = settings[sKey];
+      if (!isBackupDeniedKey(sKey) && settings[sKey] !== undefined) {
+        backupObject[sKey] = settings[sKey];
+      }
     });
 
     return backupObject;
@@ -1053,8 +1117,9 @@ window.Backup = (function() {
       KEYS.forEach(key => {
         snapshot.keys[key] = (window.MJStorage && window.MJStorage.getData(key)) || [];
       });
-      SETTINGS_KEYS.forEach(sKey => {
-        snapshot.keys[sKey] = localStorage.getItem(sKey);
+      const safeSettings = collectAllowedSettings();
+      Object.keys(safeSettings).forEach(sKey => {
+        snapshot.keys[sKey] = safeSettings[sKey];
       });
       try {
         localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snapshot));
@@ -1101,11 +1166,7 @@ window.Backup = (function() {
           }
         }
       });
-      SETTINGS_KEYS.forEach(sKey => {
-        if (snapshot.keys[sKey] !== undefined && snapshot.keys[sKey] !== null) {
-          localStorage.setItem(sKey, snapshot.keys[sKey]);
-        }
-      });
+      applyAllowedSettings(snapshot.keys, snapshot.keys);
 
       // Clear snapshot once restored
       localStorage.removeItem(SNAPSHOT_KEY);
@@ -1272,13 +1333,8 @@ window.Backup = (function() {
       }
     });
 
-    // Restore settings if present
-    SETTINGS_KEYS.forEach(sKey => {
-      const incomingVal = settings[sKey] || parsedObj[sKey];
-      if (incomingVal !== undefined && incomingVal !== null) {
-        localStorage.setItem(sKey, typeof incomingVal === 'object' ? JSON.stringify(incomingVal) : String(incomingVal));
-      }
-    });
+    // Restore only allowlisted safe settings (silently ignore secrets/denied keys)
+    applyAllowedSettings(settings, parsedObj);
 
     localStorage.setItem('mj_last_restore', new Date().toISOString());
 
@@ -1805,6 +1861,7 @@ window.Backup = (function() {
   // Public Interface
   return {
     init,
+    getBackupData,
     exportJSON,
     exportEncrypted,
     decryptBackup,
