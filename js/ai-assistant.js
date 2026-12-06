@@ -183,7 +183,7 @@ window.AIAssistant = (function() {
         showOrganizeModal(parsed, ctx);
       }
     } catch (err) {
-      if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited)) {
+      if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited || err.idempotentReplay)) {
         return;
       }
       console.error('AIAssistant error:', err);
@@ -881,6 +881,9 @@ window.AIAssistant = (function() {
             context: { onApply },
             allowAppend: false
           });
+        }).catch(err => {
+          if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited || err.idempotentReplay)) return;
+          if (window.App && window.App.showToast) window.App.showToast(err.message || 'AI request failed.', 'error');
         });
       } else {
         runAction('grammar');
@@ -898,6 +901,9 @@ window.AIAssistant = (function() {
             context: { onApply },
             allowAppend: false
           });
+        }).catch(err => {
+          if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited || err.idempotentReplay)) return;
+          if (window.App && window.App.showToast) window.App.showToast(err.message || 'AI request failed.', 'error');
         });
       } else {
         runAction('refine');
@@ -915,6 +921,9 @@ window.AIAssistant = (function() {
             context: { onApply },
             allowAppend: true
           });
+        }).catch(err => {
+          if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited || err.idempotentReplay)) return;
+          if (window.App && window.App.showToast) window.App.showToast(err.message || 'AI request failed.', 'error');
         });
       } else {
         runAction('summarize');
@@ -932,6 +941,9 @@ window.AIAssistant = (function() {
             context: { onApply },
             allowAppend: true
           });
+        }).catch(err => {
+          if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited || err.idempotentReplay)) return;
+          if (window.App && window.App.showToast) window.App.showToast(err.message || 'AI request failed.', 'error');
         });
       } else {
         runAction('expand');
@@ -943,6 +955,9 @@ window.AIAssistant = (function() {
           let list = [];
           try { list = typeof res === 'string' ? JSON.parse(res) : res; } catch (e) { list = window.AIProvider.extractTasksLocal(text); }
           showTasksModal(list, {});
+        }).catch(err => {
+          if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited || err.idempotentReplay)) return;
+          if (window.App && window.App.showToast) window.App.showToast(err.message || 'AI request failed.', 'error');
         });
       } else {
         runAction('tasks');
@@ -956,6 +971,9 @@ window.AIAssistant = (function() {
             parsed = window.AIProvider.organizeBrainDumpLocal(text);
           }
           showOrganizeModal(parsed, {});
+        }).catch(err => {
+          if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited || err.idempotentReplay)) return;
+          if (window.App && window.App.showToast) window.App.showToast(err.message || 'AI request failed.', 'error');
         });
       } else {
         runAction('organize_dump');

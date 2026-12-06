@@ -604,6 +604,7 @@ window.AIProvider = (function() {
         }
         const err = new Error(rateLimitMsg);
         err.rateLimited = true;
+        err.noByokFallback = true;
         err.retryAfterSeconds = data.retryAfterSeconds;
         throw err;
       }
@@ -614,11 +615,32 @@ window.AIProvider = (function() {
       if (data.error === 'consent_required') {
         throw new Error('Cloud AI consent is required. Please check "Allow Remote AI Processing" in Settings.');
       }
+      if (
+        data.error === 'idempotency_conflict' ||
+        data.error === 'idempotent_in_progress' ||
+        data.error === 'idempotency_replay_rejected'
+      ) {
+        const err = new Error(data.message || getIdempotentReplayMessage());
+        err.noByokFallback = true;
+        err.idempotentReplay = true;
+        throw err;
+      }
       throw new Error(data.message || `AI Gateway Error: ${res.status}`);
     }
 
     if (window.Entitlements && window.Entitlements.refresh) {
       window.Entitlements.refresh();
+    }
+
+    if (data && data.idempotent === true && (data.result === undefined || data.result === null || data.result === '')) {
+      const replayMsg = getIdempotentReplayMessage();
+      if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
+        window.App.showToast(replayMsg, 'info');
+      }
+      const err = new Error(replayMsg);
+      err.idempotentReplay = true;
+      err.noByokFallback = true;
+      throw err;
     }
 
     return data.result;
@@ -1021,6 +1043,16 @@ window.AIProvider = (function() {
     return "Too many requests. Try again in a moment.";
   }
 
+  function getIdempotentReplayMessage() {
+    if (typeof I18n !== 'undefined' && typeof I18n.t === 'function') {
+      return I18n.t('ai.idempotent_replay_toast');
+    }
+    if (typeof window !== 'undefined' && window.i18n && typeof window.i18n.t === 'function') {
+      return window.i18n.t('ai.idempotent_replay_toast');
+    }
+    return "This request was already processed. Please try again for a new result.";
+  }
+
   function handleByokFallbackCancelled() {
     if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
       window.App.showToast(getCloudUnavailableMessage(), 'info');
@@ -1222,7 +1254,7 @@ window.AIProvider = (function() {
   let fallbackInProgress = false;
 
   async function fallbackToBYOKWithConfirm(intent, text, context, originalErr) {
-    if (originalErr && originalErr.rateLimited) {
+    if (originalErr && (originalErr.rateLimited || originalErr.noByokFallback || originalErr.idempotentReplay)) {
       throw originalErr;
     }
     if (!settings.apiKey) {
@@ -1378,7 +1410,7 @@ window.AIProvider = (function() {
       try {
         return await callGateway(intent, text, context);
       } catch (err) {
-        if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited)) {
+        if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited || err.noByokFallback || err.idempotentReplay)) {
           throw err;
         }
         // Fallback to BYOK if user has custom key configured
@@ -1432,6 +1464,7 @@ window.AIProvider = (function() {
     setConfirmHandler,
     promptBYOKConfirm,
     fallbackToBYOKWithConfirm,
-    getRateLimitedMessage
+    getRateLimitedMessage,
+    getIdempotentReplayMessage
   };
 })();

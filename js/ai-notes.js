@@ -624,7 +624,9 @@ window.AINotes = (function() {
         loadingBubble.remove();
         const errBubble = document.createElement('div');
         errBubble.style.cssText = 'background: #FEE2E2; color: #991B1B; padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; border: 1px solid rgba(153, 27, 27, 0.2); word-break: break-word;';
-        errBubble.textContent = t('ai_notes.error_prefix', 'Error: ') + (err && err.message ? err.message : String(err));
+        errBubble.textContent = (err && err.idempotentReplay)
+          ? err.message
+          : t('ai_notes.error_prefix', 'Error: ') + (err && err.message ? err.message : String(err));
         chat.appendChild(errBubble);
       }
       chat.scrollTop = chat.scrollHeight;
