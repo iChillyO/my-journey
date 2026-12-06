@@ -86,17 +86,29 @@ window.MJStorage = (function() {
     'mj_ui_settings',
     'mj_note_settings',
     'mj_notification_settings',
-    'mj_accessibility_settings'
+    'mj_accessibility_settings',
+    'mj_locale',
+    'mj_language',
+    'mj_plugins_config',
+    'mj_display_name',
+    'mj_onboarding_complete',
+    'mj_onboarding_done',
+    'mj_onboarding_focus_mode',
+    'mj_onboarding_focus'
   ]);
   const BACKUP_SETTINGS_DENYLIST = Object.freeze([
     'mj_security_settings',
     'mj_ai_settings',
-    'mj_plugins_config',
     'mj_pin_device_salt',
     'mj_pin_lockout_until',
     'mj_pin_failed_attempts',
     'mj_pin_lock_notice_seen',
     'mj_ai_remote_consent',
+    'mj_user_entitlement',
+    'mj_pending_offline_sync',
+    'mj_notified_reminders',
+    'mj_search_cache',
+    'mj_ai_cache',
     'supabase.auth.token'
   ]);
   const BACKUP_DENYLIST_SET = new Set(BACKUP_SETTINGS_DENYLIST);

@@ -631,12 +631,16 @@ test('Storage.restoreSnapshot stamps updatedAt while preserving createdAt', asyn
 const PLANTED_SECRETS = {
   mj_security_settings: JSON.stringify({ hashedPin: 'planted_hash_9f8e7d6c', pinEnabled: true }),
   mj_ai_settings: JSON.stringify({ mode: 'byok', provider: 'openai', apiKey: 'sk-planted-secret-api-key-12345' }),
-  mj_plugins_config: JSON.stringify({ weatherEnabled: true }),
   mj_pin_device_salt: 'planted_device_salt_abc',
   mj_pin_lockout_until: '1999999999999',
   mj_pin_failed_attempts: '4',
   mj_pin_lock_notice_seen: '1',
   mj_ai_remote_consent: 'true',
+  mj_user_entitlement: JSON.stringify({ plan: 'plus', source: 'planted' }),
+  mj_pending_offline_sync: JSON.stringify([{ op: 'planted_sync' }]),
+  mj_notified_reminders: JSON.stringify({ planted: true }),
+  mj_search_cache: JSON.stringify({ planted: true }),
+  mj_ai_cache: JSON.stringify({ planted: true }),
   app_pin_hash: 'planted_legacy_app_pin_hash',
   'sb-nikgaqbtuahtncbujgsn-auth-token': JSON.stringify({ access_token: 'sb_planted_access_token', refresh_token: 'sb_planted_refresh_token' }),
   'supabase.auth.token': 'planted_legacy_sb_token'
@@ -648,6 +652,14 @@ function seedDeviceWithSecretsAndSafeSettings(localStorage) {
   localStorage.setItem('mj_note_settings', JSON.stringify({ fontSize: 'large' }));
   localStorage.setItem('mj_notification_settings', JSON.stringify({ enabled: true }));
   localStorage.setItem('mj_accessibility_settings', JSON.stringify({ reducedMotion: true }));
+  localStorage.setItem('mj_locale', 'ar');
+  localStorage.setItem('mj_language', 'ar');
+  localStorage.setItem('mj_plugins_config', JSON.stringify({ weatherEnabled: true }));
+  localStorage.setItem('mj_display_name', 'Sam');
+  localStorage.setItem('mj_onboarding_complete', '1');
+  localStorage.setItem('mj_onboarding_done', 'true');
+  localStorage.setItem('mj_onboarding_focus_mode', 'custom');
+  localStorage.setItem('mj_onboarding_focus', JSON.stringify(['notes', 'tasks']));
   for (const [k, v] of Object.entries(PLANTED_SECRETS)) {
     localStorage.setItem(k, v);
   }
@@ -679,6 +691,13 @@ test('getBackupData, exportJSON, and Storage.exportAll (with & without Backup) o
   assertNoSecretsInPayload(JSON.stringify(backupData), backupData, 'Backup.getBackupData');
   assert.equal(backupData.settings.mj_theme, 'dark');
   assert.equal(backupData.mj_theme, 'dark');
+  assert.equal(backupData.settings.mj_locale, 'ar');
+  assert.equal(backupData.settings.mj_language, 'ar');
+  assert.equal(backupData.mj_locale, 'ar');
+  assert.equal(backupData.mj_language, 'ar');
+  assert.equal(backupData.settings.mj_plugins_config, JSON.stringify({ weatherEnabled: true }));
+  assert.equal(backupData.settings.mj_display_name, 'Sam');
+  assert.equal(backupData.settings.mj_onboarding_complete, '1');
 
   // 2. Backup.exportJSON() captured via Blob / createObjectURL
   let capturedJsonText = '';
@@ -727,6 +746,8 @@ test('saveSnapshot and createSafetySnapshot do not write PIN hashes, salts, API 
   const idbSnap = await Storage.saveSnapshot('Manual test snapshot');
   assertNoSecretsInPayload(JSON.stringify(idbSnap), idbSnap, 'Storage.saveSnapshot');
   assert.equal(idbSnap.settings.mj_theme, 'dark');
+  assert.equal(idbSnap.settings.mj_locale, 'ar');
+  assert.equal(idbSnap.settings.mj_language, 'ar');
 
   const ok = Backup.createSafetySnapshot();
   assert.equal(ok, true);
@@ -737,6 +758,8 @@ test('saveSnapshot and createSafetySnapshot do not write PIN hashes, salts, API 
   const lsSnap = JSON.parse(lsSnapRaw);
   assertNoSecretsInPayload(lsSnapRaw, lsSnap, 'mj_pre_restore_snapshot');
   assert.equal(lsSnap.keys.mj_theme, 'dark');
+  assert.equal(lsSnap.keys.mj_locale, 'ar');
+  assert.equal(lsSnap.keys.mj_language, 'ar');
 
   // Flush microtask for Backup -> Storage.saveSnapshot IndexedDB write and inspect all IndexedDB snapshots
   await new Promise(resolve => setTimeout(resolve, 10));
@@ -760,13 +783,17 @@ test('Restoring backups or snapshots containing secrets leaves existing PIN hash
   const DEVICE_ATTEMPTS = '2';
   const DEVICE_APP_PIN = 'current_legacy_app_pin_keep';
   const DEVICE_SB = JSON.stringify({ access_token: 'current_sb_access_keep' });
+  const DEVICE_ENTITLEMENT = JSON.stringify({ plan: 'free', source: 'server' });
 
   localStorage.setItem('mj_theme', 'light');
+  localStorage.setItem('mj_locale', 'en');
+  localStorage.setItem('mj_language', 'en');
   localStorage.setItem('mj_security_settings', DEVICE_SEC);
   localStorage.setItem('mj_ai_settings', DEVICE_AI);
   localStorage.setItem('mj_pin_device_salt', DEVICE_SALT);
   localStorage.setItem('mj_pin_lockout_until', DEVICE_LOCKOUT);
   localStorage.setItem('mj_pin_failed_attempts', DEVICE_ATTEMPTS);
+  localStorage.setItem('mj_user_entitlement', DEVICE_ENTITLEMENT);
   localStorage.setItem('app_pin_hash', DEVICE_APP_PIN);
   localStorage.setItem('sb-nikgaqbtuahtncbujgsn-auth-token', DEVICE_SB);
 
@@ -776,6 +803,7 @@ test('Restoring backups or snapshots containing secrets leaves existing PIN hash
     assert.equal(localStorage.getItem('mj_pin_device_salt'), DEVICE_SALT, `${stage}: mj_pin_device_salt must not be overwritten`);
     assert.equal(localStorage.getItem('mj_pin_lockout_until'), DEVICE_LOCKOUT, `${stage}: lockout must not be overwritten`);
     assert.equal(localStorage.getItem('mj_pin_failed_attempts'), DEVICE_ATTEMPTS, `${stage}: failed attempts must not be overwritten`);
+    assert.equal(localStorage.getItem('mj_user_entitlement'), DEVICE_ENTITLEMENT, `${stage}: mj_user_entitlement must not be overwritten`);
     assert.equal(localStorage.getItem('app_pin_hash'), DEVICE_APP_PIN, `${stage}: app_pin_hash must not be overwritten`);
     assert.equal(localStorage.getItem('sb-nikgaqbtuahtncbujgsn-auth-token'), DEVICE_SB, `${stage}: sb token must not be overwritten`);
   };
@@ -785,47 +813,69 @@ test('Restoring backups or snapshots containing secrets leaves existing PIN hash
     data: { mj_tasks: [{ id: 't-safe', title: 'Safe task', createdAt: '2026-01-01T00:00:00.000Z' }] },
     settings: {
       mj_theme: 'dark',
+      mj_locale: 'ar',
+      mj_language: 'ar',
+      mj_display_name: 'Nadia',
+      mj_onboarding_complete: '1',
+      mj_onboarding_done: 'true',
+      mj_onboarding_focus_mode: 'custom',
+      mj_onboarding_focus: JSON.stringify(['journal']),
+      mj_plugins_config: JSON.stringify({ weatherEnabled: true }),
       mj_security_settings: PLANTED_SECRETS.mj_security_settings,
       mj_ai_settings: PLANTED_SECRETS.mj_ai_settings,
-      mj_plugins_config: PLANTED_SECRETS.mj_plugins_config,
       mj_pin_device_salt: PLANTED_SECRETS.mj_pin_device_salt,
       mj_pin_lockout_until: PLANTED_SECRETS.mj_pin_lockout_until,
       mj_pin_failed_attempts: PLANTED_SECRETS.mj_pin_failed_attempts,
       mj_pin_lock_notice_seen: PLANTED_SECRETS.mj_pin_lock_notice_seen,
+      mj_user_entitlement: PLANTED_SECRETS.mj_user_entitlement,
       app_pin_hash: PLANTED_SECRETS.app_pin_hash,
       'sb-nikgaqbtuahtncbujgsn-auth-token': PLANTED_SECRETS['sb-nikgaqbtuahtncbujgsn-auth-token']
     },
     mj_security_settings: PLANTED_SECRETS.mj_security_settings,
     mj_ai_settings: PLANTED_SECRETS.mj_ai_settings,
     mj_pin_device_salt: PLANTED_SECRETS.mj_pin_device_salt,
+    mj_user_entitlement: PLANTED_SECRETS.mj_user_entitlement,
     'sb-nikgaqbtuahtncbujgsn-auth-token': PLANTED_SECRETS['sb-nikgaqbtuahtncbujgsn-auth-token']
   };
 
-  // 1. Backup.restoreFromJSON ignores denied keys at nested & top levels
+  // 1. Backup.restoreFromJSON ignores denied keys at nested & top levels while applying locale/safe prefs
   const r1 = Backup.restoreFromJSON(incomingMaliciousBackup, 'overwrite', false);
   assert.equal(r1.success, true);
   assert.equal(localStorage.getItem('mj_theme'), 'dark', 'Allowlisted safe setting should restore');
+  assert.equal(localStorage.getItem('mj_locale'), 'ar', 'mj_locale should restore');
+  assert.equal(localStorage.getItem('mj_language'), 'ar', 'mj_language should restore');
+  assert.equal(localStorage.getItem('mj_display_name'), 'Nadia', 'mj_display_name should restore');
+  assert.equal(localStorage.getItem('mj_plugins_config'), JSON.stringify({ weatherEnabled: true }));
   assertDeviceSecretsIntact('Backup.restoreFromJSON');
 
-  // 2. Backup.restoreSafetySnapshot ignores denied keys even if present in legacy snapshot
+  // 2. Backup.restoreSafetySnapshot ignores denied keys even if present in legacy snapshot, restores locale
   localStorage.setItem('mj_theme', 'light');
+  localStorage.setItem('mj_locale', 'en');
+  localStorage.setItem('mj_language', 'en');
   localStorage.setItem('mj_pre_restore_snapshot', JSON.stringify({
     timestamp: '2026-01-01T00:00:00.000Z',
     keys: {
       mj_tasks: [],
       mj_theme: 'system',
+      mj_locale: 'ar',
+      mj_language: 'ar',
       mj_security_settings: PLANTED_SECRETS.mj_security_settings,
       mj_ai_settings: PLANTED_SECRETS.mj_ai_settings,
       mj_pin_device_salt: PLANTED_SECRETS.mj_pin_device_salt,
+      mj_user_entitlement: PLANTED_SECRETS.mj_user_entitlement,
       'sb-nikgaqbtuahtncbujgsn-auth-token': PLANTED_SECRETS['sb-nikgaqbtuahtncbujgsn-auth-token']
     }
   }));
   const r2 = Backup.restoreSafetySnapshot();
   assert.equal(r2, true);
   assert.equal(localStorage.getItem('mj_theme'), 'system');
+  assert.equal(localStorage.getItem('mj_locale'), 'ar');
+  assert.equal(localStorage.getItem('mj_language'), 'ar');
   assertDeviceSecretsIntact('Backup.restoreSafetySnapshot');
 
-  // 3. Storage.restoreSnapshot ignores denied keys in pre-existing IndexedDB snapshots
+  // 3. Storage.restoreSnapshot ignores denied keys in pre-existing IndexedDB snapshots and restores locale
+  localStorage.setItem('mj_locale', 'en');
+  localStorage.setItem('mj_language', 'en');
   const fakeDbReq = global.window.indexedDB.open('MyJourneyDB', 1);
   const fakeDb = await new Promise((resolve) => {
     fakeDbReq.onsuccess = (e) => resolve(e.target.result);
@@ -838,9 +888,12 @@ test('Restoring backups or snapshots containing secrets leaves existing PIN hash
       data: { mj_tasks: [{ id: 't-snap', title: 'From snap' }] },
       settings: {
         mj_theme: 'light',
+        mj_locale: 'ar',
+        mj_language: 'ar',
         mj_security_settings: PLANTED_SECRETS.mj_security_settings,
         mj_ai_settings: PLANTED_SECRETS.mj_ai_settings,
         mj_pin_device_salt: PLANTED_SECRETS.mj_pin_device_salt,
+        mj_user_entitlement: PLANTED_SECRETS.mj_user_entitlement,
         app_pin_hash: PLANTED_SECRETS.app_pin_hash
       }
     });
@@ -849,14 +902,48 @@ test('Restoring backups or snapshots containing secrets leaves existing PIN hash
   const r3 = await Storage.restoreSnapshot('snap_legacy_with_secrets');
   assert.equal(r3, true);
   assert.equal(localStorage.getItem('mj_theme'), 'light');
+  assert.equal(localStorage.getItem('mj_locale'), 'ar');
+  assert.equal(localStorage.getItem('mj_language'), 'ar');
   assertDeviceSecretsIntact('Storage.restoreSnapshot');
 
-  // 4. Storage.importAll standalone fallback without Backup ignores denied keys
+  // 4. Storage.importAll standalone fallback without Backup applies locale (even top-level legacy) and ignores denied keys
   delete global.window.Backup;
-  const r4 = Storage.importAll(JSON.stringify(incomingMaliciousBackup), { mode: 'overwrite' });
+  localStorage.setItem('mj_locale', 'en');
+  localStorage.setItem('mj_language', 'en');
+  const legacyTopLevelBackup = {
+    version: 2,
+    data: { mj_tasks: [{ id: 't-top', title: 'Top-level settings test' }] },
+    mj_theme: 'dark',
+    mj_locale: 'ar',
+    mj_language: 'ar',
+    mj_security_settings: PLANTED_SECRETS.mj_security_settings,
+    mj_ai_settings: PLANTED_SECRETS.mj_ai_settings,
+    mj_pin_device_salt: PLANTED_SECRETS.mj_pin_device_salt,
+    mj_user_entitlement: PLANTED_SECRETS.mj_user_entitlement
+  };
+  const r4 = Storage.importAll(JSON.stringify(legacyTopLevelBackup), { mode: 'overwrite' });
   assert.equal(r4, true);
   assert.equal(localStorage.getItem('mj_theme'), 'dark');
+  assert.equal(localStorage.getItem('mj_locale'), 'ar');
+  assert.equal(localStorage.getItem('mj_language'), 'ar');
   assertDeviceSecretsIntact('Storage.importAll fallback');
+});
+
+test('Allowlist matches identical fallback list in backup.js and does not match isBackupDeniedKey', async () => {
+  const { Storage } = setupTestEnvironment();
+  await Storage.ready();
+  const backupSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'backup.js'), 'utf8');
+  const match = backupSrc.match(/const\s+FALLBACK_SETTINGS_KEYS\s*=\s*Object\.freeze\((\[[\s\S]*?\])\)/);
+  assert.ok(match, 'FALLBACK_SETTINGS_KEYS must be defined in js/backup.js');
+  const fallbackList = Function(`"use strict"; return (${match[1]});`)();
+  assert.deepEqual([...Storage.BACKUP_SETTINGS_ALLOWLIST], fallbackList);
+  for (const allowedKey of Storage.BACKUP_SETTINGS_ALLOWLIST) {
+    assert.equal(Storage.isBackupDeniedKey(allowedKey), false, `${allowedKey} must never match isBackupDeniedKey`);
+    assert.equal(Storage.isBackupSettingAllowed(allowedKey), true, `${allowedKey} must be allowed`);
+  }
+  assert.ok(Storage.BACKUP_SETTINGS_ALLOWLIST.includes('mj_locale'));
+  assert.ok(Storage.BACKUP_SETTINGS_ALLOWLIST.includes('mj_language'));
+  assert.equal(Storage.isBackupDeniedKey('mj_user_entitlement'), true);
 });
 
 test('Zero emojis across storage.js, backup.js, and backup-restore-cache.test.js', () => {
