@@ -315,18 +315,6 @@ button.logo-badge:focus-visible {
 
 .section.active {
   display: block;
-  animation: sectionFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes sectionFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 @keyframes fadeIn {
@@ -581,6 +569,48 @@ a,
 
   body:not(.form-open) .mobile-fab:not(.hidden):active {
     transform: scale(0.94);
+  }
+
+  .braindump-card,
+  .folder-tab-pill,
+  .filter-btn,
+  .card-action-item,
+  .create-menu-item,
+  .list-row,
+  .stat-card,
+  .stat-card-compact,
+  .card {
+    transition: transform 120ms ease, background-color 120ms ease, opacity 120ms ease;
+  }
+
+  .card:hover,
+  .braindump-card:hover,
+  .stat-card:hover,
+  .stat-card-compact:hover {
+    transform: none;
+  }
+
+  .braindump-card:active,
+  .folder-tab-pill:active,
+  .filter-btn:active,
+  .card-action-item:active,
+  .create-menu-item:active,
+  .list-row:active,
+  .stat-card:active,
+  .stat-card-compact:active,
+  .card:active {
+    background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  }
+
+  .braindump-card:active,
+  .folder-tab-pill:active,
+  .filter-btn:active,
+  .card-action-item:active,
+  .list-row:active,
+  .stat-card:active,
+  .stat-card-compact:active,
+  .card:active {
+    transform: scale(0.98);
   }
 }
 

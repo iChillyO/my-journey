@@ -473,8 +473,13 @@
     word-break: break-word;
   }
 
-  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card:hover {
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card:hover:not(:active) {
     transform: none !important;
+  }
+
+  #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card:active {
+    transform: scale(0.98);
+    background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
   }
 
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card-top {
@@ -841,11 +846,16 @@
     margin: 0 !important;
     border-radius: 0 0 16px 16px !important;
     max-height: calc(100dvh - 56px - env(safe-area-inset-top, 0px) - 20px) !important;
-    transform: translateY(-12px);
+    transform: translateY(-16px);
+    opacity: 0;
+    transform-origin: top center;
+    transition: transform var(--motion-out, 150ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)), opacity var(--motion-out, 150ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1));
   }
 
   #modal-today-reminders.active .modal-content {
-    transform: translateY(0);
+    transform: none;
+    opacity: 1;
+    transition: transform 220ms var(--ease-out, cubic-bezier(0.2, 0, 0, 1)), opacity 220ms var(--ease-out, cubic-bezier(0.2, 0, 0, 1));
   }
 
   /* Full-Screen Note View Modal on Mobile */
@@ -1198,6 +1208,29 @@
     visibility: visible;
     transform: scale(1) translateY(0);
     transition: transform var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)), opacity var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)), visibility 0s linear 0s;
+  }
+
+  .mobile-create-menu .create-menu-item {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  .mobile-create-menu.active .create-menu-item {
+    opacity: 1;
+    transform: none;
+    transition: transform 160ms var(--ease-out, cubic-bezier(0.2, 0, 0, 1)), opacity 160ms var(--ease-out, cubic-bezier(0.2, 0, 0, 1)), background-color var(--motion-fast, 120ms) ease;
+  }
+
+  .mobile-create-menu.active .create-menu-item:nth-child(1) { transition-delay: 0ms; }
+  .mobile-create-menu.active .create-menu-item:nth-child(2) { transition-delay: 30ms; }
+  .mobile-create-menu.active .create-menu-item:nth-child(3) { transition-delay: 60ms; }
+  .mobile-create-menu.active .create-menu-item:nth-child(4) { transition-delay: 90ms; }
+  .mobile-create-menu.active .create-menu-item:nth-child(5) { transition-delay: 120ms; }
+  .mobile-create-menu.active .create-menu-item:nth-child(6) { transition-delay: 150ms; }
+
+  .mobile-create-menu.active .create-menu-item:active {
+    transform: scale(0.97);
+    background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
   }
 
   .create-menu-item {

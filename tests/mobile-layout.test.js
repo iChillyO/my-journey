@@ -30,7 +30,7 @@ test('mobile files are registered in sw.js ASSETS', () => {
   // Verify CACHE_NAME bumped
   const cacheNameMatch = sw.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheNameMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheNameMatch[1], 'my-journey-v99', 'sw.js CACHE_NAME must be bumped to my-journey-v99');
+  assert.equal(cacheNameMatch[1], 'my-journey-v100', 'sw.js CACHE_NAME must be bumped to my-journey-v100');
 });
 
 test('mobile assets and markup exist in index.html', () => {
@@ -1226,9 +1226,9 @@ test('Batch D P1-07 & P1-11: css/mobile.css positions reminders as top sheet und
   );
   assert.match(
     mobileCss,
-    /#modal-today-reminders\s+\.modal-content\s*\{[^}]*margin:\s*0\s*!important;[^}]*border-radius:\s*0\s+0\s+16px\s+16px\s*!important;[^}]*max-height:\s*calc\(100dvh\s*-\s*56px\s*-\s*env\(safe-area-inset-top,\s*0px\)\s*-\s*20px\)\s*!important;[^}]*transform:\s*translateY\(-12px\);/m
+    /#modal-today-reminders\s+\.modal-content\s*\{[^}]*margin:\s*0\s*!important;[^}]*border-radius:\s*0\s+0\s+16px\s+16px\s*!important;[^}]*max-height:\s*calc\(100dvh\s*-\s*56px\s*-\s*env\(safe-area-inset-top,\s*0px\)\s*-\s*20px\)\s*!important;[^}]*transform:\s*translateY\(-16px\);[^}]*opacity:\s*0;/m
   );
-  assert.match(mobileCss, /#modal-today-reminders\.active\s+\.modal-content\s*\{[^}]*transform:\s*translateY\(0\);/m);
+  assert.match(mobileCss, /#modal-today-reminders\.active\s+\.modal-content\s*\{[^}]*transform:\s*none;[^}]*opacity:\s*1;/m);
 
   // P1-11 More drawer cleanup
   assert.match(mobileCss, /#sidebar-toggle\s*\{[^}]*display:\s*none\s*!important;/m);

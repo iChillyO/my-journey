@@ -946,6 +946,20 @@ window.App = (function() {
     };
   }
 
+  const SECTION_ORDER = ['dashboard', 'braindump', 'tasks', 'goals', 'calendar', 'progress', 'journal'];
+
+  function getNavDirection(from, to, options) {
+    const opts = options || {};
+    if (opts.isInitial) return 'none';
+    if (opts.fromBack) return 'back';
+    const fromIdx = SECTION_ORDER.indexOf(from);
+    const toIdx = SECTION_ORDER.indexOf(to);
+    if (fromIdx === -1 || toIdx === -1) return 'forward';
+    if (opts.fromHistory && toIdx < fromIdx) return 'back';
+    if (toIdx < fromIdx) return 'back';
+    return 'forward';
+  }
+
   function navigate(section, options = {}) {
     const fromBack = Boolean(options && options.fromBack);
     const fromHistory = Boolean(options && options.fromHistory);
@@ -956,6 +970,14 @@ window.App = (function() {
     // Prevent duplicate navigation and duplicate history push
     if (!isInitial && !fromHistory && !fromBack && currentSection === section) {
       return;
+    }
+
+    const navDir = getNavDirection(currentSection, section, options);
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      const mainContent = document.getElementById('main-content');
+      if (mainContent && typeof mainContent.setAttribute === 'function') {
+        mainContent.setAttribute('data-nav-dir', navDir);
+      }
     }
 
     // Hide all sections
@@ -1336,6 +1358,7 @@ window.App = (function() {
   const AppApi = {
     init,
     navigate,
+    getNavDirection,
     refreshActive,
     showToast,
     openModal,

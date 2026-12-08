@@ -1,6 +1,44 @@
-/* Section Common */
-.section.active {
-  animation: sectionFadeIn var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+/* Section Common. Direction is set on #main-content by App.navigate. */
+#main-content[data-nav-dir="forward"] .section.active {
+  animation: sectionSlideForward var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+#main-content[data-nav-dir="back"] .section.active {
+  animation: sectionSlideBack var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+#main-content[data-nav-dir="none"] .section.active {
+  animation: none;
+}
+
+@keyframes sectionSlideForward {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sectionSlideBack {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+[dir="rtl"] #main-content[data-nav-dir="forward"] .section.active {
+  animation-name: sectionSlideBack;
+}
+
+[dir="rtl"] #main-content[data-nav-dir="back"] .section.active {
+  animation-name: sectionSlideForward;
 }
 .section-header {
   display: flex;
@@ -88,9 +126,11 @@
 .braindump-card:not(.braindump-list-item) .text-secondary {
   color: rgba(0, 0, 0, 0.6) !important;
 }
-.braindump-card:hover {
-  transform: translateY(-4px) rotate(1deg);
-  box-shadow: var(--shadow-md);
+@media (hover: hover) {
+  .braindump-card:hover {
+    transform: translateY(-4px) rotate(1deg);
+    box-shadow: var(--shadow-md);
+  }
 }
 
 .braindump-content {
@@ -138,17 +178,19 @@
   transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition), background-color var(--transition) !important;
 }
 
-.braindump-grid.braindump-list-view .braindump-card.braindump-list-item:hover {
-  background-color: var(--bg-tertiary) !important;
-  transform: translateX(3px) !important;
-  box-shadow: var(--shadow-sm) !important;
-  border-top-color: var(--border-hover, var(--accent-primary)) !important;
-  border-bottom-color: var(--border-hover, var(--accent-primary)) !important;
-  border-inline-end-color: var(--border-hover, var(--accent-primary)) !important;
-}
+@media (hover: hover) {
+  .braindump-grid.braindump-list-view .braindump-card.braindump-list-item:hover {
+    background-color: var(--bg-tertiary) !important;
+    transform: translateX(3px) !important;
+    box-shadow: var(--shadow-sm) !important;
+    border-top-color: var(--border-hover, var(--accent-primary)) !important;
+    border-bottom-color: var(--border-hover, var(--accent-primary)) !important;
+    border-inline-end-color: var(--border-hover, var(--accent-primary)) !important;
+  }
 
-[dir="rtl"] .braindump-grid.braindump-list-view .braindump-card.braindump-list-item:hover {
-  transform: translateX(-3px) !important;
+  [dir="rtl"] .braindump-grid.braindump-list-view .braindump-card.braindump-list-item:hover {
+    transform: translateX(-3px) !important;
+  }
 }
 
 .braindump-card.braindump-list-item p,
