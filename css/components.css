@@ -8,9 +8,11 @@
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
 }
 
 .card-header {
@@ -336,10 +338,33 @@ input[type="checkbox"].ms-checkbox:active {
 }
 #modal-today-reminders .modal-content {
   transform: translateY(16px) scale(0.98);
-  transition: transform var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)), opacity var(--motion-in, 200ms) ease-out;
+  opacity: 0;
+  transition: transform var(--motion-out, 150ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)), opacity var(--motion-out, 150ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1));
 }
 #modal-today-reminders.active .modal-content {
   transform: translateY(0) scale(1);
+  opacity: 1;
+  transition: transform var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)), opacity var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1));
+}
+#modal-today-reminders.active #today-reminders-body > div > div:last-child > div {
+  animation: reminderRowIn 180ms var(--ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+#modal-today-reminders.active #today-reminders-body > div > div:last-child > div:nth-child(1) { animation-delay: 0ms; }
+#modal-today-reminders.active #today-reminders-body > div > div:last-child > div:nth-child(2) { animation-delay: 20ms; }
+#modal-today-reminders.active #today-reminders-body > div > div:last-child > div:nth-child(3) { animation-delay: 40ms; }
+#modal-today-reminders.active #today-reminders-body > div > div:last-child > div:nth-child(4) { animation-delay: 60ms; }
+#modal-today-reminders.active #today-reminders-body > div > div:last-child > div:nth-child(5) { animation-delay: 80ms; }
+#modal-today-reminders.active #today-reminders-body > div > div:last-child > div:nth-child(6) { animation-delay: 100ms; }
+#modal-today-reminders.active #today-reminders-body > div > div:last-child > div:nth-child(n+7) { animation-delay: 100ms; }
+@keyframes reminderRowIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .modal-sm { max-width: 400px; }
 .modal-lg { max-width: 800px; }
@@ -2142,7 +2167,15 @@ body[data-contrast="high"][data-theme="dark"] {
   .mobile-fab,
   .modal-overlay,
   .modal-content,
-  .section.active {
+  .section.active,
+  #main-content[data-nav-dir="forward"] .section.active,
+  #main-content[data-nav-dir="back"] .section.active,
+  [dir="rtl"] #main-content[data-nav-dir="forward"] .section.active,
+  [dir="rtl"] #main-content[data-nav-dir="back"] .section.active,
+  .mobile-create-menu.active .create-menu-item,
+  #modal-today-reminders .modal-content,
+  #modal-today-reminders.active .modal-content,
+  #modal-today-reminders.active #today-reminders-body > div > div:last-child > div {
     transition: none !important;
     animation: none !important;
   }
@@ -2180,7 +2213,15 @@ body[data-contrast="high"][data-theme="dark"] {
 [data-reduced-motion="true"] .mobile-fab,
 [data-reduced-motion="true"] .modal-overlay,
 [data-reduced-motion="true"] .modal-content,
-[data-reduced-motion="true"] .section.active {
+[data-reduced-motion="true"] .section.active,
+[data-reduced-motion="true"] #main-content[data-nav-dir="forward"] .section.active,
+[data-reduced-motion="true"] #main-content[data-nav-dir="back"] .section.active,
+[dir="rtl"] [data-reduced-motion="true"] #main-content[data-nav-dir="forward"] .section.active,
+[dir="rtl"] [data-reduced-motion="true"] #main-content[data-nav-dir="back"] .section.active,
+[data-reduced-motion="true"] .mobile-create-menu.active .create-menu-item,
+[data-reduced-motion="true"] #modal-today-reminders .modal-content,
+[data-reduced-motion="true"] #modal-today-reminders.active .modal-content,
+[data-reduced-motion="true"] #modal-today-reminders.active #today-reminders-body > div > div:last-child > div {
   transition: none !important;
   animation: none !important;
 }
