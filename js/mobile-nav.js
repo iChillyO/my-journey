@@ -692,6 +692,69 @@ window.MobileNav = (function() {
     }
   }
 
+  function readKbDebugFlag() {
+    try {
+      const store = (typeof localStorage !== 'undefined' && localStorage)
+        ? localStorage
+        : (typeof window !== 'undefined' ? window.localStorage : null);
+      if (!store || typeof store.getItem !== 'function') return false;
+      return store.getItem('mj_debug_kb') === '1';
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function kbDebugText() {
+    const vv = (typeof window !== 'undefined' && window.visualViewport) ? window.visualViewport : null;
+    const innerH = (typeof window !== 'undefined' && typeof window.innerHeight === 'number') ? Math.round(window.innerHeight) : 0;
+    const vvH = vv && typeof vv.height === 'number' ? Math.round(vv.height) : 0;
+    const vvTop = vv && typeof vv.offsetTop === 'number' ? Math.round(vv.offsetTop) : 0;
+    let vvh = '';
+    let kbInset = '';
+    const root = typeof document !== 'undefined' ? document.documentElement : null;
+    if (root && root.style && typeof root.style.getPropertyValue === 'function') {
+      vvh = root.style.getPropertyValue('--vvh') || '';
+      kbInset = root.style.getPropertyValue('--kb-inset') || '';
+    }
+    return 'innerHeight: ' + innerH + 'px visualViewport.height: ' + vvH + 'px visualViewport.offsetTop: ' + vvTop + 'px --vvh: ' + vvh + ' --kb-inset: ' + kbInset;
+  }
+
+  function syncKbDebug() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const existing = document.getElementById('mj-kb-debug');
+    if (!readKbDebugFlag()) {
+      if (existing && existing.parentNode && typeof existing.parentNode.removeChild === 'function') {
+        existing.parentNode.removeChild(existing);
+      }
+      return;
+    }
+    const sheet = document.getElementById('modal-view-braindump');
+    if (!sheet || typeof document.createElement !== 'function') return;
+    let el = existing;
+    if (!el) {
+      el = document.createElement('div');
+      if (!el) return;
+      el.id = 'mj-kb-debug';
+      if (typeof el.setAttribute === 'function') {
+        el.setAttribute('id', 'mj-kb-debug');
+        el.setAttribute('aria-hidden', 'true');
+      }
+      if (el.style) {
+        el.style.position = 'fixed';
+        el.style.bottom = '8px';
+        el.style.insetInlineStart = '8px';
+        el.style.zIndex = '80';
+        el.style.font = '12px/16px monospace';
+        el.style.padding = '4px 6px';
+        el.style.pointerEvents = 'none';
+        el.style.background = 'rgba(0,0,0,0.72)';
+        el.style.color = '#fff';
+      }
+      if (typeof sheet.appendChild === 'function') sheet.appendChild(el);
+    }
+    el.textContent = kbDebugText();
+  }
+
   // Prevent layout shift when mobile virtual keyboard opens
   function setupKeyboardHandling() {
     const tabBar = document.getElementById('mobile-tab-bar');
@@ -777,6 +840,7 @@ window.MobileNav = (function() {
         if (root.classList && typeof root.classList.toggle === 'function') {
           root.classList.toggle('kb-open', vvKeyboardOpen);
         }
+        syncKbDebug();
       }
 
       function resetBaseline() {
@@ -815,6 +879,7 @@ window.MobileNav = (function() {
       window.visualViewport.addEventListener('scroll', syncVV);
       syncVV();
     }
+    syncKbDebug();
   }
 
   // Wire up collapsible group toggle interactions for tasks, goals, notes
@@ -866,6 +931,20 @@ window.MobileNav = (function() {
         }
         if (window.Goals && typeof window.Goals.render === 'function') {
           window.Goals.render();
+        }
+        if (window.BrainDump && typeof window.BrainDump.render === 'function') {
+          const notesSection = typeof document !== 'undefined' && typeof document.getElementById === 'function'
+            ? document.getElementById('section-braindump')
+            : null;
+          const notesActive = getActiveSection() === 'braindump'
+            || !!(notesSection && notesSection.classList && notesSection.classList.contains('active'));
+          const notesRendered = !!(notesSection && (
+            (typeof notesSection.innerHTML === 'string' && notesSection.innerHTML.trim().length > 0)
+            || (typeof notesSection.childElementCount === 'number' && notesSection.childElementCount > 0)
+          ));
+          if (notesActive || notesRendered) {
+            window.BrainDump.render();
+          }
         }
         updateActiveTab();
         window.Search?.syncPlaceholder?.();

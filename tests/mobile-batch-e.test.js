@@ -1057,7 +1057,7 @@ function createBatchEHarness(options = {}) {
 test('Batch E SW & Fonts: sw.js v89 precaches Noto Naskh Arabic woff2 files with valid wOF2 bytes and expected size', () => {
   const swSrc = readRel('sw.js');
   const cacheMatch = swSrc.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
-  assert.ok(cacheMatch && cacheMatch[1] === 'my-journey-v100', 'sw.js CACHE_NAME must be my-journey-v100');
+  assert.ok(cacheMatch && cacheMatch[1] === 'my-journey-v101', 'sw.js CACHE_NAME must be my-journey-v101');
 
   const fontFiles = [
     './fonts/noto-naskh-arabic-400.woff2',
@@ -1367,8 +1367,8 @@ test('Batch E QC Leftovers: initInline preserves draft across Tasks.render(), Cr
   };
 
   desktop.win.BrainDump.render();
-  const checklistBtn = desktop.doc.getElementById('add-checklist-btn');
-  assert.ok(checklistBtn, '#add-checklist-btn must exist');
+  const checklistBtn = desktop.doc.getElementById('keep-bar-checklist-btn');
+  assert.ok(checklistBtn, '#keep-bar-checklist-btn must exist');
   checklistBtn.click();
 
   const titleInput = desktop.doc.getElementById('thought-title');

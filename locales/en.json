@@ -237,7 +237,7 @@
   "braindump.rename_folder": "Rename Folder",
   "braindump.delete_folder": "Delete Folder",
   "braindump.folder_name_placeholder": "Folder name",
-  "braindump.thought_title_placeholder": "Title (optional)",
+  "braindump.thought_title_placeholder": "Title",
   "braindump.thought_content_placeholder": "What's on your mind?",
   "braindump.save_thought": "Save Thought",
   "braindump.filter_all": "All",
