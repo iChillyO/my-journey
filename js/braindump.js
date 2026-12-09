@@ -181,7 +181,8 @@ window.BrainDump = (function() {
   let modalNewChecklistItems = [];
   let lastAddedNoteId = null;
   let isPopulatingModal = false;
-  let isReorderMode = false;
+  let tickedSectionCollapsed = false;
+  let checklistWriteTimer = null;
   let modalGlobalListenersAttached = false;
 
   function getDefaultNoteColor() {
@@ -756,7 +757,527 @@ window.BrainDump = (function() {
     return items;
   }
 
-  function renderModalChecklist(id) {
+  function asNodeList(nodes) {
+    if (!nodes) return [];
+    if (typeof nodes.length === 'number') {
+      const list = [];
+      for (let i = 0; i < nodes.length; i++) list.push(nodes[i]);
+      return list;
+    }
+    return [];
+  }
+
+  function cancelChecklistWriteTimer() {
+    if (checklistWriteTimer) {
+      clearTimeout(checklistWriteTimer);
+      checklistWriteTimer = null;
+    }
+  }
+
+  function checklistTextsFromDom(modal) {
+    const map = new Map();
+    if (!modal || typeof modal.querySelectorAll !== 'function') return map;
+    asNodeList(modal.querySelectorAll('.checklist-item-input')).forEach((input) => {
+      const itemId = input.dataset ? input.dataset.itemId : null;
+      if (!itemId) return;
+      map.set(itemId, String(input.value || '').slice(0, 500));
+    });
+    return map;
+  }
+
+  function modalChecklistState(modal) {
+    const id = modal && modal.dataset ? (modal.dataset.id || '') : '';
+    const isNew = !modal || !modal.dataset || modal.dataset.isNew === 'true' || !id;
+    const currentItem = (!isNew && window.MJStorage && typeof window.MJStorage.getItem === 'function')
+      ? window.MJStorage.getItem('mj_braindump', id)
+      : null;
+    const items = getModalChecklistItems(modal, id, isNew, currentItem).map((it) => ({
+      id: it.id,
+      text: it.text || '',
+      completed: !!it.completed
+    }));
+    return { id: id, isNew: isNew, currentItem: currentItem, items: items };
+  }
+
+  function refreshOpenChecklistSurfaces() {
+    if (typeof document === 'undefined') return;
+    const notes = document.getElementById('section-braindump');
+    if (notes && notes.classList && notes.classList.contains('active')) render();
+    const dash = document.getElementById('section-dashboard');
+    if (dash && dash.classList && dash.classList.contains('active') && window.Dashboard && typeof window.Dashboard.render === 'function') {
+      window.Dashboard.render();
+    }
+  }
+
+  function moveChecklistItemStep(modal, itemId, delta, focusWhich) {
+    const state = modalChecklistState(modal);
+    const idx = state.items.findIndex((it) => it.id === itemId);
+    if (idx < 0) return;
+    const completed = !!state.items[idx].completed;
+    const target = idx + delta;
+    const canMove = target >= 0 && target < state.items.length && !!state.items[target].completed === completed;
+    if (canMove) {
+      const next = state.items.map((it) => ({ ...it }));
+      const swap = next[target];
+      next[target] = next[idx];
+      next[idx] = swap;
+      if (modal.dataset) modal.dataset.dirty = 'true';
+      commitModalChecklist(modal, next, { immediate: true });
+    }
+    renderModalChecklist(state.isNew ? '' : state.id, { itemId: itemId, which: focusWhich === 'handle' ? 'handle' : 'input' });
+  }
+
+  function insertChecklistLines(modal, itemId, lines) {
+    const state = modalChecklistState(modal);
+    const idx = state.items.findIndex((it) => it.id === itemId);
+    if (idx < 0) return;
+    const next = state.items.map((it) => ({ ...it }));
+    next[idx].text = lines[0];
+    const room = 200 - next.length;
+    const extras = lines.slice(1);
+    const accepted = extras.slice(0, Math.max(0, room));
+    if (extras.length > accepted.length && window.App && window.App.showToast) {
+      window.App.showToast(t('braindump.max_items_reached'), 'warning');
+    }
+    const created = accepted.map((text) => ({
+      id: generateItemId(),
+      text: text,
+      completed: !!next[idx].completed
+    }));
+    if (modal && typeof modal.querySelectorAll === 'function') {
+      asNodeList(modal.querySelectorAll('.checklist-item-input')).forEach((input) => {
+        if (input.dataset && input.dataset.itemId === itemId) input.value = lines[0];
+      });
+    }
+    next.splice(idx + 1, 0, ...created);
+    if (modal.dataset) modal.dataset.dirty = 'true';
+    commitModalChecklist(modal, next, { immediate: true });
+    const focusId = created.length ? created[created.length - 1].id : itemId;
+    renderModalChecklist(state.isNew ? '' : state.id, { itemId: focusId, which: 'input', caret: 0 });
+  }
+
+  function shareOpenNote() {
+    const modal = typeof document !== 'undefined' ? document.getElementById('modal-view-braindump') : null;
+    if (!modal || !window.Share || typeof window.Share.openCardModal !== 'function') return;
+    const state = modalChecklistState(modal);
+    const titleEl = typeof modal.querySelector === 'function' ? modal.querySelector('#view-braindump-title') : null;
+    const title = titleEl ? String(titleEl.value || '').trim() : ((state.currentItem && state.currentItem.title) || '');
+    const dateEl = typeof document !== 'undefined' ? document.getElementById('view-braindump-date') : null;
+    const date = dateEl ? dateEl.textContent : '';
+    const isChecklist = (modal.dataset && modal.dataset.type === 'checklist') || (state.currentItem && state.currentItem.type === 'checklist');
+    if (isChecklist) {
+      const nonempty = state.items.some((it) => it.text && it.text.trim());
+      if (!nonempty && !title) {
+        if (window.App && window.App.showToast) window.App.showToast(t('braindump.note_empty', 'Note cannot be empty'), 'error');
+        return;
+      }
+      window.Share.openCardModal({
+        title: title,
+        text: itemsToPlainText(state.items),
+        date: date,
+        theme: 'yellow',
+        items: state.items.map((it) => ({ text: it.text || '', completed: !!it.completed }))
+      });
+      return;
+    }
+    const text = getModalNoteHtml(modal);
+    window.Share.openCardModal({
+      title: title || ((state.currentItem && state.currentItem.title) || ''),
+      text: text,
+      date: date,
+      theme: 'yellow'
+    });
+  }
+
+  function syncNoteHeaderActions(modal, item, isNew) {
+    if (typeof document === 'undefined') return;
+    const pinBtn = document.getElementById('modal-pin-braindump');
+    const archiveBtn = document.getElementById('modal-archive-braindump');
+    [pinBtn, archiveBtn].forEach((btn) => {
+      if (!btn) return;
+      if ('hidden' in btn) btn.hidden = !!isNew;
+      if (btn.style) btn.style.display = isNew ? 'none' : '';
+    });
+    if (isNew || !item) return;
+    if (pinBtn && typeof pinBtn.setAttribute === 'function') {
+      const label = t(item.pinned ? 'braindump.unpin' : 'braindump.pin', item.pinned ? 'Unpin' : 'Pin');
+      pinBtn.setAttribute('aria-label', label);
+      pinBtn.setAttribute('title', label);
+      pinBtn.setAttribute('aria-pressed', item.pinned ? 'true' : 'false');
+    }
+    if (archiveBtn && typeof archiveBtn.setAttribute === 'function') {
+      const label = t(item.archived ? 'braindump.unarchive' : 'braindump.archive', item.archived ? 'Unarchive' : 'Archive');
+      archiveBtn.setAttribute('aria-label', label);
+      archiveBtn.setAttribute('title', label);
+      archiveBtn.setAttribute('aria-pressed', item.archived ? 'true' : 'false');
+    }
+  }
+
+  function toggleModalPinnedOrArchived(field) {
+    const modal = typeof document !== 'undefined' ? document.getElementById('modal-view-braindump') : null;
+    if (!modal || !modal.dataset || !window.MJStorage) return;
+    const id = modal.dataset.id;
+    const isNew = modal.dataset.isNew === 'true' || !id;
+    if (isNew) return;
+    const item = window.MJStorage.getItem('mj_braindump', id);
+    if (!item) return;
+    const next = !item[field];
+    const patch = {};
+    patch[field] = next;
+    window.MJStorage.updateItem('mj_braindump', id, patch);
+    syncNoteHeaderActions(modal, Object.assign({}, item, patch), false);
+    refreshOpenChecklistSurfaces();
+  }
+
+  function commitModalChecklist(modal, items, options) {
+    const immediate = !!(options && options.immediate);
+    cancelChecklistWriteTimer();
+    if (!modal) return [];
+    const id = modal.dataset ? (modal.dataset.id || '') : '';
+    const isNew = !modal.dataset || modal.dataset.isNew === 'true' || !id;
+    const currentItem = (!isNew && window.MJStorage && typeof window.MJStorage.getItem === 'function')
+      ? window.MJStorage.getItem('mj_braindump', id)
+      : null;
+    const source = Array.isArray(items)
+      ? items
+      : getModalChecklistItems(modal, id, isNew, currentItem);
+    const texts = checklistTextsFromDom(modal);
+    const next = source.map((it) => {
+      const copy = { id: it.id, text: it.text || '', completed: !!it.completed };
+      if (texts.has(it.id)) copy.text = texts.get(it.id).trim().slice(0, 500);
+      else copy.text = String(copy.text || '').trim().slice(0, 500);
+      return copy;
+    });
+    if (isNew) {
+      modalNewChecklistItems = next.map((it) => ({ ...it }));
+      return next;
+    }
+    const write = () => {
+      if (!window.MJStorage || typeof window.MJStorage.updateItem !== 'function') return;
+      window.MJStorage.updateItem('mj_braindump', id, {
+        items: next.map((it) => ({ id: it.id, text: it.text || '', completed: !!it.completed })),
+        text: itemsToPlainText(next)
+      });
+    };
+    if (immediate) write();
+    else {
+      checklistWriteTimer = setTimeout(() => {
+        checklistWriteTimer = null;
+        write();
+      }, 400);
+    }
+    return next;
+  }
+
+  function resizeChecklistInput(el) {
+    if (!el || !el.style) return;
+    el.style.height = 'auto';
+    const next = el.scrollHeight;
+    if (typeof next === 'number' && next > 0) el.style.height = next + 'px';
+  }
+
+  function resizeChecklistInputs(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    asNodeList(root.querySelectorAll('.checklist-item-input')).forEach(resizeChecklistInput);
+  }
+
+  function bindChecklistAutoresize(container) {
+    if (!container) return;
+    resizeChecklistInputs(container);
+    if (container._mjChecklistResize) return;
+    container._mjChecklistResize = true;
+    if (typeof ResizeObserver === 'function') {
+      try {
+        const observer = new ResizeObserver(() => resizeChecklistInputs(container));
+        observer.observe(container);
+      } catch (err) {}
+    }
+  }
+
+  function prefersReducedChecklistMotion() {
+    try {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      if (root && typeof root.getAttribute === 'function' && root.getAttribute('data-reduced-motion') === 'true') return true;
+      if (typeof document !== 'undefined' && document.body && document.body.dataset && document.body.dataset.reducedMotion === 'true') return true;
+    } catch (err) {}
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mq && mq.matches) return true;
+      } catch (err) {}
+    }
+    return false;
+  }
+
+  function createChecklistDrag(listEl, options) {
+    const onDrop = options && options.onDrop;
+    let session = null;
+
+    function rows() {
+      if (!listEl || typeof listEl.querySelectorAll !== 'function') return [];
+      return asNodeList(listEl.querySelectorAll('.braindump-checklist-item'));
+    }
+
+    function rowId(row) {
+      return row && row.dataset ? row.dataset.itemId : '';
+    }
+
+    function rowCompleted(row) {
+      return !!(row && row.classList && row.classList.contains('is-completed'));
+    }
+
+    function groupRows(completed) {
+      return rows().filter((row) => rowCompleted(row) === completed);
+    }
+
+    function rowHeight(row) {
+      if (row && typeof row.getBoundingClientRect === 'function') {
+        const rect = row.getBoundingClientRect();
+        if (rect && typeof rect.height === 'number' && rect.height > 0) return rect.height;
+      }
+      return 48;
+    }
+
+    function clearMotion(row) {
+      if (!row || !row.style) return;
+      row.style.transform = '';
+      row.style.transition = '';
+      row.style.zIndex = '';
+      row.style.boxShadow = '';
+      if (row.classList) row.classList.remove('is-dragging');
+    }
+
+    function autoScroll(clientY) {
+      const scroller = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+        ? document.querySelector('#modal-view-braindump .modal-body')
+        : null;
+      if (!scroller || typeof scroller.getBoundingClientRect !== 'function' || typeof scroller.scrollTop !== 'number') return;
+      const rect = scroller.getBoundingClientRect();
+      if (!rect || typeof rect.top !== 'number') return;
+      if (clientY < rect.top + 48) scroller.scrollTop -= 12;
+      else if (clientY > rect.bottom - 48) scroller.scrollTop += 12;
+    }
+
+    function applyShift(active) {
+      const completed = rowCompleted(active.row);
+      const group = groupRows(completed);
+      const height = active.height || 48;
+      const dy = active.lastY - active.originY;
+      let shift = 0;
+      if (dy > 0) {
+        let traveled = 0;
+        for (let i = active.fromIndex + 1; i < group.length; i++) {
+          const rowH = rowHeight(group[i]) || height;
+          traveled += rowH;
+          if (dy >= traveled - rowH / 2) shift = i - active.fromIndex;
+          else break;
+        }
+      } else if (dy < 0) {
+        let traveled = 0;
+        for (let i = active.fromIndex - 1; i >= 0; i--) {
+          const rowH = rowHeight(group[i]) || height;
+          traveled += rowH;
+          if (-dy >= traveled - rowH / 2) shift = i - active.fromIndex;
+          else break;
+        }
+      }
+      active.shift = shift;
+      const reduced = prefersReducedChecklistMotion();
+      group.forEach((row, index) => {
+        if (row === active.row) {
+          if (row.style) {
+            row.style.transition = 'none';
+            row.style.transform = 'translateY(' + (active.lastY - active.originY) + 'px) scale(1.02)';
+          }
+          return;
+        }
+        let offset = 0;
+        if (shift > 0 && index > active.fromIndex && index <= active.fromIndex + shift) offset = -height;
+        if (shift < 0 && index < active.fromIndex && index >= active.fromIndex + shift) offset = height;
+        if (row.style) {
+          row.style.transition = reduced ? 'none' : 'transform 150ms ease';
+          row.style.transform = offset ? 'translateY(' + offset + 'px)' : '';
+        }
+      });
+    }
+
+    function begin(active, clientY) {
+      if (!active || active.active || active.aborted) return;
+      active.active = true;
+      active.originY = clientY;
+      active.lastY = clientY;
+      active.height = rowHeight(active.row);
+      if (active.row.classList) active.row.classList.add('is-dragging');
+      if (active.row.style) {
+        active.row.style.zIndex = '5';
+        active.row.style.boxShadow = '0 8px 20px rgba(0,0,0,0.16)';
+        active.row.style.transform = 'translateY(0) scale(1.02)';
+        active.row.style.transition = 'none';
+      }
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(10); } catch (err) {}
+      }
+    }
+
+    function endSession(commit) {
+      const active = session;
+      session = null;
+      if (!active) return;
+      if (active.timer) clearTimeout(active.timer);
+      const doc = typeof document !== 'undefined' ? document : null;
+      if (doc && typeof doc.removeEventListener === 'function') {
+        if (active.onMove) doc.removeEventListener('pointermove', active.onMove);
+        if (active.onUp) doc.removeEventListener('pointerup', active.onUp);
+        if (active.onCancel) doc.removeEventListener('pointercancel', active.onCancel);
+        if (active.onKey) doc.removeEventListener('keydown', active.onKey);
+      }
+      const completed = rowCompleted(active.row);
+      const group = groupRows(completed);
+      rows().forEach(clearMotion);
+      if (!commit || !active.active || !active.shift) return;
+      const ids = group.map(rowId);
+      const from = active.fromIndex;
+      const to = from + active.shift;
+      if (to === from || to < 0 || to >= ids.length) return;
+      const moved = ids.splice(from, 1)[0];
+      ids.splice(to, 0, moved);
+      const other = groupRows(!completed).map(rowId);
+      const full = completed ? other.concat(ids) : ids.concat(other);
+      if (typeof onDrop === 'function') onDrop(full);
+    }
+
+    function onPointerDown(e) {
+      const target = e && e.target;
+      const handle = target && typeof target.closest === 'function' ? target.closest('.checklist-drag-handle') : null;
+      if (!handle) return;
+      const row = typeof handle.closest === 'function' ? handle.closest('.braindump-checklist-item') : null;
+      if (!row) return;
+      if (session) endSession(false);
+      const type = e.pointerType || 'mouse';
+      const group = groupRows(rowCompleted(row));
+      const active = {
+        pointerId: e.pointerId,
+        type: type,
+        row: row,
+        handle: handle,
+        startX: e.clientX || 0,
+        startY: e.clientY || 0,
+        lastY: e.clientY || 0,
+        originY: e.clientY || 0,
+        fromIndex: group.indexOf(row),
+        shift: 0,
+        active: false,
+        aborted: false,
+        timer: null
+      };
+      session = active;
+      if (handle.setPointerCapture && e.pointerId != null) {
+        try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      const doc = typeof document !== 'undefined' ? document : null;
+      active.onMove = onPointerMove;
+      active.onUp = onPointerUp;
+      active.onCancel = onPointerCancel;
+      active.onKey = onKeyDown;
+      if (doc && typeof doc.addEventListener === 'function') {
+        doc.addEventListener('pointermove', onPointerMove);
+        doc.addEventListener('pointerup', onPointerUp);
+        doc.addEventListener('pointercancel', onPointerCancel);
+        doc.addEventListener('keydown', onKeyDown);
+      }
+      if (type === 'touch' || type === 'pen') {
+        active.timer = setTimeout(() => {
+          if (session === active && !active.aborted) begin(active, active.startY);
+        }, 180);
+      }
+    }
+
+    function samePointer(e) {
+      if (!session || !e) return false;
+      if (session.pointerId == null || e.pointerId == null) return true;
+      return session.pointerId === e.pointerId;
+    }
+
+    function onPointerMove(e) {
+      if (!samePointer(e)) return;
+      const x = e.clientX || 0;
+      const y = e.clientY || 0;
+      const dist = Math.hypot(x - session.startX, y - session.startY);
+      if (!session.active) {
+        if (session.type === 'mouse') {
+          if (dist < 4) return;
+          begin(session, y);
+        } else {
+          if (dist > 8) {
+            session.aborted = true;
+            if (session.timer) clearTimeout(session.timer);
+          }
+          return;
+        }
+      }
+      session.lastY = y;
+      applyShift(session);
+      autoScroll(y);
+    }
+
+    function onPointerUp(e) {
+      if (!samePointer(e)) return;
+      endSession(true);
+    }
+
+    function onPointerCancel(e) {
+      if (!samePointer(e)) return;
+      endSession(false);
+    }
+
+    function onKeyDown(e) {
+      if (!session || !e || e.key !== 'Escape') return;
+      if (e.preventDefault) e.preventDefault();
+      if (e.stopPropagation) e.stopPropagation();
+      endSession(false);
+    }
+
+    if (listEl && typeof listEl.addEventListener === 'function' && !listEl._mjChecklistDrag) {
+      listEl._mjChecklistDrag = true;
+      listEl.addEventListener('pointerdown', onPointerDown);
+    }
+    return { cancel() { endSession(false); } };
+  }
+
+  function checklistRowHtml(it) {
+    const safeId = window.escapeHTML(it.id);
+    const safeText = window.escapeHTML(it.text || '');
+    const dragLabel = window.escapeHTML(t('braindump.drag_to_reorder', 'Drag to reorder'));
+    const deleteLabel = window.escapeHTML(t('braindump.delete_item', 'Delete item'));
+    const placeholder = window.escapeHTML(t('braindump.item_placeholder', 'List item'));
+    const checkLabel = window.escapeHTML((it.completed ? t('braindump.mark_incomplete', 'Mark incomplete') : t('braindump.mark_complete', 'Mark complete')) + ': ' + (it.text || ''));
+    return `
+      <div class="braindump-checklist-item ${it.completed ? 'is-completed' : ''}" data-item-id="${safeId}">
+        <button type="button" class="checklist-drag-handle" data-item-id="${safeId}" aria-label="${dragLabel}"><i data-lucide="grip-vertical" aria-hidden="true"></i></button>
+        <input type="checkbox" class="checklist-item-check" data-item-id="${safeId}" ${it.completed ? 'checked' : ''} aria-label="${checkLabel}">
+        <textarea rows="1" class="input checklist-item-input" data-item-id="${safeId}" placeholder="${placeholder}" dir="auto" maxlength="500" aria-label="${placeholder}">${safeText}</textarea>
+        <button type="button" class="btn-icon delete-item-btn" data-item-id="${safeId}" aria-label="${deleteLabel}" title="${deleteLabel}"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+    `;
+  }
+
+  function focusChecklistControl(container, focus) {
+    if (!focus || !container || typeof container.querySelector !== 'function') return;
+    let el = null;
+    if (focus.which === 'ticked-toggle') {
+      el = container.querySelector('.checklist-ticked-toggle');
+    } else if (focus.itemId && typeof container.querySelectorAll === 'function') {
+      const sel = focus.which === 'handle' ? '.checklist-drag-handle' : '.checklist-item-input';
+      el = asNodeList(container.querySelectorAll(sel)).find((node) => node.dataset && node.dataset.itemId === focus.itemId) || null;
+    }
+    if (!el || typeof el.focus !== 'function') return;
+    try { el.focus({ preventScroll: true }); } catch (err) { try { el.focus(); } catch (e2) {} }
+    if (focus.which !== 'handle' && typeof focus.caret === 'number' && typeof el.setSelectionRange === 'function') {
+      try { el.setSelectionRange(focus.caret, focus.caret); } catch (err) {}
+    }
+  }
+
+  function renderModalChecklist(id, focus) {
     const modal = typeof document !== 'undefined' ? document.getElementById('modal-view-braindump') : null;
     const isNew = modal && (modal.dataset.isNew === 'true' || !id);
     let items = [];
@@ -779,47 +1300,55 @@ window.BrainDump = (function() {
     const chkContainer = typeof document !== 'undefined' ? document.getElementById('view-braindump-checklist-container') : null;
     if (!chkContainer) return;
 
-    const progressText = formatProgress(items);
-    const reorderLabel = t('braindump.reorder', 'Reorder');
-
-    let html = `
-      <div class="checklist-pane-header">
-        <span class="checklist-progress-badge">${progressText}</span>
-        <button type="button" id="modal-toggle-reorder-btn" class="btn btn-secondary btn-sm checklist-reorder-btn ${isReorderMode ? 'active' : ''}" aria-pressed="${isReorderMode ? 'true' : 'false'}" aria-label="${window.escapeHTML(reorderLabel)}" title="${window.escapeHTML(reorderLabel)}">
-          <i data-lucide="arrow-up-down" style="width: 14px; height: 14px;"></i>
-          <span data-i18n="braindump.reorder">${window.escapeHTML(reorderLabel)}</span>
-        </button>
-      </div>
-      <div class="braindump-checklist-items-list" style="display: flex; flex-direction: column; gap: 0.5rem;">
-    `;
-
-    if (items.length === 0) {
-      html += `<p style="opacity: 0.6; font-size: 0.9rem; margin: 0.5rem 0;">${t('braindump.checklist_empty')}</p>`;
-    } else {
-      items.forEach((it) => {
-        html += `
-          <div class="braindump-checklist-item ${it.completed ? 'is-completed' : ''}" data-item-id="${window.escapeHTML(it.id)}" style="display: flex; align-items: center; gap: 0.5rem; width: 100%;">
-            <input type="checkbox" class="checklist-item-check" data-item-id="${window.escapeHTML(it.id)}" ${it.completed ? 'checked' : ''} aria-label="${it.completed ? t('braindump.mark_incomplete') : t('braindump.mark_complete')}: ${window.escapeHTML(it.text || '')}">
-            <input type="text" class="input checklist-item-input" data-item-id="${window.escapeHTML(it.id)}" value="${window.escapeHTML(it.text || '')}" placeholder="${t('braindump.item_placeholder')}" dir="auto" maxlength="500" aria-label="${t('braindump.item_placeholder')}">
-            <div class="checklist-item-actions">
-              <button type="button" class="btn-icon checklist-move-btn move-item-up-btn" data-item-id="${window.escapeHTML(it.id)}" aria-label="${t('braindump.move_item_up')}" title="${t('braindump.move_item_up')}"><i data-lucide="chevron-up" style="width:14px;height:14px;"></i></button>
-              <button type="button" class="btn-icon checklist-move-btn move-item-down-btn" data-item-id="${window.escapeHTML(it.id)}" aria-label="${t('braindump.move_item_down')}" title="${t('braindump.move_item_down')}"><i data-lucide="chevron-down" style="width:14px;height:14px;"></i></button>
-              <button type="button" class="btn-icon delete-item-btn" data-item-id="${window.escapeHTML(it.id)}" aria-label="${t('braindump.delete_item')}" title="${t('braindump.delete_item')}"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
-            </div>
-          </div>
-        `;
-      });
-    }
-
-    html += `</div>`;
+    const unticked = items.filter((it) => !it.completed);
+    const ticked = items.filter((it) => it.completed);
+    const addLabel = window.escapeHTML(t('braindump.list_item', 'List item'));
+    const headerLabel = window.escapeHTML(t('braindump.ticked_items_header', '{count} ticked items', { count: ticked.length }));
+    let html = '<div class="braindump-checklist-items-list">';
+    unticked.forEach((it) => { html += checklistRowHtml(it); });
     html += `
-      <button type="button" id="modal-add-checklist-item" class="btn btn-secondary checklist-add-item">
-        <i data-lucide="plus" style="width: 16px; height: 16px;"></i>
-        <span data-i18n="braindump.add_item">${window.escapeHTML(t('braindump.add_item'))}</span>
+      <button type="button" id="modal-add-checklist-item" class="checklist-add-item">
+        <i data-lucide="plus" aria-hidden="true"></i>
+        <span>${addLabel}</span>
       </button>
     `;
+    if (ticked.length) {
+      html += `
+        <button type="button" class="checklist-ticked-toggle" aria-expanded="${tickedSectionCollapsed ? 'false' : 'true'}">
+          <i data-lucide="chevron-down" class="checklist-ticked-chevron" aria-hidden="true"></i>
+          <span>${headerLabel}</span>
+        </button>
+      `;
+      if (!tickedSectionCollapsed) {
+        ticked.forEach((it) => { html += checklistRowHtml(it); });
+      }
+    }
+    html += '</div>';
     chkContainer.innerHTML = html;
-    if (window.lucide) window.lucide.createIcons({ root: chkContainer });
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons({ root: chkContainer });
+    bindChecklistAutoresize(chkContainer);
+    const listEl = typeof chkContainer.querySelector === 'function' ? chkContainer.querySelector('.braindump-checklist-items-list') : null;
+    if (listEl && modal) {
+      createChecklistDrag(listEl, {
+        onDrop(orderedIds) {
+          const current = getModalChecklistItems(modal, modal.dataset ? modal.dataset.id : '', modal.dataset && (modal.dataset.isNew === 'true' || !modal.dataset.id), window.MJStorage && modal.dataset && modal.dataset.id ? window.MJStorage.getItem('mj_braindump', modal.dataset.id) : null);
+          const byId = new Map(current.map((it) => [it.id, it]));
+          const next = [];
+          orderedIds.forEach((itemId) => {
+            if (byId.has(itemId)) next.push(byId.get(itemId));
+          });
+          current.forEach((it) => {
+            if (!next.some((row) => row.id === it.id)) next.push(it);
+          });
+          if (modal.dataset) modal.dataset.dirty = 'true';
+          commitModalChecklist(modal, next, { immediate: true });
+          const noteId = modal.dataset && modal.dataset.isNew === 'true' ? '' : (modal.dataset ? modal.dataset.id : '');
+          renderModalChecklist(noteId);
+          refreshOpenChecklistSurfaces();
+        }
+      });
+    }
+    focusChecklistControl(chkContainer, focus);
   }
 
   function saveModalChecklist(id, title, folder, color, options = {}) {
@@ -949,6 +1478,7 @@ window.BrainDump = (function() {
   }
 
   function commitModalIfDirty() {
+    cancelChecklistWriteTimer();
     setActionsSheetOpen(false);
     const modal = typeof document !== 'undefined' ? document.getElementById('modal-view-braindump') : null;
     if (!modal || !modal.dataset || modal.dataset.dirty !== 'true') {
@@ -1698,12 +2228,21 @@ window.BrainDump = (function() {
             else closeCardMenu();
           }
           if (item && window.Share) {
-            window.Share.openCardModal({
-              title: item.title || '',
-              text: item.text,
-              date: new Date(item.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }),
-              theme: 'yellow'
-            });
+            const isChecklist = item.type === 'checklist' && Array.isArray(item.items);
+            const items = isChecklist ? item.items.map((it) => ({ text: it.text || '', completed: !!it.completed })) : null;
+            const nonempty = items ? items.some((it) => (it.text || '').trim()) : false;
+            if (isChecklist && !nonempty && !(item.title || '').trim()) {
+              if (window.App && window.App.showToast) window.App.showToast(t('braindump.note_empty', 'Note cannot be empty'), 'error');
+            } else {
+              const payload = {
+                title: item.title || '',
+                text: item.text,
+                date: new Date(item.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }),
+                theme: 'yellow'
+              };
+              if (items) payload.items = items;
+              window.Share.openCardModal(payload);
+            }
           }
           return;
         }
@@ -1873,8 +2412,27 @@ window.BrainDump = (function() {
           return;
         }
 
-        if (e.target.closest('#modal-export-md-braindump') || e.target.closest('#modal-share-braindump')) {
+        if (e.target.closest('#modal-export-md-braindump')) {
           setActionsSheetOpen(false);
+          return;
+        }
+
+        if (e.target.closest('#modal-share-braindump')) {
+          setActionsSheetOpen(false);
+          shareOpenNote();
+          if (e.stopPropagation) e.stopPropagation();
+          return;
+        }
+
+        if (e.target.closest('#modal-pin-braindump')) {
+          e.stopPropagation();
+          toggleModalPinnedOrArchived('pinned');
+          return;
+        }
+
+        if (e.target.closest('#modal-archive-braindump')) {
+          e.stopPropagation();
+          toggleModalPinnedOrArchived('archived');
           return;
         }
 
@@ -1921,184 +2479,52 @@ window.BrainDump = (function() {
           if (menu) menu.classList.remove('open');
         }
 
-        if (e.target.closest('#modal-toggle-reorder-btn')) {
-          isReorderMode = !isReorderMode;
-          if (viewModal.classList) {
-            viewModal.classList.toggle('reorder-mode', isReorderMode);
-          }
-          const reorderBtn = document.getElementById('modal-toggle-reorder-btn');
-          if (reorderBtn) {
-            if (reorderBtn.classList) reorderBtn.classList.toggle('active', isReorderMode);
-            if (typeof reorderBtn.setAttribute === 'function') {
-              reorderBtn.setAttribute('aria-pressed', isReorderMode ? 'true' : 'false');
-            }
-          }
+        if (e.target.closest('.checklist-ticked-toggle')) {
+          const state = modalChecklistState(viewModal);
+          commitModalChecklist(viewModal, state.items, { immediate: true });
+          tickedSectionCollapsed = !tickedSectionCollapsed;
+          renderModalChecklist(state.isNew ? '' : state.id, { which: 'ticked-toggle' });
           return;
         }
 
-        // Checklist interactions in modal
         if (e.target.closest('.checklist-item-check')) {
           const check = e.target.closest('.checklist-item-check');
-          const id = viewModal.dataset.id;
-          const isNew = viewModal.dataset.isNew === 'true' || !id;
+          const state = modalChecklistState(viewModal);
           const itemId = check.dataset.itemId;
-          viewModal.dataset.dirty = 'true';
-
-          if (isNew) {
-            modalNewChecklistItems = reorderOnToggle(modalNewChecklistItems, itemId);
-            renderModalChecklist('');
-            return;
-          }
-
-          const item = window.MJStorage.getItem('mj_braindump', id);
-          if (item && Array.isArray(item.items)) {
-            const newItems = reorderOnToggle(item.items, itemId);
-            const fallbackText = itemsToPlainText(newItems);
-            window.MJStorage.updateItem('mj_braindump', id, { items: newItems, text: fallbackText });
-            renderModalChecklist(id);
-            if (document.getElementById('section-braindump')?.classList.contains('active')) {
-              render();
-            }
-            if (document.getElementById('section-dashboard')?.classList.contains('active')) {
-              if (window.Dashboard && typeof window.Dashboard.render === 'function') window.Dashboard.render();
-            }
-          }
+          if (viewModal.dataset) viewModal.dataset.dirty = 'true';
+          const next = reorderOnToggle(state.items, itemId);
+          commitModalChecklist(viewModal, next, { immediate: true });
+          renderModalChecklist(state.isNew ? '' : state.id, { itemId: itemId, which: 'input' });
+          refreshOpenChecklistSurfaces();
           return;
         }
 
         if (e.target.closest('#modal-add-checklist-item')) {
-          const id = viewModal.dataset.id;
-          const isNew = viewModal.dataset.isNew === 'true' || !id;
-          viewModal.dataset.dirty = 'true';
-
-          if (isNew) {
-            if (modalNewChecklistItems.length >= 200) {
-              window.App.showToast(t('braindump.max_items_reached'), 'warning');
-              return;
-            }
-            const newItem = { id: generateItemId(), text: '', completed: false };
-            modalNewChecklistItems.push(newItem);
-            renderModalChecklist('');
-            setTimeout(() => {
-              const input = viewModal.querySelector(`.checklist-item-input[data-item-id="${newItem.id}"]`);
-              if (input) input.focus();
-            }, 50);
+          const state = modalChecklistState(viewModal);
+          if (viewModal.dataset) viewModal.dataset.dirty = 'true';
+          if (state.items.length >= 200) {
+            if (window.App && window.App.showToast) window.App.showToast(t('braindump.max_items_reached'), 'warning');
             return;
           }
-
-          const item = window.MJStorage.getItem('mj_braindump', id);
-          if (item) {
-            const currentItems = Array.isArray(item.items) ? [...item.items] : [];
-            if (currentItems.length >= 200) {
-              window.App.showToast(t('braindump.max_items_reached'), 'warning');
-              return;
-            }
-            const newItem = { id: generateItemId(), text: '', completed: false };
-            const firstCompletedIdx = currentItems.findIndex(it => it.completed);
-            if (firstCompletedIdx === -1) {
-              currentItems.push(newItem);
-            } else {
-              currentItems.splice(firstCompletedIdx, 0, newItem);
-            }
-            const fallbackText = itemsToPlainText(currentItems);
-            window.MJStorage.updateItem('mj_braindump', id, { items: currentItems, text: fallbackText });
-            renderModalChecklist(id);
-            setTimeout(() => {
-              const input = viewModal.querySelector(`.checklist-item-input[data-item-id="${newItem.id}"]`);
-              if (input) input.focus();
-            }, 50);
-          }
-          return;
-        }
-
-        if (e.target.closest('.move-item-up-btn')) {
-          const btn = e.target.closest('.move-item-up-btn');
-          const id = viewModal.dataset.id;
-          const isNew = viewModal.dataset.isNew === 'true' || !id;
-          const itemId = btn.dataset.itemId;
-          viewModal.dataset.dirty = 'true';
-
-          if (isNew) {
-            const idx = modalNewChecklistItems.findIndex(it => it.id === itemId);
-            if (idx > 0) {
-              const temp = modalNewChecklistItems[idx - 1];
-              modalNewChecklistItems[idx - 1] = modalNewChecklistItems[idx];
-              modalNewChecklistItems[idx] = temp;
-              renderModalChecklist('');
-            }
-            return;
-          }
-
-          const item = window.MJStorage.getItem('mj_braindump', id);
-          if (item && Array.isArray(item.items)) {
-            const items = [...item.items];
-            const idx = items.findIndex(it => it.id === itemId);
-            if (idx > 0) {
-              const temp = items[idx - 1];
-              items[idx - 1] = items[idx];
-              items[idx] = temp;
-              const fallbackText = itemsToPlainText(items);
-              window.MJStorage.updateItem('mj_braindump', id, { items: items, text: fallbackText });
-              renderModalChecklist(id);
-            }
-          }
-          return;
-        }
-
-        if (e.target.closest('.move-item-down-btn')) {
-          const btn = e.target.closest('.move-item-down-btn');
-          const id = viewModal.dataset.id;
-          const isNew = viewModal.dataset.isNew === 'true' || !id;
-          const itemId = btn.dataset.itemId;
-          viewModal.dataset.dirty = 'true';
-
-          if (isNew) {
-            const idx = modalNewChecklistItems.findIndex(it => it.id === itemId);
-            if (idx >= 0 && idx < modalNewChecklistItems.length - 1) {
-              const temp = modalNewChecklistItems[idx + 1];
-              modalNewChecklistItems[idx + 1] = modalNewChecklistItems[idx];
-              modalNewChecklistItems[idx] = temp;
-              renderModalChecklist('');
-            }
-            return;
-          }
-
-          const item = window.MJStorage.getItem('mj_braindump', id);
-          if (item && Array.isArray(item.items)) {
-            const items = [...item.items];
-            const idx = items.findIndex(it => it.id === itemId);
-            if (idx >= 0 && idx < items.length - 1) {
-              const temp = items[idx + 1];
-              items[idx + 1] = items[idx];
-              items[idx] = temp;
-              const fallbackText = itemsToPlainText(items);
-              window.MJStorage.updateItem('mj_braindump', id, { items: items, text: fallbackText });
-              renderModalChecklist(id);
-            }
-          }
+          const newItem = { id: generateItemId(), text: '', completed: false };
+          const next = state.items.map((it) => ({ ...it }));
+          const firstCompletedIdx = next.findIndex((it) => it.completed);
+          if (firstCompletedIdx === -1) next.push(newItem);
+          else next.splice(firstCompletedIdx, 0, newItem);
+          commitModalChecklist(viewModal, next, { immediate: true });
+          renderModalChecklist(state.isNew ? '' : state.id, { itemId: newItem.id, which: 'input', caret: 0 });
           return;
         }
 
         if (e.target.closest('.delete-item-btn')) {
           const btn = e.target.closest('.delete-item-btn');
-          const id = viewModal.dataset.id;
-          const isNew = viewModal.dataset.isNew === 'true' || !id;
+          const state = modalChecklistState(viewModal);
           const itemId = btn.dataset.itemId;
-          viewModal.dataset.dirty = 'true';
-
-          if (isNew) {
-            modalNewChecklistItems = modalNewChecklistItems.filter(it => it.id !== itemId);
-            renderModalChecklist('');
-            return;
-          }
-
-          const item = window.MJStorage.getItem('mj_braindump', id);
-          if (item && Array.isArray(item.items)) {
-            const items = item.items.filter(it => it.id !== itemId);
-            const fallbackText = itemsToPlainText(items);
-            window.MJStorage.updateItem('mj_braindump', id, { items: items, text: fallbackText });
-            renderModalChecklist(id);
-          }
+          if (viewModal.dataset) viewModal.dataset.dirty = 'true';
+          const next = state.items.filter((it) => it.id !== itemId);
+          commitModalChecklist(viewModal, next, { immediate: true });
+          renderModalChecklist(state.isNew ? '' : state.id);
+          refreshOpenChecklistSurfaces();
           return;
         }
 
@@ -2113,7 +2539,6 @@ window.BrainDump = (function() {
             const chkContainer = document.getElementById('view-braindump-checklist-container');
             const aiToolbar = document.getElementById('view-braindump-ai-toolbar');
 
-            isReorderMode = false;
             if (viewModal.classList) viewModal.classList.remove('reorder-mode');
 
             if (isChecklist) {
@@ -2224,30 +2649,46 @@ window.BrainDump = (function() {
 
         if (e.target && e.target.classList && e.target.classList.contains('checklist-item-input')) {
           if (viewModal.dataset) viewModal.dataset.dirty = 'true';
-          const input = e.target;
-          const id = viewModal.dataset.id;
-          const isNew = viewModal.dataset.isNew === 'true' || !id;
-          const itemId = input.dataset.itemId;
-
-          if (isNew) {
-            const target = modalNewChecklistItems.find(it => it.id === itemId);
-            if (target) {
-              target.text = (input.value || '').slice(0, 500);
-            }
-            return;
-          }
-
-          const item = window.MJStorage.getItem('mj_braindump', id);
-          if (item && Array.isArray(item.items)) {
-            const items = [...item.items];
-            const target = items.find(it => it.id === itemId);
-            if (target) {
-              target.text = (input.value || '').slice(0, 500);
-              const fallbackText = itemsToPlainText(items);
-              window.MJStorage.updateItem('mj_braindump', id, { items: items, text: fallbackText });
-            }
-          }
+          resizeChecklistInput(e.target);
+          const isNew = !viewModal.dataset || viewModal.dataset.isNew === 'true' || !viewModal.dataset.id;
+          commitModalChecklist(viewModal, null, { immediate: !!isNew });
         }
+      });
+
+      viewModal.addEventListener('focusout', function(e) {
+        if (!e.target || !e.target.classList || !e.target.classList.contains('checklist-item-input')) return;
+        const isNew = !viewModal.dataset || viewModal.dataset.isNew === 'true' || !viewModal.dataset.id;
+        if (isNew) {
+          commitModalChecklist(viewModal, null, { immediate: true });
+          return;
+        }
+        if (checklistWriteTimer) commitModalChecklist(viewModal, null, { immediate: true });
+      });
+
+      viewModal.addEventListener('paste', function(e) {
+        const input = e.target;
+        if (!input || !input.classList || !input.classList.contains('checklist-item-input')) return;
+        let pasted = '';
+        if (e.clipboardData && typeof e.clipboardData.getData === 'function') {
+          pasted = e.clipboardData.getData('text/plain') || e.clipboardData.getData('text') || '';
+        }
+        if (!pasted || pasted.indexOf('\n') === -1) return;
+        if (e.preventDefault) e.preventDefault();
+        const normalized = String(pasted).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const parts = normalized.split('\n');
+        if (parts.length && parts[parts.length - 1] === '') parts.pop();
+        if (parts.length <= 1) return;
+        const value = input.value || '';
+        const start = typeof input.selectionStart === 'number' ? input.selectionStart : value.length;
+        const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : start;
+        const before = value.slice(0, start);
+        const after = value.slice(end);
+        const lines = parts.map((line, index) => {
+          if (index === 0) return (before + line).slice(0, 500);
+          if (index === parts.length - 1) return (line + after).slice(0, 500);
+          return line.slice(0, 500);
+        });
+        insertChecklistLines(viewModal, input.dataset ? input.dataset.itemId : '', lines);
       });
 
       viewModal.addEventListener('change', function(e) {
@@ -2257,62 +2698,30 @@ window.BrainDump = (function() {
       });
 
       viewModal.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter' && e.target && e.target.classList && e.target.classList.contains('checklist-item-input')) {
-          e.preventDefault();
-          if (viewModal.dataset) viewModal.dataset.dirty = 'true';
-          const input = e.target;
-          const id = viewModal.dataset.id;
-          const isNew = viewModal.dataset.isNew === 'true' || !id;
-          const itemId = input.dataset.itemId;
-
-          if (isNew) {
-            if (modalNewChecklistItems.length >= 200) {
-              window.App.showToast(t('braindump.max_items_reached'), 'warning');
-              return;
-            }
-            const currentIdx = modalNewChecklistItems.findIndex(it => it.id === itemId);
-            if (currentIdx !== -1) {
-              modalNewChecklistItems[currentIdx].text = (input.value || '').trim().slice(0, 500);
-            }
-            const newItem = { id: generateItemId(), text: '', completed: false };
-            if (currentIdx !== -1) {
-              modalNewChecklistItems.splice(currentIdx + 1, 0, newItem);
-            } else {
-              modalNewChecklistItems.push(newItem);
-            }
-            renderModalChecklist('');
-            setTimeout(() => {
-              const nextInput = viewModal.querySelector(`.checklist-item-input[data-item-id="${newItem.id}"]`);
-              if (nextInput) nextInput.focus();
-            }, 50);
+        const onInput = e.target && e.target.classList && e.target.classList.contains('checklist-item-input');
+        const onHandle = e.target && e.target.classList && e.target.classList.contains('checklist-drag-handle');
+        if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.altKey && (onInput || onHandle)) {
+          if (e.preventDefault) e.preventDefault();
+          const itemId = e.target.dataset ? e.target.dataset.itemId : '';
+          moveChecklistItemStep(viewModal, itemId, e.key === 'ArrowDown' ? 1 : -1, onHandle ? 'handle' : 'input');
+          return;
+        }
+        if (e.key === 'Enter' && onInput) {
+          if (e.preventDefault) e.preventDefault();
+          const state = modalChecklistState(viewModal);
+          if (state.items.length >= 200) {
+            if (window.App && window.App.showToast) window.App.showToast(t('braindump.max_items_reached'), 'warning');
             return;
           }
-
-          const item = window.MJStorage.getItem('mj_braindump', id);
-          if (item && Array.isArray(item.items)) {
-            if (item.items.length >= 200) {
-              window.App.showToast(t('braindump.max_items_reached'), 'warning');
-              return;
-            }
-            const items = [...item.items];
-            const currentIdx = items.findIndex(it => it.id === itemId);
-            if (currentIdx !== -1) {
-              items[currentIdx].text = (input.value || '').trim().slice(0, 500);
-            }
-            const newItem = { id: generateItemId(), text: '', completed: false };
-            if (currentIdx !== -1) {
-              items.splice(currentIdx + 1, 0, newItem);
-            } else {
-              items.push(newItem);
-            }
-            const fallbackText = itemsToPlainText(items);
-            window.MJStorage.updateItem('mj_braindump', id, { items: items, text: fallbackText });
-            renderModalChecklist(id);
-            setTimeout(() => {
-              const nextInput = viewModal.querySelector(`.checklist-item-input[data-item-id="${newItem.id}"]`);
-              if (nextInput) nextInput.focus();
-            }, 50);
-          }
+          const itemId = e.target.dataset ? e.target.dataset.itemId : '';
+          const next = state.items.map((it) => ({ ...it }));
+          const currentIdx = next.findIndex((it) => it.id === itemId);
+          const newItem = { id: generateItemId(), text: '', completed: currentIdx !== -1 ? !!next[currentIdx].completed : false };
+          if (currentIdx !== -1) next.splice(currentIdx + 1, 0, newItem);
+          else next.push(newItem);
+          if (viewModal.dataset) viewModal.dataset.dirty = 'true';
+          commitModalChecklist(viewModal, next, { immediate: true });
+          renderModalChecklist(state.isNew ? '' : state.id, { itemId: newItem.id, which: 'input', caret: 0 });
         }
       });
 
@@ -2421,6 +2830,18 @@ window.BrainDump = (function() {
     return null;
   }
 
+  function tapIsBelowEditorText(editor, event) {
+    if (!editor || typeof editor.querySelectorAll !== 'function') return false;
+    const y = event && typeof event.clientY === 'number' ? event.clientY : null;
+    if (y == null) return false;
+    const blocks = asNodeList(editor.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6, pre, blockquote'));
+    const last = blocks.length ? blocks[blocks.length - 1] : editor.lastElementChild;
+    if (!last || typeof last.getBoundingClientRect !== 'function') return false;
+    const rect = last.getBoundingClientRect();
+    if (!rect || typeof rect.bottom !== 'number') return false;
+    return y > rect.bottom + 1;
+  }
+
   function bindTapBelowText(modal) {
     const host = editorHost(modal);
     if (!host || host._mjTapToEndBound || typeof host.addEventListener !== 'function') return;
@@ -2430,9 +2851,10 @@ window.BrainDump = (function() {
       if (!quill || typeof quill.focus !== 'function' || typeof quill.setSelection !== 'function' || typeof quill.getLength !== 'function') return;
       const target = e && e.target;
       if (target && typeof target.closest === 'function') {
-        if (target.closest('.ql-editor')) return;
         if (target.closest('.ql-toolbar')) return;
         if (target.closest('button, a, input, textarea, select, label')) return;
+        const editor = target.closest('.ql-editor');
+        if (editor && !tapIsBelowEditorText(editor, e)) return;
       }
       quill.focus();
       const len = quill.getLength();
@@ -2452,18 +2874,28 @@ window.BrainDump = (function() {
       if (!range || typeof range.index !== 'number') return;
       const bounds = quill.getBounds(range.index);
       if (!bounds || typeof bounds.bottom !== 'number') return;
-      const editor = (quill.container && typeof quill.container.getBoundingClientRect === 'function')
+      // Quill 1.3.7 getBounds is relative to quill.container, so the caret's
+      // viewport position uses that box. The limit is the scrolling container,
+      // which ends above the sheet footer and the keyboard.
+      const origin = (quill.container && typeof quill.container.getBoundingClientRect === 'function')
         ? quill.container
         : quill.root;
-      if (!editor || typeof editor.getBoundingClientRect !== 'function') return;
-      const rect = editor.getBoundingClientRect();
-      if (!rect || typeof rect.top !== 'number') return;
-      const caretBottom = rect.top + bounds.bottom;
-      const limit = window.visualViewport.height - 16;
+      if (!origin || typeof origin.getBoundingClientRect !== 'function') return;
+      const originRect = origin.getBoundingClientRect();
+      if (!originRect || typeof originRect.top !== 'number') return;
+      const caretBottom = originRect.top + bounds.bottom;
+      const vvLimit = window.visualViewport.height - 16;
+      const scroller = (quill.scrollingContainer && quill.scrollingContainer !== quill.root && typeof quill.scrollingContainer.scrollTop === 'number')
+        ? quill.scrollingContainer
+        : (typeof document !== 'undefined' && typeof document.querySelector === 'function'
+          ? document.querySelector('#modal-view-braindump .modal-body')
+          : null);
+      let limit = vvLimit;
+      if (scroller && typeof scroller.getBoundingClientRect === 'function') {
+        const scrollRect = scroller.getBoundingClientRect();
+        if (scrollRect && typeof scrollRect.bottom === 'number') limit = Math.min(vvLimit, scrollRect.bottom - 8);
+      }
       if (caretBottom <= limit) return;
-      const scroller = typeof document !== 'undefined' && typeof document.querySelector === 'function'
-        ? document.querySelector('#modal-view-braindump .modal-body')
-        : null;
       if (!scroller || typeof scroller.scrollTop !== 'number') return;
       scroller.scrollTop += caretBottom - limit;
     }
@@ -2616,7 +3048,6 @@ window.BrainDump = (function() {
 
     const modal = typeof document !== 'undefined' ? document.getElementById('modal-view-braindump') : null;
     if (!modal) return;
-    isReorderMode = false;
     if (modal.classList) modal.classList.remove('reorder-mode');
     setActionsSheetOpen(false);
     if (modal.dataset) {
@@ -2726,6 +3157,7 @@ window.BrainDump = (function() {
     }
 
     if (modal.dataset) modal.dataset.dirty = '';
+    syncNoteHeaderActions(modal, item, false);
     if (window.lucide) window.lucide.createIcons({ root: modal });
     if (window.App && typeof window.App.openModal === 'function') {
       window.App.openModal('modal-view-braindump');
@@ -2828,7 +3260,7 @@ window.BrainDump = (function() {
     const progressStr = isChecklist ? formatProgress(thought.items) : '';
     const orderAttr = ` data-masonry-index="${index}"`;
     const cleanSnippet = isChecklist
-      ? thought.items.map(it => `${it.completed ? '[x]' : '[ ]'} ${it.text}`).join(' ')
+      ? thought.items.map(it => (it.text || '').trim()).filter(Boolean).join(', ')
       : (thought.text || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
     const ariaSnippet = isChecklist
       ? thought.items.map(it => it.text || '').filter(Boolean).join(' ').trim().slice(0, 45)
@@ -2878,19 +3310,23 @@ window.BrainDump = (function() {
 
     let cardContentHtml = '';
     if (isChecklist) {
-      const previewItems = thought.items.slice(0, 3);
+      const untickedPreview = thought.items.filter(it => !it.completed);
+      const tickedCount = thought.items.filter(it => it.completed).length;
+      const shown = untickedPreview.slice(0, 8);
+      const extraUnticked = untickedPreview.length > 8;
+      const tickedLine = tickedCount > 0
+        ? t('braindump.ticked_items_count', '+ {count} ticked items', { count: tickedCount })
+        : '';
       cardContentHtml = `
-              <div class="braindump-checklist-preview" style="margin-bottom: 1rem; display: flex; flex-direction: column; gap: 4px;">
-                <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.8; margin-bottom: 4px;">
-                  <span class="checklist-progress-badge">${progressStr}</span>
-                </div>
-                ${previewItems.map(it => `
-                  <div style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; opacity: ${it.completed ? '0.6' : '0.9'}; text-decoration: ${it.completed ? 'line-through' : 'none'};">
-                    <span style="font-family: monospace; font-size: 0.8rem;">${it.completed ? '[x]' : '[ ]'}</span>
-                    <span dir="auto" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${window.escapeHTML(it.text || '')}</span>
+              <div class="braindump-checklist-preview bd-check-preview">
+                ${shown.map(it => `
+                  <div class="bd-check-preview-row">
+                    <span class="bd-check-box" aria-hidden="true"></span>
+                    <span class="bd-check-text" dir="auto">${window.escapeHTML(it.text || '')}</span>
                   </div>
                 `).join('')}
-                ${thought.items.length > 3 ? `<div style="font-size: 0.75rem; opacity: 0.6;">+${thought.items.length - 3}</div>` : ''}
+                ${extraUnticked ? '<div class="bd-check-more" aria-hidden="true">...</div>' : ''}
+                ${tickedLine ? `<div class="bd-check-more">${window.escapeHTML(tickedLine)}</div>` : ''}
               </div>
             `;
     } else if (showPreview) {
@@ -3144,6 +3580,8 @@ window.BrainDump = (function() {
   }
 
   function notesSurfaceIsMobile() {
+    const width = (typeof window !== 'undefined' && typeof window.innerWidth === 'number') ? window.innerWidth : 0;
+    if (width > 768) return false;
     if (typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function') {
       try {
         if (window.Capacitor.isNativePlatform()) return true;
@@ -3496,7 +3934,6 @@ window.BrainDump = (function() {
     const modal = typeof document !== 'undefined' ? document.getElementById('modal-view-braindump') : null;
     if (!modal) return;
 
-    isReorderMode = false;
     if (modal.classList) modal.classList.remove('reorder-mode');
     setActionsSheetOpen(false);
     if (modal.dataset) {
@@ -3578,6 +4015,7 @@ window.BrainDump = (function() {
 
     applyModalColor(modal, getDefaultNoteColor());
     if (modal.dataset) modal.dataset.dirty = '';
+    syncNoteHeaderActions(modal, null, true);
 
     if (window.lucide) window.lucide.createIcons({ root: modal });
 
@@ -3619,6 +4057,8 @@ window.BrainDump = (function() {
     saveModalChecklist,
     saveCurrentModal,
     commitModalIfDirty,
+    commitModalChecklist,
+    createChecklistDrag,
     commitDesktopComposerIfNonEmpty
   };
 })();

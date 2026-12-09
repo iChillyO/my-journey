@@ -1513,13 +1513,14 @@ test('Batch I: new checklist focuses the first item input once, not the title', 
   try {
     const doc = h.document;
     const body = doc.getElementById('modal-view-braindump').querySelector('.modal-body');
-    const item = doc.createElement('input');
+    const item = doc.createElement('textarea');
     item.className = 'input checklist-item-input';
     body.appendChild(item);
     spyFocus(item);
     const title = spyFocus(doc.getElementById('view-braindump-title'));
     openNote(h, true, 'checklist');
     runTimersUpTo(h, 1000);
+    assert.equal(item.tagName.toLowerCase(), 'textarea');
     assert.equal(item.calls, 1);
     assert.equal(title.calls, 0);
   } finally {
@@ -1603,7 +1604,7 @@ test('Batch I: a real blur to a non-input closes the keyboard chrome after the d
 
 test('Batch I: sw.js CACHE_NAME is bumped', () => {
   const sw = readRel('sw.js');
-  assert.match(sw, /const CACHE_NAME = 'my-journey-v101';/);
+  assert.match(sw, /const CACHE_NAME = 'my-journey-v102';/);
 });
 
 test('Batch I: no emojis in changed sources', () => {

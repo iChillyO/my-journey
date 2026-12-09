@@ -115,18 +115,28 @@ function assertNoComposer(html) {
   assert.equal(html.includes('braindump-keep-wrap'), false);
 }
 
-test('BrainDump.render hides the Keep composer on a phone and on the native app', () => {
+test('BrainDump.render hides the Keep composer on a phone and on a narrow native app', () => {
   const phone = loadBrainDump({ innerWidth: 412 });
   phone.BrainDump.render();
   assertNoComposer(phone.container.innerHTML);
 
+  const nativePhone = loadBrainDump({
+    innerWidth: 412,
+    capacitor: { isNativePlatform() { return true; } },
+    mobileNav: { isMobile() { return true; } }
+  });
+  nativePhone.BrainDump.render();
+  assertNoComposer(nativePhone.container.innerHTML);
+});
+
+test('a wide native Notes tab keeps a create control once the FAB is hidden', () => {
   const native = loadBrainDump({
     innerWidth: 1280,
     capacitor: { isNativePlatform() { return true; } },
     mobileNav: { isMobile() { return false; } }
   });
   native.BrainDump.render();
-  assertNoComposer(native.container.innerHTML);
+  assert.equal(native.container.innerHTML.includes('id="braindump-keep-bar"'), true);
 });
 
 test('desktop web Notes render the Keep bar and not the header add buttons', () => {
@@ -473,6 +483,20 @@ test('a tap under the note text moves the caret to the end and opening does not'
   });
   assert.equal(ui.focusCount(), 1);
   assert.deepEqual(ui.selections, [[4, 0, 'user']]);
+
+  const lastLine = {
+    getBoundingClientRect() { return { top: 10, bottom: 28, left: 0, right: 100, height: 18, width: 100 }; }
+  };
+  const editor = {
+    querySelectorAll() { return [lastLine]; },
+    lastElementChild: lastLine
+  };
+  ui.editorContainer.listeners.pointerup({
+    clientY: 40,
+    target: { closest(sel) { return sel === '.ql-editor' ? editor : null; } }
+  });
+  assert.equal(ui.focusCount(), 2);
+  assert.deepEqual(ui.selections[1], [4, 0, 'user']);
 });
 
 function loadKeyboardDebug(flagOn) {
@@ -583,9 +607,9 @@ test('keyboard debug readout stays off unless mj_debug_kb is 1 and then shows nu
   assert.equal(/[A-Za-z]/.test(rest.replace(/px/g, '')), false);
 });
 
-test('sw.js CACHE_NAME is my-journey-v101', () => {
+test('sw.js CACHE_NAME is my-journey-v102', () => {
   const sw = readRel('sw.js');
   const match = sw.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(match);
-  assert.equal(match[1], 'my-journey-v101');
+  assert.equal(match[1], 'my-journey-v102');
 });

@@ -367,7 +367,7 @@ window.Share = (function() {
   function updatePreview() {
     const preview = document.getElementById('share-card-preview');
     const scrim = document.getElementById('share-card-scrim');
-    const titleEl = document.getElementById('share-card-title');
+    const titleEl = cardTitleElement();
     const textEl = document.getElementById('share-card-text');
     const dateEl = document.getElementById('share-card-date');
     const footerEl = document.getElementById('share-card-footer');
@@ -466,23 +466,149 @@ window.Share = (function() {
     }
   }
 
+  function cardTitleElement() {
+    const preview = document.getElementById('share-card-preview');
+    if (preview && typeof preview.querySelector === 'function') {
+      const cardTitle = preview.querySelector('h4');
+      if (cardTitle) return cardTitle;
+    }
+    return document.getElementById('share-card-title');
+  }
+
+  function shareT(key, fallback, params) {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, params);
+      if (val && val !== key) return val;
+    }
+    let text = fallback || key;
+    if (params && typeof params === 'object') {
+      text = String(text).replace(/\{(\w+)\}/g, function(match, paramKey) {
+        return paramKey in params ? String(params[paramKey]) : match;
+      });
+    }
+    return text;
+  }
+
+  function escapeShareText(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function(ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
+  }
+
+  function normalizeCardItems(items) {
+    if (!Array.isArray(items)) return [];
+    const usable = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (!item) continue;
+      const text = String(item.text || '').trim();
+      if (!text) continue;
+      usable.push({ text: text, completed: !!item.completed });
+    }
+    return usable;
+  }
+
+  function renderShareChecklistHtml(items, moreCount) {
+    const rows = items.map(function(item) {
+      const ticked = item.completed ? ' is-ticked' : '';
+      return '<div class="share-card-check-row' + ticked + '"><span class="share-card-check-box" aria-hidden="true"></span><span class="share-card-check-text" dir="auto">' + escapeShareText(item.text) + '</span></div>';
+    }).join('');
+    const more = moreCount > 0
+      ? '<div class="share-card-check-more">' + escapeShareText(shareT('braindump.share_more_items', '+ {count} more', { count: moreCount })) + '</div>'
+      : '';
+    return rows + more;
+  }
+
+  function buildCardBlocks(ctx, maxWidth) {
+    const items = currentCardData.cardItems;
+    if (items && items.length) {
+      const textWidth = Math.max(40, maxWidth - 28);
+      const blocks = items.map(function(item) {
+        const lines = wrapTextLines(ctx, item.text, textWidth);
+        return { type: 'item', completed: !!item.completed, lines: lines.length ? lines : [''] };
+      });
+      if (currentCardData.moreCount > 0) {
+        blocks.push({
+          type: 'more',
+          lines: [shareT('braindump.share_more_items', '+ {count} more', { count: currentCardData.moreCount })]
+        });
+      }
+      return blocks;
+    }
+    return [{ type: 'text', lines: wrapTextLines(ctx, currentCardData.text || '', maxWidth) }];
+  }
+
+  function cardBlockLineCount(blocks) {
+    let count = 0;
+    (blocks || []).forEach(function(block) {
+      count += block.lines ? block.lines.length : 0;
+    });
+    return count;
+  }
+
+  function drawCardBlocks(ctx, blocks, x, y, lineHeight, color) {
+    const box = 16;
+    const gap = 12;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    (blocks || []).forEach(function(block) {
+      if (block.type === 'item') {
+        const boxY = y - 13;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, boxY, box, box);
+        if (block.completed) {
+          ctx.beginPath();
+          ctx.moveTo(x + 3, boxY + 8);
+          ctx.lineTo(x + 7, boxY + 13);
+          ctx.lineTo(x + 13, boxY + 4);
+          ctx.stroke();
+        }
+        block.lines.forEach(function(line, index) {
+          const lineY = y + (index * lineHeight);
+          ctx.fillText(line, x + box + gap, lineY);
+          if (block.completed) {
+            const width = ctx.measureText(line).width;
+            const strikeY = lineY - 6;
+            ctx.beginPath();
+            ctx.moveTo(x + box + gap, strikeY);
+            ctx.lineTo(x + box + gap + width, strikeY);
+            ctx.stroke();
+          }
+        });
+        y += Math.max(1, block.lines.length) * lineHeight;
+        return;
+      }
+      block.lines.forEach(function(line) {
+        ctx.fillText(line, x, y);
+        y += lineHeight;
+      });
+    });
+    return y;
+  }
+
   /**
    * Open the Share Card modal for any note
-   * @param {Object} options - { title, text, date, theme }
+   * @param {Object} options - { title, text, date, theme, items }
    */
   function openCardModal(options) {
-    const cleanText = (options.text || '').replace(/<[^>]*>?/gm, '').trim();
+    const opts = options || {};
+    const cleanText = (opts.text || '').replace(/<[^>]*>?/gm, '').trim();
+    const usableItems = normalizeCardItems(opts.items);
+    const cardItems = usableItems.slice(0, 12);
+    const moreCount = Math.max(0, usableItems.length - cardItems.length);
     const sig = getUserSignature();
 
     let initTheme = 'yellow';
-    if (options.theme && (THEMES[options.theme] || options.theme === 'banner')) {
-      initTheme = options.theme;
+    if (opts.theme && (THEMES[opts.theme] || opts.theme === 'banner')) {
+      initTheme = opts.theme;
     }
 
     currentCardData = {
-      title: (options.title || '').trim(),
+      title: (opts.title || '').trim(),
       text: cleanText,
-      date: options.date || new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }),
+      cardItems: cardItems,
+      moreCount: moreCount,
+      date: opts.date || new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }),
       theme: initTheme,
       bannerKey: sig.key,
       customBannerUrl: currentCardData.customBannerUrl || null,
@@ -490,7 +616,7 @@ window.Share = (function() {
       userName: sig.userName
     };
 
-    const titleEl = document.getElementById('share-card-title');
+    const titleEl = cardTitleElement();
     const textEl = document.getElementById('share-card-text');
     const dateEl = document.getElementById('share-card-date');
 
@@ -498,7 +624,13 @@ window.Share = (function() {
       titleEl.textContent = currentCardData.title;
       titleEl.style.display = currentCardData.title ? 'block' : 'none';
     }
-    if (textEl) textEl.textContent = currentCardData.text;
+    if (textEl) {
+      if (cardItems.length) {
+        textEl.innerHTML = renderShareChecklistHtml(cardItems, moreCount);
+      } else {
+        textEl.textContent = currentCardData.text;
+      }
+    }
     if (dateEl) dateEl.textContent = currentCardData.date;
 
     // Reset theme selection UI
@@ -551,8 +683,9 @@ window.Share = (function() {
 
     // Measure text
     ctx.font = fontBody;
-    const bodyLines = wrapTextLines(ctx, currentCardData.text, contentWidth);
-    
+    const bodyBlocks = buildCardBlocks(ctx, contentWidth);
+    const bodyLineCount = cardBlockLineCount(bodyBlocks);
+
     ctx.font = fontHeading;
     const titleLines = currentCardData.title ? wrapTextLines(ctx, currentCardData.title, contentWidth) : [];
 
@@ -562,7 +695,7 @@ window.Share = (function() {
     let contentHeight = padding;
     contentHeight += 24; // date meta
     if (titleLines.length > 0) contentHeight += (titleLines.length * lineHeightTitle) + 12;
-    contentHeight += (bodyLines.length * lineHeightBody) + 40; // body text
+    contentHeight += (bodyLineCount * lineHeightBody) + 40; // body text
     contentHeight += 64; // footer divider + watermark
     contentHeight += padding;
 
@@ -634,10 +767,7 @@ window.Share = (function() {
       ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
       ctx.shadowBlur = 8;
       ctx.shadowOffsetY = 1;
-      bodyLines.forEach(line => {
-        ctx.fillText(line, padding, curY);
-        curY += lineHeightBody;
-      });
+      curY = drawCardBlocks(ctx, bodyBlocks, padding, curY, lineHeightBody, '#F8FAFC');
 
       // Reset shadow for footer
       ctx.shadowColor = 'transparent';
@@ -713,10 +843,7 @@ window.Share = (function() {
       ctx.font = fontBody;
       ctx.fillStyle = theme.text;
       ctx.shadowColor = 'transparent';
-      bodyLines.forEach(line => {
-        ctx.fillText(line, padding, curY);
-        curY += lineHeightBody;
-      });
+      curY = drawCardBlocks(ctx, bodyBlocks, padding, curY, lineHeightBody, theme.text);
 
       // Reset shadow for footer
       ctx.shadowColor = 'transparent';
@@ -795,23 +922,32 @@ window.Share = (function() {
   }
 
   function wrapTextLines(ctx, text, maxWidth) {
-    const words = text.split(/\s+/);
+    const source = text == null ? '' : String(text);
+    if (!source) return [];
+    const paragraphs = source.split('\n');
     const lines = [];
-    let currentLine = '';
-
-    for (let i = 0; i < words.length; i++) {
-      const word = words[i];
-      const testLine = currentLine ? currentLine + ' ' + word : word;
-      const metrics = ctx.measureText(testLine);
-
-      if (metrics.width > maxWidth && currentLine) {
-        lines.push(currentLine);
-        currentLine = word;
-      } else {
-        currentLine = testLine;
+    paragraphs.forEach(function(para, index) {
+      const words = para.split(/\s+/).filter(function(word) { return word.length > 0; });
+      if (!words.length) {
+        if (index < paragraphs.length - 1 || para.length === 0 && paragraphs.length > 1) {
+          lines.push('');
+        }
+        return;
       }
-    }
-    if (currentLine) lines.push(currentLine);
+      let currentLine = '';
+      for (let i = 0; i < words.length; i++) {
+        const word = words[i];
+        const testLine = currentLine ? currentLine + ' ' + word : word;
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth && currentLine) {
+          lines.push(currentLine);
+          currentLine = word;
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+    });
     return lines;
   }
 
@@ -880,6 +1016,7 @@ window.Share = (function() {
   return {
     init,
     openCardModal,
-    shareChallenge
+    shareChallenge,
+    wrapTextLines
   };
 })();

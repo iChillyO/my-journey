@@ -1875,7 +1875,11 @@
             </div>
             <div id="view-braindump-date" class="note-modal-date"></div>
           </div>
-          <button type="button" class="modal-close" data-close-modal="modal-view-braindump" aria-label="Close dialog" data-i18n-aria="common.close_dialog"><i data-lucide="x"></i></button>
+          <div class="note-modal-header-end">
+            <button type="button" id="modal-pin-braindump" class="btn-icon note-header-icon" hidden aria-pressed="false" aria-label="Pin" data-i18n-aria="braindump.pin"><i data-lucide="pin"></i></button>
+            <button type="button" id="modal-archive-braindump" class="btn-icon note-header-icon" hidden aria-pressed="false" aria-label="Archive" data-i18n-aria="braindump.archive"><i data-lucide="archive"></i></button>
+            <button type="button" class="modal-close" data-close-modal="modal-view-braindump" aria-label="Close dialog" data-i18n-aria="common.close_dialog"><i data-lucide="x" class="note-close-x"></i><i data-lucide="arrow-left" class="note-close-back"></i></button>
+          </div>
         </div>
         <div class="modal-body" style="display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 1.5rem 1.25rem 1.5rem;">
           <!-- AI Assistant Toolbar -->
@@ -1901,7 +1905,7 @@
             </button>
           </div>
           <div id="view-braindump-editor-container" style="margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 200px; overflow: hidden;"><div id="view-braindump-editor" dir="auto" style="min-height: 180px; font-family: var(--font-body); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;"></div></div>
-          <div id="view-braindump-checklist-container" dir="auto" style="display: none; margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); padding: 1rem; flex-direction: column; flex: 1 1 auto; overflow-y: auto;"></div>
+          <div id="view-braindump-checklist-container" dir="auto" style="display: none; margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); padding: 1rem; flex-direction: column; flex: 0 0 auto; overflow: visible; max-height: none;"></div>
           <div id="view-braindump-related" style="margin-top: 1.5rem; display: none; padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.1);">
             <h4 style="margin: 0 0 0.5rem 0; font-size: 0.9rem; opacity: 0.8; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="link" style="width: 14px; height: 14px;"></i> <span data-i18n="braindump.related_notes">Related Notes</span></h4>
             <div id="view-braindump-related-list" dir="auto" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>

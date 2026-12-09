@@ -2162,6 +2162,8 @@ body[data-contrast="high"][data-theme="dark"] {
   .quick-capture-inline,
   .qc-details-panel,
   .braindump-keep-bar,
+  .checklist-ticked-toggle .checklist-ticked-chevron,
+  #modal-view-braindump .braindump-checklist-item,
   .mobile-create-menu,
   .mobile-create-scrim,
   .mobile-fab,
@@ -2632,18 +2634,54 @@ body[data-contrast="high"][data-theme="dark"] {
   line-height: 1.3;
 }
 
+.note-modal-header-end {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex: 0 0 auto;
+}
+
+.note-header-icon {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.note-header-icon[hidden] {
+  display: none !important;
+}
+
+.note-header-icon[aria-pressed="true"] {
+  color: var(--text-primary);
+}
+
+.note-close-back {
+  display: none;
+}
+
 .note-sheet-footer {
   flex: 0 0 auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1.5rem;
+  gap: 0.5rem;
+  padding: 0.35rem 1rem;
   border-top: 1px solid var(--border);
   background: var(--bg-secondary);
   color: var(--text-primary);
   position: relative;
   z-index: 10;
+  box-shadow: none;
 }
 
 .note-sheet-footer-actions {
@@ -2886,76 +2924,287 @@ body[data-contrast="high"][data-theme="dark"] {
   left: auto;
 }
 
-.checklist-pane-header {
+.braindump-checklist-items-list {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.75rem;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
 }
 
-.checklist-reorder-btn {
+#modal-view-braindump .braindump-checklist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  width: 100%;
+  min-height: 44px;
+  background: transparent;
+}
+
+.checklist-drag-handle {
+  width: 24px;
+  min-width: 24px;
+  height: 44px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
+  justify-content: center;
+  flex: 0 0 24px;
+  background: transparent;
+  border: none;
+  color: var(--text-tertiary);
+  cursor: grab;
+  touch-action: none;
 }
 
-.checklist-reorder-btn.active {
-  background: var(--accent-subtle);
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+.checklist-drag-handle:active {
+  cursor: grabbing;
 }
 
-.checklist-item-actions {
-  display: flex;
+#modal-view-braindump .checklist-item-check {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
   align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.checklist-item-actions .btn-icon {
-  background: none;
+  justify-content: center;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
   border: none;
   cursor: pointer;
-  padding: 4px;
+  position: relative;
+  flex-shrink: 0;
+  touch-action: manipulation;
 }
 
-.checklist-item-check {
-  cursor: pointer;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
+#modal-view-braindump .checklist-item-check::before {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--border-strong, var(--border));
+  border-radius: 6px;
+  background: var(--bg-primary);
+  box-sizing: border-box;
+}
+
+#modal-view-braindump .checklist-item-check:checked::before {
+  background: var(--accent-solid, var(--accent-primary));
+  border-color: var(--accent-solid, var(--accent-primary));
+}
+
+#modal-view-braindump .checklist-item-check::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 10px;
+  border: solid var(--accent-contrast, #ffffff);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+  margin-top: -2px;
+  box-sizing: border-box;
+}
+
+#modal-view-braindump .checklist-item-check:checked::after {
+  transform: rotate(45deg) scale(1);
 }
 
 .checklist-item-input {
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 44px;
   padding-inline: 8px;
-  padding-block: 4px;
+  padding-block: 10px;
   font-size: 0.95rem;
+  font-family: inherit;
+  line-height: 1.4;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+}
+
+#modal-view-braindump .delete-item-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  opacity: 0;
+}
+
+#modal-view-braindump .braindump-checklist-item:focus-within .delete-item-btn,
+#modal-view-braindump .delete-item-btn:focus {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #modal-view-braindump .braindump-checklist-item:hover .delete-item-btn {
+    opacity: 1;
+  }
+}
+
+#modal-view-braindump .braindump-checklist-item.is-completed .checklist-item-input {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+#modal-view-braindump .braindump-checklist-item.is-dragging {
+  position: relative;
+  z-index: 4;
+  background: var(--bg-secondary);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+  border-radius: var(--radius-sm);
 }
 
 .checklist-add-item {
-  width: 100%;
-  min-height: 48px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 0.75rem;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 68px;
+  background: transparent;
+  border: none;
+  color: var(--text-tertiary);
+  font: inherit;
+  cursor: pointer;
 }
 
-#modal-view-braindump .checklist-move-btn,
-#modal-view-braindump .move-item-up-btn,
-#modal-view-braindump .move-item-down-btn {
-  display: none;
+.checklist-ticked-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 0.25rem;
+  padding: 0 0.25rem;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: start;
 }
 
-#modal-view-braindump.reorder-mode .checklist-move-btn,
-#modal-view-braindump.reorder-mode .move-item-up-btn,
-#modal-view-braindump.reorder-mode .move-item-down-btn {
-  display: inline-flex;
+.checklist-ticked-toggle .checklist-ticked-chevron {
+  transition: transform 150ms ease;
+}
+
+.checklist-ticked-toggle[aria-expanded="false"] .checklist-ticked-chevron {
+  transform: rotate(-90deg);
+}
+
+[dir="rtl"] .checklist-ticked-toggle[aria-expanded="false"] .checklist-ticked-chevron {
+  transform: rotate(90deg);
+}
+
+.bd-check-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 1rem;
+}
+
+.bd-check-preview-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bd-check-box {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border: 1.5px solid var(--border-strong, var(--border));
+  border-radius: 3px;
+  background: transparent;
+  flex: 0 0 auto;
+}
+
+.bd-check-text {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.35;
+  font-size: 0.85rem;
+  white-space: normal;
+}
+
+.bd-check-more {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.braindump-card:not(.braindump-list-item) {
+  border: 1px solid var(--border);
+}
+
+.braindump-card:not(.braindump-list-item) .bd-check-more {
+  color: var(--text-secondary) !important;
+}
+
+.share-card-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 6px 0;
+}
+
+.share-card-check-box {
+  width: 14px;
+  height: 14px;
+  margin-top: 4px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  flex: 0 0 auto;
+  position: relative;
+}
+
+.share-card-check-row.is-ticked .share-card-check-text {
+  text-decoration: line-through;
+}
+
+.share-card-check-row.is-ticked .share-card-check-box::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.share-card-check-more {
+  color: inherit;
+  opacity: 0.8;
+  font-size: 0.9rem;
+}
+
+[data-reduced-motion="true"] .checklist-ticked-toggle .checklist-ticked-chevron,
+[data-reduced-motion="true"] #modal-view-braindump .braindump-checklist-item {
+  transition: none !important;
 }
 
 /* ==========================================================================
