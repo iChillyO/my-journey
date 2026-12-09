@@ -467,7 +467,7 @@
   #section-braindump .braindump-grid:not(.braindump-list-view) .braindump-card {
     padding: 0.75rem !important;
     border-radius: 12px !important;
-    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border: 1px solid var(--border) !important;
     overflow: hidden;
     overflow-wrap: anywhere;
     word-break: break-word;
@@ -972,11 +972,16 @@
     padding-inline-end: 0.25rem !important;
   }
 
+  #modal-view-braindump #view-braindump-editor .ql-editor.ql-blank::before {
+    left: 0.25rem !important;
+    right: 0.25rem !important;
+  }
+
   #modal-view-braindump #view-braindump-checklist-container {
-    flex: 1 1 auto !important;
+    flex: 0 0 auto !important;
     min-height: 0 !important;
     max-height: none !important;
-    overflow-y: auto;
+    overflow: visible !important;
     padding: 0.5rem 0.25rem !important;
     border: none !important;
     background: transparent !important;
@@ -990,7 +995,8 @@
   #modal-view-braindump .checklist-item-input {
     flex: 1 1 auto;
     min-width: 0;
-    height: 44px;
+    height: auto;
+    min-height: 44px;
     font-size: 16px;
     padding-inline: 8px !important;
   }
@@ -1049,29 +1055,23 @@
     transform: rotate(45deg) scale(1) !important;
   }
 
-  #modal-view-braindump .move-item-up-btn,
-  #modal-view-braindump .move-item-down-btn,
-  #modal-view-braindump .checklist-move-btn {
+  #modal-view-braindump .note-close-x {
     display: none !important;
   }
 
-  #modal-view-braindump.reorder-mode .move-item-up-btn,
-  #modal-view-braindump.reorder-mode .move-item-down-btn,
-  #modal-view-braindump.reorder-mode .checklist-move-btn {
+  #modal-view-braindump .note-close-back {
     display: inline-flex !important;
   }
 
-  #modal-toggle-reorder-btn {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 0.75rem;
+  [dir="rtl"] #modal-view-braindump .note-close-back {
+    transform: scaleX(-1);
   }
 
   #modal-view-braindump .checklist-add-item {
-    width: 100%;
-    min-height: 48px;
-    justify-content: center;
-    margin-top: 0.5rem;
+    width: auto;
+    min-height: 44px;
+    justify-content: flex-start;
+    margin-top: 0;
   }
 
   #modal-view-braindump #view-braindump-ai-toolbar {
@@ -1095,7 +1095,7 @@
     box-sizing: border-box !important;
     border: none !important;
     box-shadow: none !important;
-    background: transparent !important;
+    background: var(--bg-secondary) !important;
     position: sticky !important;
     top: 0 !important;
     z-index: 5 !important;

@@ -430,6 +430,7 @@ function createFakeDOM(htmlSource) {
 
     get value() {
       if (this._value !== undefined) return this._value;
+      if (this.tagName === 'TEXTAREA') return this.textContent || '';
       return this._attrs.get('value') || '';
     }
     set value(val) {
@@ -2510,26 +2511,22 @@ test('Batch B: Convert label (EN & AR), 6-color picker & dark/mobile stripe remo
     assert.equal(modalContent.style.borderLeft, 'none', 'Dark mode must not apply borderLeft stripe');
     assert.equal(modalContent.style.backgroundColor, 'var(--bg-secondary)', 'Dark mode must use var(--bg-secondary)');
 
-    // 3. Reorder toggle (#modal-toggle-reorder-btn) toggles .reorder-mode
-    const reorderBtn = doc.getElementById('modal-toggle-reorder-btn');
-    assert.ok(reorderBtn, 'Checklist pane must render #modal-toggle-reorder-btn');
-    assert.equal(modal.classList.contains('reorder-mode'), false);
-    assert.equal(reorderBtn.getAttribute('aria-pressed'), 'false');
-
-    reorderBtn.click();
-    assert.equal(modal.classList.contains('reorder-mode'), true);
-    assert.equal(reorderBtn.getAttribute('aria-pressed'), 'true');
-
-    reorderBtn.click();
-    assert.equal(modal.classList.contains('reorder-mode'), false);
-    assert.equal(reorderBtn.getAttribute('aria-pressed'), 'false');
-
-    // 4. Add item (#modal-add-checklist-item) sits after items list, appends at end, and focuses new item input
+    // 3. Drag handles replace the reorder toggle
     const chkContainer = doc.getElementById('view-braindump-checklist-container');
+    assert.equal(doc.getElementById('modal-toggle-reorder-btn'), null);
+    assert.equal(chkContainer.querySelector('.move-item-up-btn'), null);
+    assert.equal(chkContainer.querySelector('.move-item-down-btn'), null);
+    const dragHandle = chkContainer.querySelector('.checklist-drag-handle');
+    assert.ok(dragHandle, 'Each checklist row has a drag handle');
+    assert.equal(dragHandle.tagName.toLowerCase(), 'button');
+    assert.ok(dragHandle.getAttribute('aria-label'));
+
+    // 4. Add item sits after the last unticked row and focuses the new item
     const itemsList = chkContainer.querySelector('.braindump-checklist-items-list');
     const addItemBtn = doc.getElementById('modal-add-checklist-item');
     assert.ok(itemsList && addItemBtn);
-    assert.equal(addItemBtn.previousElementSibling, itemsList, '#modal-add-checklist-item must appear at end after items list');
+    const untickedRows = chkContainer.querySelectorAll('.braindump-checklist-item:not(.is-completed)');
+    assert.equal(addItemBtn.previousElementSibling, untickedRows[untickedRows.length - 1]);
 
     const beforeInputs = chkContainer.querySelectorAll('.checklist-item-input');
     beforeInputs[0].value = 'Alpha';
@@ -2958,11 +2955,12 @@ test('Batch B structure: index.html viewport, note sheet hierarchy, checklist co
   assert.ok(dateEl, 'Date element must be in .modal-header');
   assert.equal(titleEl.getAttribute('data-i18n-aria'), 'braindump.note_title_aria');
 
-  // Checklist container has NO inline min-height / max-height
+  // Checklist container is not a nested scroller: no min-height, max-height is none
   const chkContainer = doc.getElementById('view-braindump-checklist-container');
   const chkStyle = chkContainer.getAttribute('style') || '';
   assert.doesNotMatch(chkStyle, /min-height\s*:/i, 'Checklist container must not have inline min-height');
-  assert.doesNotMatch(chkStyle, /max-height\s*:/i, 'Checklist container must not have inline max-height');
+  assert.match(chkStyle, /max-height\s*:\s*none/i, 'Checklist container inline max-height must be none');
+  assert.doesNotMatch(chkStyle, /overflow-y\s*:\s*auto/i, 'Checklist container must not scroll itself');
 
   // Footer is outside .modal-body and last child of .braindump-view-modal-content; related notes stay in body
   assert.equal(body.contains(footer), false, '.note-sheet-footer must be outside .modal-body');
@@ -3026,12 +3024,11 @@ test('Batch B CSS & Geometry: mobile.css rules, RTL logical props, 390px checkli
   assert.match(mobileCss, /#modal-view-braindump\s+\.modal-close\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/ms);
   assert.match(mobileCss, /#note-more-actions-btn\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/ms);
 
-  // Checklist flex fill, 44px checkboxes, hidden move buttons until .reorder-mode, 48px add button
-  assert.match(mobileCss, /#modal-view-braindump\s+#view-braindump-checklist-container\s*\{[^}]*flex:\s*1\s+1\s+auto\s*!important[^}]*min-height:\s*0\s*!important[^}]*max-height:\s*none\s*!important/ms);
+  // Checklist is not its own scroller; checkboxes stay 44px; add row is a plain row
+  assert.match(mobileCss, /#modal-view-braindump\s+#view-braindump-checklist-container\s*\{[^}]*flex:\s*0\s+0\s+auto\s*!important[^}]*max-height:\s*none\s*!important[^}]*overflow:\s*visible\s*!important/ms);
+  assert.equal(/#modal-view-braindump\s+#view-braindump-checklist-container\s*\{[^}]*overflow-y:\s*auto/.test(mobileCss), false);
   assert.match(mobileCss, /#modal-view-braindump\s+\.checklist-item-check\s*\{[^}]*width:\s*44px\s*!important[^}]*height:\s*44px\s*!important/ms);
-  assert.match(mobileCss, /#modal-view-braindump\s+\.move-item-up-btn[\s\S]*?display:\s*none\s*!important/m);
-  assert.match(mobileCss, /#modal-view-braindump\.reorder-mode\s+\.move-item-up-btn[\s\S]*?display:\s*inline-flex\s*!important/m);
-  assert.match(mobileCss, /#modal-view-braindump\s+\.checklist-add-item\s*\{[^}]*width:\s*100%[^}]*min-height:\s*48px/ms);
+  assert.match(mobileCss, /#modal-view-braindump\s+\.checklist-add-item\s*\{[^}]*width:\s*auto[^}]*min-height:\s*44px/ms);
 
   // Computed horizontal checklist input width math at 390px viewport
   const bodyPadMatch = mobileCss.match(/#modal-view-braindump\s+\.modal-body\s*\{[^}]*padding:\s*0\s+([0-9.]+)rem/m);
@@ -3124,11 +3121,11 @@ test('Batch A+B+C+D i18n parity, sw.js CACHE_NAME v89, pre-caching, and zero emo
     assert.ok(/[\u0600-\u06FF]/.test(arJson[key]), `AR translation for ${key} must contain Arabic script`);
   }
 
-  // sw.js CACHE_NAME is bumped to my-journey-v101 and all scripts in index.html are precached
+  // sw.js CACHE_NAME is bumped to my-journey-v102 and all scripts in index.html are precached
   const swSrc = readRel('sw.js');
   const cacheMatch = swSrc.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheMatch[1], 'my-journey-v101', 'sw.js CACHE_NAME must be my-journey-v101');
+  assert.equal(cacheMatch[1], 'my-journey-v102', 'sw.js CACHE_NAME must be my-journey-v102');
 
   const scriptTags = [...INDEX_HTML.matchAll(/<script\s+src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   assert.ok(scriptTags.length > 0);
