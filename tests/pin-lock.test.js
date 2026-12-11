@@ -32,7 +32,7 @@ function loadSecurity(settings, opts) {
     "security-autolock-select",
     "sidebar", "sidebar-backdrop", "mobile-header", "main-content", "mobile-tab-bar",
     "mobile-fab", "mobile-create-scrim", "mobile-create-menu", "search-overlay",
-    "ask-notes-chat", "toast-container"];
+    "ask-notes-chat", "toast-container", "skip-link"];
   const els = {};
   ids.forEach((id) => { els[id] = makeEl(); });
   els["app-lock-screen"].style.display = "none";
@@ -451,7 +451,7 @@ test("window blur without focus does not leave the backgrounded flag stuck", () 
 });
 
 const ISOLATED_IDS = ["sidebar", "sidebar-backdrop", "mobile-header", "main-content", "mobile-tab-bar",
-  "mobile-fab", "mobile-create-scrim", "mobile-create-menu", "search-overlay", "ask-notes-chat", "toast-container"];
+  "mobile-fab", "mobile-create-scrim", "mobile-create-menu", "search-overlay", "ask-notes-chat", "toast-container", "skip-link"];
 
 test("lockApp isolates every workspace surface from pointer, keyboard and the accessibility tree", () => {
   const h = loadSecurity(PIN_ON);
@@ -496,4 +496,9 @@ test("a failed unlock keeps the workspace isolated", async () => {
   await h.sec.attemptUnlock("9999");
   assert.equal(h.els["app-lock-screen"].style.display, "flex", "lock screen stays up");
   ISOLATED_IDS.forEach((id) => assert.equal(h.els[id].inert, true, id + " still isolated"));
+});
+
+test("skip link carries the lock-isolation id so it is unreachable while locked", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.ok(html.includes('<a href="#main-content" id="skip-link"'), "skip link keeps its target and gains the id");
 });

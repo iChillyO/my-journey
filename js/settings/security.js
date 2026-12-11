@@ -226,7 +226,7 @@ window.SettingsSecurity = (function() {
   const LOCK_ISOLATE_IDS = [
     'sidebar', 'sidebar-backdrop', 'mobile-header', 'main-content',
     'mobile-tab-bar', 'mobile-fab', 'mobile-create-scrim', 'mobile-create-menu',
-    'search-overlay', 'ask-notes-chat', 'toast-container'
+    'search-overlay', 'ask-notes-chat', 'toast-container', 'skip-link'
   ];
 
   function setWorkspaceIsolated(isolated) {
