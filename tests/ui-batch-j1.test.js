@@ -86,7 +86,8 @@ function makeEl(id, classNames) {
   return el;
 }
 
-function loadApp() {
+function loadApp(opts) {
+  const hash = (opts && typeof opts.hash === "string") ? opts.hash : "";
   const sectionNames = ['dashboard', 'braindump', 'tasks', 'goals', 'calendar', 'progress', 'journal'];
   const sections = sectionNames.map((name) => makeEl('section-' + name, name === 'dashboard' ? ['section', 'active'] : ['section']));
   const navItems = sectionNames.map((name) => {
@@ -121,7 +122,8 @@ function loadApp() {
       replaceState() {},
       back() {}
     },
-    innerWidth: 1280
+    innerWidth: 1280,
+    location: { hash }
   };
   windowStub.window = windowStub;
 
@@ -361,4 +363,33 @@ test('sw.js CACHE_NAME is my-journey-v102 and cache regexes accept three digits'
     assert.equal(src.includes(twoDigitClass), false, name + ' uses a two-digit v9x cache pattern');
     assert.equal(twoDigitQuantifier.test(src), false, name + ' uses a two-digit cache quantifier');
   }
+});
+
+test('getInitialSection reads the URL hash so refresh and direct links restore the section', () => {
+  const { App } = loadApp({ hash: '#tasks' });
+  assert.equal(typeof App.getInitialSection, 'function');
+  assert.equal(App.getInitialSection(), 'tasks');
+
+  const { App: AppBrain } = loadApp({ hash: '#braindump' });
+  assert.equal(AppBrain.getInitialSection(), 'braindump');
+
+  const { App: AppJournal } = loadApp({ hash: '#journal' });
+  assert.equal(AppJournal.getInitialSection(), 'journal');
+});
+
+test('getInitialSection falls back to dashboard for empty, unknown or non-section hashes', () => {
+  const { App: AppEmpty } = loadApp({ hash: '' });
+  assert.equal(AppEmpty.getInitialSection(), 'dashboard');
+
+  const { App: AppUnknown } = loadApp({ hash: '#not-a-section' });
+  assert.equal(AppUnknown.getInitialSection(), 'dashboard');
+
+  const { App: AppAuth } = loadApp({ hash: '#auth-step-login' });
+  assert.equal(AppAuth.getInitialSection(), 'dashboard');
+});
+
+test('boot navigation lands on the hashed section and marks it active', () => {
+  const { App, sections } = loadApp({ hash: '#goals' });
+  App.navigate(App.getInitialSection(), { isInitial: true });
+  assert.equal(sections.find((el) => el.classList.contains('active')).id, 'section-goals');
 });
