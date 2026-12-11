@@ -205,6 +205,7 @@ window.SettingsSecurity = (function() {
     if (lockoutInterval) { clearInterval(lockoutInterval); lockoutInterval = null; }
     const lockScreen = byId('app-lock-screen');
     if (lockScreen) lockScreen.style.display = 'none';
+    setWorkspaceIsolated(false);
     showForgotPanel(false);
     markLockNoticeSeen();
     const notice = byId('lock-notice');
@@ -216,6 +217,45 @@ window.SettingsSecurity = (function() {
     return { success: true };
   }
 
+
+  // Workspace surfaces that must be unreachable (keyboard, pointer and
+  // accessibility tree) while the PIN lock screen is up. This is a UI lock:
+  // it blocks interaction and assistive-tech exposure, but workspace data
+  // still lives in the DOM/JS heap. It is not encryption at rest; the
+  // encrypted .mjenc backup covers data leaving the device.
+  const LOCK_ISOLATE_IDS = [
+    'sidebar', 'sidebar-backdrop', 'mobile-header', 'main-content',
+    'mobile-tab-bar', 'mobile-fab', 'mobile-create-scrim', 'mobile-create-menu',
+    'search-overlay', 'ask-notes-chat', 'toast-container'
+  ];
+
+  function setWorkspaceIsolated(isolated) {
+    if (typeof document === 'undefined') return;
+    if (isolated) {
+      const active = document.activeElement;
+      if (active && typeof active.blur === 'function') {
+        try { active.blur(); } catch (e) { /* ignore */ }
+      }
+    }
+    LOCK_ISOLATE_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (isolated) {
+        el.inert = true;
+        if (typeof el.setAttribute === 'function') {
+          el.setAttribute('inert', '');
+          el.setAttribute('aria-hidden', 'true');
+        }
+      } else {
+        el.inert = false;
+        if (typeof el.removeAttribute === 'function') {
+          el.removeAttribute('inert');
+          el.removeAttribute('aria-hidden');
+        }
+      }
+    });
+  }
+
   function lockApp() {
     const securitySettings = getSecuritySettings();
     if (!securitySettings.pinEnabled || !securitySettings.hashedPin) return;
@@ -225,6 +265,7 @@ window.SettingsSecurity = (function() {
       // up must not wipe what the user is typing or close the forgot panel.
       if (lockScreen.style.display === 'flex') return;
       lockScreen.style.display = 'flex';
+      setWorkspaceIsolated(true);
       showForgotPanel(false);
       maybeShowLockNotice();
       const input = document.getElementById('unlock-pin-input');
@@ -258,6 +299,7 @@ window.SettingsSecurity = (function() {
     if (!securitySettings.hashedPin) {
       const lockScreen = document.getElementById('app-lock-screen');
       if (lockScreen) lockScreen.style.display = 'none';
+      setWorkspaceIsolated(false);
       return;
     }
 
@@ -275,6 +317,7 @@ window.SettingsSecurity = (function() {
       localStorage.removeItem('mj_pin_lockout_until');
       const lockScreen = document.getElementById('app-lock-screen');
       if (lockScreen) lockScreen.style.display = 'none';
+      setWorkspaceIsolated(false);
       const noticeEl = document.getElementById('lock-notice');
       if (noticeEl) noticeEl.style.display = 'none';
       resetInactivityTimer();
@@ -569,6 +612,7 @@ window.SettingsSecurity = (function() {
     checkLockoutStatus,
     startLockoutCountdown,
     lockApp,
+    setWorkspaceIsolated,
     attemptUnlock,
     resetInactivityTimer,
     startForgotPin,

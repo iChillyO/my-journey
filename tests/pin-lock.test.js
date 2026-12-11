@@ -12,9 +12,14 @@ function makeEl() {
     checked: false,
     disabled: false,
     textContent: "",
+    inert: false,
+    attrs: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    removeAttribute(k) { delete this.attrs[k]; },
     addEventListener(evt, fn) { (handlers[evt] = handlers[evt] || []).push(fn); },
     async fire(evt, extra) { for (const fn of handlers[evt] || []) await fn({ target: this, ...(extra || {}) }); },
     focus() {},
+    blur() {},
   };
 }
 
@@ -24,7 +29,10 @@ function loadSecurity(settings, opts) {
     "btn-forgot-pin-submit", "btn-forgot-pin-cancel", "forgot-pin-panel", "forgot-pin-form", "forgot-pin-password",
     "forgot-pin-msg", "lock-notice", "btn-lock-notice-ok", "btn-save-pin", "security-pin-input",
     "security-pin-toggle", "security-pin-config", "security-pin-status-text", "security-privacy-blur",
-    "security-autolock-select"];
+    "security-autolock-select",
+    "sidebar", "sidebar-backdrop", "mobile-header", "main-content", "mobile-tab-bar",
+    "mobile-fab", "mobile-create-scrim", "mobile-create-menu", "search-overlay",
+    "ask-notes-chat", "toast-container"];
   const els = {};
   ids.forEach((id) => { els[id] = makeEl(); });
   els["app-lock-screen"].style.display = "none";
@@ -49,6 +57,7 @@ function loadSecurity(settings, opts) {
   if (o.auth) win.Auth = o.auth;
   if (o.capacitor) win.Capacitor = o.capacitor;
   const doc = {
+    activeElement: null,
     visibilityState: "visible",
     getElementById: (id) => els[id] || null,
     addEventListener(evt, fn) { (docHandlers[evt] = docHandlers[evt] || []).push(fn); },
@@ -439,4 +448,52 @@ test("window blur without focus does not leave the backgrounded flag stuck", () 
   assert.ok(!h.classes.has("privacy-blurred"));
   h.emitWin("blur");
   assert.ok(h.classes.has("privacy-blurred"), "a later blur is handled again");
+});
+
+const ISOLATED_IDS = ["sidebar", "sidebar-backdrop", "mobile-header", "main-content", "mobile-tab-bar",
+  "mobile-fab", "mobile-create-scrim", "mobile-create-menu", "search-overlay", "ask-notes-chat", "toast-container"];
+
+test("lockApp isolates every workspace surface from pointer, keyboard and the accessibility tree", () => {
+  const h = loadSecurity(PIN_ON);
+  h.sec.lockApp();
+  assert.equal(h.els["app-lock-screen"].style.display, "flex");
+  ISOLATED_IDS.forEach((id) => {
+    assert.equal(h.els[id].inert, true, id + " must be inert while locked");
+    assert.equal(h.els[id].attrs["inert"], "", id + " must carry the inert attribute");
+    assert.equal(h.els[id].attrs["aria-hidden"], "true", id + " must be hidden from assistive tech while locked");
+  });
+  assert.equal(h.els["app-lock-screen"].inert, false, "lock screen itself stays interactive");
+});
+
+test("lockApp with no PIN configured does not isolate the workspace", () => {
+  const h = loadSecurity({ ...PIN_ON, pinEnabled: false, hashedPin: "" });
+  h.sec.lockApp();
+  ISOLATED_IDS.forEach((id) => {
+    assert.equal(h.els[id].inert, false, id + " must stay usable when no PIN is set");
+  });
+});
+
+test("successful unlock restores every workspace surface", async () => {
+  const h = loadSecurity(PIN_ON);
+  const hashed = await h.sec.hashPin("2580");
+  h.setLive({ ...PIN_ON, hashedPin: hashed });
+  h.sec.lockApp();
+  ISOLATED_IDS.forEach((id) => assert.equal(h.els[id].inert, true, id + " isolated before unlock"));
+  await h.sec.attemptUnlock("2580");
+  assert.equal(h.els["app-lock-screen"].style.display, "none");
+  ISOLATED_IDS.forEach((id) => {
+    assert.equal(h.els[id].inert, false, id + " usable after unlock");
+    assert.ok(!("inert" in h.els[id].attrs), id + " inert attribute removed");
+    assert.ok(!("aria-hidden" in h.els[id].attrs), id + " aria-hidden removed");
+  });
+});
+
+test("a failed unlock keeps the workspace isolated", async () => {
+  const h = loadSecurity(PIN_ON);
+  const hashed = await h.sec.hashPin("2580");
+  h.setLive({ ...PIN_ON, hashedPin: hashed });
+  h.sec.lockApp();
+  await h.sec.attemptUnlock("9999");
+  assert.equal(h.els["app-lock-screen"].style.display, "flex", "lock screen stays up");
+  ISOLATED_IDS.forEach((id) => assert.equal(h.els[id].inert, true, id + " still isolated"));
 });
