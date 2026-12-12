@@ -742,16 +742,19 @@
                   <div style="display: flex; align-items: center; gap: 0.5rem;">
                     <i data-lucide="sparkles" style="width: 16px; height: 16px; color: var(--accent-primary);"></i>
                     <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.ai_allowance_title">Monthly AI Allowance</span>
-                    <span id="ai-settings-plan-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);" data-i18n="settings.ai_plan_free">Free</span>
+                    <span id="ai-settings-plan-badge" style="font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; background: rgba(128, 128, 128, 0.14); color: var(--text-secondary);" data-i18n="settings.ai_plan_guest">Guest</span>
                   </div>
-                  <span id="ai-settings-quota-count" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">5 / 5 credits</span>
+                  <span id="ai-settings-quota-count" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">0 / 0 credits</span>
                 </div>
                 <div style="width: 100%; height: 6px; background: var(--bg-primary); border-radius: 3px; overflow: hidden; margin-bottom: 0.5rem; border: 1px solid var(--border);">
-                  <div id="ai-settings-quota-bar" style="height: 100%; width: 100%; background: var(--accent-primary); border-radius: 3px; transition: width 0.4s ease;"></div>
+                  <div id="ai-settings-quota-bar" style="height: 100%; width: 0%; background: var(--accent-primary); border-radius: 3px; transition: width 0.4s ease;"></div>
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.725rem; color: var(--text-tertiary); flex-wrap: wrap; gap: 0.5rem;">
-                  <span id="ai-settings-quota-reset" data-i18n="settings.ai_resets_desc">Resets on the 1st of each calendar month (UTC)</span>
-                  <button type="button" class="btn-text-link" id="link-view-all-plans" style="background:none;border:none;padding:0;color:var(--accent-primary);cursor:pointer;font-size:0.725rem;font-weight:600;" data-i18n="settings.ai_view_plan_btn">View Plan Details</button>
+                  <span id="ai-settings-quota-reset" data-i18n="settings.ai_signup_prompt">Sign up to try this feature</span>
+                  <div style="display: inline-flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-ai-signup" hidden data-i18n="settings.ai_signup_cta">Sign up</button>
+                    <button type="button" class="btn-text-link" id="link-view-all-plans" style="background:none;border:none;padding:0;color:var(--accent-primary);cursor:pointer;font-size:0.725rem;font-weight:600;" data-i18n="settings.ai_view_plan_btn">View Plan Details</button>
+                  </div>
                 </div>
               </div>
 
@@ -882,27 +885,28 @@
                     <div>
                       <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
                         <span id="plan-status-title" style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);" data-i18n="settings.plan_free_name">Free Workspace Plan</span>
-                        <span id="plan-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(91, 127, 255, 0.15); color: var(--accent-primary);" data-i18n="settings.plan_free_badge">Free Plan</span>
+                        <span id="plan-status-badge" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(128, 128, 128, 0.14); color: var(--text-secondary);" data-i18n="settings.ai_plan_guest">Guest</span>
                       </div>
                       <p id="plan-status-desc" dir="auto" style="font-size: 0.8rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
-                        All core notes, habits, goals, local backups, and exports are free forever. Includes 5 AI credits each calendar month.
+                        All core notes, habits, goals, local backups, and exports are free forever. Sign up to try monthly cloud AI credits.
                       </p>
                     </div>
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-plan-signup" hidden data-i18n="settings.ai_signup_cta">Sign up</button>
                   </div>
 
                   <!-- Monthly AI Credit Meter -->
                   <div style="padding-top: 1rem; border-top: 1px solid var(--border);">
                     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem;">
                       <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);" data-i18n="settings.ai_allowance_title">Monthly AI Allowance</span>
-                      <span id="plan-credits-count" dir="auto" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">5 of 5 credits available</span>
+                      <span id="plan-credits-count" dir="auto" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">0 of 0 credits available</span>
                     </div>
 
                     <div style="width: 100%; height: 8px; background: var(--bg-primary); border-radius: 4px; overflow: hidden; margin-bottom: 0.6rem; border: 1px solid var(--border);">
-                      <div id="plan-credits-bar" style="height: 100%; width: 100%; background: var(--accent-primary); border-radius: 4px; transition: width 0.4s ease;"></div>
+                      <div id="plan-credits-bar" style="height: 100%; width: 0%; background: var(--accent-primary); border-radius: 4px; transition: width 0.4s ease;"></div>
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-tertiary); flex-wrap: wrap; gap: 0.5rem;">
-                      <span id="plan-reset-date" data-i18n="settings.ai_resets_desc">Credits reset automatically on the 1st of each calendar month (UTC).</span>
+                      <span id="plan-reset-date" data-i18n="settings.ai_signup_prompt">Sign up to try this feature</span>
                       <span data-i18n="settings.plan_never_blocked">Never blocked: local AI fallbacks remain available</span>
                     </div>
                   </div>

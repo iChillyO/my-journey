@@ -148,18 +148,28 @@ window.AIProvider = (function() {
       modeSelect.addEventListener('change', async (e) => {
         const newMode = e.target.value;
         if (newMode === 'cloud') {
+          let user = window.Auth && window.Auth.getUser ? window.Auth.getUser() : null;
+          if (!user && window.SupabaseClient && window.SupabaseClient.client && window.SupabaseClient.client.auth && typeof window.SupabaseClient.client.auth.getSession === 'function') {
+            try {
+              const sessRes = await window.SupabaseClient.client.auth.getSession();
+              user = sessRes && sessRes.data && sessRes.data.session ? sessRes.data.session.user : null;
+            } catch (err) {}
+          }
+          if (!user) {
+            settings.mode = 'local';
+            settings.allowRemote = false;
+            toggleBYOKPanel(false);
+            try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (err) {}
+            syncUIFromSettings();
+            showSignUpToast();
+            return;
+          }
+
           const allowed = await promptCloudConsent();
           if (allowed) {
             settings.mode = 'cloud';
             settings.allowRemote = true;
 
-            let user = window.Auth && window.Auth.getUser ? window.Auth.getUser() : null;
-            if (!user && window.SupabaseClient && window.SupabaseClient.client && window.SupabaseClient.client.auth) {
-              try {
-                const sessRes = await window.SupabaseClient.client.auth.getSession();
-                user = sessRes && sessRes.data && sessRes.data.session ? sessRes.data.session.user : null;
-              } catch (err) {}
-            }
             if (user && user.id && window.SupabaseClient && window.SupabaseClient.client && typeof window.SupabaseClient.client.from === 'function') {
               try {
                 await window.SupabaseClient.client
@@ -553,6 +563,39 @@ window.AIProvider = (function() {
     }
   }
 
+  function getSignUpPromptMessage() {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const translated = window.I18n.t('settings.ai_signup_prompt');
+      if (translated && translated !== 'settings.ai_signup_prompt') return translated;
+    }
+    return 'Sign up to try this feature';
+  }
+
+  function getSignUpCtaLabel() {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const translated = window.I18n.t('settings.ai_signup_cta');
+      if (translated && translated !== 'settings.ai_signup_cta') return translated;
+    }
+    return 'Sign up';
+  }
+
+  function showSignUpToast() {
+    if (typeof window === 'undefined' || !window.App || typeof window.App.showToast !== 'function') return;
+    window.App.showToast(getSignUpPromptMessage(), 'warning', {
+      actionLabel: getSignUpCtaLabel(),
+      onAction: () => {
+        if (window.App && typeof window.App.closeModal === 'function') {
+          window.App.closeModal('modal-settings');
+        }
+        if (window.Auth && typeof window.Auth.openSignUp === 'function') {
+          window.Auth.openSignUp();
+        } else if (window.Auth && typeof window.Auth.openSignIn === 'function') {
+          window.Auth.openSignIn();
+        }
+      }
+    });
+  }
+
   async function callGateway(operation, text, context) {
     loadSettings();
     if (settings.mode !== 'cloud' || !settings.allowRemote) {
@@ -560,12 +603,24 @@ window.AIProvider = (function() {
     }
 
     if (!window.SupabaseClient || !window.SupabaseClient.client) {
+      const currentUser = window.Auth && typeof window.Auth.getUser === 'function' ? window.Auth.getUser() : null;
+      if (!currentUser) {
+        const msg = getSignUpPromptMessage();
+        if (!settings.apiKey) showSignUpToast();
+        const err = new Error(msg);
+        err.requiresAuth = true;
+        throw err;
+      }
       throw new Error('Supabase client is not loaded.');
     }
 
     const { data: { session } } = await window.SupabaseClient.client.auth.getSession();
     if (!session || !session.access_token) {
-      throw new Error('Sign in from Settings, then Sync, to use monthly cloud AI credits, or switch to Local Heuristics in Settings. Your notes stay available offline.');
+      const msg = getSignUpPromptMessage();
+      if (!settings.apiKey) showSignUpToast();
+      const err = new Error(msg);
+      err.requiresAuth = true;
+      throw err;
     }
 
     const consentGranted = await ensureCloudConsent();
@@ -1387,6 +1442,17 @@ window.AIProvider = (function() {
     }
     if (intent === 'autotag') return JSON.stringify(['notes', 'personal']);
     if (intent === 'asknotes') {
+      const currentUser = (typeof window !== 'undefined' && window.Auth && typeof window.Auth.getUser === 'function')
+        ? window.Auth.getUser()
+        : null;
+      if (!currentUser) {
+        const msg = getSignUpPromptMessage();
+        showSignUpToast();
+        const err = new Error(msg);
+        err.requiresAuth = true;
+        err.noByokFallback = true;
+        throw err;
+      }
       throw new Error('Ask My Notes requires an active network connection.');
     }
     return '';

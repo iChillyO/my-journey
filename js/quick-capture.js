@@ -782,15 +782,32 @@ window.QuickCapture = (function() {
     };
   }
 
-  function renderAfterDataChange(kind) {
+  function renderAfterDataChange(kind, options) {
     if (typeof window === 'undefined') return;
+    const opts = options && typeof options === 'object' ? options : {};
+    const addedId = opts.addedId || null;
+    const removedId = opts.removedId || null;
     if (kind === 'goal') {
-      if (window.Goals && typeof window.Goals.render === 'function') {
-        window.Goals.render();
+      if (window.Goals) {
+        if (addedId && typeof window.Goals.markRecentlyAdded === 'function') {
+          window.Goals.markRecentlyAdded(addedId);
+        }
+        if (typeof window.Goals.withTransition === 'function' && typeof window.Goals.render === 'function') {
+          window.Goals.withTransition(() => window.Goals.render(), removedId ? { removedId } : undefined);
+        } else if (typeof window.Goals.render === 'function') {
+          window.Goals.render();
+        }
       }
     } else {
-      if (window.Tasks && typeof window.Tasks.render === 'function') {
-        window.Tasks.render();
+      if (window.Tasks) {
+        if (addedId && typeof window.Tasks.markRecentlyAdded === 'function') {
+          window.Tasks.markRecentlyAdded(addedId);
+        }
+        if (typeof window.Tasks.withTransition === 'function' && typeof window.Tasks.render === 'function') {
+          window.Tasks.withTransition(() => window.Tasks.render(), removedId ? { removedId } : undefined);
+        } else if (typeof window.Tasks.render === 'function') {
+          window.Tasks.render();
+        }
       }
     }
     if (window.Dashboard && typeof window.Dashboard.render === 'function') {
@@ -855,6 +872,7 @@ window.QuickCapture = (function() {
 
     const savedKind = ctx.kind;
     const savedCategory = ctx.category;
+    const createdId = created && created.id ? created.id : null;
 
     resetContextAfterSave(ctx);
 
@@ -864,7 +882,7 @@ window.QuickCapture = (function() {
       inlinePersist[savedKind].shouldRestoreFocus = true;
     }
 
-    renderAfterDataChange(savedKind);
+    renderAfterDataChange(savedKind, { addedId: createdId });
 
     if (ctx.isSheet) {
       focusSafe(ctx.refs.titleInput, { preventScroll: true });
@@ -885,14 +903,13 @@ window.QuickCapture = (function() {
       const toastMsg = savedKind === 'goal'
         ? t('quick_capture.goal_added', 'Goal added')
         : t('quick_capture.task_added', 'Task added');
-      const createdId = created && created.id;
       window.App.showToast(toastMsg, 'success', {
         actionLabel: t('common.undo', 'Undo'),
         onAction: () => {
           if (createdId && window.MJStorage && typeof window.MJStorage.deleteItem === 'function') {
             window.MJStorage.deleteItem(payload.collection, createdId);
           }
-          renderAfterDataChange(savedKind);
+          renderAfterDataChange(savedKind, { removedId: createdId });
           if (window.App && typeof window.App.showToast === 'function') {
             window.App.showToast(t('quick_capture.undone', 'Undone'), 'info');
           }
@@ -1010,13 +1027,15 @@ window.QuickCapture = (function() {
     }
   }
 
-  function addMilestoneRow(ctx, initialText) {
+  function addMilestoneRow(ctx, initialText, options) {
     const msContainer = ctx && ctx.refs ? ctx.refs.milestonesContainer : null;
     if (!msContainer || typeof document === 'undefined') return null;
 
+    const opts = options && typeof options === 'object' ? options : {};
+    const shouldAnimate = opts.animate !== false;
     const id = generateId();
     const row = document.createElement('div');
-    row.className = 'qc-milestone-row';
+    row.className = 'qc-milestone-row' + (shouldAnimate ? ' item-new-appear' : '');
     if (row.style) {
       row.style.display = 'flex';
       row.style.gap = '0.5rem';
@@ -1650,6 +1669,7 @@ window.QuickCapture = (function() {
       clearInlineDraftPersist(ctx.kind, false);
     }
     if (ctx.rootEl.classList) ctx.rootEl.classList.remove('is-expanded');
+    if (typeof ctx.rootEl.removeAttribute === 'function') ctx.rootEl.removeAttribute('data-qc-restored');
     inlinePersist[ctx.kind].expanded = false;
     if (ctx.refs.titleInput && typeof ctx.refs.titleInput.blur === 'function') {
       ctx.refs.titleInput.blur();
@@ -1737,7 +1757,7 @@ window.QuickCapture = (function() {
         if (ctx.refs.milestonesContainer && Array.isArray(persisted.milestones) && persisted.milestones.length > 0) {
           ctx.refs.milestonesContainer.innerHTML = '';
           persisted.milestones.forEach((ms) => {
-            const msInp = addMilestoneRow(ctx, ms && ms.text ? ms.text : '');
+            const msInp = addMilestoneRow(ctx, ms && ms.text ? ms.text : '', { animate: false });
             if (msInp && ms && ms.id && msInp.dataset) {
               msInp.dataset.id = ms.id;
             }
@@ -1755,6 +1775,9 @@ window.QuickCapture = (function() {
 
     const hasPersistedTitle = Boolean(persisted && persisted.title && persisted.title.trim());
     if ((persisted && persisted.expanded) || hasPersistedTitle) {
+      if (typeof inlineEl.setAttribute === 'function') {
+        inlineEl.setAttribute('data-qc-restored', 'true');
+      }
       expandInline(ctx);
     }
     if (hasPersistedTitle) {
@@ -1818,6 +1841,131 @@ window.QuickCapture = (function() {
     }
   }
 
+  function bindSheetSwipe(sheet) {
+    if (!sheet || typeof sheet.addEventListener !== 'function' || sheet._qcSwipeBound) return;
+    sheet._qcSwipeBound = true;
+
+    let dragging = false;
+    let axisLock = null;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+
+    function resetDragStyle(animateBack) {
+      if (sheet.style) {
+        if (animateBack && !(typeof window !== 'undefined' && window.App && typeof window.App.prefersReducedMotion === 'function' && window.App.prefersReducedMotion())) {
+          sheet.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+          sheet.style.transform = '';
+          setTimeout(() => {
+            if (sheet.style) sheet.style.transition = '';
+          }, 200);
+        } else {
+          sheet.style.transition = '';
+          sheet.style.transform = '';
+        }
+      }
+      if (scrimEl && scrimEl.style) {
+        scrimEl.style.transition = '';
+        scrimEl.style.opacity = '';
+      }
+    }
+
+    sheet.addEventListener('touchstart', (e) => {
+      if (!isSheetOpen || !e || !e.touches || e.touches.length !== 1) {
+        dragging = false;
+        return;
+      }
+      const target = e.target;
+      const inHandleOrHeader = target && typeof target.closest === 'function'
+        && Boolean(target.closest('.qc-sheet-handle, .qc-sheet-header') && !target.closest('button'));
+      if (!inHandleOrHeader) {
+        if (sheet.scrollTop > 2) {
+          dragging = false;
+          return;
+        }
+        if (target && typeof target.closest === 'function'
+          && target.closest('input, textarea, select, button, .qc-popover, .themed-select-popover')) {
+          dragging = false;
+          return;
+        }
+      }
+      const touch = e.touches[0];
+      if (!touch) return;
+      dragging = true;
+      axisLock = null;
+      startX = touch.clientX;
+      startY = touch.clientY;
+      startTime = Date.now();
+    }, { passive: true });
+
+    sheet.addEventListener('touchmove', (e) => {
+      if (!dragging) return;
+      if (!e || !e.touches || e.touches.length !== 1) {
+        dragging = false;
+        resetDragStyle(true);
+        return;
+      }
+      const touch = e.touches[0];
+      if (!touch) return;
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+
+      if (!axisLock) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (dy <= 0 || Math.abs(dx) > Math.abs(dy) * 1.15) {
+          dragging = false;
+          return;
+        }
+        axisLock = 'y';
+      }
+
+      if (axisLock === 'y') {
+        const pull = Math.max(0, dy);
+        if (sheet.style) {
+          sheet.style.transition = 'none';
+          sheet.style.transform = `translateY(${pull}px)`;
+        }
+        if (scrimEl && scrimEl.style) {
+          scrimEl.style.transition = 'none';
+          scrimEl.style.opacity = String(Math.max(0.15, 1 - pull / 320));
+        }
+      }
+    }, { passive: true });
+
+    function finishDrag(e, canceled) {
+      if (!dragging) return;
+      const wasLocked = axisLock === 'y';
+      dragging = false;
+      axisLock = null;
+
+      if (canceled) {
+        resetDragStyle(wasLocked);
+        return;
+      }
+
+      const touch = (e && e.changedTouches && e.changedTouches[0])
+        || (e && e.touches && e.touches[0])
+        || null;
+      if (!touch) {
+        resetDragStyle(wasLocked);
+        return;
+      }
+
+      const dy = touch.clientY - startY;
+      const elapsed = Math.max(1, Date.now() - startTime);
+      const shouldDismiss = dy >= 72 || (dy >= 36 && elapsed < 240);
+      if (shouldDismiss) {
+        resetDragStyle(false);
+        close();
+        return;
+      }
+      resetDragStyle(wasLocked);
+    }
+
+    sheet.addEventListener('touchend', (e) => finishDrag(e, false), { passive: true });
+    sheet.addEventListener('touchcancel', (e) => finishDrag(e, true), { passive: true });
+  }
+
   function ensureSheetElements() {
     if (typeof document === 'undefined' || !document.body) return false;
     if (!scrimEl || !isNodeInDocument(scrimEl)) {
@@ -1850,6 +1998,7 @@ window.QuickCapture = (function() {
         document.body.appendChild(sheetEl);
       }
     }
+    bindSheetSwipe(sheetEl);
     return true;
   }
 
@@ -2000,10 +2149,18 @@ window.QuickCapture = (function() {
 
     if (scrimEl) {
       if (scrimEl.classList) scrimEl.classList.remove('active');
+      if (scrimEl.style) {
+        scrimEl.style.transition = '';
+        scrimEl.style.opacity = '';
+      }
       if (typeof scrimEl.setAttribute === 'function') scrimEl.setAttribute('aria-hidden', 'true');
     }
     if (sheetEl) {
       if (sheetEl.classList) sheetEl.classList.remove('active');
+      if (sheetEl.style) {
+        sheetEl.style.transition = '';
+        sheetEl.style.transform = '';
+      }
       if (typeof sheetEl.setAttribute === 'function') sheetEl.setAttribute('aria-hidden', 'true');
     }
     if (typeof document !== 'undefined' && document.body && document.body.classList) {

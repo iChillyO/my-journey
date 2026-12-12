@@ -295,7 +295,9 @@ window.Progress = (function() {
               return;
             }
             console.error('Insights generation error:', err);
-            window.App.showToast(err.message || t('progress.insights_fallback', 'Falling back to offline heuristics.'), 'warning');
+            if (!err || !err.requiresAuth) {
+              window.App.showToast(err.message || t('progress.insights_fallback', 'Falling back to offline heuristics.'), 'warning');
+            }
             const fallback = window.AIProvider.generateInsightsLocal(metrics);
             if (contentEl) contentEl.textContent = fallback;
             localStorage.setItem('mj_progress_insights', fallback);

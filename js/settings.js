@@ -549,24 +549,84 @@ window.Settings = (function() {
   let cachedPanes = null;
   let cachedContentEl = null;
 
-  function switchTab(tabId) {
+  function isReducedMotionEnabled() {
+    if (typeof window !== 'undefined' && window.App && typeof window.App.prefersReducedMotion === 'function') {
+      return window.App.prefersReducedMotion();
+    }
+    if (typeof document !== 'undefined') {
+      if (document.body && document.body.dataset && document.body.dataset.reducedMotion === 'true') return true;
+      if (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.reducedMotion === 'true') return true;
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mql && mql.matches) return true;
+      } catch (e) {}
+    }
+    return false;
+  }
+
+  function getVisibleSettingsTabOrder() {
+    const items = (cachedNavItems && cachedNavItems.length)
+      ? cachedNavItems
+      : (typeof document.querySelectorAll === 'function' ? Array.from(document.querySelectorAll('.settings-nav-item')) : []);
+    const order = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (!item || item.hidden) continue;
+      if (item.style && item.style.display === 'none') continue;
+      if (typeof item.hasAttribute === 'function' && item.hasAttribute('hidden')) continue;
+      const id = (item.dataset && item.dataset.settingsTab)
+        || (typeof item.getAttribute === 'function' ? item.getAttribute('data-settings-tab') : '');
+      if (id && order.indexOf(id) === -1) {
+        order.push(id);
+      }
+    }
+    return order;
+  }
+
+  function switchTab(tabId, options) {
     if (!tabId) return;
+    const opts = options && typeof options === 'object' ? options : {};
 
     if (!cachedNavItems || !cachedNavItems.length) {
-      cachedNavItems = Array.from(document.querySelectorAll('.settings-nav-item'));
+      cachedNavItems = typeof document.querySelectorAll === 'function'
+        ? Array.from(document.querySelectorAll('.settings-nav-item'))
+        : [];
     }
     if (!cachedPanes || !cachedPanes.length) {
-      cachedPanes = Array.from(document.querySelectorAll('.settings-pane'));
+      cachedPanes = typeof document.querySelectorAll === 'function'
+        ? Array.from(document.querySelectorAll('.settings-pane'))
+        : [];
     }
-    if (!cachedContentEl) {
+    if (!cachedContentEl && typeof document.querySelector === 'function') {
       cachedContentEl = document.querySelector('.settings-content');
+    }
+
+    const prevTab = currentActiveTab;
+    const tabOrder = getVisibleSettingsTabOrder();
+    let dir = 'none';
+    if (isReducedMotionEnabled()) {
+      dir = 'none';
+    } else if (opts.navDir === 'forward' || opts.navDir === 'back' || opts.navDir === 'none') {
+      dir = opts.navDir;
+    } else if (prevTab && prevTab !== tabId) {
+      const prevIdx = tabOrder.indexOf(prevTab);
+      const nextIdx = tabOrder.indexOf(tabId);
+      if (prevIdx !== -1 && nextIdx !== -1) {
+        dir = nextIdx > prevIdx ? 'forward' : 'back';
+      }
     }
 
     let activeNavItem = null;
     for (let i = 0; i < cachedNavItems.length; i++) {
       const item = cachedNavItems[i];
-      const isActive = item.dataset.settingsTab === tabId;
-      item.classList.toggle('active', isActive);
+      const itemTab = (item.dataset && item.dataset.settingsTab)
+        || (typeof item.getAttribute === 'function' ? item.getAttribute('data-settings-tab') : '');
+      const isActive = itemTab === tabId;
+      if (item.classList && typeof item.classList.toggle === 'function') {
+        item.classList.toggle('active', isActive);
+      }
       if (isActive) activeNavItem = item;
     }
     if (activeNavItem && typeof activeNavItem.scrollIntoView === 'function') {
@@ -577,14 +637,30 @@ window.Settings = (function() {
     for (let i = 0; i < cachedPanes.length; i++) {
       const pane = cachedPanes[i];
       const isMatch = pane.id === `settings-pane-${tabId}`;
-      pane.classList.toggle('active', isMatch);
+      if (pane.style) {
+        pane.style.transform = '';
+        pane.style.opacity = '';
+        pane.style.transition = '';
+      }
+      if (pane.classList && typeof pane.classList.toggle === 'function') {
+        pane.classList.toggle('active', isMatch);
+      }
       if (isMatch) activePane = pane;
     }
 
     currentActiveTab = tabId;
 
     if (cachedContentEl) {
+      if (typeof cachedContentEl.setAttribute === 'function') {
+        cachedContentEl.setAttribute('data-settings-dir', dir);
+      }
       cachedContentEl.scrollTop = 0;
+    }
+
+    if (activePane && dir !== 'none' && activePane.style) {
+      activePane.style.animation = 'none';
+      void activePane.offsetWidth;
+      activePane.style.animation = '';
     }
 
     if (tabId === 'backup' || tabId === 'sync') {
@@ -601,7 +677,7 @@ window.Settings = (function() {
       updatePlanDisplay();
     }
 
-    if (activePane && activePane.querySelector('[data-lucide]') && window.lucide && window.lucide.createIcons) {
+    if (activePane && typeof activePane.querySelector === 'function' && activePane.querySelector('[data-lucide]') && window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons({ root: activePane });
     }
   }
@@ -875,6 +951,198 @@ window.Settings = (function() {
     }
   }
 
+  function shouldIgnoreSettingsSwipeTarget(target, contentEl) {
+    if (!target || typeof target.closest !== 'function') return false;
+    if (target.closest('input, textarea, select, [contenteditable="true"], .themed-select, .themed-select-popover, .settings-nav')) {
+      return true;
+    }
+    let node = target;
+    while (node && node !== contentEl) {
+      if (typeof node.scrollWidth === 'number' && typeof node.clientWidth === 'number' && node.scrollWidth > node.clientWidth + 2) {
+        if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+          try {
+            const ovX = window.getComputedStyle(node).overflowX;
+            if (ovX === 'auto' || ovX === 'scroll') return true;
+          } catch (e) {}
+        } else {
+          return true;
+        }
+      }
+      node = node.parentElement || null;
+    }
+    return false;
+  }
+
+  function setupSwipeNavigation() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    const contentEl = document.querySelector('#modal-settings .settings-content') || document.querySelector('.settings-content');
+    if (!contentEl || typeof contentEl.addEventListener !== 'function' || contentEl._mjSwipeBound) return;
+    contentEl._mjSwipeBound = true;
+
+    let tracking = false;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let axisLock = null;
+    let activePaneEl = null;
+    let tabs = [];
+    let activeTabIdx = -1;
+    let snapBackTimer = null;
+
+    function clearSnapTimer() {
+      if (snapBackTimer !== null) {
+        clearTimeout(snapBackTimer);
+        snapBackTimer = null;
+      }
+    }
+
+    function resetPaneTransform(pane, animateBack) {
+      if (!pane || !pane.style) return;
+      clearSnapTimer();
+      if (animateBack && !isReducedMotionEnabled()) {
+        pane.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease';
+        pane.style.transform = '';
+        pane.style.opacity = '';
+        snapBackTimer = setTimeout(() => {
+          snapBackTimer = null;
+          if (pane.style) {
+            pane.style.transition = '';
+          }
+        }, 200);
+      } else {
+        pane.style.transition = '';
+        pane.style.transform = '';
+        pane.style.opacity = '';
+      }
+    }
+
+    function isRtlLayout() {
+      if (typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.getAttribute === 'function') {
+        return document.documentElement.getAttribute('dir') === 'rtl';
+      }
+      return false;
+    }
+
+    contentEl.addEventListener('touchstart', (e) => {
+      if (!e || !e.touches || e.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      const modal = typeof document.getElementById === 'function' ? document.getElementById('modal-settings') : null;
+      if (modal && modal.classList && !modal.classList.contains('active')) {
+        tracking = false;
+        return;
+      }
+      if (shouldIgnoreSettingsSwipeTarget(e.target, contentEl)) {
+        tracking = false;
+        return;
+      }
+      const touch = e.touches[0];
+      if (!touch) return;
+      clearSnapTimer();
+      tabs = getVisibleSettingsTabOrder();
+      activeTabIdx = tabs.indexOf(currentActiveTab);
+      if (tabs.length < 2 || activeTabIdx === -1) {
+        tracking = false;
+        return;
+      }
+      activePaneEl = typeof contentEl.querySelector === 'function'
+        ? (contentEl.querySelector(`#settings-pane-${currentActiveTab}`) || contentEl.querySelector('.settings-pane.active'))
+        : null;
+      if (activePaneEl && activePaneEl.style) {
+        activePaneEl.style.transition = '';
+        activePaneEl.style.transform = '';
+        activePaneEl.style.opacity = '';
+      }
+      tracking = true;
+      axisLock = null;
+      startX = touch.clientX;
+      startY = touch.clientY;
+      startTime = Date.now();
+    }, { passive: true });
+
+    contentEl.addEventListener('touchmove', (e) => {
+      if (!tracking) return;
+      if (!e || !e.touches || e.touches.length !== 1) {
+        resetPaneTransform(activePaneEl, true);
+        tracking = false;
+        return;
+      }
+      const touch = e.touches[0];
+      if (!touch) return;
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+
+      if (!axisLock) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.1) {
+          axisLock = 'y';
+          tracking = false;
+          return;
+        }
+        axisLock = 'x';
+      }
+
+      if (axisLock === 'x' && activePaneEl && activePaneEl.style && !isReducedMotionEnabled()) {
+        const rtl = isRtlLayout();
+        const step = rtl ? (dx > 0 ? 1 : -1) : (dx < 0 ? 1 : -1);
+        const atEdge = (activeTabIdx === 0 && step < 0) || (activeTabIdx === tabs.length - 1 && step > 0);
+        const factor = atEdge ? 0.18 : 0.42;
+        const cap = atEdge ? 26 : 72;
+        const offset = Math.max(-cap, Math.min(cap, dx * factor));
+        activePaneEl.style.transition = 'none';
+        activePaneEl.style.transform = `translateX(${offset}px)`;
+        activePaneEl.style.opacity = String(Math.max(0.72, 1 - Math.abs(offset) / 220));
+      }
+    }, { passive: true });
+
+    function finishSwipe(e, canceled) {
+      if (!tracking) return;
+      const wasLockedX = axisLock === 'x';
+      tracking = false;
+      axisLock = null;
+
+      if (canceled) {
+        resetPaneTransform(activePaneEl, wasLockedX);
+        activePaneEl = null;
+        return;
+      }
+
+      const touch = (e && e.changedTouches && e.changedTouches[0])
+        || (e && e.touches && e.touches[0])
+        || null;
+      if (!touch) {
+        resetPaneTransform(activePaneEl, wasLockedX);
+        activePaneEl = null;
+        return;
+      }
+
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+      const elapsed = Math.max(1, Date.now() - startTime);
+      const isQuickFlick = Math.abs(dx) >= 28 && elapsed < 260 && Math.abs(dx) > Math.abs(dy) * 1.35;
+      const isLongSwipe = Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2;
+
+      if (isQuickFlick || isLongSwipe) {
+        const rtl = isRtlLayout();
+        const step = rtl ? (dx > 0 ? 1 : -1) : (dx < 0 ? 1 : -1);
+        const nextIdx = activeTabIdx + step;
+        if (nextIdx >= 0 && nextIdx < tabs.length) {
+          resetPaneTransform(activePaneEl, false);
+          activePaneEl = null;
+          switchTab(tabs[nextIdx], { navDir: step > 0 ? 'forward' : 'back' });
+          return;
+        }
+      }
+
+      resetPaneTransform(activePaneEl, wasLockedX);
+      activePaneEl = null;
+    }
+
+    contentEl.addEventListener('touchend', (e) => finishSwipe(e, false), { passive: true });
+    contentEl.addEventListener('touchcancel', (e) => finishSwipe(e, true), { passive: true });
+  }
+
   function setupEventListeners() {
     // 1. Tab Navigation
     document.querySelectorAll('.settings-nav-item').forEach(item => {
@@ -883,6 +1151,7 @@ window.Settings = (function() {
         if (tab) switchTab(tab);
       });
     });
+    setupSwipeNavigation();
 
     // 9. Settings Modal Open button
     const settingsBtn = document.getElementById('settings-btn');

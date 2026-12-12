@@ -543,6 +543,8 @@ input[type="checkbox"].ms-checkbox:active {
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
+  overflow-x: clip;
+  touch-action: pan-y;
   background: var(--bg-secondary);
   contain: content;
   overscroll-behavior: contain;
@@ -555,7 +557,27 @@ input[type="checkbox"].ms-checkbox:active {
 
 .settings-pane.active {
   display: block;
-  animation: settingsTabFade 0.12s ease-out;
+  animation: settingsTabFade 0.14s ease-out;
+}
+
+.settings-content[data-settings-dir="forward"] .settings-pane.active {
+  animation: settingsPaneSlideForward var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+.settings-content[data-settings-dir="back"] .settings-pane.active {
+  animation: settingsPaneSlideBack var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+[dir="rtl"] .settings-content[data-settings-dir="forward"] .settings-pane.active {
+  animation-name: settingsPaneSlideBack;
+}
+
+[dir="rtl"] .settings-content[data-settings-dir="back"] .settings-pane.active {
+  animation-name: settingsPaneSlideForward;
+}
+
+.settings-content[data-settings-dir="none"] .settings-pane.active {
+  animation: none;
 }
 
 @keyframes settingsTabFade {
@@ -567,13 +589,43 @@ input[type="checkbox"].ms-checkbox:active {
   }
 }
 
+@keyframes settingsPaneSlideForward {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes settingsPaneSlideBack {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .settings-pane.active {
+  .settings-pane.active,
+  .settings-content[data-settings-dir="forward"] .settings-pane.active,
+  .settings-content[data-settings-dir="back"] .settings-pane.active,
+  [dir="rtl"] .settings-content[data-settings-dir="forward"] .settings-pane.active,
+  [dir="rtl"] .settings-content[data-settings-dir="back"] .settings-pane.active {
     animation: none;
   }
 }
 
-[data-reduced-motion="true"] .settings-pane.active {
+[data-reduced-motion="true"] .settings-pane.active,
+[data-reduced-motion="true"] .settings-content[data-settings-dir="forward"] .settings-pane.active,
+[data-reduced-motion="true"] .settings-content[data-settings-dir="back"] .settings-pane.active,
+[dir="rtl"] [data-reduced-motion="true"] .settings-content[data-settings-dir="forward"] .settings-pane.active,
+[dir="rtl"] [data-reduced-motion="true"] .settings-content[data-settings-dir="back"] .settings-pane.active {
   animation: none;
 }
 
@@ -1398,7 +1450,8 @@ html.mj-local-app #main-content {
 
 .auth-step[hidden],
 .nav-item[hidden],
-.settings-section[hidden] {
+.settings-section[hidden],
+.btn[hidden] {
   display: none !important;
 }
 
@@ -2155,12 +2208,24 @@ body[data-contrast="high"][data-theme="dark"] {
 
   .quick-capture-sheet,
   .quick-capture-scrim,
+  .quick-capture-sheet.active .qc-input-row,
+  .quick-capture-sheet.active .qc-chips-row,
   .qc-popover,
   .toast,
   .braindump-keep-composer,
   .keep-popover-menu,
   .quick-capture-inline,
+  .quick-capture-inline.is-expanded .qc-inline-extras,
+  .qc-desc-wrap:not([hidden]),
   .qc-details-panel,
+  .qc-details-panel:not([hidden]),
+  .qc-chip,
+  .qc-add-btn,
+  .mobile-group-items:not(.collapsed),
+  .item-new-appear,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*),
   .braindump-keep-bar,
   .checklist-ticked-toggle .checklist-ticked-chevron,
   #modal-view-braindump .braindump-checklist-item,
@@ -2203,12 +2268,24 @@ body[data-contrast="high"][data-theme="dark"] {
 
 [data-reduced-motion="true"] .quick-capture-sheet,
 [data-reduced-motion="true"] .quick-capture-scrim,
+[data-reduced-motion="true"] .quick-capture-sheet.active .qc-input-row,
+[data-reduced-motion="true"] .quick-capture-sheet.active .qc-chips-row,
 [data-reduced-motion="true"] .qc-popover,
 [data-reduced-motion="true"] .toast,
 [data-reduced-motion="true"] .braindump-keep-composer,
 [data-reduced-motion="true"] .keep-popover-menu,
 [data-reduced-motion="true"] .quick-capture-inline,
+[data-reduced-motion="true"] .quick-capture-inline.is-expanded .qc-inline-extras,
+[data-reduced-motion="true"] .qc-desc-wrap:not([hidden]),
 [data-reduced-motion="true"] .qc-details-panel,
+[data-reduced-motion="true"] .qc-details-panel:not([hidden]),
+[data-reduced-motion="true"] .qc-chip,
+[data-reduced-motion="true"] .qc-add-btn,
+[data-reduced-motion="true"] .mobile-group-items:not(.collapsed),
+[data-reduced-motion="true"] .item-new-appear,
+[data-reduced-motion="true"]::view-transition-group(*),
+[data-reduced-motion="true"]::view-transition-old(*),
+[data-reduced-motion="true"]::view-transition-new(*),
 [data-reduced-motion="true"] .braindump-keep-bar,
 [data-reduced-motion="true"] .mobile-create-menu,
 [data-reduced-motion="true"] .mobile-create-scrim,
@@ -3644,7 +3721,8 @@ body:has(.quick-capture-sheet.active) .quick-capture-scrim {
   pointer-events: none;
   transform: translateY(100%);
   transform-origin: bottom center;
-  transition: transform var(--motion-out, 180ms) var(--ease-in-out, cubic-bezier(0.4, 0, 0.2, 1)), opacity var(--motion-out, 180ms) ease, visibility 0s linear var(--motion-out, 180ms);
+  will-change: transform, opacity;
+  transition: transform var(--motion-out, 190ms) var(--ease-in-out, cubic-bezier(0.4, 0, 0.2, 1)), opacity var(--motion-out, 190ms) ease, visibility 0s linear var(--motion-out, 190ms);
 }
 
 .quick-capture-sheet.active {
@@ -3652,7 +3730,31 @@ body:has(.quick-capture-sheet.active) .quick-capture-scrim {
   visibility: visible;
   pointer-events: auto;
   transform: translateY(0);
-  transition: transform var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)), opacity var(--motion-in, 200ms) ease, visibility 0s linear 0s;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, visibility 0s linear 0s;
+}
+
+.quick-capture-sheet .qc-sheet-handle,
+.quick-capture-sheet .qc-sheet-header {
+  touch-action: none;
+}
+
+.quick-capture-sheet.active .qc-input-row {
+  animation: qcSheetRowEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.quick-capture-sheet.active .qc-chips-row {
+  animation: qcSheetRowEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) 35ms both;
+}
+
+@keyframes qcSheetRowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .kb-open .quick-capture-sheet {
@@ -4035,6 +4137,10 @@ body:has(.quick-capture-sheet.active) .quick-capture-scrim {
   font-weight: 600;
 }
 
+.qc-desc-wrap:not([hidden]) {
+  animation: qcPanelReveal 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .qc-desc-textarea {
   width: 100%;
   min-height: 76px;
@@ -4108,6 +4214,21 @@ body:has(.quick-capture-sheet.active) .quick-capture-scrim {
   border-top: 1px solid var(--border);
   text-align: start;
   transition: opacity var(--transition-fast);
+}
+
+.qc-details-panel:not([hidden]) {
+  animation: qcPanelReveal 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes qcPanelReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .qc-details-panel[hidden] {
@@ -4255,7 +4376,7 @@ body:has(.quick-capture-sheet.active) .quick-capture-scrim {
   gap: 0.65rem;
   position: relative;
   box-sizing: border-box;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  transition: border-color var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .quick-capture-inline:hover {
@@ -4303,10 +4424,31 @@ body:has(.quick-capture-sheet.active) .quick-capture-scrim {
 
 .quick-capture-inline.is-expanded .qc-inline-extras {
   display: flex;
+  animation: qcPanelReveal 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.quick-capture-inline[data-qc-restored="true"] .qc-inline-extras {
+  animation: none;
 }
 
 .qc-inline-extras[hidden] {
   display: none !important;
+}
+
+.qc-chip {
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform 120ms ease;
+}
+
+.qc-chip:active {
+  transform: scale(0.96);
+}
+
+.qc-add-btn {
+  transition: background-color var(--transition-fast), opacity var(--transition-fast), transform 120ms ease;
+}
+
+.qc-add-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 #modal-ai-goal-planner {

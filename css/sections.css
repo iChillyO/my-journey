@@ -423,6 +423,10 @@
 .goal-card {
   display: flex;
   flex-direction: column;
+  transition: transform var(--motion-in, 200ms) cubic-bezier(0.22, 1, 0.36, 1), box-shadow var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast);
+}
+.goal-card:hover {
+  box-shadow: var(--shadow-sm);
 }
 .goal-card .progress-bar {
   margin: 1rem 0;
@@ -438,6 +442,7 @@
   align-items: center;
   gap: 0.5rem;
   font-size: 0.875rem;
+  transition: color var(--transition-fast), opacity var(--transition-fast);
 }
 
 /* Tasks */
@@ -449,7 +454,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   margin-bottom: 1rem;
-  transition: box-shadow var(--transition-fast);
+  transition: transform var(--motion-in, 200ms) cubic-bezier(0.22, 1, 0.36, 1), box-shadow var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast);
 }
 .task-item:hover {
   box-shadow: var(--shadow-sm);
@@ -463,10 +468,15 @@
   width: 20px;
   height: 20px;
   cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.task-checkbox:active {
+  transform: scale(0.88);
 }
 .task-title {
   flex: 1;
   font-weight: 500;
+  transition: color var(--transition-fast), opacity var(--transition-fast);
 }
 .task-item.done .task-title {
   text-decoration: line-through;

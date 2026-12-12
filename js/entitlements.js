@@ -22,6 +22,7 @@ window.Entitlements = (function() {
     free: 5,
     plus: 100
   };
+  const SIGNED_OUT_CREDITS = 0;
 
   // The server is the authority and this copy is display only.
   const OPERATION_COSTS = {
@@ -48,19 +49,29 @@ window.Entitlements = (function() {
     unlimited_byok: true
   };
 
-  function createDefaultState() {
+  function tSafe(key, fallback) {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key);
+      if (val && val !== key) return val;
+    }
+    return fallback;
+  }
+
+  function createDefaultState(isAuthenticated = false) {
+    const signedIn = Boolean(isAuthenticated);
+    const initialCredits = signedIn ? DEFAULT_QUOTAS.free : SIGNED_OUT_CREDITS;
     return {
       plan: PLANS.FREE,
       status: 'active',
       isPlus: false,
-      allocatedCredits: 5,
+      allocatedCredits: initialCredits,
       usedCredits: 0,
       reservedCredits: 0,
-      availableCredits: 5,
+      availableCredits: initialCredits,
       periodStart: getUTCMonthStart().toISOString(),
       periodEnd: getUTCMonthEnd().toISOString(),
       lastFetched: 0,
-      isAuthenticated: false
+      isAuthenticated: signedIn
     };
   }
 
@@ -143,12 +154,19 @@ window.Entitlements = (function() {
         state.periodEnd = getUTCMonthEnd().toISOString();
       }
 
-      // Without a live server snapshot the visible quota is the Free allowance.
+      // Without a live server snapshot: signed-in Free accounts see the Free allowance;
+      // signed-out guests get 0 cloud AI credits.
+      const user = currentUser();
+      const isSignedIn = Boolean(user && user.id);
       if (!snapshotGrantsPlus(serverSnapshot)) {
         state.plan = PLANS.FREE;
         state.status = 'active';
-        state.isAuthenticated = false;
-        state.allocatedCredits = DEFAULT_QUOTAS.free;
+        state.isAuthenticated = isSignedIn;
+        state.allocatedCredits = isSignedIn ? DEFAULT_QUOTAS.free : SIGNED_OUT_CREDITS;
+        if (!isSignedIn) {
+          state.usedCredits = 0;
+          state.reservedCredits = 0;
+        }
       }
 
       syncDerivedCredits();
@@ -186,12 +204,18 @@ window.Entitlements = (function() {
   }
 
   function clearServerSnapshot() {
+    const user = currentUser();
+    const isSignedIn = Boolean(user && user.id);
     serverSnapshot = null;
     state.plan = PLANS.FREE;
     state.status = 'active';
-    state.isAuthenticated = false;
+    state.isAuthenticated = isSignedIn;
     state.lastFetched = 0;
-    state.allocatedCredits = DEFAULT_QUOTAS.free;
+    state.allocatedCredits = isSignedIn ? DEFAULT_QUOTAS.free : SIGNED_OUT_CREDITS;
+    if (!isSignedIn) {
+      state.usedCredits = 0;
+      state.reservedCredits = 0;
+    }
     syncDerivedCredits();
     saveCachedState();
     dispatchEntitlementsChanged();
@@ -200,7 +224,7 @@ window.Entitlements = (function() {
   function clearLocalCache() {
     suppressLocalCache = true;
     serverSnapshot = null;
-    state = createDefaultState();
+    state = createDefaultState(false);
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch (e) {}
@@ -300,15 +324,24 @@ window.Entitlements = (function() {
    */
   async function fetchServerEntitlements() {
     const generation = ++fetchGeneration;
-
-    if (!window.SupabaseClient || !window.SupabaseClient.client) {
-      return getState();
-    }
-
     const user = currentUser();
     if (!user || !user.id) {
       if (generation !== fetchGeneration) return getState();
       clearServerSnapshot();
+      return getState();
+    }
+
+    if (!serverSnapshot) {
+      const wasSignedOut = !state.isAuthenticated;
+      state.isAuthenticated = true;
+      if (wasSignedOut && state.allocatedCredits === SIGNED_OUT_CREDITS) {
+        state.allocatedCredits = DEFAULT_QUOTAS.free;
+        syncDerivedCredits();
+        dispatchEntitlementsChanged();
+      }
+    }
+
+    if (!window.SupabaseClient || !window.SupabaseClient.client) {
       return getState();
     }
     const client = window.SupabaseClient.client;
@@ -386,14 +419,27 @@ window.Entitlements = (function() {
     };
   }
 
+  function isSignedInSession() {
+    if (serverSnapshot && serverSnapshot.isAuthenticated) return true;
+    if (state.isAuthenticated) return true;
+    const user = currentUser();
+    return Boolean(user && user.id);
+  }
+
   function getCredits() {
-    const available = Math.max(0, state.allocatedCredits - (state.usedCredits + state.reservedCredits));
+    const isSignedIn = isSignedInSession();
+    const allocated = isSignedIn ? state.allocatedCredits : SIGNED_OUT_CREDITS;
+    const used = isSignedIn ? state.usedCredits : 0;
+    const reserved = isSignedIn ? state.reservedCredits : 0;
+    const available = isSignedIn ? Math.max(0, allocated - (used + reserved)) : SIGNED_OUT_CREDITS;
     return {
       plan: getPlan(),
       isPlus: isPlus(),
-      allocated: state.allocatedCredits,
-      used: state.usedCredits,
-      reserved: state.reservedCredits,
+      isAuthenticated: isSignedIn,
+      requiresAuth: !isSignedIn,
+      allocated: allocated,
+      used: used,
+      reserved: reserved,
       available: available,
       periodStart: state.periodStart,
       periodEnd: state.periodEnd
@@ -405,6 +451,7 @@ window.Entitlements = (function() {
   }
 
   function canAfford(op) {
+    if (!isSignedInSession()) return false;
     const cost = getOperationCost(op);
     const available = Math.max(0, state.allocatedCredits - (state.usedCredits + state.reservedCredits));
     return available >= cost;
@@ -481,6 +528,16 @@ window.Entitlements = (function() {
     const credits = getCredits();
     const resetDateStr = formatResetDate(credits.periodEnd);
 
+    if (!credits.isAuthenticated) {
+      return {
+        allowed: false,
+        requiresAuth: true,
+        cost: cost,
+        available: 0,
+        message: tSafe('settings.ai_signup_prompt', 'Sign up to try this feature')
+      };
+    }
+
     if (credits.available >= cost) {
       return {
         allowed: true,
@@ -522,6 +579,7 @@ window.Entitlements = (function() {
     PLANS,
     OPERATION_COSTS,
     DEFAULT_QUOTAS,
+    SIGNED_OUT_CREDITS,
     getPlan,
     isPlus,
     getState,
