@@ -167,7 +167,17 @@ window.Tasks = (function() {
       : (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768);
   }
 
-  function withTransition(renderFn) {
+  let lastAddedTaskId = null;
+
+  function markRecentlyAdded(id) {
+    lastAddedTaskId = id || null;
+  }
+
+  function withTransition(renderFn, options) {
+    if (typeof window !== 'undefined' && window.App && typeof window.App.animateListTransition === 'function') {
+      window.App.animateListTransition('#tasks-list', renderFn, options);
+      return;
+    }
     if (typeof document !== 'undefined' && document.startViewTransition) {
       document.startViewTransition(renderFn);
     } else {
@@ -194,7 +204,8 @@ window.Tasks = (function() {
       window.MJStorage.updateItem('mj_tasks', editingId, { title, description, category, dueDate, priority });
       window.App.showToast(t('tasks.task_updated'), 'success');
     } else {
-      window.MJStorage.addItem('mj_tasks', { title, description, category, dueDate, priority, status: 'todo', tags: [] });
+      const created = window.MJStorage.addItem('mj_tasks', { title, description, category, dueDate, priority, status: 'todo', tags: [] });
+      if (created && created.id) markRecentlyAdded(created.id);
       window.App.showToast(t('tasks.task_created'), 'success');
     }
     editingId = null;
@@ -265,7 +276,7 @@ window.Tasks = (function() {
         const id = e.target.closest('.task-item').dataset.id;
         window.App.confirmDelete(() => {
           window.MJStorage.deleteItem('mj_tasks', id);
-          withTransition(render);
+          withTransition(render, { removedId: id });
         });
       }
       if (e.target.closest('.task-main-row') && !e.target.closest('button, input, select, a, .status-badge')) {
@@ -461,7 +472,7 @@ window.Tasks = (function() {
             const categoryLabel = translateCategory(taskItem.category);
             const statusLabel = translateStatus(taskItem.status);
             return `
-            <div class="task-item card" data-id="${window.escapeHTML(taskItem.id)}" role="button" tabindex="0" aria-label="${taskAriaLabel}"${expandedAttr} style="padding: 1rem; border-inline-start: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${window.escapeHTML(taskItem.id)};">
+            <div class="task-item card${taskItem.id === lastAddedTaskId ? ' item-new-appear' : ''}" data-id="${window.escapeHTML(taskItem.id)}" role="button" tabindex="0" aria-label="${taskAriaLabel}"${expandedAttr} style="padding: 1rem; border-inline-start: 4px solid ${priorityColor}; ${isOverdue ? 'background: rgba(255,82,82,0.05);' : ''} view-transition-name: task-${window.escapeHTML(taskItem.id)};">
               <div class="task-main-row" style="display: flex; align-items: center; gap: 1rem; cursor: pointer;">
                 <input type="checkbox" class="task-checkbox" ${taskItem.status === 'done' ? 'checked' : ''} aria-label="${toggleAriaLabel}" style="cursor: pointer; flex-shrink: 0;">
                 <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
@@ -533,6 +544,7 @@ window.Tasks = (function() {
     `;
 
     container.innerHTML = html;
+    lastAddedTaskId = null;
     if (window.QuickCapture && typeof window.QuickCapture.initInline === 'function') {
       window.QuickCapture.initInline(container, 'task');
     }
@@ -569,8 +581,9 @@ window.Tasks = (function() {
   function _resetGroupStateForTesting() {
     groupExpandedState = new Map(Object.entries(DEFAULT_GROUP_EXPANDED));
     pendingFocusTaskId = null;
+    lastAddedTaskId = null;
     skipNextDomSync = true;
   }
 
-  return { init, render, _resetGroupStateForTesting };
+  return { init, render, withTransition, markRecentlyAdded, _resetGroupStateForTesting };
 })();

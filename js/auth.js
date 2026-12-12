@@ -1287,6 +1287,11 @@ window.Auth = (function() {
     showStep('auth-step-login');
   }
 
+  function openSignUp() {
+    showAuthOverlay();
+    showStep('auth-step-signup');
+  }
+
   function closeSignIn() {
     if (currentStep === 'auth-step-signup') {
       showStep('auth-step-login');
@@ -2129,6 +2134,7 @@ window.Auth = (function() {
     init,
     signOut,
     openSignIn,
+    openSignUp,
     deleteCloudAccountAndData,
     getUser,
     reauthenticateWithPassword,

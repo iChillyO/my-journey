@@ -121,7 +121,17 @@ window.Goals = (function() {
     }
   }
 
-  function withTransition(renderFn) {
+  let lastAddedGoalId = null;
+
+  function markRecentlyAdded(id) {
+    lastAddedGoalId = id || null;
+  }
+
+  function withTransition(renderFn, options) {
+    if (typeof window !== 'undefined' && window.App && typeof window.App.animateListTransition === 'function') {
+      window.App.animateListTransition('#goals-grid', renderFn, options);
+      return;
+    }
     if (typeof document !== 'undefined' && document.startViewTransition) {
       document.startViewTransition(renderFn);
     } else {
@@ -232,7 +242,9 @@ window.Goals = (function() {
           return;
         }
         console.error('Goal planning error:', err);
-        window.App.showToast(err.message || t('goals.plan_fallback', 'Failed to generate plan. Using offline planner.'), 'warning');
+        if (!err || !err.requiresAuth) {
+          window.App.showToast(err.message || t('goals.plan_fallback', 'Failed to generate plan. Using offline planner.'), 'warning');
+        }
         const fallbackPlan = window.AIProvider.planGoalLocal(title, { description: desc, category: cat, deadline });
         openGoalPlannerModal(fallbackPlan, ctx);
       });
@@ -270,7 +282,8 @@ window.Goals = (function() {
       window.App.showToast(t('goals.goal_updated'), 'success');
     } else {
       milestones = msInputs.map(input => ({ id: window.MJStorage.generateId(), text: input.value.trim(), completed: false })).filter(m => m.text);
-      window.MJStorage.addItem('mj_goals', { title, description, pitfalls, category, deadline, status, milestones, tags: [] });
+      const created = window.MJStorage.addItem('mj_goals', { title, description, pitfalls, category, deadline, status, milestones, tags: [] });
+      if (created && created.id) markRecentlyAdded(created.id);
       window.App.showToast(t('goals.goal_created'), 'success');
     }
     editingId = null;
@@ -317,7 +330,13 @@ window.Goals = (function() {
       if (e.target.closest('#add-milestone-btn') && !e.target.closest('.quick-capture-inline-host')) {
         const msContainer = container.querySelector('#milestones-container');
         if (!msContainer) return;
-        msContainer.appendChild(createMilestoneRow(window.MJStorage.generateId(), ''));
+        const msRow = createMilestoneRow(window.MJStorage.generateId(), '');
+        if (msRow && msRow.classList) msRow.classList.add('item-new-appear');
+        msContainer.appendChild(msRow);
+        const inp = msRow && msRow.querySelector ? msRow.querySelector('.milestone-input') : null;
+        if (inp && typeof inp.focus === 'function') {
+          try { inp.focus({ preventScroll: true }); } catch (err) {}
+        }
         if (window.lucide) window.lucide.createIcons();
         return;
       }
@@ -351,7 +370,7 @@ window.Goals = (function() {
         const id = e.target.closest('.goal-card').dataset.id;
         window.App.confirmDelete(() => {
           window.MJStorage.deleteItem('mj_goals', id);
-          withTransition(render);
+          withTransition(render, { removedId: id });
         });
         return;
       }
@@ -798,7 +817,7 @@ window.Goals = (function() {
             const editLabel = window.escapeHTML(t('goals.edit_goal', 'Edit Goal'));
             const deleteLabel = window.escapeHTML(t('common.delete', 'Delete'));
             return `
-            <div class="goal-card card" data-id="${window.escapeHTML(g.id)}" role="button" tabindex="0" aria-label="${goalAriaLabel}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; cursor: pointer; view-transition-name: goal-${window.escapeHTML(g.id)};">
+            <div class="goal-card card${g.id === lastAddedGoalId ? ' item-new-appear' : ''}" data-id="${window.escapeHTML(g.id)}" role="button" tabindex="0" aria-label="${goalAriaLabel}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; cursor: pointer; view-transition-name: goal-${window.escapeHTML(g.id)};">
               <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap;">
                 <div>
                   <h3 style="margin: 0 0 0.5rem 0;" dir="auto">${window.escapeHTML(g.title)}</h3>
@@ -905,6 +924,7 @@ window.Goals = (function() {
     `;
 
     container.innerHTML = html;
+    lastAddedGoalId = null;
     if (window.QuickCapture && typeof window.QuickCapture.initInline === 'function') {
       window.QuickCapture.initInline(container, 'goal');
     }
@@ -912,5 +932,5 @@ window.Goals = (function() {
     if (window.lucide) window.lucide.createIcons();
   }
 
-  return { init, render, launchGoalPlanner };
+  return { init, render, withTransition, markRecentlyAdded, launchGoalPlanner };
 })();

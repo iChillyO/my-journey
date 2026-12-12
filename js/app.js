@@ -604,11 +604,12 @@ window.App = (function() {
     const confirmBtn = document.getElementById('confirm-delete-btn');
     if (confirmBtn) {
       confirmBtn.addEventListener('click', () => {
-        if (confirmCallback) {
-          confirmCallback();
-          confirmCallback = null;
-        }
+        const cb = confirmCallback;
+        confirmCallback = null;
         closeModal('modal-confirm');
+        if (cb) {
+          cb();
+        }
       });
     }
   }
@@ -1350,6 +1351,123 @@ window.App = (function() {
     openModal('modal-confirm');
   }
 
+  function captureListRects(containerEl) {
+    const rects = new Map();
+    if (!containerEl || typeof containerEl.querySelectorAll !== 'function') return rects;
+    const items = containerEl.querySelectorAll('[data-id]');
+    for (let i = 0; i < items.length; i++) {
+      const el = items[i];
+      const id = el && el.dataset ? el.dataset.id : (el && typeof el.getAttribute === 'function' ? el.getAttribute('data-id') : '');
+      if (!id || typeof el.getBoundingClientRect !== 'function') continue;
+      const r = el.getBoundingClientRect();
+      if (r && (r.width > 0 || r.height > 0)) {
+        rects.set(id, { left: r.left, top: r.top, width: r.width, height: r.height, el });
+      }
+    }
+    return rects;
+  }
+
+  function animateListTransition(containerSelectorOrEl, renderFn, options) {
+    if (typeof renderFn !== 'function') return;
+    if (prefersReducedMotion()) {
+      renderFn();
+      return;
+    }
+
+    const opts = options && typeof options === 'object' ? options : {};
+    if (typeof document !== 'undefined' && typeof document.startViewTransition === 'function') {
+      document.startViewTransition(renderFn);
+      return;
+    }
+
+    const containerEl = typeof containerSelectorOrEl === 'string'
+      ? (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector(containerSelectorOrEl) : null)
+      : containerSelectorOrEl;
+    const beforeRects = captureListRects(containerEl);
+
+    let removedClone = null;
+    let removedRect = null;
+    if (opts.removedId && beforeRects.has(opts.removedId) && typeof document !== 'undefined' && document.body) {
+      const info = beforeRects.get(opts.removedId);
+      if (info && info.el && typeof info.el.cloneNode === 'function' && info.height > 0) {
+        try {
+          removedRect = info;
+          removedClone = info.el.cloneNode(true);
+          removedClone.setAttribute('aria-hidden', 'true');
+          removedClone.removeAttribute('id');
+          if (removedClone.classList) removedClone.classList.add('mj-list-removing-ghost');
+          if (removedClone.style) {
+            removedClone.style.position = 'fixed';
+            removedClone.style.left = `${info.left}px`;
+            removedClone.style.top = `${info.top}px`;
+            removedClone.style.width = `${info.width}px`;
+            removedClone.style.height = `${info.height}px`;
+            removedClone.style.margin = '0';
+            removedClone.style.pointerEvents = 'none';
+            removedClone.style.zIndex = '20';
+            removedClone.style.viewTransitionName = 'none';
+          }
+        } catch (e) {
+          removedClone = null;
+        }
+      }
+    }
+
+    renderFn();
+
+    if (removedClone && removedRect && document.body && typeof document.body.appendChild === 'function') {
+      document.body.appendChild(removedClone);
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          if (removedClone.style) {
+            removedClone.style.transition = 'opacity 180ms ease, transform 180ms cubic-bezier(0.4, 0, 1, 1)';
+            removedClone.style.opacity = '0';
+            removedClone.style.transform = 'scale(0.95) translateY(-4px)';
+          }
+        });
+      }
+      setTimeout(() => {
+        if (typeof removedClone.remove === 'function') removedClone.remove();
+      }, 210);
+    }
+
+    const nextContainer = typeof containerSelectorOrEl === 'string'
+      ? (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector(containerSelectorOrEl) : null)
+      : containerSelectorOrEl;
+    if (!nextContainer || beforeRects.size === 0 || typeof requestAnimationFrame !== 'function') return;
+
+    const afterItems = nextContainer.querySelectorAll ? nextContainer.querySelectorAll('[data-id]') : [];
+    const animated = [];
+    for (let i = 0; i < afterItems.length; i++) {
+      const el = afterItems[i];
+      const id = el && el.dataset ? el.dataset.id : (el && typeof el.getAttribute === 'function' ? el.getAttribute('data-id') : '');
+      if (!id || !beforeRects.has(id) || typeof el.getBoundingClientRect !== 'function') continue;
+      const oldR = beforeRects.get(id);
+      const newR = el.getBoundingClientRect();
+      const dx = oldR.left - newR.left;
+      const dy = oldR.top - newR.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      if (el.style) {
+        el.style.transition = 'none';
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        animated.push(el);
+      }
+    }
+    if (animated.length > 0) {
+      requestAnimationFrame(() => {
+        for (let i = 0; i < animated.length; i++) {
+          const el = animated[i];
+          if (!el || !el.style) continue;
+          el.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+          el.style.transform = '';
+          setTimeout(() => {
+            if (el.style) el.style.transition = '';
+          }, 240);
+        }
+      });
+    }
+  }
+
   const AppApi = {
     init,
     navigate,
@@ -1360,6 +1478,7 @@ window.App = (function() {
     openModal,
     closeModal,
     confirmDelete,
+    animateListTransition,
     getActiveSection,
     openLayer,
     replaceLayer,

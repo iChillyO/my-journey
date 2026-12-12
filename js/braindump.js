@@ -2782,7 +2782,7 @@ window.BrainDump = (function() {
         }
       });
     } catch (err) {
-      if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited || err.idempotentReplay)) {
+      if (err && (err.cancelled || err.fallbackAttempted || err.byokFailed || err.rateLimited || err.idempotentReplay || err.requiresAuth)) {
         return;
       }
       window.App.showToast(err.message, 'error');

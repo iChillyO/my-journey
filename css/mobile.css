@@ -726,6 +726,10 @@
     transition: opacity var(--motion-in, 200ms) ease;
   }
 
+  .mobile-group-items:not(.collapsed) {
+    animation: qcPanelReveal var(--motion-in, 200ms) var(--ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+  }
+
   .mobile-group-items.collapsed {
     display: none !important;
   }

@@ -41,13 +41,35 @@ function it(name, fn) {
 
 console.log('--- Running Entitlements & Quotas Test Suite ---');
 
-it('Free plan receives 5 monthly credits by default', () => {
+it('Signed-out users receive 0 AI credits and "Sign up to try this feature" while keeping core features free', () => {
+  delete global.window.Auth;
+  global.localStorage.removeItem('mj_user_entitlement');
   Entitlements.init();
   const credits = Entitlements.getCredits();
   assert.strictEqual(Entitlements.getPlan(), 'free');
   assert.strictEqual(Entitlements.isPlus(), false);
+  assert.strictEqual(credits.isAuthenticated, false);
+  assert.strictEqual(credits.allocated, 0);
+  assert.strictEqual(credits.available, 0);
+  assert.strictEqual(Entitlements.canAfford('grammar'), false);
+  const explanation = Entitlements.explainQuotaStatus('grammar');
+  assert.strictEqual(explanation.allowed, false);
+  assert.strictEqual(explanation.requiresAuth, true);
+  assert.strictEqual(explanation.available, 0);
+  assert.ok(explanation.message.includes('Sign up to try this feature'));
+});
+
+it('Signed-in Free plan receives 5 monthly credits by default', () => {
+  global.window.Auth = { getUser: () => ({ id: 'free-user-1' }) };
+  global.localStorage.removeItem('mj_user_entitlement');
+  Entitlements.init();
+  const credits = Entitlements.getCredits();
+  assert.strictEqual(Entitlements.getPlan(), 'free');
+  assert.strictEqual(Entitlements.isPlus(), false);
+  assert.strictEqual(credits.isAuthenticated, true);
   assert.strictEqual(credits.allocated, 5);
   assert.strictEqual(credits.available, 5);
+  delete global.window.Auth;
 });
 
 it('Core features are NEVER blocked or paywalled under any circumstance', () => {
@@ -85,6 +107,8 @@ it('Operation costs match the specification', () => {
 });
 
 it('Affordability check accurately reflects available credits', () => {
+  global.window.Auth = { getUser: () => ({ id: 'free-user-1' }) };
+  global.localStorage.removeItem('mj_user_entitlement');
   Entitlements.init();
   // With 5 credits available
   assert.strictEqual(Entitlements.canAfford('grammar'), true); // 1 credit
@@ -99,9 +123,11 @@ it('Affordability check accurately reflects available credits', () => {
 
   assert.strictEqual(Entitlements.canAfford('grammar'), true); // 1 credit left
   assert.strictEqual(Entitlements.canAfford('organize_dump'), false); // needs 2 credits
+  delete global.window.Auth;
 });
 
 it('Quota exhaustion message includes reset date without blocking notes', () => {
+  global.window.Auth = { getUser: () => ({ id: 'free-user-1' }) };
   const raw = global.localStorage.getItem('mj_user_entitlement');
   const state = raw ? JSON.parse(raw) : {};
   state.usedCredits = 5; // 0 left
@@ -113,9 +139,11 @@ it('Quota exhaustion message includes reset date without blocking notes', () => 
   assert.strictEqual(explanation.available, 0);
   assert.ok(explanation.message.includes('monthly AI credit limit'));
   assert.ok(explanation.message.includes('Your notes, goals, and local features remain completely accessible'));
+  delete global.window.Auth;
 });
 
 it('Tampered localStorage cannot unlock Plus features', () => {
+  global.window.Auth = { getUser: () => ({ id: 'free-user-1' }) };
   const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   global.localStorage.setItem('mj_user_entitlement', JSON.stringify({
     plan: 'plus',
@@ -140,6 +168,7 @@ it('Tampered localStorage cannot unlock Plus features', () => {
   assert.strictEqual(Entitlements.hasFeature('local_backup'), true);
   assert.strictEqual(Entitlements.hasFeature('export_data'), true);
   assert.strictEqual(Entitlements.getCredits().allocated, 5);
+  delete global.window.Auth;
 });
 
 it('Atomic credit reservation simulation prevents race conditions', () => {
@@ -273,7 +302,9 @@ describe('server-authoritative Plus gating', { concurrency: false }, () => {
     assert.strictEqual(Entitlements.hasFeature('formatted_reports'), false);
     assert.strictEqual(Entitlements.hasFeature('unlimited_byok'), false);
     assert.strictEqual(Entitlements.getCredits().isPlus, false);
-    assert.strictEqual(Entitlements.getCredits().allocated, 5);
+    assert.strictEqual(Entitlements.getCredits().allocated, 0);
+    assert.strictEqual(Entitlements.getCredits().available, 0);
+    assert.strictEqual(Entitlements.canAfford('grammar'), false);
     for (const feature of CORE_FEATURES) {
       assert.strictEqual(Entitlements.hasFeature(feature), true, feature);
     }
