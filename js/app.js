@@ -99,7 +99,7 @@ window.App = (function() {
       console.warn('Journal migration error:', e);
     }
 
-    navigate('dashboard', { isInitial: true });
+    navigate(getInitialSection(), { isInitial: true });
 
     if (window.lucide && window.lucide.createIcons) {
       window.lucide.createIcons();
@@ -940,6 +940,21 @@ window.App = (function() {
     return 'forward';
   }
 
+  const NAV_SECTIONS = ['dashboard', 'braindump', 'goals', 'tasks', 'calendar', 'progress', 'journal'];
+
+  // The URL hash is the shareable address of a section (navigate() writes it
+  // via history). Read it on boot so a refresh or a copied link restores the
+  // section instead of always landing on the dashboard. Unknown or unrelated
+  // hashes (e.g. #auth-step-login) fall back to the dashboard.
+  function getInitialSection() {
+    try {
+      const hash = (typeof window !== 'undefined' && window.location && window.location.hash || '').replace(/^#/, '');
+      return NAV_SECTIONS.includes(hash) ? hash : 'dashboard';
+    } catch (e) {
+      return 'dashboard';
+    }
+  }
+
   function navigate(section, options = {}) {
     const fromBack = Boolean(options && options.fromBack);
     const fromHistory = Boolean(options && options.fromHistory);
@@ -1339,6 +1354,7 @@ window.App = (function() {
     init,
     navigate,
     getNavDirection,
+    getInitialSection,
     refreshActive,
     showToast,
     openModal,
