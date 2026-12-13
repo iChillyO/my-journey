@@ -1,0 +1,516 @@
+'use strict';
+
+const { describe, test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..');
+
+function readRel(rel) {
+  return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+}
+
+function makeClassList(initial) {
+  const set = new Set(initial || []);
+  return {
+    contains(name) { return set.has(name); },
+    add(...items) { items.forEach(n => n && set.add(n)); },
+    remove(...items) { items.forEach(n => set.delete(n)); },
+    toggle(name, force) {
+      if (force === true) set.add(name);
+      else if (force === false) set.delete(name);
+      else if (set.has(name)) set.delete(name);
+      else set.add(name);
+      return set.has(name);
+    }
+  };
+}
+
+function createMobileNavSandbox(options = {}) {
+  const styleProps = {};
+  const styleObservers = [];
+  const docListeners = {};
+  const winListeners = {};
+  const vvListeners = {};
+  const timers = [];
+
+  class FakeMutationObserver {
+    constructor(cb) {
+      this._cb = cb;
+      styleObservers.push(this);
+    }
+    observe() {}
+    disconnect() {}
+    trigger() {
+      this._cb([]);
+    }
+  }
+
+  const documentElement = {
+    dataset: options.dataset || {},
+    classList: makeClassList(),
+    style: {
+      setProperty(k, v) { styleProps[k] = String(v); },
+      getPropertyValue(k) { return Object.prototype.hasOwnProperty.call(styleProps, k) ? styleProps[k] : ''; }
+    },
+    getAttribute(k) { return k === 'dir' ? 'ltr' : null; }
+  };
+
+  const tabBar = {
+    id: 'mobile-tab-bar',
+    classList: makeClassList(),
+    querySelectorAll() { return []; },
+    addEventListener() {}
+  };
+  const mobFab = { id: 'mobile-fab', classList: makeClassList(), addEventListener() {} };
+  const sheet = {
+    id: 'modal-view-braindump',
+    classList: makeClassList(),
+    _children: [],
+    appendChild(el) { this._children.push(el); el.parentNode = this; }
+  };
+
+  const createdEls = {};
+  const documentMock = {
+    documentElement,
+    body: { classList: makeClassList(), dataset: {}, appendChild() {} },
+    activeElement: null,
+    getElementById(id) {
+      if (id === 'mobile-tab-bar') return tabBar;
+      if (id === 'mobile-fab') return mobFab;
+      if (id === 'modal-view-braindump') return sheet;
+      if (id === 'mj-kb-debug') return createdEls['mj-kb-debug'] || null;
+      return null;
+    },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    createElement(tag) {
+      const el = {
+        tagName: String(tag || 'div').toUpperCase(),
+        style: {},
+        attrs: {},
+        textContent: '',
+        setAttribute(k, v) {
+          this.attrs[k] = String(v);
+          if (k === 'id') {
+            this.id = String(v);
+            createdEls[this.id] = this;
+          }
+        }
+      };
+      return el;
+    },
+    addEventListener(type, fn) {
+      if (!docListeners[type]) docListeners[type] = [];
+      docListeners[type].push(fn);
+    },
+    removeEventListener() {}
+  };
+
+  const vv = {
+    height: options.vvHeight != null ? options.vvHeight : 844,
+    offsetTop: options.offsetTop || 0,
+    addEventListener(type, fn) {
+      if (!vvListeners[type]) vvListeners[type] = [];
+      vvListeners[type].push(fn);
+    }
+  };
+
+  const windowMock = {
+    innerWidth: 412,
+    innerHeight: options.innerHeight != null ? options.innerHeight : 844,
+    document: documentMock,
+    visualViewport: vv,
+    localStorage: {
+      getItem(k) { return k === 'mj_debug_kb' && options.debugKb ? '1' : null; }
+    },
+    matchMedia() { return { matches: false, addEventListener() {}, addListener() {} }; },
+    addEventListener(type, fn) {
+      if (!winListeners[type]) winListeners[type] = [];
+      winListeners[type].push(fn);
+    },
+    removeEventListener() {}
+  };
+  if (options.capacitor) {
+    windowMock.Capacitor = options.capacitor;
+  }
+  windowMock.window = windowMock;
+
+  const sandbox = {
+    window: windowMock,
+    document: documentMock,
+    localStorage: windowMock.localStorage,
+    MutationObserver: FakeMutationObserver,
+    console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
+    setTimeout(fn, delay) {
+      const id = timers.length + 1;
+      timers.push({ id, fn, delay, cleared: false });
+      return id;
+    },
+    clearTimeout(id) {
+      const t = timers.find(item => item.id === id);
+      if (t) t.cleared = true;
+    },
+    Promise,
+    Map,
+    Set,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+    Error
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(readRel('js/mobile-nav.js'), sandbox, { filename: path.join(ROOT, 'js/mobile-nav.js') });
+  sandbox.window.MobileNav.init();
+
+  return {
+    MobileNav: sandbox.window.MobileNav,
+    root: documentElement,
+    styleProps,
+    tabBar,
+    vv,
+    windowMock,
+    createdEls,
+    triggerStyleMutation() {
+      styleObservers.forEach(obs => obs.trigger());
+    },
+    triggerVv(type) {
+      (vvListeners[type] || []).forEach(fn => fn());
+    }
+  };
+}
+
+function createCaretScrollHarness(options = {}) {
+  const styleProps = {};
+  const styleObservers = [];
+  const vvListeners = {};
+  const quillHandlers = {};
+  const rootListeners = {};
+
+  class FakeMutationObserver {
+    constructor(cb) {
+      this._cb = cb;
+      styleObservers.push(this);
+    }
+    observe() {}
+    disconnect() {}
+    trigger() {
+      this._cb([]);
+    }
+  }
+
+  let capturedQuill = null;
+  let caretBottomInEditor = options.caretBottomInEditor != null ? options.caretBottomInEditor : 600;
+  let selection = { index: 42, length: 0 };
+
+  const scroller = {
+    scrollTop: 0,
+    getBoundingClientRect() {
+      return options.scrollerRect || { top: 80, bottom: 788, left: 0, right: 412, height: 708, width: 412 };
+    }
+  };
+
+  const footerEl = {
+    offsetHeight: 56,
+    getBoundingClientRect() {
+      if (options.noFooterRect) return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+      const kb = parseFloat(styleProps['--kb-inset'] || '0') || 0;
+      const top = (options.innerHeight || 844) - 56 - kb;
+      return { top, bottom: top + 56, left: 0, right: 412, height: 56, width: 412 };
+    }
+  };
+
+  const editorContainer = {
+    addEventListener() {},
+    scrollTop: 0,
+    scrollLeft: 0
+  };
+
+  const modal = {
+    id: 'modal-view-braindump',
+    dataset: { isNew: 'false', type: 'note' },
+    classList: makeClassList(['modal-overlay', 'active']),
+    style: {},
+    querySelector(sel) {
+      if (sel === '.ql-toolbar') return null;
+      if (sel === '#view-braindump-title') return { value: 'Note' };
+      if (sel === '#view-braindump-editor-container') return editorContainer;
+      if (sel === '.modal-body') return scroller;
+      return null;
+    }
+  };
+
+  const documentMock = {
+    body: { classList: makeClassList(), dataset: {} },
+    documentElement: {
+      dataset: {},
+      getAttribute() { return 'ltr'; },
+      style: {
+        setProperty(k, v) { styleProps[k] = String(v); },
+        getPropertyValue(k) { return Object.prototype.hasOwnProperty.call(styleProps, k) ? styleProps[k] : ''; }
+      }
+    },
+    getElementById(id) {
+      if (id === 'modal-view-braindump') return modal;
+      if (id === 'view-braindump-editor-container') return editorContainer;
+      if (id === 'view-braindump-checklist-container') return { style: {} };
+      if (id === 'view-braindump-ai-toolbar') return { style: {} };
+      if (id === 'view-braindump-related') return { style: {} };
+      if (id === 'view-braindump-related-list') return { innerHTML: '' };
+      if (id === 'view-braindump-date') return { textContent: '' };
+      if (id === 'view-braindump-editor') return { innerHTML: '' };
+      return null;
+    },
+    querySelector(sel) {
+      if (sel === '#modal-view-braindump .modal-body') return scroller;
+      if (sel === '#modal-view-braindump .note-sheet-footer') return footerEl;
+      return null;
+    },
+    querySelectorAll() { return []; },
+    addEventListener() {},
+    removeEventListener() {}
+  };
+
+  const vv = {
+    height: options.vvHeight != null ? options.vvHeight : 844,
+    offsetTop: 0,
+    addEventListener(type, fn) {
+      if (!vvListeners[type]) vvListeners[type] = [];
+      vvListeners[type].push(fn);
+    }
+  };
+
+  const windowMock = {
+    innerWidth: 412,
+    innerHeight: options.innerHeight != null ? options.innerHeight : 844,
+    document: documentMock,
+    visualViewport: vv,
+    escapeHTML(s) { return String(s == null ? '' : s); },
+    sanitizeHTML(s) { return String(s == null ? '' : s); },
+    addEventListener() {},
+    MJStorage: {
+      getItem() {
+        return {
+          id: 'note-1',
+          type: 'note',
+          title: 'Long Note',
+          text: '<p>Body</p>',
+          color: '#FFF9C4',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          folder: ''
+        };
+      },
+      updateItem() {}
+    },
+    App: { openModal() {}, closeModal() {} }
+  };
+
+  windowMock.Quill = function FakeQuill(selector, opts) {
+    capturedQuill = {
+      selector,
+      opts,
+      scrollingContainer: scroller,
+      container: {
+        getBoundingClientRect() {
+          return { top: 80 - scroller.scrollTop, bottom: 788 - scroller.scrollTop, left: 0, right: 412, height: 708, width: 412 };
+        }
+      },
+      root: {
+        innerHTML: '<p>Body</p>',
+        setAttribute() {},
+        addEventListener(type, fn) {
+          if (!rootListeners[type]) rootListeners[type] = [];
+          rootListeners[type].push(fn);
+        },
+        querySelector() { return null; }
+      },
+      hasFocus() { return true; },
+      getSelection() { return selection; },
+      getBounds() { return { top: caretBottomInEditor - 20, bottom: caretBottomInEditor, left: 0, right: 10, height: 20, width: 2 }; },
+      on(evt, fn) {
+        if (!quillHandlers[evt]) quillHandlers[evt] = [];
+        quillHandlers[evt].push(fn);
+      }
+    };
+    return capturedQuill;
+  };
+  windowMock.window = windowMock;
+
+  const sandbox = {
+    window: windowMock,
+    document: documentMock,
+    Quill: windowMock.Quill,
+    MutationObserver: FakeMutationObserver,
+    console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
+    setTimeout,
+    clearTimeout,
+    Promise,
+    Map,
+    Set,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+    Error
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(readRel('js/braindump.js'), sandbox, { filename: path.join(ROOT, 'js/braindump.js') });
+  sandbox.window.BrainDump.openThoughtModal('note-1');
+
+  return {
+    scroller,
+    styleProps,
+    vv,
+    triggerTextChange() {
+      (quillHandlers['text-change'] || []).forEach(fn => fn({}, {}, 'user'));
+    },
+    triggerStyleMutation() {
+      styleObservers.forEach(obs => obs.trigger());
+    },
+    setCaretBottom(val) {
+      caretBottomInEditor = val;
+    }
+  };
+}
+
+describe('Keyboard-synced note footer and editor', () => {
+  test('MainActivity registers WindowInsetsAnimationCompat.Callback (DISPATCH_MODE_STOP) and suppresses IME padding', () => {
+    const java = readRel('android/app/src/main/java/com/myjourney/app/MainActivity.java');
+    assert.match(java, /WindowInsetsAnimationCompat\.Callback\s*\(\s*WindowInsetsAnimationCompat\.Callback\.DISPATCH_MODE_STOP\s*\)/);
+    assert.match(java, /public\s+WindowInsetsCompat\s+onProgress\s*\(/);
+    assert.match(java, /public\s+void\s+onEnd\s*\(/);
+    assert.match(java, /setOnApplyWindowInsetsListener\s*\(\s*decorView/);
+    assert.match(java, /WindowInsetsCompat\.Type\.ime\(\)/);
+    assert.match(java, /WindowInsetsCompat\.Type\.navigationBars\(\)/);
+    assert.match(java, /\.setInsets\(\s*WindowInsetsCompat\.Type\.ime\(\)\s*,\s*Insets\.NONE\s*\)/);
+    assert.match(java, /\.setVisible\(\s*WindowInsetsCompat\.Type\.ime\(\)\s*,\s*false\s*\)/);
+    assert.equal(java.includes("document.documentElement.style.setProperty('--kb-inset','"), true);
+    assert.equal(java.includes('v.setPadding(\n                systemBarsInsets.left') || java.includes('systemBarsInsets.bottom'), true);
+    assert.equal(java.includes('keyboardVisible ? imeInsets.bottom'), false);
+    const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+    assert.equal(emojiRegex.test(java), false, 'MainActivity.java must not contain emojis');
+  });
+
+  test('Note sheet CSS moves footer with --kb-inset transform, removes transitions, and pads modal body without breaking reduced-motion count', () => {
+    const mobileCss = readRel('css/mobile.css');
+    const componentsCss = readRel('css/components.css');
+    const sectionsCss = readRel('css/sections.css');
+
+    assert.match(mobileCss, /\.note-sheet-footer\s*\{[^}]*transform:\s*translateY\(calc\(-1\s*\*\s*var\(--kb-inset,\s*0px\)\)\)/ms);
+    assert.match(mobileCss, /\.note-sheet-footer\s*\{[^}]*transition:\s*none\s*!important/ms);
+    assert.match(mobileCss, /#modal-view-braindump\s+\.braindump-view-modal-content\s*\{[^}]*transition:\s*none\s*!important/ms);
+    assert.match(mobileCss, /\.kb-vv-shrink\s+#modal-view-braindump\s+\.braindump-view-modal-content\s*\{[^}]*height:\s*100dvh\s*!important/ms);
+    assert.match(mobileCss, /#modal-view-braindump\s+\.modal-body\s*\{[^}]*padding-bottom:\s*calc\(var\(--kb-inset,\s*0px\)\s*\+\s*56px/ms);
+    assert.match(mobileCss, /#note-actions-sheet\s*\{[^}]*transform:\s*translateY\(calc\(-1\s*\*\s*var\(--kb-inset,\s*0px\)\)\)/ms);
+
+    const totalReducedMotion = [componentsCss, mobileCss, sectionsCss]
+      .map(src => (src.match(/@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)/g) || []).length)
+      .reduce((a, b) => a + b, 0);
+    assert.equal(totalReducedMotion, 3);
+  });
+
+  test('MobileNav respects native --kb-inset on Capacitor Android without clobbering it, updates .kb-open and mj_debug_kb live, and preserves web PWA fallback', () => {
+    // 1. Native Android: WebView does not shrink, native sets --kb-inset per frame
+    const native = createMobileNavSandbox({
+      innerHeight: 844,
+      vvHeight: 844,
+      debugKb: true,
+      capacitor: {
+        isNativePlatform() { return true; },
+        getPlatform() { return 'android'; }
+      }
+    });
+
+    assert.equal(native.styleProps['--kb-inset'], '0px');
+    assert.equal(native.root.classList.contains('kb-open'), false);
+    assert.equal(native.root.classList.contains('kb-vv-shrink'), false);
+
+    // Native pushes frame 140px
+    native.root.style.setProperty('--kb-inset', '140px');
+    native.triggerStyleMutation();
+    assert.equal(native.root.classList.contains('kb-open'), true);
+    assert.equal(native.tabBar.classList.contains('keyboard-open'), true);
+    assert.equal(native.createdEls['mj-kb-debug'].textContent.includes('--kb-inset: 140px'), true);
+    assert.equal(native.createdEls['mj-kb-debug'].style.bottom, 'calc(8px + var(--kb-inset, 0px))');
+
+    // A visualViewport resize event on Android does NOT overwrite native --kb-inset back to 0px
+    native.triggerVv('resize');
+    assert.equal(native.styleProps['--kb-inset'], '140px');
+    assert.equal(native.root.classList.contains('kb-open'), true);
+
+    // Native pushes 0px on keyboard close
+    native.root.style.setProperty('--kb-inset', '0px');
+    native.triggerStyleMutation();
+    assert.equal(native.root.classList.contains('kb-open'), false);
+    assert.equal(native.tabBar.classList.contains('keyboard-open'), false);
+    assert.equal(native.createdEls['mj-kb-debug'].textContent.includes('--kb-inset: 0px'), true);
+
+    // 2. Web PWA fallback (non-native, vv shrunk like iOS Safari)
+    const pwa = createMobileNavSandbox({
+      innerHeight: 844,
+      vvHeight: 844
+    });
+    assert.equal(pwa.styleProps['--kb-inset'], '0px');
+    pwa.vv.height = 544;
+    pwa.triggerVv('resize');
+    assert.equal(pwa.styleProps['--kb-inset'], '300px');
+    assert.equal(pwa.root.classList.contains('kb-open'), true);
+    assert.equal(pwa.root.classList.contains('kb-vv-shrink'), true);
+  });
+
+  test('J2 caret-above-keyboard scrolls scroller above translated footer and keyboard inset when WebView does not shrink', () => {
+    const h = createCaretScrollHarness({
+      innerHeight: 844,
+      vvHeight: 844,
+      caretBottomInEditor: 520 // viewport y = 80 + 520 = 600 (behind raised footer top at 488)
+    });
+
+    // Keyboard opens smoothly to 300px via native --kb-inset without shrinking vv.height
+    h.styleProps['--kb-inset'] = '300px';
+    h.triggerStyleMutation();
+    // Footer top at 844 - 56 - 300 = 488; limit = 488 - 8 = 480; caret at 600 -> scrollTop advances by 120
+    assert.equal(h.scroller.scrollTop, 120);
+
+    // Works with fallback when footerEl has zero getBoundingClientRect (unit/headless stubs)
+    const hFallback = createCaretScrollHarness({
+      innerHeight: 844,
+      vvHeight: 844,
+      caretBottomInEditor: 520,
+      noFooterRect: true
+    });
+    hFallback.styleProps['--kb-inset'] = '300px';
+    hFallback.triggerTextChange();
+    assert.equal(hFallback.scroller.scrollTop, 120);
+  });
+
+  test('sw.js CACHE_NAME is bumped to my-journey-v106 and touched files contain zero emojis', () => {
+    const sw = readRel('sw.js');
+    assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v106'/);
+    const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+    [
+      'android/app/src/main/java/com/myjourney/app/MainActivity.java',
+      'css/mobile.css',
+      'js/mobile-nav.js',
+      'js/braindump.js',
+      'sw.js',
+      'tests/keyboard-sync.test.js'
+    ].forEach(rel => {
+      assert.equal(emojiRegex.test(readRel(rel)), false, `${rel} must contain zero emojis`);
+    });
+  });
+});

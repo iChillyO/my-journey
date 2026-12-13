@@ -2996,6 +2996,14 @@ window.BrainDump = (function() {
     });
   }
 
+  function readKbInsetPx() {
+    if (typeof document === 'undefined' || !document.documentElement || !document.documentElement.style || typeof document.documentElement.style.getPropertyValue !== 'function') {
+      return 0;
+    }
+    const val = parseFloat(document.documentElement.style.getPropertyValue('--kb-inset'));
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  }
+
   function bindCaretAboveKeyboard(quill) {
     if (!quill || quill._mjCaretBound || typeof quill.on !== 'function') return;
     quill._mjCaretBound = true;
@@ -3003,14 +3011,16 @@ window.BrainDump = (function() {
 
     function keepCaretVisible() {
       if (typeof quill.getSelection !== 'function' || typeof quill.getBounds !== 'function') return;
-      if (typeof window === 'undefined' || !window.visualViewport || typeof window.visualViewport.height !== 'number') return;
+      const hasVv = typeof window !== 'undefined' && window.visualViewport && typeof window.visualViewport.height === 'number';
+      const hasInnerH = typeof window !== 'undefined' && typeof window.innerHeight === 'number';
+      if (!hasVv && !hasInnerH) return;
       const range = quill.getSelection();
       if (!range || typeof range.index !== 'number') return;
       const bounds = quill.getBounds(range.index);
       if (!bounds || typeof bounds.bottom !== 'number') return;
       // Quill 1.3.7 getBounds is relative to quill.container, so the caret's
-      // viewport position uses that box. The limit is the scrolling container,
-      // which ends above the sheet footer and the keyboard.
+      // viewport position uses that box. The limit is the visible ceiling above
+      // the scrolling container bottom, translated sheet footer, and keyboard inset.
       const origin = (quill.container && typeof quill.container.getBoundingClientRect === 'function')
         ? quill.container
         : quill.root;
@@ -3018,7 +3028,13 @@ window.BrainDump = (function() {
       const originRect = origin.getBoundingClientRect();
       if (!originRect || typeof originRect.top !== 'number') return;
       const caretBottom = originRect.top + bounds.bottom;
-      const vvLimit = window.visualViewport.height - 16;
+
+      const vvH = hasVv ? window.visualViewport.height : window.innerHeight;
+      const layoutH = hasInnerH ? window.innerHeight : vvH;
+      const kbInset = readKbInsetPx();
+      const effectiveViewportH = kbInset > 0 ? Math.min(vvH, Math.max(0, layoutH - kbInset)) : vvH;
+      const vvLimit = effectiveViewportH - 16;
+
       const scroller = (quill.scrollingContainer && quill.scrollingContainer !== quill.root && typeof quill.scrollingContainer.scrollTop === 'number')
         ? quill.scrollingContainer
         : (typeof document !== 'undefined' && typeof document.querySelector === 'function'
@@ -3027,8 +3043,26 @@ window.BrainDump = (function() {
       let limit = vvLimit;
       if (scroller && typeof scroller.getBoundingClientRect === 'function') {
         const scrollRect = scroller.getBoundingClientRect();
-        if (scrollRect && typeof scrollRect.bottom === 'number') limit = Math.min(vvLimit, scrollRect.bottom - 8);
+        if (scrollRect && typeof scrollRect.bottom === 'number') limit = Math.min(limit, scrollRect.bottom - 8);
       }
+
+      if (kbInset > 0) {
+        const footerEl = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+          ? document.querySelector('#modal-view-braindump .note-sheet-footer')
+          : null;
+        const footerRect = footerEl && typeof footerEl.getBoundingClientRect === 'function'
+          ? footerEl.getBoundingClientRect()
+          : null;
+        if (footerRect && typeof footerRect.top === 'number' && footerRect.height > 0) {
+          limit = Math.min(limit, footerRect.top - 8);
+        } else {
+          const footerHeight = (footerEl && typeof footerEl.offsetHeight === 'number' && footerEl.offsetHeight > 0)
+            ? footerEl.offsetHeight
+            : 56;
+          limit = Math.min(limit, effectiveViewportH - footerHeight - 8);
+        }
+      }
+
       if (caretBottom <= limit) return;
       if (!scroller || typeof scroller.scrollTop !== 'number') return;
       scroller.scrollTop += caretBottom - limit;
@@ -3058,6 +3092,25 @@ window.BrainDump = (function() {
     if (quill.root && typeof quill.root.addEventListener === 'function') {
       quill.root.addEventListener('focus', function() {
         scheduleKeepCaretVisible();
+      });
+    }
+    if (typeof window !== 'undefined' && window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+      window.visualViewport.addEventListener('resize', scheduleKeepCaretVisible);
+    }
+    if (typeof document !== 'undefined' && document.documentElement && typeof MutationObserver === 'function') {
+      let lastKb = readKbInsetPx();
+      const kbObserver = new MutationObserver(() => {
+        const nextKb = readKbInsetPx();
+        if (nextKb !== lastKb) {
+          lastKb = nextKb;
+          if (typeof quill.hasFocus !== 'function' || quill.hasFocus()) {
+            scheduleKeepCaretVisible();
+          }
+        }
+      });
+      kbObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style']
       });
     }
   }

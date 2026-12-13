@@ -884,6 +884,12 @@
     box-sizing: border-box !important;
     padding-top: env(safe-area-inset-top, 0px) !important;
     padding-bottom: 0 !important;
+    transition: none !important;
+  }
+
+  .kb-vv-shrink #modal-view-braindump .braindump-view-modal-content {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
   }
 
   .note-color-dot {
@@ -941,6 +947,7 @@
     flex: 1 1 auto !important;
     min-height: 0 !important;
     padding: 0 0.75rem !important;
+    padding-bottom: calc(var(--kb-inset, 0px) + 56px + max(0px, env(safe-area-inset-bottom, 0px) - var(--kb-inset, 0px))) !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;
     display: flex !important;
@@ -1121,7 +1128,7 @@
   .note-sheet-footer {
     flex: 0 0 auto;
     min-height: 56px;
-    padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 12px calc(6px + max(0px, env(safe-area-inset-bottom, 0px) - var(--kb-inset, 0px)));
     border-top: 1px solid var(--border);
     background: var(--bg-secondary);
     display: flex;
@@ -1129,6 +1136,9 @@
     align-items: center;
     gap: 0.5rem;
     z-index: 10;
+    transform: translateY(calc(-1 * var(--kb-inset, 0px)));
+    transition: none !important;
+    will-change: transform;
   }
 
   .kb-open .note-sheet-footer {
@@ -1156,9 +1166,11 @@
   }
 
   #note-actions-sheet {
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 8px);
+    bottom: calc(56px + max(0px, env(safe-area-inset-bottom, 0px) - var(--kb-inset, 0px)) + 8px);
     inset-inline-end: 12px;
     min-width: 272px;
+    transform: translateY(calc(-1 * var(--kb-inset, 0px)));
+    transition: opacity var(--motion-out, 180ms) ease !important;
   }
 
   .kb-open #note-actions-sheet {
