@@ -2063,6 +2063,39 @@ window.Auth = (function() {
     }
   }
 
+  async function syncRestore(localKey, item) {
+    if (!currentUser || !item || excludeStarter(item).length === 0) return;
+    const table = KEY_TO_TABLE[localKey];
+    if (!table) return;
+
+    const client = getSupabaseClient();
+    if (!isDeviceOnline() || !client) {
+      queueOfflineOperation('add', localKey, item.id, item);
+      return;
+    }
+
+    try {
+      const candidates = excludeStarter(item);
+      const itemsToUpload = await filterStaleUploads(table, candidates);
+      if (itemsToUpload.length === 0) return;
+
+      const rows = itemsToUpload.map(entry => {
+        const dbItem = toDbFormat(table, entry);
+        dbItem.user_id = currentUser.id;
+        dbItem.deleted = false;
+        return dbItem;
+      });
+      const { error } = await client.from(table).upsert(rows, { onConflict: 'id' });
+      if (error) {
+        console.error(`Sync restore error (${table}):`, error);
+        queueOfflineOperation('add', localKey, item.id, item);
+      }
+    } catch (err) {
+      console.error(`Sync restore error (${table}):`, err);
+      queueOfflineOperation('add', localKey, item.id, item);
+    }
+  }
+
   async function deleteCloudAccountAndData() {
     if (!currentUser || !window.SupabaseClient?.client) {
       if (window.App?.showToast) window.App.showToast(t('auth.not_signed_in_cloud', 'You are not signed in to a cloud account.'), 'info');
@@ -2149,6 +2182,7 @@ window.Auth = (function() {
     syncAdd,
     syncUpdate,
     syncDelete,
+    syncRestore,
     syncSetData,
     syncFromCloud,
     uploadToCloud,

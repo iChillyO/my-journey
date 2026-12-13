@@ -15,7 +15,7 @@ window.BrainDump = (function() {
     }
     return key;
   }
-  let currentFilter = 'all'; // all, pinned, archived
+  let currentFilter = 'all'; // all, pinned, archived, bin
   let currentFolder = 'all'; // all, or folder name
   let selectedColor = '#FFF9C4';
   let isFormVisible = false;
@@ -24,6 +24,20 @@ window.BrainDump = (function() {
   let quillInstance = null;
   let openKeepMenu = null; // 'color' | 'ai' | null
   let desktopListenersAttached = false;
+  let isInternalUpdate = false;
+
+  function switchFromBinToAll() {
+    if (currentFilter === 'bin') {
+      currentFilter = 'all';
+    }
+  }
+
+  function setFilter(nextFilter) {
+    const allowed = ['all', 'pinned', 'archived', 'bin'];
+    const normalized = allowed.includes(nextFilter) ? nextFilter : 'all';
+    currentFilter = normalized;
+    render();
+  }
   let lifecycleListenersAttached = false;
   let suppressBarFocusExpand = false;
   let isCommittingDesktop = false;
@@ -448,7 +462,10 @@ window.BrainDump = (function() {
       menu.style.overflowY = '';
       menu.style.zIndex = '120';
     }
-    const btnRect = btn.getBoundingClientRect();
+    let btnRect = btn.getBoundingClientRect();
+    if ((!btnRect || (btnRect.width === 0 && btnRect.height === 0)) && card && typeof card.getBoundingClientRect === 'function') {
+      btnRect = card.getBoundingClientRect();
+    }
     const menuRect = menu.getBoundingClientRect();
     const width = menuRect.width || menu.offsetWidth || 200;
     const height = menuRect.height || menu.offsetHeight || 196;
@@ -1383,6 +1400,7 @@ window.BrainDump = (function() {
       });
       if (created && created.id) {
         lastAddedNoteId = created.id;
+        switchFromBinToAll();
         if (modal && modal.dataset) {
           modal.dataset.id = created.id;
           modal.dataset.isNew = 'false';
@@ -1455,6 +1473,7 @@ window.BrainDump = (function() {
       });
       if (created && created.id) {
         lastAddedNoteId = created.id;
+        switchFromBinToAll();
         if (modal.dataset) {
           modal.dataset.id = created.id;
           modal.dataset.isNew = 'false';
@@ -1836,6 +1855,7 @@ window.BrainDump = (function() {
         const savedId = created && created.id ? created.id : null;
         lastAddedNoteId = savedId;
         resetDesktopComposerDraft();
+        switchFromBinToAll();
         render();
         if (typeof window !== 'undefined' && window.Dashboard && typeof window.Dashboard.render === 'function') {
           window.Dashboard.render();
@@ -1865,6 +1885,7 @@ window.BrainDump = (function() {
       const savedId = created && created.id ? created.id : null;
       lastAddedNoteId = savedId;
       resetDesktopComposerDraft();
+      switchFromBinToAll();
       render();
       if (typeof window !== 'undefined' && window.Dashboard && typeof window.Dashboard.render === 'function') {
         window.Dashboard.render();
@@ -1985,13 +2006,25 @@ window.BrainDump = (function() {
       }
       if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
         window.addEventListener('pagehide', handlePageLeave);
+        window.addEventListener('mj:data-changed', function(e) {
+          if (container && !isInternalUpdate && e && e.detail && e.detail.key === 'mj_braindump_bin') {
+            render();
+          }
+        });
       }
     }
   }
 
   function init() {
     function update(actionFn) {
-      if (actionFn) actionFn();
+      if (actionFn) {
+        isInternalUpdate = true;
+        try {
+          actionFn();
+        } finally {
+          isInternalUpdate = false;
+        }
+      }
       if (typeof document !== 'undefined' && document.startViewTransition) {
         document.startViewTransition(() => render());
       } else {
@@ -2266,23 +2299,113 @@ window.BrainDump = (function() {
           });
           return;
         }
-        if (e.target.closest('.delete-btn')) {
+        if (e.target.closest('#btn-empty-bin')) {
+          e.stopPropagation();
+          const performEmpty = () => {
+            update(() => {
+              if (window.MJStorage && typeof window.MJStorage.emptyBin === 'function') {
+                window.MJStorage.emptyBin();
+              }
+            });
+          };
+          if (window.App && typeof window.App.confirmDelete === 'function') {
+            window.App.confirmDelete(performEmpty, {
+              message: t('braindump.confirm_empty_bin', 'Delete all notes in the Bin forever? This cannot be undone.'),
+              confirmLabel: t('braindump.empty_bin', 'Empty Bin')
+            });
+          } else {
+            performEmpty();
+          }
+          return;
+        }
+        if (e.target.closest('.bin-restore-btn')) {
+          e.stopPropagation();
+          const id = cardIdFromTarget(e.target);
+          if (e.target.closest('.card-actions-menu')) closeCardMenu();
+          let restored = false;
+          update(() => {
+            if (window.MJStorage && typeof window.MJStorage.restoreFromBin === 'function') {
+              restored = window.MJStorage.restoreFromBin(id);
+            }
+          });
+          if (typeof window !== 'undefined' && window.Dashboard && typeof window.Dashboard.render === 'function') {
+            window.Dashboard.render();
+          }
+          if (restored && window.App && typeof window.App.showToast === 'function') {
+            window.App.showToast(t('braindump.restored', 'Note restored'), 'success');
+          }
+          return;
+        }
+        if (e.target.closest('.bin-delete-forever-btn')) {
           e.stopPropagation();
           const id = cardIdFromTarget(e.target);
           const fromMenu = !!e.target.closest('.card-actions-menu');
           const shouldConfirm = window.Settings ? (window.Settings.getNoteSetting('confirmDelete') !== false) : true;
-          if (shouldConfirm) {
+          const performDeleteForever = () => {
+            update(() => {
+              if (window.MJStorage && typeof window.MJStorage.deleteFromBinForever === 'function') {
+                window.MJStorage.deleteFromBinForever(id);
+              }
+            });
+          };
+          if (shouldConfirm && window.App && typeof window.App.confirmDelete === 'function') {
             if (fromMenu) handoffCardMenuToModal('modal-confirm');
-            window.App.confirmDelete(() => {
-              update(() => {
-                window.MJStorage.deleteItem('mj_braindump', id);
-              });
+            window.App.confirmDelete(performDeleteForever, {
+              message: t('braindump.confirm_delete_forever', 'Delete this note forever? This cannot be undone.'),
+              confirmLabel: t('braindump.delete_forever', 'Delete forever')
             });
           } else {
             if (fromMenu) closeCardMenu();
-            update(() => {
+            performDeleteForever();
+          }
+          return;
+        }
+        if (e.target.closest('.delete-btn')) {
+          e.stopPropagation();
+          const id = cardIdFromTarget(e.target);
+          const fromMenu = !!e.target.closest('.card-actions-menu');
+          if (fromMenu) closeCardMenu();
+          let moved = false;
+          let moveFailed = false;
+          update(() => {
+            if (window.MJStorage && typeof window.MJStorage.moveToBin === 'function') {
+              try {
+                moved = window.MJStorage.moveToBin('mj_braindump', id);
+              } catch (err) {
+                moveFailed = true;
+                console.error('Move to bin failed:', err);
+              }
+            } else if (window.MJStorage && typeof window.MJStorage.deleteItem === 'function') {
               window.MJStorage.deleteItem('mj_braindump', id);
+            }
+          });
+          if (typeof window !== 'undefined' && window.Dashboard && typeof window.Dashboard.render === 'function') {
+            window.Dashboard.render();
+          }
+          if (moveFailed) {
+            if (window.App && typeof window.App.showToast === 'function') {
+              window.App.showToast(t('braindump.bin_write_failed', 'Could not move note to Bin'), 'error');
+            }
+            return;
+          }
+          if (moved && typeof moved === 'object' && window.App && typeof window.App.showToast === 'function') {
+            window.App.showToast(t('braindump.moved_to_bin', 'Moved to Bin'), 'info', {
+              actionLabel: t('quick_capture.undo', 'Undo'),
+              onAction: () => {
+                update(() => {
+                  if (window.MJStorage && typeof window.MJStorage.restoreFromBin === 'function') {
+                    window.MJStorage.restoreFromBin(id);
+                  }
+                });
+                if (typeof window !== 'undefined' && window.Dashboard && typeof window.Dashboard.render === 'function') {
+                  window.Dashboard.render();
+                }
+                if (window.App && typeof window.App.showToast === 'function') {
+                  window.App.showToast(t('braindump.restored', 'Note restored'), 'info');
+                }
+              }
             });
+          } else if (moved === true && window.App && typeof window.App.showToast === 'function') {
             window.App.showToast(t('braindump.note_deleted', 'Note deleted'), 'info');
           }
           return;
@@ -2332,13 +2455,19 @@ window.BrainDump = (function() {
           }
           return;
         }
-        if (e.target.closest('.braindump-card')) {
+        const clickedCard = e.target.closest('.braindump-card');
+        if (clickedCard) {
           const openMenu = findOpenCardMenu();
           if (openMenu && !e.target.closest('.card-actions-menu') && !e.target.closest('.card-more-btn')) {
             closeCardMenu();
             return;
           }
-          const id = e.target.closest('.braindump-card').dataset.id;
+          if ((clickedCard.classList && clickedCard.classList.contains('braindump-bin-card')) || (clickedCard.dataset && clickedCard.dataset.bin === 'true')) {
+            const moreBtn = typeof clickedCard.querySelector === 'function' ? clickedCard.querySelector('.card-more-btn') : null;
+            if (moreBtn) openCardMenu(moreBtn);
+            return;
+          }
+          const id = clickedCard.dataset.id;
           openThoughtModal(id);
         }
       };
@@ -2385,6 +2514,11 @@ window.BrainDump = (function() {
             typeof e.target.closest === 'function' &&
             !e.target.closest('button, a, input, select, textarea, [role="menuitem"], .card-actions-menu')) {
           if (e.preventDefault) e.preventDefault();
+          if (e.target.classList.contains('braindump-bin-card') || (e.target.dataset && e.target.dataset.bin === 'true')) {
+            const moreBtn = typeof e.target.querySelector === 'function' ? e.target.querySelector('.card-more-btn') : null;
+            if (moreBtn) openCardMenu(moreBtn);
+            return;
+          }
           openThoughtModal(e.target.dataset.id);
         }
       });
@@ -3255,7 +3389,22 @@ window.BrainDump = (function() {
     return `<div class="braindump-grid braindump-masonry"${rtlAttr}>${cols}</div>`;
   }
 
-  function renderThoughtCard(thought, index, viewMode, showPreview, showTimestamps) {
+  function renderBinActionsMarkup(menuId, moreLabel) {
+    const restoreLabel = window.escapeHTML(t('braindump.restore', 'Restore'));
+    const deleteForeverLabel = window.escapeHTML(t('braindump.delete_forever', 'Delete forever'));
+    return `
+      <div class="braindump-card-actions" style="display: flex; gap: 0.5rem; margin-inline-start: auto;">
+        <button type="button" class="btn-icon card-more-btn" aria-label="${moreLabel}" title="${moreLabel}" aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}"><i data-lucide="more-horizontal" aria-hidden="true"></i></button>
+        <div class="card-actions-menu" id="${menuId}" role="menu" aria-label="${moreLabel}" hidden>
+          <button type="button" class="card-action-item bin-restore-btn" role="menuitem" tabindex="-1"><i data-lucide="rotate-ccw" aria-hidden="true"></i><span>${restoreLabel}</span></button>
+          <button type="button" class="card-action-item bin-delete-forever-btn" role="menuitem" tabindex="-1"><i data-lucide="trash-2" aria-hidden="true"></i><span>${deleteForeverLabel}</span></button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderThoughtCard(thought, index, viewMode, showPreview, showTimestamps, options = {}) {
+    const isBin = Boolean(options && options.isBin);
     const isChecklist = thought.type === 'checklist' && Array.isArray(thought.items);
     const progressStr = isChecklist ? formatProgress(thought.items) : '';
     const orderAttr = ` data-masonry-index="${index}"`;
@@ -3266,27 +3415,39 @@ window.BrainDump = (function() {
       ? thought.items.map(it => it.text || '').filter(Boolean).join(' ').trim().slice(0, 45)
       : cleanSnippet.slice(0, 45).trim();
     const ariaTitle = (thought.title || ariaSnippet || t('braindump.untitled_note', 'Untitled Note')).trim();
-    const openNoteAria = window.escapeHTML(t('cards.open_note', 'Open note: {title}', { title: ariaTitle }));
+    const moreLabel = window.escapeHTML(t('braindump.more_actions', 'More actions'));
+    const cardAriaLabel = isBin
+      ? window.escapeHTML(`${moreLabel}: ${ariaTitle}`)
+      : window.escapeHTML(t('cards.open_note', 'Open note: {title}', { title: ariaTitle }));
 
     const shareLabel = window.escapeHTML(t('braindump.share_card', 'Share as card'));
     const pinLabel = window.escapeHTML(thought.pinned ? t('braindump.unpin', 'Unpin') : t('braindump.pin', 'Pin'));
     const archiveLabel = window.escapeHTML(thought.archived ? t('braindump.unarchive', 'Unarchive') : t('braindump.archive', 'Archive'));
     const deleteLabel = window.escapeHTML(t('common.delete', 'Delete'));
     const folderLabel = thought.folder ? translateFolderName(thought.folder) : '';
+    const menuId = (isBin ? 'bin-card-menu-' : 'card-menu-') + window.escapeHTML(thought.id);
+    const displayDate = thought.createdAt || thought.binnedAt;
+    const formattedDate = (showTimestamps && displayDate)
+      ? ((window.I18n && typeof window.I18n.formatDate === 'function')
+          ? window.I18n.formatDate(displayDate)
+          : new Date(displayDate).toLocaleDateString())
+      : '';
 
     if (viewMode === 'list') {
       const displayTitle = thought.title ? window.escapeHTML(thought.title) : (cleanSnippet ? window.escapeHTML(cleanSnippet.slice(0, 45)) : window.escapeHTML(t('braindump.untitled_note', 'Untitled Note')));
       const snippetText = thought.title ? cleanSnippet : cleanSnippet.slice(45);
       const pinnedTitle = window.escapeHTML(t('braindump.pinned', 'Pinned'));
-      const listDateStr = showTimestamps
-        ? ((window.I18n && typeof window.I18n.formatDate === 'function')
-            ? window.I18n.formatDate(thought.createdAt)
-            : new Date(thought.createdAt).toLocaleDateString())
-        : '';
+      const actionsMarkup = isBin ? renderBinActionsMarkup(menuId, moreLabel) : `
+                <div class="list-item-actions">
+                  <button class="btn-icon share-card-btn" title="${shareLabel}" aria-label="${shareLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
+                  <button class="btn-icon pin-btn ${thought.pinned ? 'is-pinned' : ''}" title="${pinLabel}" aria-label="${pinLabel}" aria-pressed="${!!thought.pinned}" style="background:none;border:none;cursor:pointer;"><i data-lucide="pin" style="${thought.pinned ? 'fill: currentColor;' : ''}"></i></button>
+                  <button class="btn-icon archive-btn ${thought.archived ? 'is-archived' : ''}" title="${archiveLabel}" aria-label="${archiveLabel}" aria-pressed="${!!thought.archived}" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" style="color: ${thought.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
+                  <button class="btn-icon delete-btn" title="${deleteLabel}" aria-label="${deleteLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
+                </div>`;
       return `
-            <div class="braindump-card braindump-list-item card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} role="button" tabindex="0" aria-label="${openNoteAria}" style="border-inline-start-color: ${window.escapeHTML(thought.color || '#FFF9C4')}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
+            <div class="braindump-card braindump-list-item ${isBin ? 'braindump-bin-card ' : ''}card ${!isBin && thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${isBin ? ' data-bin="true"' : ''}${orderAttr} role="button" tabindex="0" aria-label="${cardAriaLabel}" style="border-inline-start-color: ${window.escapeHTML(thought.color || '#FFF9C4')}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
               <div class="list-item-left">
-                ${thought.pinned ? `<span class="list-pin-indicator" title="${pinnedTitle}"><i data-lucide="pin" style="width: 13px; height: 13px; fill: currentColor;"></i></span>` : ''}
+                ${!isBin && thought.pinned ? `<span class="list-pin-indicator" title="${pinnedTitle}"><i data-lucide="pin" style="width: 13px; height: 13px; fill: currentColor;"></i></span>` : ''}
                 <span class="list-item-title" dir="auto">${displayTitle}</span>
                 ${isChecklist ? `<span class="checklist-progress-badge" style="margin-inline: 4px;">${progressStr}</span>` : ''}
                 ${snippetText ? `
@@ -3296,13 +3457,8 @@ window.BrainDump = (function() {
               </div>
               <div class="list-item-right">
                 ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
-                ${showTimestamps ? `<span class="list-item-date">${window.escapeHTML(listDateStr)}</span>` : ''}
-                <div class="list-item-actions">
-                  <button class="btn-icon share-card-btn" title="${shareLabel}" aria-label="${shareLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="share-2"></i></button>
-                  <button class="btn-icon pin-btn ${thought.pinned ? 'is-pinned' : ''}" title="${pinLabel}" aria-label="${pinLabel}" aria-pressed="${!!thought.pinned}" style="background:none;border:none;cursor:pointer;"><i data-lucide="pin" style="${thought.pinned ? 'fill: currentColor;' : ''}"></i></button>
-                  <button class="btn-icon archive-btn ${thought.archived ? 'is-archived' : ''}" title="${archiveLabel}" aria-label="${archiveLabel}" aria-pressed="${!!thought.archived}" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" style="color: ${thought.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
-                  <button class="btn-icon delete-btn" title="${deleteLabel}" aria-label="${deleteLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2"></i></button>
-                </div>
+                ${showTimestamps ? `<span class="list-item-date">${window.escapeHTML(formattedDate)}</span>` : ''}
+                ${actionsMarkup}
               </div>
             </div>
             `;
@@ -3333,16 +3489,7 @@ window.BrainDump = (function() {
       cardContentHtml = `<div class="braindump-content quill-content" style="margin-bottom: 1rem;" dir="auto">${window.sanitizeHTML(thought.text)}</div>`;
     }
 
-    const moreLabel = window.escapeHTML(t('braindump.more_actions', 'More actions'));
-    const menuId = 'card-menu-' + window.escapeHTML(thought.id);
-    const gridDateStr = showTimestamps
-      ? ((window.I18n && typeof window.I18n.formatDate === 'function')
-          ? window.I18n.formatDate(thought.createdAt)
-          : new Date(thought.createdAt).toLocaleDateString())
-      : '';
-    return `
-          <div class="braindump-card card ${thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${orderAttr} role="button" tabindex="0" aria-label="${openNoteAria}" style="background-color: ${window.escapeHTML(thought.color)}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
-            <div class="braindump-card-top" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+    const topActionsHtml = isBin ? renderBinActionsMarkup(menuId, moreLabel) : `
               ${thought.pinned ? `<div class="braindump-pin-badge" style="display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.08); padding-inline: 8px; padding-block: 4px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem;"><i data-lucide="pin" style="width: 12px; height: 12px; fill: currentColor;"></i> ${window.escapeHTML(t('braindump.pinned', 'Pinned'))}</div>` : ''}
               <div class="braindump-card-actions" style="display: flex; gap: 0.5rem; margin-inline-start: auto;">
                 <button type="button" class="btn-icon card-more-btn" aria-label="${moreLabel}" title="${moreLabel}" aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}"><i data-lucide="more-horizontal" aria-hidden="true"></i></button>
@@ -3356,16 +3503,42 @@ window.BrainDump = (function() {
                 <button type="button" class="btn-icon card-action-icon pin-btn" title="${pinLabel}" aria-label="${pinLabel}" aria-pressed="${thought.pinned ? 'true' : 'false'}" style="${thought.pinned ? 'background: var(--text-primary); color: var(--bg-primary);' : 'background:none;border:none;cursor:pointer;'}"><i data-lucide="pin" aria-hidden="true" style="${thought.pinned ? 'fill: currentColor;' : ''}"></i></button>
                 <button type="button" class="btn-icon card-action-icon archive-btn" title="${archiveLabel}" aria-label="${archiveLabel}" aria-pressed="${thought.archived ? 'true' : 'false'}" style="background:none;border:none;cursor:pointer;"><i data-lucide="archive" aria-hidden="true" style="color: ${thought.archived ? 'var(--accent-primary)' : 'inherit'}"></i></button>
                 <button type="button" class="btn-icon card-action-icon delete-btn" title="${deleteLabel}" aria-label="${deleteLabel}" style="background:none;border:none;cursor:pointer;"><i data-lucide="trash-2" aria-hidden="true"></i></button>
-              </div>
+              </div>`;
+
+    return `
+          <div class="braindump-card ${isBin ? 'braindump-bin-card ' : ''}card ${!isBin && thought.id === lastAddedNoteId ? 'item-new-appear' : ''}" data-id="${window.escapeHTML(thought.id)}"${isBin ? ' data-bin="true"' : ''}${orderAttr} role="button" tabindex="0" aria-label="${cardAriaLabel}" style="background-color: ${window.escapeHTML(thought.color || '#FFF9C4')}; cursor: pointer; position: relative; view-transition-name: braindump-${window.escapeHTML(thought.id)};">
+            <div class="braindump-card-top" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+              ${topActionsHtml}
             </div>
             ${thought.title ? `<h3 style="margin-top: 0; margin-bottom: 0.5rem; font-size: 1.2rem;" dir="auto">${window.escapeHTML(thought.title)}</h3>` : ''}
             ${cardContentHtml}
             <div class="braindump-card-meta" style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
-              ${showTimestamps ? `<span style="opacity: 0.7;">${window.escapeHTML(gridDateStr)}</span>` : '<span></span>'}
+              ${showTimestamps ? `<span style="opacity: 0.7;">${window.escapeHTML(formattedDate)}</span>` : '<span></span>'}
               ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
             </div>
           </div>
         `;
+  }
+
+  function renderBinArea(binEntries, viewMode, showPreview, showTimestamps) {
+    const list = Array.isArray(binEntries) ? binEntries : [];
+    if (!list.length) {
+      const listClass = viewMode === 'list' ? ' braindump-list-view' : '';
+      const empty = `
+        <div class="empty-state empty-state-block" style="grid-column: 1 / -1; width: 100%;">
+          <i data-lucide="trash-2" class="empty-state-icon" aria-hidden="true"></i>
+          <h3 class="empty-state-title">${window.escapeHTML(t('braindump.bin_empty_title', 'The Bin is empty'))}</h3>
+          <p class="empty-state-subtitle">${window.escapeHTML(t('braindump.bin_hint', 'Deleted notes stay in the Bin on this device until you delete them forever.'))}</p>
+        </div>
+      `;
+      return `<div class="braindump-grid${listClass}">${empty}</div>`;
+    }
+    const cards = list.map((thought, index) => renderThoughtCard(thought, index, viewMode, showPreview, showTimestamps, { isBin: true }));
+    return buildMasonryMarkup(cards, Object.assign({
+      viewMode,
+      width: masonryAvailableWidth(),
+      rtl: isRtlDocument()
+    }, masonryMeasureOptions()));
   }
 
   function renderNotesArea(thoughts, viewMode, showPreview, showTimestamps, totalThoughtsCount) {
@@ -3619,37 +3792,56 @@ window.BrainDump = (function() {
     }
     const draftFolder = hadRenderedComposer && existingFolderEl ? existingFolderEl.value : undefined;
 
-    let filtered = allThoughts;
-    if (currentFolder !== 'all') {
-      filtered = filtered.filter(t => (t.folder || '') === currentFolder);
-    }
-
-    if (currentFilter === 'all') filtered = filtered.filter(t => !t.archived);
-    if (currentFilter === 'pinned') filtered = filtered.filter(t => t.pinned && !t.archived);
-    if (currentFilter === 'archived') filtered = filtered.filter(t => t.archived);
-
+    const isBinView = currentFilter === 'bin';
     const sortMode = window.Settings ? (window.Settings.getNoteSetting('defaultSort') || 'created_desc') : 'created_desc';
     const viewMode = window.Settings ? (window.Settings.getNoteSetting('defaultView') || 'grid') : 'grid';
     const showPreview = window.Settings ? (window.Settings.getNoteSetting('showPreview') !== false) : true;
     const showTimestamps = window.Settings ? (window.Settings.getNoteSetting('showTimestamps') !== false) : true;
 
-    filtered.sort((a, b) => {
-      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-      if (sortMode === 'edited_desc') {
-        const timeA = new Date(a.updatedAt || a.createdAt);
-        const timeB = new Date(b.updatedAt || b.createdAt);
-        return timeB - timeA;
+    let filtered = [];
+    let binEntries = [];
+    if (isBinView) {
+      binEntries = (window.MJStorage && typeof window.MJStorage.listBin === 'function')
+        ? window.MJStorage.listBin()
+        : ((window.MJStorage && window.MJStorage.getData('mj_braindump_bin')) || []).slice().sort((a, b) => {
+            const tA = Date.parse((a && (a.binnedAt || a.updatedAt || a.createdAt)) || '') || 0;
+            const tB = Date.parse((b && (b.binnedAt || b.updatedAt || b.createdAt)) || '') || 0;
+            return tB - tA;
+          });
+    } else {
+      filtered = allThoughts;
+      if (currentFolder !== 'all') {
+        filtered = filtered.filter(t => (t.folder || '') === currentFolder);
       }
-      if (sortMode === 'alpha_asc') {
-        const titleA = (a.title || a.text || '').replace(/<[^>]*>?/gm, '').toLowerCase();
-        const titleB = (b.title || b.text || '').replace(/<[^>]*>?/gm, '').toLowerCase();
-        return titleA.localeCompare(titleB);
-      }
-      return new Date(b.createdAt) - new Date(a.createdAt);
-    });
+
+      if (currentFilter === 'all') filtered = filtered.filter(t => !t.archived);
+      if (currentFilter === 'pinned') filtered = filtered.filter(t => t.pinned && !t.archived);
+      if (currentFilter === 'archived') filtered = filtered.filter(t => t.archived);
+
+      filtered.sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        if (sortMode === 'edited_desc') {
+          const timeA = new Date(a.updatedAt || a.createdAt);
+          const timeB = new Date(b.updatedAt || b.createdAt);
+          return timeB - timeA;
+        }
+        if (sortMode === 'alpha_asc') {
+          const titleA = (a.title || a.text || '').replace(/<[^>]*>?/gm, '').toLowerCase();
+          const titleB = (b.title || b.text || '').replace(/<[^>]*>?/gm, '').toLowerCase();
+          return titleA.localeCompare(titleB);
+        }
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      });
+    }
 
     const activeThoughts = allThoughts.filter(t => !t.archived);
     const allCount = activeThoughts.length;
+    const binBannerHtml = isBinView ? `
+      <div class="braindump-bin-banner">
+        <p class="braindump-bin-hint">${window.escapeHTML(t('braindump.bin_hint', 'Deleted notes stay in the Bin on this device until you delete them forever.'))}</p>
+        ${binEntries.length > 0 ? `<button type="button" id="btn-empty-bin" class="btn btn-danger btn-sm braindump-empty-bin-btn"><i data-lucide="trash-2" aria-hidden="true"></i> <span>${window.escapeHTML(t('braindump.empty_bin', 'Empty Bin'))}</span></button>` : ''}
+      </div>
+    ` : '';
 
     let html = `
       <div class="section-header" style="align-items: flex-start;">
@@ -3807,6 +3999,7 @@ window.BrainDump = (function() {
           <button type="button" class="btn filter-btn ${currentFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-filter="all" role="tab" aria-selected="${currentFilter === 'all'}">${t('braindump.filter_all', 'All')}</button>
           <button type="button" class="btn filter-btn ${currentFilter === 'pinned' ? 'btn-primary' : 'btn-secondary'}" data-filter="pinned" role="tab" aria-selected="${currentFilter === 'pinned'}">${t('braindump.filter_pinned')}</button>
           <button type="button" class="btn filter-btn ${currentFilter === 'archived' ? 'btn-primary' : 'btn-secondary'}" data-filter="archived" role="tab" aria-selected="${currentFilter === 'archived'}">${t('braindump.filter_archived')}</button>
+          <button type="button" class="btn filter-btn braindump-filter-bin-btn ${currentFilter === 'bin' ? 'btn-primary' : 'btn-secondary'}" data-filter="bin" role="tab" aria-selected="${currentFilter === 'bin'}"><i data-lucide="trash-2" aria-hidden="true" style="width: 14px; height: 14px;"></i> <span>${window.escapeHTML(t('braindump.filter_bin', 'Bin'))}</span></button>
         </div>
         <div class="view-toggle-container" role="tablist" aria-label="${window.escapeHTML(t('braindump.view_grid', 'Grid'))}" style="display: flex; align-items: center; gap: 4px; background: var(--bg-tertiary); padding: 3px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
           <button type="button" class="view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}" data-view="grid" title="${window.escapeHTML(t('braindump.view_grid', 'Grid'))}" role="tab" aria-selected="${viewMode === 'grid'}" aria-label="${window.escapeHTML(t('braindump.view_grid', 'Grid'))}" style="display: inline-flex; align-items: center; gap: 4px; padding-inline: 10px; padding-block: 4px; border-radius: 4px; border: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: ${viewMode === 'grid' ? 'var(--bg-secondary)' : 'transparent'}; color: var(--text-primary); box-shadow: ${viewMode === 'grid' ? 'var(--shadow-sm)' : 'none'};">
@@ -3820,7 +4013,8 @@ window.BrainDump = (function() {
         </div>
       </div>
 
-      ${renderNotesArea(filtered, viewMode, showPreview, showTimestamps, allThoughts.length)}
+      ${binBannerHtml}
+      ${isBinView ? renderBinArea(binEntries, viewMode, showPreview, showTimestamps) : renderNotesArea(filtered, viewMode, showPreview, showTimestamps, allThoughts.length)}
     `;
 
     closeCardMenu({ restoreFocus: false });
@@ -4044,6 +4238,8 @@ window.BrainDump = (function() {
     openNewThoughtModal,
     renderModalChecklist,
     openForm,
+    getFilter: () => currentFilter,
+    setFilter,
     getQuillInstance: () => quillInstance,
     itemsToPlainText,
     plainTextToItems,

@@ -21,6 +21,7 @@ window.Backup = (function() {
   }
 
   const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits', 'mj_folders'];
+  const BIN_KEY = 'mj_braindump_bin';
   const FALLBACK_SETTINGS_KEYS = Object.freeze([
     'mj_theme',
     'mj_ui_settings',
@@ -321,11 +322,40 @@ window.Backup = (function() {
   // ----------------------------------------------------
   // JSON Backup Exporters
   // ----------------------------------------------------
+  function writeLocalBin(list) {
+    if (window.MJStorage && typeof window.MJStorage.setLocalData === 'function') {
+      window.MJStorage.setLocalData(BIN_KEY, list);
+    } else if (window.MJStorage && typeof window.MJStorage.setData === 'function') {
+      window.MJStorage.setData(BIN_KEY, list);
+    }
+  }
+
+  function sanitizeBinList(binList) {
+    const liveNotes = (window.MJStorage && window.MJStorage.getData('mj_braindump')) || [];
+    const liveIds = new Set(liveNotes.filter(n => n && n.id != null).map(n => String(n.id)));
+    const deduped = new Map();
+    (Array.isArray(binList) ? binList : []).forEach(item => {
+      if (!item || typeof item !== 'object' || item.id == null) return;
+      const idStr = String(item.id);
+      if (liveIds.has(idStr)) return;
+      deduped.set(idStr, { ...item });
+    });
+    return Array.from(deduped.values());
+  }
+
+  function readIncomingList(parsedObj, sourceData, key) {
+    const rawIncoming = (parsedObj.data && parsedObj.data[key] !== undefined)
+      ? parsedObj.data[key]
+      : (parsedObj[key] !== undefined ? parsedObj[key] : (sourceData ? sourceData[key] : undefined));
+    return Array.isArray(rawIncoming) ? rawIncoming : null;
+  }
+
   function getBackupData() {
     const data = {};
     KEYS.forEach(key => {
       data[key] = (window.MJStorage && window.MJStorage.getData(key)) || [];
     });
+    data[BIN_KEY] = (window.MJStorage && window.MJStorage.getData(BIN_KEY)) || [];
 
     const settings = collectAllowedSettings();
 
@@ -335,6 +365,7 @@ window.Backup = (function() {
       exportedAt: new Date().toISOString(),
       stats: {
         braindump: (data.mj_braindump || []).length,
+        bin: (data[BIN_KEY] || []).length,
         journal: (data.mj_journal || []).length,
         goals: (data.mj_goals || []).length,
         tasks: (data.mj_tasks || []).length,
@@ -350,6 +381,7 @@ window.Backup = (function() {
     KEYS.forEach(key => {
       backupObject[key] = data[key];
     });
+    backupObject[BIN_KEY] = data[BIN_KEY];
     SETTINGS_KEYS.forEach(sKey => {
       if (!isBackupDeniedKey(sKey) && settings[sKey] !== undefined) {
         backupObject[sKey] = settings[sKey];
@@ -1117,6 +1149,7 @@ window.Backup = (function() {
       KEYS.forEach(key => {
         snapshot.keys[key] = (window.MJStorage && window.MJStorage.getData(key)) || [];
       });
+      snapshot.keys[BIN_KEY] = (window.MJStorage && window.MJStorage.getData(BIN_KEY)) || [];
       const safeSettings = collectAllowedSettings();
       Object.keys(safeSettings).forEach(sKey => {
         snapshot.keys[sKey] = safeSettings[sKey];
@@ -1166,6 +1199,10 @@ window.Backup = (function() {
           }
         }
       });
+      if (snapshot.keys[BIN_KEY] !== undefined) {
+        const binList = Array.isArray(snapshot.keys[BIN_KEY]) ? sanitizeBinList(snapshot.keys[BIN_KEY]) : [];
+        writeLocalBin(binList);
+      }
       applyAllowedSettings(snapshot.keys, snapshot.keys);
 
       // Clear snapshot once restored
@@ -1207,6 +1244,7 @@ window.Backup = (function() {
         const data = parsed.data || parsed;
         const counts = {
           braindump: Array.isArray(data.mj_braindump) ? data.mj_braindump.length : 0,
+          bin: Array.isArray(data.mj_braindump_bin) ? data.mj_braindump_bin.length : 0,
           journal: Array.isArray(data.mj_journal) ? data.mj_journal.length : 0,
           tasks: Array.isArray(data.mj_tasks) ? data.mj_tasks.length : 0,
           goals: Array.isArray(data.mj_goals) ? data.mj_goals.length : 0,
@@ -1290,10 +1328,7 @@ window.Backup = (function() {
     let totalRestored = 0;
 
     KEYS.forEach(key => {
-      const rawIncoming = (parsedObj.data && parsedObj.data[key] !== undefined)
-        ? parsedObj.data[key]
-        : (parsedObj[key] !== undefined ? parsedObj[key] : (sourceData ? sourceData[key] : undefined));
-      const incomingList = Array.isArray(rawIncoming) ? rawIncoming : null;
+      const incomingList = readIncomingList(parsedObj, sourceData, key);
 
       if (mode === 'overwrite') {
         const listToSet = stampRestoredItems(incomingList || [], nowIso);
@@ -1332,6 +1367,43 @@ window.Backup = (function() {
         totalRestored += incomingList.length;
       }
     });
+
+    const incomingBin = readIncomingList(parsedObj, sourceData, BIN_KEY);
+    if (mode === 'overwrite') {
+      const binToSet = sanitizeBinList(incomingBin || []);
+      writeLocalBin(binToSet);
+      totalRestored += binToSet.length;
+    } else {
+      const existingBin = ((window.MJStorage && window.MJStorage.getData(BIN_KEY)) || []).slice();
+      if (incomingBin) {
+        const mergedMap = new Map();
+        existingBin.forEach((item, idx) => {
+          if (item && item.id != null) mergedMap.set(String(item.id), idx);
+        });
+        incomingBin.forEach(incomingItem => {
+          if (!incomingItem || typeof incomingItem !== 'object' || incomingItem.id == null) return;
+          const idStr = String(incomingItem.id);
+          if (mergedMap.has(idStr)) {
+            const existingIdx = mergedMap.get(idStr);
+            const existingItem = existingBin[existingIdx];
+            const inTime = incomingItem.binnedAt || incomingItem.updatedAt || incomingItem.createdAt || 0;
+            const exTime = existingItem.binnedAt || existingItem.updatedAt || existingItem.createdAt || 0;
+            if (inTime >= exTime) {
+              existingBin[existingIdx] = { ...incomingItem };
+            }
+          } else {
+            existingBin.push({ ...incomingItem });
+          }
+        });
+        writeLocalBin(sanitizeBinList(existingBin));
+        totalRestored += incomingBin.length;
+      } else {
+        const prunedBin = sanitizeBinList(existingBin);
+        if (prunedBin.length !== existingBin.length) {
+          writeLocalBin(prunedBin);
+        }
+      }
+    }
 
     // Restore only allowlisted safe settings (silently ignore secrets/denied keys)
     applyAllowedSettings(settings, parsedObj);

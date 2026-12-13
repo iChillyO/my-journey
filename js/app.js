@@ -543,7 +543,11 @@ window.App = (function() {
           modal.dataset.dirty = '';
           showToast(tSafe('braindump.thought_saved', 'Thought saved!'), 'success');
           closeModal('modal-view-braindump');
-          if (window.BrainDump) window.BrainDump.render();
+          if (isNew && window.BrainDump && typeof window.BrainDump.getFilter === 'function' && window.BrainDump.getFilter() === 'bin' && typeof window.BrainDump.setFilter === 'function') {
+            window.BrainDump.setFilter('all');
+          } else if (window.BrainDump) {
+            window.BrainDump.render();
+          }
           if (window.Dashboard) window.Dashboard.render();
         } else if (id && (plainText || title)) {
           window.MJStorage.updateItem('mj_braindump', id, { title, text, folder, color });
@@ -1303,6 +1307,7 @@ window.App = (function() {
     }
     if (id === 'modal-confirm') {
       confirmCallback = null; // Reset on close/cancel
+      applyConfirmModalOptions();
     }
     if (id === 'modal-ai-writing-preview' && window.AIAssistant && window.AIAssistant.discardReview) {
       window.AIAssistant.discardReview();
@@ -1346,9 +1351,26 @@ window.App = (function() {
     return activeSection && activeSection.id ? activeSection.id.replace('section-', '') : 'dashboard';
   }
 
-  function confirmDelete(callback) {
+  function applyConfirmModalOptions(options) {
+    const opts = options && typeof options === 'object' ? options : {};
+    const titleEl = document.getElementById('confirm-modal-title');
+    const descEl = document.getElementById('confirm-modal-desc');
+    const btnEl = document.getElementById('confirm-delete-btn');
+    if (titleEl) {
+      titleEl.textContent = opts.title || tSafe('common.confirm_title', 'Are you sure?');
+    }
+    if (descEl) {
+      descEl.textContent = opts.message || tSafe('common.confirm_desc', 'This action cannot be undone.');
+    }
+    if (btnEl) {
+      btnEl.textContent = opts.confirmLabel || tSafe('common.delete', 'Delete');
+    }
+  }
+
+  function confirmDelete(callback, options) {
     confirmCallback = callback;
     openModal('modal-confirm');
+    applyConfirmModalOptions(options);
   }
 
   function captureListRects(containerEl) {
