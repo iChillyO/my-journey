@@ -2995,6 +2995,71 @@ body[data-contrast="high"][data-theme="dark"] {
   flex-shrink: 0;
 }
 
+.braindump-filter-bin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.braindump-bin-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+
+.braindump-bin-hint {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.braindump-empty-bin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.braindump-empty-bin-btn i,
+.braindump-empty-bin-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.braindump-bin-card .braindump-card-actions .card-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.braindump-list-item.braindump-bin-card .braindump-card-actions .card-more-btn {
+  padding: 6px;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm, 6px);
+  cursor: pointer;
+}
+
+.braindump-list-item.braindump-bin-card .braindump-card-actions .card-more-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-tertiary, rgba(0, 0, 0, 0.06));
+}
+
+.card-action-item.bin-delete-forever-btn,
+.card-action-item.bin-delete-forever-btn i,
+.card-action-item.bin-delete-forever-btn svg {
+  color: var(--danger, #ef4444);
+}
+
 #view-folder-dropdown-container .custom-folder-menu.open-up {
   inset-inline-start: 0;
   inset-inline-end: auto;

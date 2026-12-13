@@ -81,6 +81,8 @@ window.MJStorage = (function() {
   const DB_NAME = 'MyJourneyDB';
   const DB_VERSION = 1;
   const KEYS = ['mj_braindump', 'mj_goals', 'mj_tasks', 'mj_events', 'mj_journal', 'mj_habits', 'mj_folders'];
+  const BIN_KEY = 'mj_braindump_bin';
+  const LOCAL_COLLECTION_KEYS = Object.freeze([...KEYS, BIN_KEY]);
   const BACKUP_SETTINGS_ALLOWLIST = Object.freeze([
     'mj_theme',
     'mj_ui_settings',
@@ -174,7 +176,7 @@ window.MJStorage = (function() {
   const readyPromise = new Promise(resolve => { readyResolve = resolve; });
 
   // 1. Synchronously seed cache from localStorage immediately so all modules load safely
-  KEYS.forEach(key => {
+  LOCAL_COLLECTION_KEYS.forEach(key => {
     try {
       const val = localStorage.getItem(key);
       cache[key] = val ? JSON.parse(val) : [];
@@ -333,7 +335,7 @@ window.MJStorage = (function() {
     if (!dbInstance) return;
     try {
       // 1. Migrate Collections
-      for (const key of KEYS) {
+      for (const key of LOCAL_COLLECTION_KEYS) {
         const data = cache[key] || [];
         await idbPut('collections', {
           key: key,
@@ -420,7 +422,7 @@ window.MJStorage = (function() {
     }
 
     const counts = {};
-    KEYS.forEach(k => {
+    LOCAL_COLLECTION_KEYS.forEach(k => {
       counts[k] = (cache[k] || []).length;
     });
 
@@ -533,7 +535,7 @@ window.MJStorage = (function() {
   function setData(key, data) {
     const list = setLocalData(key, data);
 
-    if (window.Auth && window.Auth.getUser()) {
+    if (key !== BIN_KEY && window.Auth && window.Auth.getUser()) {
       window.Auth.syncSetData(key, list);
     }
   }
@@ -609,6 +611,126 @@ window.MJStorage = (function() {
     }
   }
 
+  function cloneStorageRecord(item) {
+    if (!item || typeof item !== 'object') return item;
+    try {
+      return JSON.parse(JSON.stringify(item));
+    } catch (e) {
+      return { ...item };
+    }
+  }
+
+  function writeBinStrict(binList, action) {
+    const list = Array.isArray(binList) ? binList : [];
+    const serialized = JSON.stringify(list);
+    const prevCache = cache[BIN_KEY];
+    try {
+      localStorage.setItem(BIN_KEY, serialized);
+    } catch (err) {
+      if (!dbInstance) {
+        cache[BIN_KEY] = prevCache;
+        throw err;
+      }
+    }
+    cache[BIN_KEY] = list;
+    if (dbInstance) {
+      idbPut('collections', {
+        key: BIN_KEY,
+        data: list,
+        updatedAt: new Date().toISOString()
+      }).catch(err => console.error('IndexedDB write error for ' + BIN_KEY, err));
+    }
+    emitDataChanged(BIN_KEY, action || 'set_local');
+    return list;
+  }
+
+  function moveToBin(key, id) {
+    if (key !== 'mj_braindump' || !id) return false;
+    const existing = getItem('mj_braindump', id);
+    if (!existing) return false;
+
+    const isStarter = Boolean(existing.isStarter === true || existing.is_starter === true);
+    if (isStarter) {
+      deleteItem('mj_braindump', id);
+      return true;
+    }
+
+    const cloned = cloneStorageRecord(existing);
+    const binEntry = {
+      ...cloned,
+      binnedAt: new Date().toISOString(),
+      binSourceKey: 'mj_braindump'
+    };
+
+    const currentBin = getData(BIN_KEY);
+    const nextBin = (Array.isArray(currentBin) ? currentBin : [])
+      .filter(item => item && item.id !== id);
+    nextBin.push(binEntry);
+
+    writeBinStrict(nextBin, 'move_to_bin');
+    deleteItem('mj_braindump', id);
+    return binEntry;
+  }
+
+  function listBin() {
+    const currentBin = getData(BIN_KEY);
+    if (!Array.isArray(currentBin)) return [];
+    return currentBin.map(cloneStorageRecord).sort((a, b) => {
+      const tA = Date.parse((a && (a.binnedAt || a.updatedAt || a.createdAt)) || '') || 0;
+      const tB = Date.parse((b && (b.binnedAt || b.updatedAt || b.createdAt)) || '') || 0;
+      return tB - tA;
+    });
+  }
+
+  function restoreFromBin(binId) {
+    if (!binId) return false;
+    const currentBin = getData(BIN_KEY);
+    if (!Array.isArray(currentBin)) return false;
+    const entry = currentBin.find(item => item && item.id === binId);
+    if (!entry) return false;
+
+    const restored = cloneStorageRecord(entry);
+    delete restored.binnedAt;
+    delete restored.binSourceKey;
+    restored.updatedAt = new Date().toISOString();
+
+    const remainingBin = currentBin.filter(item => item && item.id !== binId);
+    setLocalData(BIN_KEY, remainingBin);
+
+    clearTombstone('mj_braindump', restored.id);
+
+    const currentNotes = getData('mj_braindump');
+    const notesList = Array.isArray(currentNotes) ? currentNotes.slice() : [];
+    const existingIdx = notesList.findIndex(item => item && item.id === restored.id);
+    if (existingIdx !== -1) {
+      notesList[existingIdx] = restored;
+    } else {
+      notesList.push(restored);
+    }
+    setLocalData('mj_braindump', notesList);
+
+    if (window.Auth && typeof window.Auth.getUser === 'function' && window.Auth.getUser() && typeof window.Auth.syncRestore === 'function') {
+      window.Auth.syncRestore('mj_braindump', restored);
+    }
+    return restored;
+  }
+
+  function deleteFromBinForever(binId) {
+    if (!binId) return false;
+    const currentBin = getData(BIN_KEY);
+    if (!Array.isArray(currentBin)) return false;
+    const exists = currentBin.some(item => item && item.id === binId);
+    if (!exists) return false;
+    const remaining = currentBin.filter(item => item && item.id !== binId);
+    setLocalData(BIN_KEY, remaining);
+    return true;
+  }
+
+  function emptyBin() {
+    setLocalData(BIN_KEY, []);
+    return true;
+  }
+
   function getAllItems() {
     return {
       braindump: getData('mj_braindump'),
@@ -626,7 +748,7 @@ window.MJStorage = (function() {
   // ----------------------------------------------------
   async function saveSnapshot(name = 'Manual Snapshot') {
     const allData = {};
-    KEYS.forEach(k => { allData[k] = getData(k); });
+    LOCAL_COLLECTION_KEYS.forEach(k => { allData[k] = getData(k); });
 
     const allSettings = collectSafeBackupSettings(localStorage);
 
@@ -638,6 +760,7 @@ window.MJStorage = (function() {
       settings: allSettings,
       stats: {
         braindump: (allData.mj_braindump || []).length,
+        bin: (allData.mj_braindump_bin || []).length,
         journal: (allData.mj_journal || []).length,
         tasks: (allData.mj_tasks || []).length,
         goals: (allData.mj_goals || []).length,
@@ -683,6 +806,14 @@ window.MJStorage = (function() {
         }
       });
 
+      if (Array.isArray(snap.data[BIN_KEY])) {
+        const liveNoteIds = new Set((getData('mj_braindump') || []).map(it => it && it.id).filter(Boolean));
+        const restoredBin = snap.data[BIN_KEY]
+          .filter(it => it && it.id && !liveNoteIds.has(it.id))
+          .map(it => ({ ...cloneStorageRecord(it), binnedAt: it.binnedAt || nowIso, binSourceKey: 'mj_braindump' }));
+        setLocalData(BIN_KEY, restoredBin);
+      }
+
       // Restore settings using shared allowlist (silently ignoring any denied keys)
       if (snap.settings || typeof snap === 'object') {
         applySafeBackupSettings(snap.settings, snap);
@@ -707,7 +838,7 @@ window.MJStorage = (function() {
       return JSON.stringify(window.Backup.getBackupData(), null, 2);
     }
     const data = {};
-    KEYS.forEach(key => { data[key] = getData(key); });
+    LOCAL_COLLECTION_KEYS.forEach(key => { data[key] = getData(key); });
 
     const exportData = {
       version: 2,
@@ -715,6 +846,7 @@ window.MJStorage = (function() {
       exportedAt: new Date().toISOString(),
       stats: {
         braindump: (data.mj_braindump || []).length,
+        bin: (data.mj_braindump_bin || []).length,
         journal: (data.mj_journal || []).length,
         goals: (data.mj_goals || []).length,
         tasks: (data.mj_tasks || []).length,
@@ -726,7 +858,7 @@ window.MJStorage = (function() {
       settings: {}
     };
 
-    KEYS.forEach(key => { exportData[key] = data[key]; });
+    LOCAL_COLLECTION_KEYS.forEach(key => { exportData[key] = data[key]; });
     const safeSettings = collectSafeBackupSettings(localStorage);
     SETTINGS_KEYS.forEach(sKey => {
       if (safeSettings[sKey] !== undefined) {
@@ -787,6 +919,43 @@ window.MJStorage = (function() {
         }
       });
 
+      const liveNoteIds = new Set((getData('mj_braindump') || []).map(it => it && it.id).filter(Boolean));
+      const incomingBin = data[BIN_KEY];
+      if (mode === 'overwrite') {
+        const nextBin = Array.isArray(incomingBin)
+          ? incomingBin.filter(it => it && it.id && !liveNoteIds.has(it.id))
+              .map(it => ({ ...cloneStorageRecord(it), binnedAt: it.binnedAt || nowIso, binSourceKey: 'mj_braindump' }))
+          : [];
+        setLocalData(BIN_KEY, nextBin);
+        if (Array.isArray(incomingBin)) isValid = true;
+      } else {
+        const existingBin = (getData(BIN_KEY) || []).slice();
+        if (Array.isArray(incomingBin)) {
+          const binMap = new Map();
+          existingBin.forEach((item, idx) => {
+            if (item && item.id) binMap.set(item.id, idx);
+          });
+          incomingBin.forEach(inItem => {
+            if (!inItem || !inItem.id || liveNoteIds.has(inItem.id)) return;
+            const norm = { ...cloneStorageRecord(inItem), binnedAt: inItem.binnedAt || nowIso, binSourceKey: 'mj_braindump' };
+            if (binMap.has(inItem.id)) {
+              const exIdx = binMap.get(inItem.id);
+              const exItem = existingBin[exIdx];
+              const inTime = Date.parse(inItem.binnedAt || inItem.updatedAt || inItem.createdAt || '') || 0;
+              const exTime = Date.parse(exItem.binnedAt || exItem.updatedAt || exItem.createdAt || '') || 0;
+              if (inTime >= exTime) existingBin[exIdx] = norm;
+            } else {
+              binMap.set(inItem.id, existingBin.length);
+              existingBin.push(norm);
+            }
+          });
+          setLocalData(BIN_KEY, existingBin.filter(it => it && it.id && !liveNoteIds.has(it.id)));
+          isValid = true;
+        } else if (existingBin.some(it => it && it.id && liveNoteIds.has(it.id))) {
+          setLocalData(BIN_KEY, existingBin.filter(it => it && it.id && !liveNoteIds.has(it.id)));
+        }
+      }
+
       applySafeBackupSettings(settings, parsed);
 
       return isValid;
@@ -823,7 +992,7 @@ window.MJStorage = (function() {
     Object.keys(cache).forEach(key => {
       delete cache[key];
     });
-    KEYS.forEach(key => {
+    LOCAL_COLLECTION_KEYS.forEach(key => {
       cache[key] = [];
     });
   }
@@ -907,6 +1076,12 @@ window.MJStorage = (function() {
     addItem,
     updateItem,
     deleteItem,
+    moveToBin,
+    listBin,
+    restoreFromBin,
+    deleteFromBinForever,
+    emptyBin,
+    BIN_KEY,
     getItem,
     generateId,
     exportAll,
