@@ -4,40 +4,73 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function makeEl() {
+function makeEl(id, extra) {
   const handlers = {};
+  const o = extra || {};
   return {
+    id: id || "",
+    tagName: (o.tagName || "DIV").toUpperCase(),
     style: { display: "" },
     value: "",
     checked: false,
     disabled: false,
     textContent: "",
-    inert: false,
-    attrs: {},
+    inert: Boolean(o.inert),
+    attrs: { ...(o.attrs || {}) },
+    children: o.children ? [...o.children] : [],
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+    hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); },
     setAttribute(k, v) { this.attrs[k] = String(v); },
     removeAttribute(k) { delete this.attrs[k]; },
+    contains(target) {
+      if (!target) return false;
+      if (target === this) return true;
+      return this.children.some((c) => c === target || (typeof c.contains === "function" && c.contains(target)));
+    },
     addEventListener(evt, fn) { (handlers[evt] = handlers[evt] || []).push(fn); },
-    async fire(evt, extra) { for (const fn of handlers[evt] || []) await fn({ target: this, ...(extra || {}) }); },
+    async fire(evt, extraEvt) { for (const fn of handlers[evt] || []) await fn({ target: this, ...(extraEvt || {}) }); },
     focus() {},
-    blur() {},
+    blur() { this.blurred = (this.blurred || 0) + 1; },
   };
 }
 
 function loadSecurity(settings, opts) {
   const o = opts || {};
-  const ids = ["app-lock-screen", "unlock-pin-input", "btn-unlock-app", "lock-screen-desc", "btn-forgot-pin",
-    "btn-forgot-pin-submit", "btn-forgot-pin-cancel", "forgot-pin-panel", "forgot-pin-form", "forgot-pin-password",
-    "forgot-pin-msg", "lock-notice", "btn-lock-notice-ok", "btn-save-pin", "security-pin-input",
-    "security-pin-toggle", "security-pin-config", "security-pin-status-text", "security-privacy-blur",
-    "security-autolock-select",
+  const bodySurfaceIds = [
     "sidebar", "sidebar-backdrop", "mobile-header", "main-content", "mobile-tab-bar",
     "mobile-fab", "mobile-create-scrim", "mobile-create-menu", "search-overlay",
-    "ask-notes-chat", "toast-container", "skip-link"];
+    "ask-notes-chat", "ask-notes-modal", "ask-notes-fab", "modal-view-braindump",
+    "modal-settings", "quick-capture-sheet", "toast-container", "skip-link"
+  ];
+  const lockScreenIds = [
+    "unlock-pin-input", "btn-unlock-app", "lock-screen-desc", "btn-forgot-pin",
+    "btn-forgot-pin-submit", "btn-forgot-pin-cancel", "forgot-pin-panel", "forgot-pin-form",
+    "forgot-pin-password", "forgot-pin-msg", "lock-notice", "btn-lock-notice-ok"
+  ];
+  const controlIds = [
+    "btn-save-pin", "security-pin-input", "security-pin-toggle", "security-pin-config",
+    "security-pin-status-text", "security-privacy-blur", "security-autolock-select"
+  ];
   const els = {};
-  ids.forEach((id) => { els[id] = makeEl(); });
+  [...bodySurfaceIds, ...lockScreenIds, ...controlIds].forEach((id) => { els[id] = makeEl(id); });
+  els["app-lock-screen"] = makeEl("app-lock-screen", {
+    children: lockScreenIds.map((id) => els[id])
+  });
   els["app-lock-screen"].style.display = "none";
   els["lock-notice"].style.display = "none";
   els["forgot-pin-panel"].style.display = "none";
+  const bodyScript = makeEl("", { tagName: "SCRIPT" });
+  const bodyChildren = [
+    ...bodySurfaceIds.map((id) => els[id]),
+    els["app-lock-screen"],
+    bodyScript
+  ];
+  const activeObservers = new Set();
+  class MockMutationObserver {
+    constructor(cb) { this.cb = cb; this.target = null; }
+    observe(target) { this.target = target; activeObservers.add(this); }
+    disconnect() { this.target = null; activeObservers.delete(this); }
+  }
   const clock = { t: Date.now() };
   const store = {};
   const winHandlers = {};
@@ -61,11 +94,23 @@ function loadSecurity(settings, opts) {
     visibilityState: "visible",
     getElementById: (id) => els[id] || null,
     addEventListener(evt, fn) { (docHandlers[evt] = docHandlers[evt] || []).push(fn); },
-    body: { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) } },
+    body: {
+      children: bodyChildren,
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
+      appendChild(node) {
+        bodyChildren.push(node);
+        if (node.id && !els[node.id]) els[node.id] = node;
+        for (const obs of activeObservers) {
+          if (obs.target === doc.body) obs.cb([{ type: "childList", addedNodes: [node] }]);
+        }
+        return node;
+      }
+    },
   };
   const sandbox = {
     window: win,
     document: doc,
+    MutationObserver: o.disableMutationObserver ? undefined : MockMutationObserver,
     localStorage: {
       getItem: (k) => (k in store ? store[k] : null),
       setItem: (k, v) => { store[k] = String(v); },
@@ -81,7 +126,7 @@ function loadSecurity(settings, opts) {
   const src = fs.readFileSync(path.join(__dirname, "..", "js", "settings", "security.js"), "utf8");
   vm.runInContext(src, sandbox);
   return {
-    sec: win.SettingsSecurity, win, clock, doc, els, store, classes, toasts,
+    sec: win.SettingsSecurity, win, clock, doc, els, store, classes, toasts, bodyScript, activeObservers, makeEl,
     getLive: () => live,
     setLive: (v) => { live = v; },
     emitWin: (evt) => (winHandlers[evt] || []).forEach((fn) => fn()),
@@ -450,19 +495,33 @@ test("window blur without focus does not leave the backgrounded flag stuck", () 
   assert.ok(h.classes.has("privacy-blurred"), "a later blur is handled again");
 });
 
-const ISOLATED_IDS = ["sidebar", "sidebar-backdrop", "mobile-header", "main-content", "mobile-tab-bar",
-  "mobile-fab", "mobile-create-scrim", "mobile-create-menu", "search-overlay", "ask-notes-chat", "toast-container", "skip-link"];
+const ISOLATED_IDS = [
+  "sidebar", "sidebar-backdrop", "mobile-header", "main-content", "mobile-tab-bar",
+  "mobile-fab", "mobile-create-scrim", "mobile-create-menu", "search-overlay",
+  "ask-notes-chat", "ask-notes-modal", "ask-notes-fab", "modal-view-braindump",
+  "modal-settings", "quick-capture-sheet", "toast-container", "skip-link"
+];
 
-test("lockApp isolates every workspace surface from pointer, keyboard and the accessibility tree", () => {
+test("lockApp isolates all document.body children (including modals and dynamic overlays) while keeping #app-lock-screen interactive", () => {
   const h = loadSecurity(PIN_ON);
+  h.doc.activeElement = h.els["modal-view-braindump"];
   h.sec.lockApp();
   assert.equal(h.els["app-lock-screen"].style.display, "flex");
+  assert.equal(h.els["modal-view-braindump"].blurred, 1, "active workspace element must blur when locking");
   ISOLATED_IDS.forEach((id) => {
     assert.equal(h.els[id].inert, true, id + " must be inert while locked");
     assert.equal(h.els[id].attrs["inert"], "", id + " must carry the inert attribute");
     assert.equal(h.els[id].attrs["aria-hidden"], "true", id + " must be hidden from assistive tech while locked");
   });
   assert.equal(h.els["app-lock-screen"].inert, false, "lock screen itself stays interactive");
+  assert.equal(h.els["app-lock-screen"].hasAttribute("aria-hidden"), false, "lock screen must stay exposed to assistive tech");
+  assert.equal(h.bodyScript.inert, false, "non-UI tags (SCRIPT) are skipped cleanly");
+  assert.equal(h.bodyScript.hasAttribute("aria-hidden"), false);
+
+  // Calling setWorkspaceIsolated(true) while focused inside lock screen does not blur lock input
+  h.doc.activeElement = h.els["unlock-pin-input"];
+  h.sec.setWorkspaceIsolated(true);
+  assert.equal(h.els["unlock-pin-input"].blurred || 0, 0, "focus inside #app-lock-screen must not be blurred");
 });
 
 test("lockApp with no PIN configured does not isolate the workspace", () => {
@@ -473,29 +532,79 @@ test("lockApp with no PIN configured does not isolate the workspace", () => {
   });
 });
 
-test("successful unlock restores every workspace surface", async () => {
+test("unlocking restores every element's exact prior inert and aria-hidden state", async () => {
   const h = loadSecurity(PIN_ON);
   const hashed = await h.sec.hashPin("2580");
   h.setLive({ ...PIN_ON, hashedPin: hashed });
+
+  // Pre-lock state: #main-content was inert (e.g. create menu open),
+  // #modal-settings had aria-hidden="true", #modal-view-braindump was normal.
+  h.els["main-content"].inert = true;
+  h.els["main-content"].setAttribute("inert", "");
+  h.els["modal-settings"].setAttribute("aria-hidden", "true");
+
   h.sec.lockApp();
   ISOLATED_IDS.forEach((id) => assert.equal(h.els[id].inert, true, id + " isolated before unlock"));
+
   await h.sec.attemptUnlock("2580");
   assert.equal(h.els["app-lock-screen"].style.display, "none");
-  ISOLATED_IDS.forEach((id) => {
+
+  assert.equal(h.els["main-content"].inert, true, "prior inert prop must be preserved after unlock");
+  assert.equal(h.els["main-content"].hasAttribute("inert"), true, "prior inert attr must be preserved after unlock");
+  assert.equal(h.els["main-content"].hasAttribute("aria-hidden"), false, "added aria-hidden must be removed");
+
+  assert.equal(h.els["modal-settings"].inert, false);
+  assert.equal(h.els["modal-settings"].hasAttribute("inert"), false);
+  assert.equal(h.els["modal-settings"].getAttribute("aria-hidden"), "true", "prior aria-hidden=\"true\" must be preserved after unlock");
+
+  ["sidebar", "modal-view-braindump", "ask-notes-modal", "ask-notes-fab", "quick-capture-sheet", "skip-link"].forEach((id) => {
     assert.equal(h.els[id].inert, false, id + " usable after unlock");
     assert.ok(!("inert" in h.els[id].attrs), id + " inert attribute removed");
     assert.ok(!("aria-hidden" in h.els[id].attrs), id + " aria-hidden removed");
   });
 });
 
-test("a failed unlock keeps the workspace isolated", async () => {
+test("a failed unlock keeps all workspace surfaces and modals isolated", async () => {
   const h = loadSecurity(PIN_ON);
   const hashed = await h.sec.hashPin("2580");
   h.setLive({ ...PIN_ON, hashedPin: hashed });
   h.sec.lockApp();
   await h.sec.attemptUnlock("9999");
   assert.equal(h.els["app-lock-screen"].style.display, "flex", "lock screen stays up");
-  ISOLATED_IDS.forEach((id) => assert.equal(h.els[id].inert, true, id + " still isolated"));
+  ISOLATED_IDS.forEach((id) => {
+    assert.equal(h.els[id].inert, true, id + " still isolated");
+    assert.equal(h.els[id].getAttribute("aria-hidden"), "true", id + " still hidden from assistive tech");
+  });
+});
+
+test("elements appended to document.body while locked are isolated via observer and restored cleanly on unlock", async () => {
+  const h = loadSecurity(PIN_ON);
+  const hashed = await h.sec.hashPin("2580");
+  h.setLive({ ...PIN_ON, hashedPin: hashed });
+
+  h.sec.lockApp();
+  assert.equal(h.activeObservers.size, 1, "MutationObserver attaches while locked");
+
+  const dynamicOverlay = h.makeEl("themed-select-popover");
+  const dynamicScript = h.makeEl("late-script", { tagName: "SCRIPT" });
+  h.doc.body.appendChild(dynamicOverlay);
+  h.doc.body.appendChild(dynamicScript);
+
+  assert.equal(dynamicOverlay.inert, true, "dynamically appended overlay must be isolated immediately");
+  assert.equal(dynamicOverlay.getAttribute("inert"), "");
+  assert.equal(dynamicOverlay.getAttribute("aria-hidden"), "true");
+  assert.equal(dynamicScript.inert, false, "dynamically appended SCRIPT must be ignored");
+
+  await h.sec.attemptUnlock("2580");
+  assert.equal(h.activeObservers.size, 0, "MutationObserver disconnects on unlock");
+  assert.equal(dynamicOverlay.inert, false, "dynamically appended overlay restored on unlock");
+  assert.equal(dynamicOverlay.hasAttribute("inert"), false);
+  assert.equal(dynamicOverlay.hasAttribute("aria-hidden"), false);
+
+  // Appending after unlock no longer isolates
+  const postUnlockEl = h.makeEl("post-unlock-overlay");
+  h.doc.body.appendChild(postUnlockEl);
+  assert.equal(postUnlockEl.inert, false);
 });
 
 test("skip link carries the lock-isolation id so it is unreachable while locked", () => {

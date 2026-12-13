@@ -218,42 +218,109 @@ window.SettingsSecurity = (function() {
   }
 
 
-  // Workspace surfaces that must be unreachable (keyboard, pointer and
-  // accessibility tree) while the PIN lock screen is up. This is a UI lock:
-  // it blocks interaction and assistive-tech exposure, but workspace data
-  // still lives in the DOM/JS heap. It is not encryption at rest; the
-  // encrypted .mjenc backup covers data leaving the device.
-  const LOCK_ISOLATE_IDS = [
-    'sidebar', 'sidebar-backdrop', 'mobile-header', 'main-content',
-    'mobile-tab-bar', 'mobile-fab', 'mobile-create-scrim', 'mobile-create-menu',
-    'search-overlay', 'ask-notes-chat', 'toast-container', 'skip-link'
-  ];
+  // Direct body children (modals, sheets, overlays, skip link, app shell)
+  // that must be unreachable (pointer, keyboard, and assistive tech) while
+  // the PIN lock screen is active. This is a UI lock: it blocks interaction
+  // and assistive-tech exposure, while workspace data remains in DOM/JS heap.
+  const NON_UI_LOCK_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE']);
+  const isolatedElements = new Map();
+  let bodyIsolationObserver = null;
+
+  function shouldIsolateBodyChild(el, lockScreenEl) {
+    if (!el) return false;
+    if (typeof el.nodeType === 'number' && el.nodeType !== 1) return false;
+    if (el.id === 'app-lock-screen' || (lockScreenEl && el === lockScreenEl)) return false;
+    const tag = el.tagName ? String(el.tagName).toUpperCase() : '';
+    if (tag && NON_UI_LOCK_TAGS.has(tag)) return false;
+    if (lockScreenEl && typeof el.contains === 'function' && el.contains(lockScreenEl)) return false;
+    return true;
+  }
+
+  function isolateBodyChild(el, lockScreenEl) {
+    if (!shouldIsolateBodyChild(el, lockScreenEl)) return;
+    if (!isolatedElements.has(el)) {
+      isolatedElements.set(el, {
+        hadInertProp: Boolean(el.inert),
+        hadInertAttr: typeof el.hasAttribute === 'function' ? el.hasAttribute('inert') : false,
+        prevAriaHidden: typeof el.getAttribute === 'function' ? el.getAttribute('aria-hidden') : null
+      });
+    }
+    el.inert = true;
+    if (typeof el.setAttribute === 'function') {
+      el.setAttribute('inert', '');
+      el.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function restoreIsolatedElements() {
+    isolatedElements.forEach((prev, el) => {
+      el.inert = Boolean(prev.hadInertProp);
+      if (prev.hadInertAttr) {
+        if (typeof el.setAttribute === 'function') el.setAttribute('inert', '');
+      } else if (typeof el.removeAttribute === 'function') {
+        el.removeAttribute('inert');
+      }
+      if (prev.prevAriaHidden !== null) {
+        if (typeof el.setAttribute === 'function') el.setAttribute('aria-hidden', prev.prevAriaHidden);
+      } else if (typeof el.removeAttribute === 'function') {
+        el.removeAttribute('aria-hidden');
+      }
+    });
+    isolatedElements.clear();
+  }
 
   function setWorkspaceIsolated(isolated) {
     if (typeof document === 'undefined') return;
+    const lockScreen = typeof document.getElementById === 'function'
+      ? document.getElementById('app-lock-screen')
+      : null;
+
     if (isolated) {
       const active = document.activeElement;
-      if (active && typeof active.blur === 'function') {
+      const activeInLockScreen = Boolean(
+        active &&
+        lockScreen &&
+        (active === lockScreen || (typeof lockScreen.contains === 'function' && lockScreen.contains(active)))
+      );
+      if (active && !activeInLockScreen && typeof active.blur === 'function') {
         try { active.blur(); } catch (e) { /* ignore */ }
       }
-    }
-    LOCK_ISOLATE_IDS.forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      if (isolated) {
-        el.inert = true;
-        if (typeof el.setAttribute === 'function') {
-          el.setAttribute('inert', '');
-          el.setAttribute('aria-hidden', 'true');
-        }
-      } else {
-        el.inert = false;
-        if (typeof el.removeAttribute === 'function') {
-          el.removeAttribute('inert');
-          el.removeAttribute('aria-hidden');
+
+      const body = document.body;
+      if (body && body.children) {
+        const children = Array.from(body.children);
+        for (let i = 0; i < children.length; i++) {
+          isolateBodyChild(children[i], lockScreen);
         }
       }
-    });
+
+      if (body && !bodyIsolationObserver && typeof MutationObserver === 'function') {
+        bodyIsolationObserver = new MutationObserver((mutations) => {
+          const currentLock = typeof document.getElementById === 'function'
+            ? document.getElementById('app-lock-screen')
+            : null;
+          for (let i = 0; i < mutations.length; i++) {
+            const added = mutations[i] && mutations[i].addedNodes;
+            if (!added) continue;
+            for (let j = 0; j < added.length; j++) {
+              isolateBodyChild(added[j], currentLock);
+            }
+          }
+        });
+        try {
+          bodyIsolationObserver.observe(body, { childList: true });
+        } catch (e) {
+          bodyIsolationObserver = null;
+        }
+      }
+      return;
+    }
+
+    if (bodyIsolationObserver) {
+      try { bodyIsolationObserver.disconnect(); } catch (e) { /* ignore */ }
+      bodyIsolationObserver = null;
+    }
+    restoreIsolatedElements();
   }
 
   function lockApp() {
