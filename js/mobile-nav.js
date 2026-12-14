@@ -485,6 +485,9 @@ window.MobileNav = (function() {
       modal.classList.remove('active');
       modal.setAttribute('aria-hidden', 'true');
     }
+    if (typeof window !== 'undefined' && window.BrainDump && typeof window.BrainDump.onModalClosed === 'function') {
+      try { window.BrainDump.onModalClosed(); } catch (e) {}
+    }
   }
 
   function closeDrawerDOM() {

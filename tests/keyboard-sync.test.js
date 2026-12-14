@@ -245,11 +245,14 @@ function createCaretScrollHarness(options = {}) {
     scrollLeft: 0
   };
 
+  const modalAttrs = {};
   const modal = {
     id: 'modal-view-braindump',
     dataset: { isNew: 'false', type: 'note' },
-    classList: makeClassList(['modal-overlay', 'active']),
+    attrs: modalAttrs,
+    classList: makeClassList(options.initialModalClasses || ['modal-overlay', 'active']),
     style: {},
+    setAttribute(k, v) { modalAttrs[k] = String(v); },
     querySelector(sel) {
       if (sel === '.ql-toolbar') return null;
       if (sel === '#view-braindump-title') return { value: 'Note' };
@@ -259,10 +262,22 @@ function createCaretScrollHarness(options = {}) {
     }
   };
 
+  const createMenuListeners = {};
+  const createMenu = {
+    id: 'mobile-create-menu',
+    classList: makeClassList(['mobile-create-menu']),
+    style: {},
+    addEventListener(type, fn) {
+      if (!createMenuListeners[type]) createMenuListeners[type] = [];
+      createMenuListeners[type].push(fn);
+    }
+  };
+
   const documentMock = {
     body: { classList: makeClassList(), dataset: {} },
     documentElement: {
       dataset: {},
+      classList: makeClassList(),
       getAttribute() { return 'ltr'; },
       style: {
         setProperty(k, v) { styleProps[k] = String(v); },
@@ -271,6 +286,7 @@ function createCaretScrollHarness(options = {}) {
     },
     getElementById(id) {
       if (id === 'modal-view-braindump') return modal;
+      if (id === 'mobile-create-menu') return options.withMobileNav ? createMenu : null;
       if (id === 'view-braindump-editor-container') return editorContainer;
       if (id === 'view-braindump-checklist-container') return { style: {} };
       if (id === 'view-braindump-ai-toolbar') return { style: {} };
@@ -308,9 +324,15 @@ function createCaretScrollHarness(options = {}) {
     innerHeight: options.innerHeight != null ? options.innerHeight : 844,
     document: documentMock,
     visualViewport: vv,
+    localStorage: {
+      getItem() { return null; },
+      setItem() {}
+    },
+    matchMedia() { return { matches: false, addEventListener() {}, addListener() {} }; },
     escapeHTML(s) { return String(s == null ? '' : s); },
     sanitizeHTML(s) { return String(s == null ? '' : s); },
     addEventListener() {},
+    removeEventListener() {},
     MJStorage: {
       getItem() {
         return {
@@ -362,6 +384,7 @@ function createCaretScrollHarness(options = {}) {
   const sandbox = {
     window: windowMock,
     document: documentMock,
+    localStorage: windowMock.localStorage,
     Quill: windowMock.Quill,
     MutationObserver: FakeMutationObserver,
     console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
@@ -384,7 +407,12 @@ function createCaretScrollHarness(options = {}) {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(readRel('js/braindump.js'), sandbox, { filename: path.join(ROOT, 'js/braindump.js') });
-  sandbox.window.BrainDump.openThoughtModal('note-1');
+  if (options.withMobileNav) {
+    vm.runInContext(readRel('js/mobile-nav.js'), sandbox, { filename: path.join(ROOT, 'js/mobile-nav.js') });
+    sandbox.window.MobileNav.init();
+  } else {
+    sandbox.window.BrainDump.openThoughtModal('note-1');
+  }
 
   return {
     scroller,
@@ -394,8 +422,10 @@ function createCaretScrollHarness(options = {}) {
     activeObservers,
     vvListeners,
     modal,
+    createMenuListeners,
     App: windowMock.App,
     BrainDump: sandbox.window.BrainDump,
+    MobileNav: sandbox.window.MobileNav,
     openNote(id = 'note-1') {
       sandbox.window.BrainDump.openThoughtModal(id);
     },
@@ -593,14 +623,81 @@ describe('Keyboard-synced note footer and editor', () => {
     assert.equal(h.modal.classList.contains('active'), false);
 
     // Guarded even if onModalClosed throws
-    h.BrainDump.openNote = null;
+    h.modal.classList.add('active');
     h.BrainDump.onModalClosed = () => { throw new Error('cleanup failure'); };
     assert.doesNotThrow(() => capturedCloseFn());
+    assert.equal(h.modal.classList.contains('active'), false);
   });
 
-  test('sw.js CACHE_NAME is bumped to my-journey-v107 and touched files contain zero emojis', () => {
+  test('MobileNav closeNoteFallback saves dirty edits, removes active, and clears caret keyboard observer and resize listener safely', () => {
+    const h = createCaretScrollHarness({
+      innerHeight: 844,
+      vvHeight: 844,
+      caretBottomInEditor: 520,
+      withMobileNav: true,
+      initialModalClasses: ['modal-overlay']
+    });
+
+    const baselineObservers = h.activeObservers.size;
+    const baselineResize = (h.vvListeners.resize || []).length;
+    let commitCalls = 0;
+    const origCommit = h.BrainDump.commitModalIfDirty;
+    h.BrainDump.commitModalIfDirty = (...args) => {
+      commitCalls += 1;
+      return origCommit(...args);
+    };
+
+    let closeNoteFallback = null;
+    h.App.openModal = (id) => {
+      if (id === 'modal-view-braindump') {
+        h.modal.classList.add('active');
+      }
+    };
+    h.App.replaceLayer = (oldId, newId, closeFn) => {
+      assert.equal(oldId, 'create-menu');
+      assert.equal(newId, 'modal-view-braindump');
+      closeNoteFallback = closeFn;
+    };
+
+    const clickHandlers = h.createMenuListeners.click || [];
+    assert.equal(clickHandlers.length, 1);
+    clickHandlers[0]({
+      target: {
+        closest(sel) {
+          return sel === '.create-menu-item' ? { dataset: { action: 'note' } } : null;
+        }
+      }
+    });
+
+    assert.equal(typeof closeNoteFallback, 'function');
+    assert.equal(h.modal.classList.contains('active'), true);
+    assert.equal(h.activeObservers.size, baselineObservers + 1);
+    assert.equal(h.vvListeners.resize.length, baselineResize + 1);
+
+    // Running closeNoteFallback saves edits, removes active, and disconnects caret keyboard observer + listener
+    closeNoteFallback();
+    assert.equal(commitCalls, 1);
+    assert.equal(h.modal.classList.contains('active'), false);
+    assert.equal(h.modal.attrs['aria-hidden'], 'true');
+    assert.equal(h.activeObservers.size, baselineObservers);
+    assert.equal(h.vvListeners.resize.length, baselineResize);
+
+    // Guarded when BrainDump.onModalClosed throws or is absent
+    h.modal.classList.add('active');
+    h.BrainDump.onModalClosed = () => { throw new Error('cleanup failure'); };
+    assert.doesNotThrow(() => closeNoteFallback());
+    assert.equal(commitCalls, 2);
+    assert.equal(h.modal.classList.contains('active'), false);
+
+    h.modal.classList.add('active');
+    delete h.BrainDump.onModalClosed;
+    assert.doesNotThrow(() => closeNoteFallback());
+    assert.equal(h.modal.classList.contains('active'), false);
+  });
+
+  test('sw.js CACHE_NAME is bumped to my-journey-v108 and touched files contain zero emojis', () => {
     const sw = readRel('sw.js');
-    assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v107'/);
+    assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v108'/);
     const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     [
       'android/app/src/main/java/com/myjourney/app/MainActivity.java',
