@@ -1365,7 +1365,9 @@ describe('Batch J4: Notes Bin (mj_braindump_bin)', () => {
       'braindump.empty_bin',
       'braindump.confirm_empty_bin',
       'braindump.bin_hint',
-      'braindump.bin_empty_title'
+      'braindump.bin_empty_title',
+      'braindump.bin_write_failed',
+      'common.undo'
     ];
 
     const arabicRegex = /[\u0600-\u06FF]/;
@@ -1382,8 +1384,76 @@ describe('Batch J4: Notes Bin (mj_braindump_bin)', () => {
     });
   });
 
-  test('13. Service worker CACHE_NAME is bumped to my-journey-v106', () => {
+  test('13. Service worker CACHE_NAME is bumped to my-journey-v107', () => {
     const sw = readRel('sw.js');
-    assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v106'/);
+    assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v107'/);
+  });
+
+  test('14. Bin Undo toast uses common.undo (localized in Arabic) and moveToBin failure uses braindump.bin_write_failed', async () => {
+    const brainSrc = readRel('js/braindump.js');
+    assert.equal(/['"]quick_capture\.undo['"]/.test(brainSrc), false, 'Bin Undo toast must use common.undo, not quick_capture.undo');
+
+    const arDict = JSON.parse(readRel('locales/ar.json'));
+    const h = createStorageAndBackupHarness();
+    await h.MJStorage.init();
+    const container = createDomElement('section', { id: 'section-braindump' });
+    const toastContainer = createDomElement('div', { id: 'toast-container' });
+    h.documentStub.body.appendChild(container);
+    h.documentStub.body.appendChild(toastContainer);
+    h.documentStub.getElementById = (id) => {
+      if (id === 'section-braindump') return container;
+      if (id === 'toast-container') return toastContainer;
+      return h.documentStub.body.querySelector('#' + id);
+    };
+
+    const usedKeys = [];
+    h.windowStub.I18n = {
+      t(key) {
+        usedKeys.push(key);
+        return arDict[key] || key;
+      },
+      translateDOM() {}
+    };
+    h.windowStub.Settings = {
+      getNoteSetting(key) {
+        if (key === 'defaultView') return 'grid';
+        return null;
+      },
+      setNoteSetting() {}
+    };
+    h.windowStub.Folders = { getFolders() { return ['Work']; }, init() {} };
+    h.windowStub.Search = { init() {} };
+
+    vm.runInContext(readRel('js/app.js'), h.sandbox, { filename: path.join(ROOT, 'js/app.js') });
+    const toastLog = [];
+    const origShowToast = h.windowStub.App.showToast;
+    h.windowStub.App.showToast = (msg, type, opts) => {
+      toastLog.push({ msg, type, opts });
+      return origShowToast(msg, type, opts);
+    };
+
+    vm.runInContext(brainSrc, h.sandbox, { filename: path.join(ROOT, 'js/braindump.js') });
+    const BrainDump = h.windowStub.BrainDump;
+
+    const noteA = h.MJStorage.addItem('mj_braindump', { title: 'Note A', text: 'Alpha', folder: 'Work' });
+    const noteB = h.MJStorage.addItem('mj_braindump', { title: 'Note B', text: 'Beta', folder: 'Work' });
+    await h.windowStub.App.init();
+    BrainDump.render();
+
+    // Delete Note A in Arabic -> Undo toast uses localized common.undo
+    const cardA = container.querySelectorAll('.braindump-card').find(c => c.dataset.id === noteA.id);
+    cardA.querySelector('.delete-btn').click();
+    assert.ok(usedKeys.includes('common.undo'), 'Expected common.undo key lookup');
+    const undoToast = toastLog[toastLog.length - 1];
+    assert.equal(undoToast.opts.actionLabel, arDict['common.undo']);
+
+    // Simulate moveToBin storage failure -> localized braindump.bin_write_failed error toast
+    h.MJStorage.moveToBin = () => { throw new Error('QuotaExceededError'); };
+    const cardB = container.querySelectorAll('.braindump-card').find(c => c.dataset.id === noteB.id);
+    cardB.querySelector('.delete-btn').click();
+    assert.ok(usedKeys.includes('braindump.bin_write_failed'), 'Expected braindump.bin_write_failed key lookup');
+    const errToast = toastLog[toastLog.length - 1];
+    assert.equal(errToast.type, 'error');
+    assert.equal(errToast.msg, arDict['braindump.bin_write_failed']);
   });
 });

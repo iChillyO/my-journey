@@ -635,6 +635,15 @@ window.BrainDump = (function() {
     const hasMenuLayer = typeof window !== 'undefined' && window.App && typeof window.App.hasLayer === 'function' && window.App.hasLayer(CARD_MENU_LAYER);
     if (hasMenuLayer && typeof window.App.replaceLayer === 'function') {
       window.App.replaceLayer(CARD_MENU_LAYER, modalId, function() {
+        if (modalId === 'modal-view-braindump') {
+          try {
+            if (typeof window !== 'undefined' && window.BrainDump && typeof window.BrainDump.onModalClosed === 'function') {
+              window.BrainDump.onModalClosed();
+            } else {
+              onModalClosed();
+            }
+          } catch (e) {}
+        }
         const modal = typeof document !== 'undefined' ? document.getElementById(modalId) : null;
         if (!modal) return;
         if (modal.classList) modal.classList.remove('active');
@@ -2390,7 +2399,7 @@ window.BrainDump = (function() {
           }
           if (moved && typeof moved === 'object' && window.App && typeof window.App.showToast === 'function') {
             window.App.showToast(t('braindump.moved_to_bin', 'Moved to Bin'), 'info', {
-              actionLabel: t('quick_capture.undo', 'Undo'),
+              actionLabel: t('common.undo', 'Undo'),
               onAction: () => {
                 update(() => {
                   if (window.MJStorage && typeof window.MJStorage.restoreFromBin === 'function') {
@@ -4348,6 +4357,7 @@ window.BrainDump = (function() {
     commitModalIfDirty,
     commitModalChecklist,
     onModalClosed,
+    handoffCardMenuToModal,
     createChecklistDrag,
     commitDesktopComposerIfNonEmpty
   };

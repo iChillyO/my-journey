@@ -832,6 +832,7 @@
   "braindump.confirm_empty_bin": "هل تريد حذف كل الملاحظات في السلة نهائياً؟ لا يمكن التراجع عن ذلك.",
   "braindump.bin_hint": "تبقى الملاحظات المحذوفة في السلة على هذا الجهاز حتى تحذفها نهائياً.",
   "braindump.bin_empty_title": "السلة فارغة",
+  "braindump.bin_write_failed": "تعذر نقل الملاحظة إلى سلة المهملات",
   "braindump.highlight_text_ai": "قم بتحديد بعض النصوص أولاً لاستخدام المساعد الذكي.",
   "braindump.ai_unavailable": "الذكاء الاصطناعي غير متاح. لم يتم تعديل النص.",
   "braindump.ai_improving": "الذكاء الاصطناعي يعمل على تحسين النص...",
