@@ -832,6 +832,7 @@
   "braindump.confirm_empty_bin": "Delete all notes in the Bin forever? This cannot be undone.",
   "braindump.bin_hint": "Deleted notes stay in the Bin on this device until you delete them forever.",
   "braindump.bin_empty_title": "The Bin is empty",
+  "braindump.bin_write_failed": "Could not move note to Bin",
   "braindump.highlight_text_ai": "Highlight some text first to use AI assist.",
   "braindump.ai_unavailable": "AI is unavailable. The text was not changed.",
   "braindump.ai_improving": "AI is improving text...",

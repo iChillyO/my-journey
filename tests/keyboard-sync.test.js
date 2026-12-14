@@ -393,6 +393,8 @@ function createCaretScrollHarness(options = {}) {
     styleObservers,
     activeObservers,
     vvListeners,
+    modal,
+    App: windowMock.App,
     BrainDump: sandbox.window.BrainDump,
     openNote(id = 'note-1') {
       sandbox.window.BrainDump.openThoughtModal(id);
@@ -564,18 +566,56 @@ describe('Keyboard-synced note footer and editor', () => {
     assert.equal(hFallback.scroller.scrollTop, 120);
   });
 
-  test('sw.js CACHE_NAME is bumped to my-journey-v106 and touched files contain zero emojis', () => {
+  test('J2 handoffCardMenuToModal cleanup runs onModalClosed when closing #modal-view-braindump and never throws', () => {
+    const h = createCaretScrollHarness({
+      innerHeight: 844,
+      vvHeight: 844,
+      caretBottomInEditor: 520
+    });
+    assert.equal(h.activeObservers.size, 1);
+    assert.equal(h.vvListeners.resize.length, 1);
+    assert.equal(h.modal.classList.contains('active'), true);
+
+    let capturedCloseFn = null;
+    h.App.hasLayer = (id) => id === 'note-card-menu';
+    h.App.replaceLayer = (oldId, newId, closeFn) => {
+      assert.equal(oldId, 'note-card-menu');
+      assert.equal(newId, 'modal-view-braindump');
+      capturedCloseFn = closeFn;
+    };
+
+    h.BrainDump.handoffCardMenuToModal('modal-view-braindump');
+    assert.equal(typeof capturedCloseFn, 'function');
+
+    capturedCloseFn();
+    assert.equal(h.activeObservers.size, 0);
+    assert.equal(h.vvListeners.resize.length, 0);
+    assert.equal(h.modal.classList.contains('active'), false);
+
+    // Guarded even if onModalClosed throws
+    h.BrainDump.openNote = null;
+    h.BrainDump.onModalClosed = () => { throw new Error('cleanup failure'); };
+    assert.doesNotThrow(() => capturedCloseFn());
+  });
+
+  test('sw.js CACHE_NAME is bumped to my-journey-v107 and touched files contain zero emojis', () => {
     const sw = readRel('sw.js');
-    assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v106'/);
+    assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v107'/);
     const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     [
       'android/app/src/main/java/com/myjourney/app/MainActivity.java',
       'css/mobile.css',
+      'js/ai-assistant.js',
       'js/app.js',
+      'js/i18n.js',
       'js/mobile-nav.js',
       'js/braindump.js',
+      'locales/en.json',
+      'locales/ar.json',
       'sw.js',
-      'tests/keyboard-sync.test.js'
+      'tests/keyboard-sync.test.js',
+      'tests/notes-bin.test.js',
+      'tests/ui-polish-ai-signup.test.js'
     ].forEach(rel => {
       assert.equal(emojiRegex.test(readRel(rel)), false, `${rel} must contain zero emojis`);
     });

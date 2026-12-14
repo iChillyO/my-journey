@@ -646,7 +646,86 @@ describe('4. No AI credits if not signed up ("Sign up to try this feature")', ()
     }, (err) => err && err.requiresAuth === true && err.message.includes('Sign up to try this feature'));
   });
 
-  test('4-catalog i18n parity, zero emojis in changed files/locales, and sw.js CACHE_NAME is my-journey-v106', () => {
+  test('AIAssistant shows at most one sign-in toast per requiresAuth attempt across runAction and public wrappers', async () => {
+    const toasts = [];
+    const store = new Map([
+      ['mj_ai_settings', JSON.stringify({ mode: 'cloud', allowRemote: true, autoMetadata: false, apiKey: '' })]
+    ]);
+    const viewModal = makeElement({ id: 'modal-view-braindump', classes: ['active'] });
+
+    const documentMock = {
+      documentElement: makeElement({ attrs: { dir: 'ltr' } }),
+      body: makeElement({}),
+      getElementById(id) {
+        if (id === 'modal-view-braindump') return viewModal;
+        if (id === 'view-braindump-title') return { value: 'Sample Note' };
+        return null;
+      },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+
+    const windowMock = {
+      document: documentMock,
+      localStorage: {
+        getItem(k) { return store.has(k) ? store.get(k) : null; },
+        setItem(k, v) { store.set(k, String(v)); },
+        removeItem(k) { store.delete(k); }
+      },
+      addEventListener() {},
+      dispatchEvent() {},
+      Auth: {
+        getUser() { return null; },
+        openSignUp() {}
+      },
+      App: {
+        showToast(msg, type, opts) { toasts.push({ msg, type, opts }); },
+        closeModal() {}
+      },
+      modalQuillInstance: {
+        getSelection() { return null; },
+        getText() { return 'Draft text for AI assistance'; }
+      }
+    };
+    windowMock.window = windowMock;
+
+    const ctx = Object.assign({}, windowMock, {
+      document: documentMock,
+      localStorage: windowMock.localStorage,
+      navigator: { onLine: true },
+      console: { log() {}, warn() {}, error() {} },
+      setTimeout,
+      clearTimeout
+    });
+    ctx.window = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(readRel('js/i18n.js'), ctx);
+    ctx.window.I18n.init();
+    vm.runInContext(readRel('js/ai-provider.js'), ctx);
+    vm.runInContext(readRel('js/ai-assistant.js'), ctx);
+
+    const AIAssistant = ctx.window.AIAssistant;
+    const wrappers = ['correctGrammar', 'refineVoice', 'summarize', 'expand', 'extractTasks', 'organizeBrainDump'];
+    for (const method of wrappers) {
+      toasts.length = 0;
+      AIAssistant[method]('Sample text', () => {});
+      await new Promise((r) => setTimeout(r, 20));
+      assert.equal(toasts.length, 1, `${method} must emit exactly 1 toast on requiresAuth, got ${toasts.length}`);
+      assert.equal(toasts[0].msg, 'Sign up to try this feature');
+      assert.equal(toasts[0].type, 'warning');
+    }
+
+    toasts.length = 0;
+    await AIAssistant.runAction('grammar');
+    const authToasts = toasts.filter((item) => item.type !== 'info');
+    assert.equal(authToasts.length, 1, 'runAction must emit only 1 non-info toast on requiresAuth');
+    assert.equal(authToasts[0].msg, 'Sign up to try this feature');
+    assert.equal(authToasts[0].type, 'warning');
+  });
+
+  test('4-catalog i18n parity, zero emojis in changed files/locales, and sw.js CACHE_NAME is my-journey-v107', () => {
     const enJson = JSON.parse(readRel('locales/en.json'));
     const arJson = JSON.parse(readRel('locales/ar.json'));
     const i18nSrc = readRel('js/i18n.js');
@@ -672,6 +751,7 @@ describe('4. No AI credits if not signed up ("Sign up to try this feature")', ()
       'js/settings/billing.js',
       'js/entitlements.js',
       'js/ai-provider.js',
+      'js/ai-assistant.js',
       'js/auth.js',
       'js/tasks.js',
       'js/goals.js',
@@ -692,6 +772,6 @@ describe('4. No AI credits if not signed up ("Sign up to try this feature")', ()
     }
 
     const swSrc = readRel('sw.js');
-    assert.ok(swSrc.includes("const CACHE_NAME = 'my-journey-v106';"));
+    assert.ok(swSrc.includes("const CACHE_NAME = 'my-journey-v107';"));
   });
 });
