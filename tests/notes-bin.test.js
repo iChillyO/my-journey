@@ -1382,8 +1382,8 @@ describe('Batch J4: Notes Bin (mj_braindump_bin)', () => {
     });
   });
 
-  test('13. Service worker CACHE_NAME is bumped to my-journey-v105', () => {
+  test('13. Service worker CACHE_NAME is bumped to my-journey-v106', () => {
     const sw = readRel('sw.js');
-    assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v105'/);
+    assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v106'/);
   });
 });

@@ -1294,10 +1294,15 @@ window.App = (function() {
     if (!modal || !modal.classList.contains('active')) return;
     const id = typeof modalId === 'string' ? modalId : (modal.id || '');
 
-    if (id === 'modal-view-braindump' && window.BrainDump && typeof window.BrainDump.commitModalIfDirty === 'function') {
-      try {
-        window.BrainDump.commitModalIfDirty();
-      } catch (e) {}
+    if (id === 'modal-view-braindump' && window.BrainDump) {
+      if (typeof window.BrainDump.commitModalIfDirty === 'function') {
+        try {
+          window.BrainDump.commitModalIfDirty();
+        } catch (e) {}
+      }
+      if (typeof window.BrainDump.onModalClosed === 'function') {
+        window.BrainDump.onModalClosed();
+      }
     }
 
     cancelInitialFocus();

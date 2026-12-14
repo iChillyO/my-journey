@@ -741,7 +741,7 @@ window.MobileNav = (function() {
       }
       if (el.style) {
         el.style.position = 'fixed';
-        el.style.bottom = '8px';
+        el.style.bottom = 'calc(8px + var(--kb-inset, 0px))';
         el.style.insetInlineStart = '8px';
         el.style.zIndex = '80';
         el.style.font = '12px/16px monospace';
@@ -755,9 +755,32 @@ window.MobileNav = (function() {
     el.textContent = kbDebugText();
   }
 
+  function isNativeAndroidPlatform() {
+    if (typeof window === 'undefined' || !window.Capacitor) return false;
+    if (typeof window.Capacitor.isNativePlatform !== 'function' || !window.Capacitor.isNativePlatform()) {
+      return false;
+    }
+    if (typeof window.Capacitor.getPlatform === 'function') {
+      return window.Capacitor.getPlatform() === 'android';
+    }
+    return true;
+  }
+
+  function isNativeKbDriven(root) {
+    if (isNativeAndroidPlatform()) return true;
+    return Boolean(root && root.dataset && root.dataset.nativeKbInset === '1');
+  }
+
+  function readKbInsetPx(root) {
+    if (!root || !root.style || typeof root.style.getPropertyValue !== 'function') return 0;
+    const val = parseFloat(root.style.getPropertyValue('--kb-inset'));
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  }
+
   // Prevent layout shift when mobile virtual keyboard opens
   function setupKeyboardHandling() {
     const tabBar = document.getElementById('mobile-tab-bar');
+    let hadOpenNativeKb = false;
 
     function setKeyboardHiddenState(isOpen) {
       keyboardOpen = isOpen;
@@ -821,6 +844,71 @@ window.MobileNav = (function() {
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
 
+    function updateKbOpenClass(isOpen) {
+      if (typeof document === 'undefined') return;
+      if (document.documentElement && document.documentElement.classList && typeof document.documentElement.classList.toggle === 'function') {
+        document.documentElement.classList.toggle('kb-open', isOpen);
+      }
+      if (document.body && document.body.classList && typeof document.body.classList.toggle === 'function') {
+        document.body.classList.toggle('kb-open', isOpen);
+      }
+    }
+
+    let lastNativeSyncedKb = -1;
+    let lastNativeSyncedVvh = '';
+
+    function syncNativeKbState() {
+      if (typeof document === 'undefined' || !document.documentElement) return;
+      const root = document.documentElement;
+      if (isNativeKbDriven(root)) {
+        const nativeKb = readKbInsetPx(root);
+        const nativeOpen = nativeKb > 120;
+        const vvH = (typeof window !== 'undefined' && window.visualViewport && typeof window.visualViewport.height === 'number')
+          ? window.visualViewport.height
+          : 0;
+        const layoutH = (typeof window !== 'undefined' && typeof window.innerHeight === 'number')
+          ? window.innerHeight
+          : vvH;
+        const nextVvhPx = nativeKb > 0
+          ? Math.max(0, Math.round(layoutH - nativeKb))
+          : Math.round(vvH || layoutH);
+        const nextVvhStr = `${nextVvhPx}px`;
+
+        if (nativeKb === lastNativeSyncedKb && nextVvhStr === lastNativeSyncedVvh) {
+          return;
+        }
+        lastNativeSyncedKb = nativeKb;
+        lastNativeSyncedVvh = nextVvhStr;
+
+        if (root.style && typeof root.style.setProperty === 'function' && (nativeKb > 0 || nextVvhPx > 0)) {
+          if (typeof root.style.getPropertyValue !== 'function' || root.style.getPropertyValue('--vvh') !== nextVvhStr) {
+            root.style.setProperty('--vvh', nextVvhStr);
+          }
+        }
+        if (nativeOpen) hadOpenNativeKb = true;
+        updateKbOpenClass(nativeOpen);
+        if (isMobile() && focusOutTimer === null) {
+          if (nativeOpen) {
+            setKeyboardHiddenState(true);
+          } else if (nativeKb === 0 && hadOpenNativeKb) {
+            hadOpenNativeKb = false;
+            setKeyboardHiddenState(false);
+          }
+        }
+      }
+      syncKbDebug();
+    }
+
+    if (typeof document !== 'undefined' && document.documentElement && typeof MutationObserver === 'function') {
+      const kbStyleObserver = new MutationObserver(() => {
+        syncNativeKbState();
+      });
+      kbStyleObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style', 'data-native-kb-inset']
+      });
+    }
+
     if (typeof window !== 'undefined' && window.visualViewport) {
       let initialHeight = window.visualViewport.height;
 
@@ -831,15 +919,25 @@ window.MobileNav = (function() {
         const vv = window.visualViewport;
         const layoutH = typeof window.innerHeight === 'number' ? window.innerHeight : vv.height;
         const offsetTop = typeof vv.offsetTop === 'number' ? vv.offsetTop : 0;
+
+        if (isNativeKbDriven(root)) {
+          if (root.style && typeof root.style.getPropertyValue === 'function' && typeof root.style.setProperty === 'function') {
+            if (!root.style.getPropertyValue('--kb-inset')) {
+              root.style.setProperty('--kb-inset', '0px');
+            }
+          }
+          lastNativeSyncedKb = -1;
+          syncNativeKbState();
+          return;
+        }
+
         const kb = Math.max(0, Math.round(layoutH - vv.height - offsetTop));
         const vvKeyboardOpen = kb > 120 || (isInputFocused() && (initialHeight - vv.height > 120));
         if (root.style && typeof root.style.setProperty === 'function') {
           root.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
           root.style.setProperty('--kb-inset', `${kb}px`);
         }
-        if (root.classList && typeof root.classList.toggle === 'function') {
-          root.classList.toggle('kb-open', vvKeyboardOpen);
-        }
+        updateKbOpenClass(vvKeyboardOpen);
         syncKbDebug();
       }
 
@@ -858,6 +956,7 @@ window.MobileNav = (function() {
       window.visualViewport.addEventListener('resize', () => {
         syncVV();
         if (!isMobile()) return;
+        if (isNativeKbDriven(typeof document !== 'undefined' ? document.documentElement : null)) return;
         if (focusOutTimer !== null) {
           // Focus is moving between fields: keep the current state.
           return;
@@ -878,6 +977,8 @@ window.MobileNav = (function() {
 
       window.visualViewport.addEventListener('scroll', syncVV);
       syncVV();
+    } else if (typeof document !== 'undefined' && document.documentElement) {
+      syncNativeKbState();
     }
     syncKbDebug();
   }

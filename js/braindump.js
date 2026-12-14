@@ -2996,70 +2996,163 @@ window.BrainDump = (function() {
     });
   }
 
+  function readKbInsetPx() {
+    if (typeof document === 'undefined' || !document.documentElement || !document.documentElement.style || typeof document.documentElement.style.getPropertyValue !== 'function') {
+      return 0;
+    }
+    const val = parseFloat(document.documentElement.style.getPropertyValue('--kb-inset'));
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  }
+
+  let activeCaretKbObserver = null;
+  let activeCaretVvTarget = null;
+  let activeCaretVvHandler = null;
+  let activeCaretRafFrame = 0;
+
+  function disconnectCaretKbObserver() {
+    if (activeCaretRafFrame && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      try {
+        window.cancelAnimationFrame(activeCaretRafFrame);
+      } catch (e) {}
+      activeCaretRafFrame = 0;
+    }
+    if (activeCaretKbObserver && typeof activeCaretKbObserver.disconnect === 'function') {
+      try {
+        activeCaretKbObserver.disconnect();
+      } catch (e) {}
+    }
+    activeCaretKbObserver = null;
+    if (activeCaretVvTarget && activeCaretVvHandler && typeof activeCaretVvTarget.removeEventListener === 'function') {
+      try {
+        activeCaretVvTarget.removeEventListener('resize', activeCaretVvHandler);
+      } catch (e) {}
+    }
+    activeCaretVvTarget = null;
+    activeCaretVvHandler = null;
+  }
+
   function bindCaretAboveKeyboard(quill) {
-    if (!quill || quill._mjCaretBound || typeof quill.on !== 'function') return;
-    quill._mjCaretBound = true;
-    let frame = 0;
+    if (!quill || typeof quill.on !== 'function') return;
+    disconnectCaretKbObserver();
 
-    function keepCaretVisible() {
-      if (typeof quill.getSelection !== 'function' || typeof quill.getBounds !== 'function') return;
-      if (typeof window === 'undefined' || !window.visualViewport || typeof window.visualViewport.height !== 'number') return;
-      const range = quill.getSelection();
-      if (!range || typeof range.index !== 'number') return;
-      const bounds = quill.getBounds(range.index);
-      if (!bounds || typeof bounds.bottom !== 'number') return;
-      // Quill 1.3.7 getBounds is relative to quill.container, so the caret's
-      // viewport position uses that box. The limit is the scrolling container,
-      // which ends above the sheet footer and the keyboard.
-      const origin = (quill.container && typeof quill.container.getBoundingClientRect === 'function')
-        ? quill.container
-        : quill.root;
-      if (!origin || typeof origin.getBoundingClientRect !== 'function') return;
-      const originRect = origin.getBoundingClientRect();
-      if (!originRect || typeof originRect.top !== 'number') return;
-      const caretBottom = originRect.top + bounds.bottom;
-      const vvLimit = window.visualViewport.height - 16;
-      const scroller = (quill.scrollingContainer && quill.scrollingContainer !== quill.root && typeof quill.scrollingContainer.scrollTop === 'number')
-        ? quill.scrollingContainer
-        : (typeof document !== 'undefined' && typeof document.querySelector === 'function'
-          ? document.querySelector('#modal-view-braindump .modal-body')
-          : null);
-      let limit = vvLimit;
-      if (scroller && typeof scroller.getBoundingClientRect === 'function') {
-        const scrollRect = scroller.getBoundingClientRect();
-        if (scrollRect && typeof scrollRect.bottom === 'number') limit = Math.min(vvLimit, scrollRect.bottom - 8);
+    if (!quill._mjScheduleCaret) {
+      function keepCaretVisible() {
+        if (typeof quill.getSelection !== 'function' || typeof quill.getBounds !== 'function') return;
+        const hasVv = typeof window !== 'undefined' && window.visualViewport && typeof window.visualViewport.height === 'number';
+        const hasInnerH = typeof window !== 'undefined' && typeof window.innerHeight === 'number';
+        if (!hasVv && !hasInnerH) return;
+        const range = quill.getSelection();
+        if (!range || typeof range.index !== 'number') return;
+        const bounds = quill.getBounds(range.index);
+        if (!bounds || typeof bounds.bottom !== 'number') return;
+        // Quill 1.3.7 getBounds is relative to quill.container, so the caret's
+        // viewport position uses that box. The limit is the visible ceiling above
+        // the scrolling container bottom, translated sheet footer, and keyboard inset.
+        const origin = (quill.container && typeof quill.container.getBoundingClientRect === 'function')
+          ? quill.container
+          : quill.root;
+        if (!origin || typeof origin.getBoundingClientRect !== 'function') return;
+        const originRect = origin.getBoundingClientRect();
+        if (!originRect || typeof originRect.top !== 'number') return;
+        const caretBottom = originRect.top + bounds.bottom;
+
+        const vvH = hasVv ? window.visualViewport.height : window.innerHeight;
+        const layoutH = hasInnerH ? window.innerHeight : vvH;
+        const kbInset = readKbInsetPx();
+        const effectiveViewportH = kbInset > 0 ? Math.min(vvH, Math.max(0, layoutH - kbInset)) : vvH;
+        const vvLimit = effectiveViewportH - 16;
+
+        const scroller = (quill.scrollingContainer && quill.scrollingContainer !== quill.root && typeof quill.scrollingContainer.scrollTop === 'number')
+          ? quill.scrollingContainer
+          : (typeof document !== 'undefined' && typeof document.querySelector === 'function'
+            ? document.querySelector('#modal-view-braindump .modal-body')
+            : null);
+        let limit = vvLimit;
+        if (scroller && typeof scroller.getBoundingClientRect === 'function') {
+          const scrollRect = scroller.getBoundingClientRect();
+          if (scrollRect && typeof scrollRect.bottom === 'number') limit = Math.min(limit, scrollRect.bottom - 8);
+        }
+
+        if (kbInset > 0) {
+          const footerEl = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+            ? document.querySelector('#modal-view-braindump .note-sheet-footer')
+            : null;
+          const footerRect = footerEl && typeof footerEl.getBoundingClientRect === 'function'
+            ? footerEl.getBoundingClientRect()
+            : null;
+          if (footerRect && typeof footerRect.top === 'number' && footerRect.height > 0) {
+            limit = Math.min(limit, footerRect.top - 8);
+          } else {
+            const footerHeight = (footerEl && typeof footerEl.offsetHeight === 'number' && footerEl.offsetHeight > 0)
+              ? footerEl.offsetHeight
+              : 56;
+            limit = Math.min(limit, effectiveViewportH - footerHeight - 8);
+          }
+        }
+
+        if (caretBottom <= limit) return;
+        if (!scroller || typeof scroller.scrollTop !== 'number') return;
+        scroller.scrollTop += caretBottom - limit;
       }
-      if (caretBottom <= limit) return;
-      if (!scroller || typeof scroller.scrollTop !== 'number') return;
-      scroller.scrollTop += caretBottom - limit;
-    }
 
-    function scheduleKeepCaretVisible() {
-      if (frame) return;
-      const run = () => {
-        frame = 0;
-        keepCaretVisible();
+      quill._mjScheduleCaret = function scheduleKeepCaretVisible() {
+        if (activeCaretRafFrame) return;
+        const run = () => {
+          activeCaretRafFrame = 0;
+          keepCaretVisible();
+        };
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          activeCaretRafFrame = window.requestAnimationFrame(run) || 1;
+        } else {
+          run();
+        }
       };
-      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-        frame = window.requestAnimationFrame(run) || 1;
-      } else {
-        run();
-      }
     }
 
-    quill.on('selection-change', function(range, _oldRange, source) {
-      if (source !== 'user' || !range) return;
-      scheduleKeepCaretVisible();
-    });
-    quill.on('text-change', function(_delta, _oldDelta, source) {
-      if (source !== 'user') return;
-      scheduleKeepCaretVisible();
-    });
-    if (quill.root && typeof quill.root.addEventListener === 'function') {
-      quill.root.addEventListener('focus', function() {
+    const scheduleKeepCaretVisible = quill._mjScheduleCaret;
+
+    if (!quill._mjCaretBound) {
+      quill._mjCaretBound = true;
+      quill.on('selection-change', function(range, _oldRange, source) {
+        if (source !== 'user' || !range) return;
         scheduleKeepCaretVisible();
       });
+      quill.on('text-change', function(_delta, _oldDelta, source) {
+        if (source !== 'user') return;
+        scheduleKeepCaretVisible();
+      });
+      if (quill.root && typeof quill.root.addEventListener === 'function') {
+        quill.root.addEventListener('focus', function() {
+          scheduleKeepCaretVisible();
+        });
+      }
     }
+
+    if (typeof window !== 'undefined' && window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+      activeCaretVvTarget = window.visualViewport;
+      activeCaretVvHandler = scheduleKeepCaretVisible;
+      window.visualViewport.addEventListener('resize', scheduleKeepCaretVisible);
+    }
+    if (typeof document !== 'undefined' && document.documentElement && typeof MutationObserver === 'function') {
+      let lastKb = readKbInsetPx();
+      activeCaretKbObserver = new MutationObserver(() => {
+        const nextKb = readKbInsetPx();
+        if (nextKb !== lastKb) {
+          lastKb = nextKb;
+          if (typeof quill.hasFocus !== 'function' || quill.hasFocus()) {
+            scheduleKeepCaretVisible();
+          }
+        }
+      });
+      activeCaretKbObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style']
+      });
+    }
+  }
+
+  function onModalClosed() {
+    disconnectCaretKbObserver();
   }
 
   function ensureModalQuill(modal) {
@@ -4254,6 +4347,7 @@ window.BrainDump = (function() {
     saveCurrentModal,
     commitModalIfDirty,
     commitModalChecklist,
+    onModalClosed,
     createChecklistDrag,
     commitDesktopComposerIfNonEmpty
   };
