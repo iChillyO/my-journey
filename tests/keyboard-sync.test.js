@@ -175,6 +175,7 @@ function createMobileNavSandbox(options = {}) {
   return {
     MobileNav: sandbox.window.MobileNav,
     root: documentElement,
+    body: documentMock.body,
     styleProps,
     tabBar,
     vv,
@@ -192,6 +193,7 @@ function createMobileNavSandbox(options = {}) {
 function createCaretScrollHarness(options = {}) {
   const styleProps = {};
   const styleObservers = [];
+  const activeObservers = new Set();
   const vvListeners = {};
   const quillHandlers = {};
   const rootListeners = {};
@@ -199,12 +201,20 @@ function createCaretScrollHarness(options = {}) {
   class FakeMutationObserver {
     constructor(cb) {
       this._cb = cb;
+      this.disconnectedCount = 0;
       styleObservers.push(this);
     }
-    observe() {}
-    disconnect() {}
+    observe() {
+      activeObservers.add(this);
+    }
+    disconnect() {
+      this.disconnectedCount += 1;
+      activeObservers.delete(this);
+    }
     trigger() {
-      this._cb([]);
+      if (activeObservers.has(this)) {
+        this._cb([]);
+      }
     }
   }
 
@@ -286,6 +296,10 @@ function createCaretScrollHarness(options = {}) {
     addEventListener(type, fn) {
       if (!vvListeners[type]) vvListeners[type] = [];
       vvListeners[type].push(fn);
+    },
+    removeEventListener(type, fn) {
+      if (!vvListeners[type]) return;
+      vvListeners[type] = vvListeners[type].filter(f => f !== fn);
     }
   };
 
@@ -376,6 +390,16 @@ function createCaretScrollHarness(options = {}) {
     scroller,
     styleProps,
     vv,
+    styleObservers,
+    activeObservers,
+    vvListeners,
+    BrainDump: sandbox.window.BrainDump,
+    openNote(id = 'note-1') {
+      sandbox.window.BrainDump.openThoughtModal(id);
+    },
+    closeNote() {
+      sandbox.window.BrainDump.onModalClosed();
+    },
     triggerTextChange() {
       (quillHandlers['text-change'] || []).forEach(fn => fn({}, {}, 'user'));
     },
@@ -406,17 +430,21 @@ describe('Keyboard-synced note footer and editor', () => {
     assert.equal(emojiRegex.test(java), false, 'MainActivity.java must not contain emojis');
   });
 
-  test('Note sheet CSS moves footer with --kb-inset transform, removes transitions, and pads modal body without breaking reduced-motion count', () => {
+  test('Note sheet CSS moves footer with --kb-inset transform, removes resting +56px gap and transitions, and keeps other screens usable', () => {
     const mobileCss = readRel('css/mobile.css');
     const componentsCss = readRel('css/components.css');
     const sectionsCss = readRel('css/sections.css');
 
     assert.match(mobileCss, /\.note-sheet-footer\s*\{[^}]*transform:\s*translateY\(calc\(-1\s*\*\s*var\(--kb-inset,\s*0px\)\)\)/ms);
     assert.match(mobileCss, /\.note-sheet-footer\s*\{[^}]*transition:\s*none\s*!important/ms);
+    assert.match(mobileCss, /#modal-view-braindump\s+\.braindump-view-modal-content\s*\{[^}]*height:\s*100dvh\s*!important/ms);
     assert.match(mobileCss, /#modal-view-braindump\s+\.braindump-view-modal-content\s*\{[^}]*transition:\s*none\s*!important/ms);
-    assert.match(mobileCss, /\.kb-vv-shrink\s+#modal-view-braindump\s+\.braindump-view-modal-content\s*\{[^}]*height:\s*100dvh\s*!important/ms);
-    assert.match(mobileCss, /#modal-view-braindump\s+\.modal-body\s*\{[^}]*padding-bottom:\s*calc\(var\(--kb-inset,\s*0px\)\s*\+\s*56px/ms);
+    assert.equal(/#modal-view-braindump\s+\.braindump-view-modal-content\s*\{[^}]*var\(--vvh/ms.test(mobileCss), false);
+    assert.match(mobileCss, /#modal-view-braindump\s+\.modal-body\s*\{[^}]*padding-bottom:\s*var\(--kb-inset,\s*0px\)\s*!important/ms);
+    assert.equal(/#modal-view-braindump\s+\.modal-body\s*\{[^}]*\+\s*56px/ms.test(mobileCss), false);
     assert.match(mobileCss, /#note-actions-sheet\s*\{[^}]*transform:\s*translateY\(calc\(-1\s*\*\s*var\(--kb-inset,\s*0px\)\)\)/ms);
+    assert.match(mobileCss, /body\.kb-open\s+\.main-content\s*\{[^}]*padding-bottom:\s*calc\([^}]*var\(--kb-inset,\s*0px\)\)/ms);
+    assert.match(mobileCss, /body\.kb-open\s+\.modal-overlay:not\(#modal-view-braindump\):not\(#modal-settings\):not\(\.search-overlay\):not\(#quick-capture-sheet\)\s*\{[^}]*padding-bottom:\s*calc\(1\.5rem\s*\+\s*var\(--kb-inset,\s*0px\)\)/ms);
 
     const totalReducedMotion = [componentsCss, mobileCss, sectionsCss]
       .map(src => (src.match(/@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)/g) || []).length)
@@ -424,7 +452,7 @@ describe('Keyboard-synced note footer and editor', () => {
     assert.equal(totalReducedMotion, 3);
   });
 
-  test('MobileNav respects native --kb-inset on Capacitor Android without clobbering it, updates .kb-open and mj_debug_kb live, and preserves web PWA fallback', () => {
+  test('MobileNav updates --vvh and body.kb-open from native --kb-inset for other screens without clobbering native --kb-inset, and preserves PWA fallback', () => {
     // 1. Native Android: WebView does not shrink, native sets --kb-inset per frame
     const native = createMobileNavSandbox({
       innerHeight: 844,
@@ -437,13 +465,16 @@ describe('Keyboard-synced note footer and editor', () => {
     });
 
     assert.equal(native.styleProps['--kb-inset'], '0px');
+    assert.equal(native.styleProps['--vvh'], '844px');
     assert.equal(native.root.classList.contains('kb-open'), false);
-    assert.equal(native.root.classList.contains('kb-vv-shrink'), false);
+    assert.equal(native.body.classList.contains('kb-open'), false);
 
-    // Native pushes frame 140px
+    // Native pushes frame 140px -> --vvh updates cleanly above keyboard and .kb-open sets on html + body
     native.root.style.setProperty('--kb-inset', '140px');
     native.triggerStyleMutation();
+    assert.equal(native.styleProps['--vvh'], '704px');
     assert.equal(native.root.classList.contains('kb-open'), true);
+    assert.equal(native.body.classList.contains('kb-open'), true);
     assert.equal(native.tabBar.classList.contains('keyboard-open'), true);
     assert.equal(native.createdEls['mj-kb-debug'].textContent.includes('--kb-inset: 140px'), true);
     assert.equal(native.createdEls['mj-kb-debug'].style.bottom, 'calc(8px + var(--kb-inset, 0px))');
@@ -451,12 +482,15 @@ describe('Keyboard-synced note footer and editor', () => {
     // A visualViewport resize event on Android does NOT overwrite native --kb-inset back to 0px
     native.triggerVv('resize');
     assert.equal(native.styleProps['--kb-inset'], '140px');
+    assert.equal(native.styleProps['--vvh'], '704px');
     assert.equal(native.root.classList.contains('kb-open'), true);
 
-    // Native pushes 0px on keyboard close
+    // Native pushes 0px on keyboard close -> restores --vvh to 844px
     native.root.style.setProperty('--kb-inset', '0px');
     native.triggerStyleMutation();
+    assert.equal(native.styleProps['--vvh'], '844px');
     assert.equal(native.root.classList.contains('kb-open'), false);
+    assert.equal(native.body.classList.contains('kb-open'), false);
     assert.equal(native.tabBar.classList.contains('keyboard-open'), false);
     assert.equal(native.createdEls['mj-kb-debug'].textContent.includes('--kb-inset: 0px'), true);
 
@@ -469,22 +503,54 @@ describe('Keyboard-synced note footer and editor', () => {
     pwa.vv.height = 544;
     pwa.triggerVv('resize');
     assert.equal(pwa.styleProps['--kb-inset'], '300px');
+    assert.equal(pwa.styleProps['--vvh'], '544px');
     assert.equal(pwa.root.classList.contains('kb-open'), true);
-    assert.equal(pwa.root.classList.contains('kb-vv-shrink'), true);
+    assert.equal(pwa.body.classList.contains('kb-open'), true);
   });
 
-  test('J2 caret-above-keyboard scrolls scroller above translated footer and keyboard inset when WebView does not shrink', () => {
+  test('J2 caret-above-keyboard scrolls cleanly and disconnects prior MutationObserver across opens and closes', () => {
     const h = createCaretScrollHarness({
       innerHeight: 844,
       vvHeight: 844,
       caretBottomInEditor: 520 // viewport y = 80 + 520 = 600 (behind raised footer top at 488)
     });
 
+    assert.equal(h.activeObservers.size, 1);
+    assert.equal(h.vvListeners.resize.length, 1);
+
     // Keyboard opens smoothly to 300px via native --kb-inset without shrinking vv.height
     h.styleProps['--kb-inset'] = '300px';
     h.triggerStyleMutation();
     // Footer top at 844 - 56 - 300 = 488; limit = 488 - 8 = 480; caret at 600 -> scrollTop advances by 120
     assert.equal(h.scroller.scrollTop, 120);
+
+    // Re-opening multiple notes disconnects prior observers instead of leaking
+    h.openNote('note-1');
+    h.openNote('note-1');
+    assert.equal(h.styleObservers.length, 3);
+    assert.equal(h.activeObservers.size, 1);
+    assert.equal(h.styleObservers[0].disconnectedCount, 1);
+    assert.equal(h.styleObservers[1].disconnectedCount, 1);
+    assert.equal(h.vvListeners.resize.length, 1);
+
+    // Closing the note modal disconnects active observer and removes resize listener
+    h.closeNote();
+    assert.equal(h.activeObservers.size, 0);
+    assert.equal(h.styleObservers[2].disconnectedCount, 1);
+    assert.equal(h.vvListeners.resize.length, 0);
+
+    // Works again cleanly after keyboard closes and modal reopens
+    h.styleProps['--kb-inset'] = '0px';
+    h.scroller.scrollTop = 0;
+    h.openNote('note-1');
+    assert.equal(h.activeObservers.size, 1);
+    h.styleProps['--kb-inset'] = '300px';
+    h.triggerStyleMutation();
+    assert.equal(h.scroller.scrollTop, 120);
+
+    // Also verify App.closeModal('modal-view-braindump') triggers BrainDump.onModalClosed()
+    const appSrc = readRel('js/app.js');
+    assert.match(appSrc, /id\s*===\s*'modal-view-braindump'[\s\S]*?window\.BrainDump\.onModalClosed/);
 
     // Works with fallback when footerEl has zero getBoundingClientRect (unit/headless stubs)
     const hFallback = createCaretScrollHarness({
@@ -505,6 +571,7 @@ describe('Keyboard-synced note footer and editor', () => {
     [
       'android/app/src/main/java/com/myjourney/app/MainActivity.java',
       'css/mobile.css',
+      'js/app.js',
       'js/mobile-nav.js',
       'js/braindump.js',
       'sw.js',

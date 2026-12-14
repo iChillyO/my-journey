@@ -83,6 +83,21 @@
     -webkit-overflow-scrolling: touch;
   }
 
+  .kb-open .main-content,
+  body.kb-open .main-content {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 56px + 24px + var(--kb-inset, 0px)) !important;
+  }
+
+  .kb-open .modal-overlay:not(#modal-view-braindump):not(#modal-settings):not(.search-overlay):not(#quick-capture-sheet),
+  body.kb-open .modal-overlay:not(#modal-view-braindump):not(#modal-settings):not(.search-overlay):not(#quick-capture-sheet) {
+    padding-bottom: calc(1.5rem + var(--kb-inset, 0px)) !important;
+  }
+
+  .kb-open .modal-overlay:not(#modal-view-braindump):not(#modal-settings):not(.search-overlay):not(#quick-capture-sheet) .modal-content,
+  body.kb-open .modal-overlay:not(#modal-view-braindump):not(#modal-settings):not(.search-overlay):not(#quick-capture-sheet) .modal-content {
+    max-height: calc(var(--vvh, 100dvh) - 3rem) !important;
+  }
+
   /* --------------------------------------------
    * 2. Bottom Tab Bar
    * Fixed 5-tab bar (Dashboard, Notes, Tasks, Goals, More)
@@ -872,8 +887,10 @@
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    height: var(--vvh, 100dvh) !important;
-    max-height: var(--vvh, 100dvh) !important;
+    height: 100% !important;
+    height: 100dvh !important;
+    max-height: 100vh !important;
+    max-height: 100dvh !important;
     border-radius: 0 !important;
     border: none !important;
     border-left: none !important;
@@ -885,11 +902,6 @@
     padding-top: env(safe-area-inset-top, 0px) !important;
     padding-bottom: 0 !important;
     transition: none !important;
-  }
-
-  .kb-vv-shrink #modal-view-braindump .braindump-view-modal-content {
-    height: 100dvh !important;
-    max-height: 100dvh !important;
   }
 
   .note-color-dot {
@@ -947,7 +959,7 @@
     flex: 1 1 auto !important;
     min-height: 0 !important;
     padding: 0 0.75rem !important;
-    padding-bottom: calc(var(--kb-inset, 0px) + 56px + max(0px, env(safe-area-inset-bottom, 0px) - var(--kb-inset, 0px))) !important;
+    padding-bottom: var(--kb-inset, 0px) !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;
     display: flex !important;
