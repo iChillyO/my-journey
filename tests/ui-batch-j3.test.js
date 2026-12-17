@@ -716,8 +716,8 @@ test('new checklist i18n keys exist in both catalogs with Arabic text', () => {
   });
 });
 
-test('sw.js CACHE_NAME is my-journey-v108', () => {
+test('sw.js CACHE_NAME is my-journey-v109', () => {
   const sw = read('sw.js');
   const match = sw.match(/const CACHE_NAME = '([^']+)'/);
-  assert.equal(match[1], 'my-journey-v108');
+  assert.equal(match[1], 'my-journey-v109');
 });
