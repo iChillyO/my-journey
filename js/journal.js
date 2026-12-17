@@ -352,10 +352,12 @@ window.Journal = (function() {
       <div class="section-header">
         <h2 class="section-title">${t('journal.title')}</h2>
         <div style="display: flex; gap: 0.5rem; align-items: center;">
+          ${entries.length > 0 ? `
           <button id="export-journal-csv-btn" class="btn btn-secondary btn-sm" title="${window.escapeHTML(t('journal.export_csv', 'Export CSV'))}" style="display: inline-flex; align-items: center; gap: 0.4rem;">
             <i data-lucide="download" style="width: 14px; height: 14px;"></i>
             <span>${t('journal.export_csv')}</span>
           </button>
+          ` : ''}
           <button id="new-entry-btn" class="btn btn-primary">${t('journal.new_entry')}</button>
         </div>
       </div>

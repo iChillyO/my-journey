@@ -433,10 +433,12 @@ window.Tasks = (function() {
       <div class="section-header">
         <h2 class="section-title">${t('tasks.title')}</h2>
         <div style="display: flex; gap: 0.5rem; align-items: center;">
+          ${tasks.length > 0 ? `
           <button id="export-tasks-csv-btn" class="btn btn-secondary btn-sm" title="${window.escapeHTML(t('tasks.export_csv', 'Export CSV'))}" style="display: inline-flex; align-items: center; gap: 0.4rem;">
             <i data-lucide="download" style="width: 14px; height: 14px;"></i>
             <span>${t('tasks.export_csv')}</span>
           </button>
+          ` : ''}
           <button id="add-task-btn" class="btn btn-primary">${t('tasks.add_task')}</button>
         </div>
       </div>

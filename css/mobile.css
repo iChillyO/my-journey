@@ -352,6 +352,20 @@
     padding: 1rem !important;
   }
 
+  #section-dashboard .getting-started-item {
+    flex-wrap: wrap;
+    row-gap: 0.2rem;
+    column-gap: 0.5rem;
+    padding-inline-end: 4.5rem;
+  }
+
+  #section-dashboard .getting-started-action {
+    margin-inline-start: 0;
+    flex-basis: 100%;
+    padding-inline-start: calc(1.05rem + 0.5rem);
+    text-align: start;
+  }
+
   /* Most important block (Today's Tasks) first */
   #section-dashboard > .dashboard-split-grid {
     display: flex !important;
@@ -1214,12 +1228,6 @@
   #section-dashboard .dashboard-block button[data-navigate="tasks"],
   #section-dashboard .dashboard-block button[data-navigate="goals"],
   #section-dashboard .dashboard-block button[data-navigate="progress"] {
-    display: none !important;
-  }
-
-  #section-braindump .empty-state-cta,
-  #section-tasks .empty-state-cta,
-  #section-goals .empty-state-cta {
     display: none !important;
   }
 
