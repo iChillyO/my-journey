@@ -14,6 +14,14 @@ window.Calendar = (function() {
     return key;
   }
 
+  function sampleBadgeHtml(item) {
+    if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
+      return window.StarterContent.getSampleBadgeHtml(item);
+    }
+    if (!item || (item.isStarter !== true && item.is_starter !== true)) return '';
+    return '<span class="tag starter-badge" data-starter-badge="true">' + window.escapeHTML(t('starter.sample_badge', 'Sample')) + '</span>';
+  }
+
   function getLocalDateStr(d = new Date()) {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
@@ -284,7 +292,7 @@ window.Calendar = (function() {
               <div style="display: flex; align-items: center; gap: 1rem;">
                 <div style="width: 12px; height: 12px; border-radius: 50%; background-color: ${safeColor};"></div>
                 <div>
-                  <div style="font-weight: 500;" dir="auto">${safeTitle}</div>
+                  <div style="font-weight: 500; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;" dir="auto">${safeTitle} ${sampleBadgeHtml(item)}</div>
                   <div style="font-size: 0.8rem; color: var(--text-secondary);" dir="auto">${safeSubtitle}</div>
                 </div>
               </div>

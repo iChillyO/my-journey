@@ -202,6 +202,16 @@
   font-weight: 500;
 }
 
+.tag.starter-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
 .priority-badge {
   display: inline-flex;
   align-items: center;

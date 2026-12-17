@@ -26,6 +26,14 @@ window.BrainDump = (function() {
   let desktopListenersAttached = false;
   let isInternalUpdate = false;
 
+  function sampleBadgeHtml(item) {
+    if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
+      return window.StarterContent.getSampleBadgeHtml(item);
+    }
+    if (!item || (item.isStarter !== true && item.is_starter !== true)) return '';
+    return '<span class="tag starter-badge" data-starter-badge="true">' + window.escapeHTML(t('starter.sample_badge', 'Sample')) + '</span>';
+  }
+
   function switchFromBinToAll() {
     if (currentFilter === 'bin') {
       currentFilter = 'all';
@@ -3558,6 +3566,7 @@ window.BrainDump = (function() {
                 ` : ''}
               </div>
               <div class="list-item-right">
+                ${sampleBadgeHtml(thought)}
                 ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
                 ${showTimestamps ? `<span class="list-item-date">${window.escapeHTML(formattedDate)}</span>` : ''}
                 ${actionsMarkup}
@@ -3616,7 +3625,10 @@ window.BrainDump = (function() {
             ${cardContentHtml}
             <div class="braindump-card-meta" style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
               ${showTimestamps ? `<span style="opacity: 0.7;">${window.escapeHTML(formattedDate)}</span>` : '<span></span>'}
-              ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
+              <div style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                ${sampleBadgeHtml(thought)}
+                ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
+              </div>
             </div>
           </div>
         `;

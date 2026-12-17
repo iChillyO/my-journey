@@ -1390,6 +1390,21 @@
                 </button>
               </div>
 
+              <!-- Demo Data Management -->
+              <div class="settings-section" id="settings-starter-data-section">
+                <div style="background: var(--bg-tertiary); padding: 1.15rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                  <div style="flex: 1; min-width: 200px;">
+                    <div style="font-size: 0.925rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem;" data-i18n="starter.settings_title">Demo data</div>
+                    <p dir="auto" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0 0 0.35rem 0; line-height: 1.45;" data-i18n="starter.settings_desc">Sample items are labeled and excluded from totals and reminders. Removing them keeps all items you created or edited.</p>
+                    <div id="settings-starter-status" dir="auto" style="font-size: 0.75rem; color: var(--text-tertiary);">No sample items in this workspace.</div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-remove-starter" style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                    <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                    <span data-i18n="starter.settings_remove_btn">Remove demo data</span>
+                  </button>
+                </div>
+              </div>
+
               <!-- 2. Primary Actions: Backup & Restore (Clean 2-Column Hero) -->
               <div class="settings-section">
                 <div class="settings-grid-2col">
