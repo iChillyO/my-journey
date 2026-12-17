@@ -32,5 +32,9 @@
     "@capacitor/cli": "^8.5.3",
     "@capacitor/core": "^8.5.3",
     "@capacitor/local-notifications": "^8.3.1"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2",
+    "esbuild": "^0.28.2"
   }
 }

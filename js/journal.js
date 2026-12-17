@@ -89,8 +89,8 @@ window.Journal = (function() {
                 <div style="display: flex; flex-direction: column; gap: 0.5rem;">
                   ${related.map(r => `
                     <div dir="auto" style="background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; border: 1px solid rgba(0,0,0,0.05);">
-                      <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML(r.rawItem?.title || t('braindump.untitled_note', 'Untitled Note'))} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(${window.escapeHTML(t('journal.match_pct', 'Match: {pct}%', { pct: Math.round(r.score * 100) }))})</span></strong>
-                      <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML(r.rawItem?.content || r.rawItem?.text || r.text)}</span>
+                      <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML((r.rawItem && r.rawItem.title) || t('braindump.untitled_note', 'Untitled Note'))} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(${window.escapeHTML(t('journal.match_pct', 'Match: {pct}%', { pct: Math.round(r.score * 100) }))})</span></strong>
+                      <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML((r.rawItem && (r.rawItem.content || r.rawItem.text)) || r.text)}</span>
                     </div>
                   `).join('')}
                 </div>`;
@@ -181,7 +181,7 @@ window.Journal = (function() {
                      id: savedId,
                      tags: newTags,
                      onApply: () => {
-                       if (document.getElementById('section-journal')?.classList.contains('active')) {
+                       if (document.getElementById('section-journal') && document.getElementById('section-journal').classList.contains('active')) {
                          render();
                        }
                      }

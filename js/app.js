@@ -807,7 +807,9 @@ window.App = (function() {
       return { handled: true, action: 'navigate_section', section: 'dashboard' };
     }
 
-    const CapApp = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.App : null;
+    const CapApp = (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins)
+      ? window.Capacitor.Plugins.App
+      : null;
     if (CapApp && typeof CapApp.exitApp === 'function') {
       try {
         CapApp.exitApp();
@@ -854,16 +856,16 @@ window.App = (function() {
       }
     });
 
-    const CapApp = window.Capacitor?.Plugins?.App;
+    const CapApp = (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins.App : null;
     if (CapApp && typeof CapApp.addListener === 'function') {
       try {
         CapApp.addListener('backButton', () => {
-          const histState = window.history?.state;
+          const histState = window.history ? window.history.state : null;
           if (
             layers.length > 0 ||
             getActiveSection() !== 'dashboard' ||
             (histState && histState.mj === 'layer') ||
-            (histState?.mj === 'section' && histState.section !== 'dashboard')
+            (histState && histState.mj === 'section' && histState.section !== 'dashboard')
           ) {
             safeHistoryBack();
             return;

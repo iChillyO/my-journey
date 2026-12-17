@@ -1,7 +1,8 @@
-const CACHE_NAME = 'my-journey-v108';
+const CACHE_NAME = 'my-journey-v109';
 const ASSETS = [
   './',
   './index.html',
+  './webview-unsupported.html',
   './privacy.html',
   './privacy-ar.html',
   './manifest.json',
@@ -20,6 +21,9 @@ const ASSETS = [
   './vendor/jszip.min.js',
   './vendor/FileSaver.min.js',
   './js/early-theme.js',
+  './js/webview-gate.js',
+  './js/compat-polyfills.js',
+  './js/webview-unsupported.js',
   './js/supabase-client.js',
   './js/i18n.js',
   './locales/en.json',

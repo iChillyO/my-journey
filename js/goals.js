@@ -617,7 +617,8 @@ window.Goals = (function() {
           selectedTaskInputs.forEach(el => {
             const msIdx = parseInt(el.dataset.msIdx, 10);
             const tIdx = parseInt(el.dataset.tIdx, 10);
-            const taskText = activePlan.milestones?.[msIdx]?.tasks?.[tIdx];
+            const ms = activePlan.milestones && activePlan.milestones[msIdx];
+            const taskText = ms && ms.tasks ? ms.tasks[tIdx] : undefined;
             if (!taskText || !taskText.trim()) return;
 
             const cleanTaskText = taskText.trim();
@@ -636,7 +637,7 @@ window.Goals = (function() {
             }
           });
 
-          if (window.Tasks && document.getElementById('section-tasks')?.classList.contains('active')) {
+          if (window.Tasks && document.getElementById('section-tasks') && document.getElementById('section-tasks').classList.contains('active')) {
             window.Tasks.render();
           }
 

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <script src="js/early-theme.js"></script>
+    <script src="js/webview-gate.js"></script>
+    <script src="js/compat-polyfills.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="color-scheme" content="light dark">
@@ -2677,7 +2679,7 @@
     </div>
 
     <!-- App Lock Screen Overlay -->
-    <div id="app-lock-screen" style="display: none; position: fixed; inset: 0; background: var(--bg-primary); z-index: 99999; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
+    <div id="app-lock-screen" style="display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; background: var(--bg-primary); z-index: 99999; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
       <div style="max-width: 320px; width: 90%; text-align: center; background: var(--bg-secondary); padding: 2.5rem 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-lg);">
         <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--bg-tertiary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: var(--accent-primary);">
           <i data-lucide="lock" style="width: 24px; height: 24px;"></i>
