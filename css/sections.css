@@ -1408,6 +1408,18 @@
   }
 }
 
+@media (max-width: 360px), (max-height: 640px) {
+  .auth-card {
+    padding: 1.25rem !important;
+  }
+}
+
+@media (max-height: 640px) {
+  .auth-card {
+    margin: 0 auto;
+  }
+}
+
 /* Large Note Scroll & Modal Layout */
 #modal-view-braindump .modal-content {
   max-width: 680px;

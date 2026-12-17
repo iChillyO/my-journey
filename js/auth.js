@@ -527,6 +527,10 @@ window.Auth = (function() {
       el.hidden = !active;
       el.style.display = active ? 'block' : 'none';
     });
+    const authScreen = document.getElementById('auth-screen');
+    if (authScreen && typeof authScreen.scrollTop === 'number') {
+      authScreen.scrollTop = 0;
+    }
     if (stepId === 'auth-step-focus') paintFocusChoices();
     if (stepId === 'auth-step-theme') {
       selectedTheme = 'system';
@@ -547,7 +551,15 @@ window.Auth = (function() {
     const el = document.getElementById(map[stepId]);
     if (el && el.focus) {
       setTimeout(() => {
-        try { el.focus(); } catch (err) {}
+        try {
+          el.focus({ preventScroll: true });
+        } catch (err) {
+          try { el.focus(); } catch (err2) {}
+        }
+        const authScreen = document.getElementById('auth-screen');
+        if (authScreen && typeof authScreen.scrollTop === 'number') {
+          authScreen.scrollTop = 0;
+        }
       }, 0);
     }
   }
@@ -1246,6 +1258,9 @@ window.Auth = (function() {
     authScreen.classList.add('is-open');
     authScreen.style.display = 'flex';
     authScreen.setAttribute('aria-hidden', 'false');
+    if (typeof authScreen.scrollTop === 'number') {
+      authScreen.scrollTop = 0;
+    }
   }
 
   function showOnboarding() {

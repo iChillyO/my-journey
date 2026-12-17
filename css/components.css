@@ -1422,13 +1422,23 @@ input[type="checkbox"].ms-checkbox:active {
  * ============================================ */
 .auth-screen {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   display: none;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
   background: var(--bg-primary);
   z-index: 1000;
-  padding: 1rem;
+  padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem calc(1rem + env(safe-area-inset-bottom, 0px) + var(--kb-inset, 0px)) 1rem;
+  box-sizing: border-box;
 }
 
 html:not(.mj-local-app) #auth-screen,
@@ -1463,6 +1473,8 @@ html.mj-local-app #main-content {
   padding: 2.5rem;
   width: 100%;
   max-width: 480px;
+  margin: auto;
+  flex-shrink: 0;
   text-align: center;
 }
 
@@ -1530,11 +1542,13 @@ html.mj-local-app #main-content {
 }
 
 .auth-btn {
-  padding: 0.85rem;
+  padding: 0.85rem 1rem;
+  min-height: 44px;
   font-size: 1rem;
   font-weight: 600;
   margin-top: 0.5rem;
   width: 100%;
+  white-space: normal;
   cursor: pointer;
 }
 
@@ -1607,6 +1621,7 @@ html.mj-local-app #main-content {
   font-weight: 700;
   margin: 0 0 0.5rem;
   text-align: center;
+  overflow-wrap: break-word;
 }
 
 .onboard-lead {
@@ -1651,6 +1666,8 @@ html.mj-local-app #main-content {
   min-height: 44px;
   padding: 0.75rem 1rem;
   text-align: start;
+  white-space: normal;
+  word-break: break-word;
   background: var(--bg-tertiary);
   color: var(--text-primary);
   border: 1px solid var(--border);
@@ -1681,6 +1698,7 @@ html.mj-local-app #main-content {
   min-height: 44px;
   margin-top: 0.35rem;
   padding: 0.5rem 0.75rem;
+  white-space: normal;
   background: transparent;
   border: none;
   color: var(--accent-primary);
@@ -1695,6 +1713,59 @@ html.mj-local-app #main-content {
   color: var(--text-secondary);
   font-size: 0.85rem;
   text-align: start;
+}
+
+#focus-limit-note:empty {
+  min-height: 0;
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 360px), (max-height: 640px) {
+  .auth-screen {
+    justify-content: flex-start;
+    padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 0.75rem calc(1rem + env(safe-area-inset-bottom, 0px) + var(--kb-inset, 0px)) 0.75rem;
+  }
+
+  .onboard-title {
+    font-size: 2rem;
+  }
+
+  .auth-card .onboard-heading {
+    font-size: 1.4rem;
+    line-height: 1.25;
+    margin: 0 0 0.4rem;
+  }
+
+  .onboard-lead {
+    font-size: 0.9rem;
+    line-height: 1.4;
+    margin-bottom: 0.85rem;
+  }
+
+  .onboard-choice-list {
+    gap: 0.45rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .onboard-choice {
+    padding: 0.55rem 0.9rem;
+  }
+
+  .auth-btn {
+    margin-top: 0.35rem;
+  }
+
+  .onboard-skip {
+    margin-top: 0.25rem;
+  }
+}
+
+@media (max-height: 640px) {
+  .auth-card {
+    margin: 0 auto;
+  }
 }
 
 .auth-screen button:focus-visible,
