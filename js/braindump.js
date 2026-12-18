@@ -2069,7 +2069,9 @@ window.BrainDump = (function() {
       containerClickHandler = function(e) {
         if (e.target.closest('.empty-state-cta[data-empty-action="add-thought"]')) {
           e._mjKeepInternal = true;
-          const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+          const isMobile = typeof window !== 'undefined' &&
+            ((window.MobileNav && typeof window.MobileNav.isMobile === 'function' && window.MobileNav.isMobile()) ||
+              window.innerWidth <= 768);
           if (isMobile) {
             openNewThoughtModal('note');
           } else {
@@ -3663,8 +3665,8 @@ window.BrainDump = (function() {
       const listClass = viewMode === 'list' ? ' braindump-list-view' : '';
       const isEmptyWorkspace = totalThoughtsCount === 0;
       const emptyTitle = isEmptyWorkspace
-        ? t('braindump.empty_title', 'No thoughts yet')
-        : t('braindump.no_thoughts_found', 'No thoughts found.');
+        ? t('braindump.empty_title', 'No notes yet')
+        : t('braindump.no_thoughts_found', 'No notes found.');
       const emptySubtitle = isEmptyWorkspace
         ? t('braindump.empty_subtitle', 'Jot down a quick note, checklist, or idea before it slips away.')
         : t('braindump.empty_filtered_subtitle', 'No notes match this folder or filter yet.');
@@ -3673,7 +3675,7 @@ window.BrainDump = (function() {
           <i data-lucide="lightbulb" class="empty-state-icon" aria-hidden="true"></i>
           <h3 class="empty-state-title">${window.escapeHTML(emptyTitle)}</h3>
           <p class="empty-state-subtitle">${window.escapeHTML(emptySubtitle)}</p>
-          <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-thought">${window.escapeHTML(t('braindump.add_thought', 'Add Thought'))}</button>
+          <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-thought">${window.escapeHTML(t('braindump.new_note', 'New note'))}</button>
         </div>
       `;
       return `<div class="braindump-grid${listClass}">${empty}</div>`;

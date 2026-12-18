@@ -352,6 +352,48 @@
     padding: 1rem !important;
   }
 
+  #section-dashboard .getting-started-item {
+    flex-wrap: wrap;
+    /* Use one spacing source even where flex gap is supported. */
+    gap: 0;
+    padding-right: 4.5rem;
+    padding-inline-end: 4.5rem;
+  }
+
+  [dir="rtl"] #section-dashboard .getting-started-item {
+    padding-right: 1rem;
+    padding-left: 4.5rem;
+  }
+
+  #section-dashboard .getting-started-label {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow-wrap: break-word;
+    padding-left: 0.5rem;
+  }
+
+  [dir="rtl"] #section-dashboard .getting-started-label {
+    padding-left: 0;
+    padding-right: 0.5rem;
+  }
+
+  #section-dashboard .getting-started-action {
+    margin: 0.2rem 0 0;
+    margin-inline-start: 0;
+    flex-basis: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    overflow-wrap: break-word;
+    padding-left: 1.55rem;
+    padding-inline-start: calc(1.05rem + 0.5rem);
+    text-align: start;
+  }
+
+  [dir="rtl"] #section-dashboard .getting-started-action {
+    padding-left: 0;
+    padding-right: 1.55rem;
+  }
+
   /* Most important block (Today's Tasks) first */
   #section-dashboard > .dashboard-split-grid {
     display: flex !important;
@@ -1216,12 +1258,6 @@
   #section-dashboard .dashboard-block button[data-navigate="tasks"],
   #section-dashboard .dashboard-block button[data-navigate="goals"],
   #section-dashboard .dashboard-block button[data-navigate="progress"] {
-    display: none !important;
-  }
-
-  #section-braindump .empty-state-cta,
-  #section-tasks .empty-state-cta,
-  #section-goals .empty-state-cta {
     display: none !important;
   }
 
