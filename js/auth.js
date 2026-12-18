@@ -527,6 +527,10 @@ window.Auth = (function() {
       el.hidden = !active;
       el.style.display = active ? 'block' : 'none';
     });
+    const authScreen = document.getElementById('auth-screen');
+    if (authScreen && typeof authScreen.scrollTop === 'number') {
+      authScreen.scrollTop = 0;
+    }
     if (stepId === 'auth-step-focus') paintFocusChoices();
     if (stepId === 'auth-step-theme') {
       selectedTheme = 'system';
@@ -535,7 +539,10 @@ window.Auth = (function() {
     focusStep(stepId);
   }
 
+  let focusRequest = 0;
+
   function focusStep(stepId) {
+    const request = ++focusRequest;
     const map = {
       'auth-step-welcome': 'onboard-get-started',
       'auth-step-login': 'auth-email',
@@ -547,7 +554,21 @@ window.Auth = (function() {
     const el = document.getElementById(map[stepId]);
     if (el && el.focus) {
       setTimeout(() => {
-        try { el.focus(); } catch (err) {}
+        if (request !== focusRequest) return;
+        // Let the browser reveal text fields above the keyboard.
+        if (stepId === 'auth-step-login' || stepId === 'auth-step-signup' || stepId === 'auth-step-name') {
+          try { el.focus(); } catch (err) {}
+          return;
+        }
+        try {
+          el.focus({ preventScroll: true });
+        } catch (err) {
+          try { el.focus(); } catch (err2) {}
+        }
+        const authScreen = document.getElementById('auth-screen');
+        if (request === focusRequest && authScreen && typeof authScreen.scrollTop === 'number') {
+          authScreen.scrollTop = 0;
+        }
       }, 0);
     }
   }
@@ -1228,6 +1249,7 @@ window.Auth = (function() {
   }
 
   function hideAuthScreen() {
+    focusRequest++;
     const authScreen = document.getElementById('auth-screen');
     if (!authScreen) return;
     authScreen.classList.remove('is-open');
@@ -1246,6 +1268,9 @@ window.Auth = (function() {
     authScreen.classList.add('is-open');
     authScreen.style.display = 'flex';
     authScreen.setAttribute('aria-hidden', 'false');
+    if (typeof authScreen.scrollTop === 'number') {
+      authScreen.scrollTop = 0;
+    }
   }
 
   function showOnboarding() {
