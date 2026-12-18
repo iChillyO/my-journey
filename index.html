@@ -300,12 +300,12 @@
       <div class="search-container">
         <div class="search-header" style="flex-direction: column; align-items: flex-start; gap: 0.75rem;">
           <div style="display: flex; align-items: center; width: 100%;">
-            <i data-lucide="search" style="color: var(--text-secondary); width: 20px; height: 20px; margin-right: 0.75rem;"></i>
+            <i data-lucide="search" style="color: var(--text-secondary); width: 20px; height: 20px; margin-inline-end: 0.75rem;"></i>
             <input type="text" id="search-input" class="search-input" placeholder="Search notes, habits, goals, projects, tasks..." data-i18n-placeholder="search.placeholder" dir="auto" autofocus style="flex: 1;" aria-label="Search workspace" role="searchbox">
-            <button class="search-close" id="search-close" title="Close (Esc)" aria-label="Close search (Escape)" data-i18n-title="search.close_aria" data-i18n-aria="search.close_aria"><i data-lucide="x"></i></button>
+            <button type="button" class="search-close" id="search-close" title="Close (Esc)" aria-label="Close search (Escape)" data-i18n-title="search.close_aria" data-i18n-aria="search.close_aria"><i data-lucide="x"></i></button>
           </div>
           <!-- Category Filter Pills -->
-          <div class="search-filter-pills" id="search-filter-pills" role="tablist" aria-label="Filter search categories" style="display: flex; gap: 0.4rem; width: 100%; overflow-x: auto; padding-bottom: 2px;">
+          <div class="search-filter-pills" id="search-filter-pills" role="tablist" aria-label="Filter search categories">
             <button type="button" class="search-filter-pill active" data-filter="all" role="tab" aria-selected="true" data-i18n="search.filter_all">All</button>
             <button type="button" class="search-filter-pill" data-filter="braindump" role="tab" aria-selected="false" data-i18n="search.filter_notes">Notes</button>
             <button type="button" class="search-filter-pill" data-filter="habits" role="tab" aria-selected="false" data-i18n="search.filter_habits">Habits</button>
@@ -315,13 +315,13 @@
             <button type="button" class="search-filter-pill" data-filter="journal" role="tab" aria-selected="false" data-i18n="search.filter_journal">Journal</button>
           </div>
           <!-- Semantic Search Option -->
-          <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; border-top: 1px solid var(--border); padding-top: 0.5rem; font-size: 0.75rem;">
-            <label style="display: flex; align-items: center; gap: 0.4rem; color: var(--text-secondary); cursor: pointer; user-select: none;">
+          <div class="search-meta-row">
+            <label class="search-semantic-toggle" style="display: flex; align-items: center; gap: 0.4rem; color: var(--text-secondary); cursor: pointer; user-select: none;">
               <input type="checkbox" id="ai-search-toggle" style="cursor: pointer; width: 14px; height: 14px;">
               <span data-i18n="search.semantic_ai_experimental">Semantic AI search (Experimental)</span>
             </label>
             <span id="ai-search-status" style="font-size: 0.725rem; color: var(--accent-primary); display: none;"></span>
-            <span style="color: var(--text-tertiary); font-size: 0.72rem;" data-i18n="search.keyboard_hint">Navigate with &uarr;&darr; &bull; Enter to open</span>
+            <span id="search-keyboard-hint" class="search-keyboard-hint" data-i18n="search.keyboard_hint">Navigate with &uarr;&darr; &bull; Enter to open</span>
           </div>
         </div>
         <div id="search-results" class="search-results" dir="auto" aria-live="polite" aria-label="Search results" data-i18n-aria="search.results_aria"></div>

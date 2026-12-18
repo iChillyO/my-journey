@@ -1225,10 +1225,34 @@ input[type="checkbox"].ms-checkbox:active {
 
 /* Universal Search Filter Pills & Meta */
 .search-filter-pills {
-  scrollbar-width: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  width: 100%;
+  padding-bottom: 2px;
 }
-.search-filter-pills::-webkit-scrollbar {
-  display: none;
+
+.search-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  width: 100%;
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.search-keyboard-hint {
+  color: var(--text-tertiary);
+  font-size: 0.72rem;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .search-keyboard-hint {
+    display: none;
+  }
 }
 
 .search-filter-pill {
@@ -1253,6 +1277,13 @@ input[type="checkbox"].ms-checkbox:active {
   background: var(--bg-primary);
   color: var(--text-primary);
   border-color: var(--text-secondary);
+}
+
+.search-filter-pill:focus-visible,
+.search-close:focus-visible,
+.search-result-item:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 .search-filter-pill.active {

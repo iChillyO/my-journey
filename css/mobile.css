@@ -1365,6 +1365,11 @@
     min-height: 56px;
     padding: calc(10px + env(safe-area-inset-top, 0px)) 1rem 0.75rem 1rem !important;
     box-sizing: border-box;
+    flex-shrink: 0;
+    gap: 0.5rem !important;
+    max-height: 60%;
+    overflow-y: auto;
+    overflow-x: hidden;
   }
 
   .search-header > div:first-child {
@@ -1406,16 +1411,26 @@
   .search-results {
     flex: 1 1 auto;
     max-height: none !important;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .search-filter-pills {
-    padding-block: 8px !important;
-    padding-inline: 2px;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 10px 6px !important;
+    padding-block: 6px !important;
+    padding-inline: 0 !important;
   }
 
   .search-filter-pill {
     position: relative;
-    min-height: 32px;
+    min-height: 34px;
+    padding: 5px 10px;
+    flex-shrink: 0;
+    max-width: 100%;
   }
 
   .search-filter-pill::after {
@@ -1428,6 +1443,14 @@
     min-height: 44px;
     width: 100%;
     height: 44px;
+  }
+
+  .search-semantic-toggle {
+    min-height: 36px;
+  }
+
+  .search-keyboard-hint {
+    display: none !important;
   }
 
   /* --------------------------------------------
