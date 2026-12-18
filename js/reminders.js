@@ -101,6 +101,13 @@ window.Reminders = (function() {
     return false;
   }
 
+  function isStarterItem(item) {
+    if (typeof window !== 'undefined' && window.StarterContent && typeof window.StarterContent.isStarterItem === 'function') {
+      return window.StarterContent.isStarterItem(item);
+    }
+    return !!(item && (item.isStarter === true || item.is_starter === true));
+  }
+
   function getNotifiedRecord() {
     try {
       const raw = localStorage.getItem(NOTIFIED_KEY);
@@ -277,7 +284,8 @@ window.Reminders = (function() {
   // ----------------------------------------------------
   function checkHabitReminders(todayStr, nowTimeStr) {
     const settings = getSettings();
-    const habits = (window.MJStorage && window.MJStorage.getData('mj_habits')) || [];
+    const rawHabits = (window.MJStorage && window.MJStorage.getData('mj_habits')) || [];
+    const habits = rawHabits.filter(h => !isStarterItem(h));
     if (habits.length === 0) return;
 
     // Daily reflection & habits reminder
@@ -324,7 +332,8 @@ window.Reminders = (function() {
     const settings = getSettings();
     if (settings.dueReminders === false) return;
 
-    const goals = (window.MJStorage && window.MJStorage.getData('mj_goals')) || [];
+    const rawGoals = (window.MJStorage && window.MJStorage.getData('mj_goals')) || [];
+    const goals = rawGoals.filter(g => !isStarterItem(g));
     goals.forEach(g => {
       if (g.status === 'completed' || !g.deadline) return;
 
@@ -358,7 +367,8 @@ window.Reminders = (function() {
     const settings = getSettings();
     if (settings.dueReminders === false) return;
 
-    const tasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
+    const rawTasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
+    const tasks = rawTasks.filter(tItem => !isStarterItem(tItem));
     tasks.forEach(tItem => {
       if (tItem.status === 'done' || !tItem.dueDate) return;
 
@@ -397,9 +407,9 @@ window.Reminders = (function() {
   // ----------------------------------------------------
   function getTodayAlertsSummary() {
     const todayStr = getTodayStr();
-    const habits = (window.MJStorage && window.MJStorage.getData('mj_habits')) || [];
-    const tasks = (window.MJStorage && window.MJStorage.getData('mj_tasks')) || [];
-    const goals = (window.MJStorage && window.MJStorage.getData('mj_goals')) || [];
+    const habits = ((window.MJStorage && window.MJStorage.getData('mj_habits')) || []).filter(h => !isStarterItem(h));
+    const tasks = ((window.MJStorage && window.MJStorage.getData('mj_tasks')) || []).filter(tItem => !isStarterItem(tItem));
+    const goals = ((window.MJStorage && window.MJStorage.getData('mj_goals')) || []).filter(g => !isStarterItem(g));
 
     const pendingHabits = habits.filter(h => !isHabitCompletedToday(h, todayStr));
     const dueTasks = tasks.filter(t => t.status !== 'done' && t.dueDate && t.dueDate <= todayStr);

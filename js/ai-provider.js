@@ -665,7 +665,8 @@ window.AIProvider = (function() {
       }
       if (data.error === 'quota_exceeded' || res.status === 429) {
         const resetDate = window.Entitlements ? window.Entitlements.formatResetDate(data.periodEnd) : 'next month';
-        throw new Error(`Monthly AI credit limit reached (${data.availableCredits ?? 0} available). Credits reset on ${resetDate} (UTC). Your notes and local features remain completely accessible.`);
+        const availCredits = data.availableCredits != null ? data.availableCredits : 0;
+        throw new Error(`Monthly AI credit limit reached (${availCredits} available). Credits reset on ${resetDate} (UTC). Your notes and local features remain completely accessible.`);
       }
       if (data.error === 'consent_required') {
         throw new Error('Cloud AI consent is required. Please check "Allow Remote AI Processing" in Settings.');
@@ -722,7 +723,7 @@ window.AIProvider = (function() {
     
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
-      throw new Error(errorData.error?.message || `API Error: ${res.status}`);
+      throw new Error((errorData.error && errorData.error.message) || `API Error: ${res.status}`);
     }
     
     const data = await res.json();
@@ -748,7 +749,7 @@ window.AIProvider = (function() {
     
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
-      throw new Error(errorData.error?.message || `API Error: ${res.status}`);
+      throw new Error((errorData.error && errorData.error.message) || `API Error: ${res.status}`);
     }
     
     const data = await res.json();
@@ -1003,11 +1004,11 @@ window.AIProvider = (function() {
   }
 
   function generateInsightsLocal(metrics) {
-    const totalHabits = metrics?.totalHabits ?? 0;
-    const bestStreak = metrics?.bestStreak ?? 0;
-    const completionRate = metrics?.completionRate7d ?? 0;
-    const totalGoals = metrics?.totalGoals ?? 0;
-    const completedGoals = metrics?.completedGoals ?? 0;
+    const totalHabits = (metrics && metrics.totalHabits != null) ? metrics.totalHabits : 0;
+    const bestStreak = (metrics && metrics.bestStreak != null) ? metrics.bestStreak : 0;
+    const completionRate = (metrics && metrics.completionRate7d != null) ? metrics.completionRate7d : 0;
+    const totalGoals = (metrics && metrics.totalGoals != null) ? metrics.totalGoals : 0;
+    const completedGoals = (metrics && metrics.completedGoals != null) ? metrics.completedGoals : 0;
 
     let consistencyObservation = '';
     if (completionRate >= 80) {
@@ -1059,7 +1060,7 @@ window.AIProvider = (function() {
 
     try {
       return JSON.parse(text);
-    } catch {
+    } catch (e) {
       return fallback;
     }
   }

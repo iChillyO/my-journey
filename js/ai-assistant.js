@@ -44,7 +44,7 @@ window.AIAssistant = (function() {
         instance: q,
         selection: hasSel ? { index: sel.index, length: sel.length } : null,
         text: (text || '').trim(),
-        title: (document.getElementById('view-braindump-title')?.value || '').trim()
+        title: (document.getElementById('view-braindump-title') ? document.getElementById('view-braindump-title').value : '').trim()
       };
     }
 
@@ -62,7 +62,7 @@ window.AIAssistant = (function() {
           instance: journalTextarea,
           selection: hasSel ? { start: journalTextarea.selectionStart, end: journalTextarea.selectionEnd } : null,
           text: (text || '').trim(),
-          title: (document.getElementById('journal-title')?.value || '').trim()
+          title: (document.getElementById('journal-title') ? document.getElementById('journal-title').value : '').trim()
         };
       }
     }
@@ -79,7 +79,7 @@ window.AIAssistant = (function() {
           instance: q,
           selection: hasSel ? { index: sel.index, length: sel.length } : null,
           text: (text || '').trim(),
-          title: (document.getElementById('thought-title')?.value || '').trim()
+          title: (document.getElementById('thought-title') ? document.getElementById('thought-title').value : '').trim()
         };
       }
     }
@@ -309,7 +309,7 @@ window.AIAssistant = (function() {
       if (ctx.target === 'modal-quill' && window.modalQuillInstance) {
         const len = window.modalQuillInstance.getLength();
         window.modalQuillInstance.insertText(Math.max(0, len - 1), appendStr);
-      } else if (ctx.target === 'quick-quill' && window.BrainDump?.getQuillInstance) {
+      } else if (ctx.target === 'quick-quill' && window.BrainDump && window.BrainDump.getQuillInstance) {
         const q = window.BrainDump.getQuillInstance();
         if (q) {
           const len = q.getLength();
@@ -329,7 +329,7 @@ window.AIAssistant = (function() {
         } else {
           q.setText(newText + '\n');
         }
-      } else if (ctx.target === 'quick-quill' && window.BrainDump?.getQuillInstance) {
+      } else if (ctx.target === 'quick-quill' && window.BrainDump && window.BrainDump.getQuillInstance) {
         const q = window.BrainDump.getQuillInstance();
         if (q) {
           if (ctx.selection && ctx.selection.length > 0) {
@@ -460,7 +460,7 @@ window.AIAssistant = (function() {
       window.Reminders.updateRemindersBadge();
     }
 
-    if (window.Tasks && document.getElementById('section-tasks')?.classList.contains('active')) {
+    if (window.Tasks && document.getElementById('section-tasks') && document.getElementById('section-tasks').classList.contains('active')) {
       window.Tasks.render();
     }
 
@@ -789,9 +789,9 @@ window.AIAssistant = (function() {
     });
 
     if (window.Reminders) window.Reminders.updateRemindersBadge();
-    if (window.Tasks && document.getElementById('section-tasks')?.classList.contains('active')) window.Tasks.render();
-    if (window.Goals && document.getElementById('section-goals')?.classList.contains('active')) window.Goals.render();
-    if (window.Progress && document.getElementById('section-progress')?.classList.contains('active')) window.Progress.render();
+    if (window.Tasks && document.getElementById('section-tasks') && document.getElementById('section-tasks').classList.contains('active')) window.Tasks.render();
+    if (window.Goals && document.getElementById('section-goals') && document.getElementById('section-goals').classList.contains('active')) window.Goals.render();
+    if (window.Progress && document.getElementById('section-progress') && document.getElementById('section-progress').classList.contains('active')) window.Progress.render();
 
     window.App.closeModal('modal-ai-organize-dump');
     window.App.showToast(`Created ${createdCount} items. Your original note is preserved.`, 'success');

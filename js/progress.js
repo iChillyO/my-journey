@@ -54,6 +54,22 @@ window.Progress = (function() {
     return d;
   }
 
+  function isStarterItem(item) {
+    if (window.StarterContent && typeof window.StarterContent.isStarterItem === 'function') {
+      return window.StarterContent.isStarterItem(item);
+    }
+    return !!(item && (item.isStarter === true || item.is_starter === true));
+  }
+
+  function sampleBadgeHtml(item) {
+    if (!isStarterItem(item)) return '';
+    if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
+      return window.StarterContent.getSampleBadgeHtml();
+    }
+    const label = t('starter.sample_badge', 'Sample');
+    return '<span class="tag starter-badge" data-starter-badge="true">' + window.escapeHTML(label) + '</span>';
+  }
+
   function toggleHabitDate(habitId, dateStr) {
     if (!habitId || !dateStr || !window.MJStorage) return null;
     const habit = window.MJStorage.getItem('mj_habits', habitId);
@@ -66,6 +82,9 @@ window.Progress = (function() {
       delete entries[dateStr];
     }
     window.MJStorage.updateItem('mj_habits', habitId, { entries });
+    if (typeof window !== 'undefined' && window.Reminders && typeof window.Reminders.updateRemindersBadge === 'function') {
+      window.Reminders.updateRemindersBadge();
+    }
     return { habit, entries, isNowCompleted };
   }
 
@@ -312,15 +331,16 @@ window.Progress = (function() {
   function render() {
     const habits = window.MJStorage.getData('mj_habits');
     const goals = window.MJStorage.getData('mj_goals');
+    const realHabits = habits.filter(h => !isStarterItem(h));
     
-    // Stats calculation
-    const totalHabits = habits.length;
+    // Stats calculation (exclude sample habits)
+    const totalHabits = realHabits.length;
     let bestStreak = 0;
     
     const todayObj = getLocalToday();
     const todayStr = getLocalDateString(todayObj);
 
-    habits.forEach(h => {
+    realHabits.forEach(h => {
       // Ensure entries exists to prevent crashes from imported data
       if (!h.entries) h.entries = {};
       
@@ -337,11 +357,11 @@ window.Progress = (function() {
     let completedThisWeek = 0;
     let possibleThisWeek = totalHabits * 7;
     
-    habits.forEach(h => {
+    realHabits.forEach(h => {
       for(let i = 0; i < 7; i++) {
         const d = new Date(todayObj);
         d.setDate(d.getDate() - i);
-        if (h.entries[getLocalDateString(d)]) completedThisWeek++;
+        if (h.entries && h.entries[getLocalDateString(d)]) completedThisWeek++;
       }
     });
 
@@ -412,6 +432,7 @@ window.Progress = (function() {
             <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-habit">${window.escapeHTML(t('progress.add_habit', 'Add Habit'))}</button>
           </div>
         ` : habits.map(h => {
+          if (!h.entries) h.entries = {};
           let streak = 0;
           let d = new Date(todayObj);
           while (h.entries[getLocalDateString(d)]) {
@@ -475,8 +496,9 @@ window.Progress = (function() {
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem;">
               <div style="display: flex; align-items: center; gap: 0.75rem;">
                 <div style="width: 16px; height: 16px; border-radius: 50%; background-color: ${displayColor};"></div>
-                <h4 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;" dir="auto">
+                <h4 style="margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;" dir="auto">
                   ${safeHabitName}
+                  ${sampleBadgeHtml(h)}
                   ${h.isChallenge ? `<span class="tag" style="background: rgba(139, 92, 246, 0.1); color: #8B5CF6; font-size: 0.7rem; border: 1px solid rgba(139, 92, 246, 0.2);"><i data-lucide="users" style="width: 12px; height: 12px;"></i> ${challengeLabel}</span>` : ''}
                 </h4>
               </div>
@@ -526,8 +548,8 @@ window.Progress = (function() {
           const pct = total === 0 ? 0 : Math.round((completed / total) * 100);
           return `
             <div style="margin-bottom: 1.5rem; last-child { margin-bottom: 0; }">
-              <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
-                <span style="font-weight: 500;" dir="auto">${window.escapeHTML(g.title)}</span>
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <span style="font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;" dir="auto">${window.escapeHTML(g.title)} ${sampleBadgeHtml(g)}</span>
                 <span style="color: var(--text-secondary); font-size: 0.9rem;">${pct}%</span>
               </div>
               <div class="progress-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${window.escapeHTML(g.title)} ${window.escapeHTML(t('goals.progress', 'Progress'))}">

@@ -201,6 +201,14 @@ test('U03 CSS: mobile layout keeps floating + away from dashboard actions and ke
   assert.match(mobCss, /#section-dashboard\s+\.getting-started-item\s*\{[^}]*flex-wrap:\s*wrap;[^}]*padding-inline-end:\s*4\.5rem;/s);
   assert.match(mobCss, /#section-dashboard\s+\.getting-started-action\s*\{[^}]*margin-inline-start:\s*0;[^}]*flex-basis:\s*100%;[^}]*padding-inline-start:/s);
 
+  // WebView 66 needs physical offsets. Modern flex gap must stay disabled.
+  assert.match(mobCss, /\.getting-started-item\s*\{[^}]*\sgap: 0;\s*padding-right: 4\.5rem;/);
+  assert.match(mobCss, /\[dir="rtl"\] #section-dashboard \.getting-started-item\s*\{\s*padding-right: 1rem;\s*padding-left: 4\.5rem;/);
+  assert.match(mobCss, /\.getting-started-label\s*\{[^}]*padding-left: 0\.5rem;/);
+  assert.match(mobCss, /\[dir="rtl"\] #section-dashboard \.getting-started-label\s*\{\s*padding-left: 0;\s*padding-right: 0\.5rem;/);
+  assert.match(mobCss, /\.getting-started-action\s*\{\s*margin: 0\.2rem 0 0;[^}]*padding-left: 1\.55rem;/);
+  assert.match(mobCss, /\[dir="rtl"\] #section-dashboard \.getting-started-action\s*\{\s*padding-left: 0;\s*padding-right: 1\.55rem;/);
+
   // Empty-state CTAs must NOT be hidden in mobile CSS
   assert.doesNotMatch(mobCss, /#section-braindump\s+\.empty-state-cta/);
   assert.doesNotMatch(mobCss, /#section-tasks\s+\.empty-state-cta/);
@@ -260,6 +268,22 @@ test('U03 Behavior at 320px EN (LTR) & AR (RTL): empty Notes/Tasks show consiste
     env.MJStorage.addItem('mj_journal', { title: 'Entry', date: '2026-12-17', content: 'Hello', mood: 'good' });
     env.Journal.render();
     assert.ok(elements['section-journal'].innerHTML.includes('id="export-journal-csv-btn"'));
+  }
+});
+
+test('U03 New note opens when the pinned filter has no matches', () => {
+  for (const locale of ['en', 'ar']) {
+    const { env, elements, openedModals } = createU03Env(locale, 320);
+    env.MJStorage.addItem('mj_braindump', { title: 'Example', pinned: false });
+    env.BrainDump.setFilter('pinned');
+    const section = elements['section-braindump'];
+    assert.ok(section.innerHTML.includes(env.I18n.t('braindump.no_thoughts_found')));
+    assert.ok(section.innerHTML.includes(`data-empty-action="add-thought">${env.I18n.t('braindump.new_note')}</button>`));
+    const target = {
+      closest(sel) { return sel === '.empty-state-cta[data-empty-action="add-thought"]' ? this : null; }
+    };
+    section.dispatch('click', { target, preventDefault() {} });
+    assert.deepEqual(openedModals, ['modal-view-braindump']);
   }
 });
 

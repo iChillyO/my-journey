@@ -26,6 +26,14 @@ window.BrainDump = (function() {
   let desktopListenersAttached = false;
   let isInternalUpdate = false;
 
+  function sampleBadgeHtml(item) {
+    if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
+      return window.StarterContent.getSampleBadgeHtml(item);
+    }
+    if (!item || (item.isStarter !== true && item.is_starter !== true)) return '';
+    return '<span class="tag starter-badge" data-starter-badge="true">' + window.escapeHTML(t('starter.sample_badge', 'Sample')) + '</span>';
+  }
+
   function switchFromBinToAll() {
     if (currentFilter === 'bin') {
       currentFilter = 'all';
@@ -681,8 +689,8 @@ window.BrainDump = (function() {
     const modalContent = typeof modal.querySelector === 'function' ? modal.querySelector('.modal-content') : null;
     if (modalContent && modalContent.style) {
       const isDark = typeof document !== 'undefined' && (
-        document.body?.dataset?.theme === 'dark' ||
-        document.documentElement?.dataset?.theme === 'dark'
+        (document.body && document.body.dataset && document.body.dataset.theme === 'dark') ||
+        (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme === 'dark')
       );
       const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768;
       modalContent.style.borderLeft = 'none';
@@ -1685,10 +1693,12 @@ window.BrainDump = (function() {
             title: hasTitle ? String(suggestedTitle).trim() : null,
             tags: hasTags ? suggestedTags : null,
             onApply: () => {
-              if (document.getElementById('section-braindump')?.classList.contains('active')) {
+              const brainEl = document.getElementById('section-braindump');
+              if (brainEl && brainEl.classList.contains('active')) {
                 render();
               }
-              if (document.getElementById('section-dashboard')?.classList.contains('active')) {
+              const dashEl = document.getElementById('section-dashboard');
+              if (dashEl && dashEl.classList.contains('active')) {
                 if (window.Dashboard && typeof window.Dashboard.render === 'function') {
                   window.Dashboard.render();
                 }
@@ -2752,8 +2762,8 @@ window.BrainDump = (function() {
             });
             openThoughtModal(id);
             viewModal.dataset.dirty = 'true';
-            if (document.getElementById('section-braindump')?.classList.contains('active')) render();
-            if (document.getElementById('section-dashboard')?.classList.contains('active') && window.Dashboard) window.Dashboard.render();
+            if (document.getElementById('section-braindump') && document.getElementById('section-braindump').classList.contains('active')) render();
+            if (document.getElementById('section-dashboard') && document.getElementById('section-dashboard').classList.contains('active') && window.Dashboard) window.Dashboard.render();
           } else {
             const editor = viewModal.querySelector ? viewModal.querySelector('#view-braindump-editor') : null;
             let currentText = '';
@@ -2779,8 +2789,8 @@ window.BrainDump = (function() {
             });
             openThoughtModal(id);
             viewModal.dataset.dirty = 'true';
-            if (document.getElementById('section-braindump')?.classList.contains('active')) render();
-            if (document.getElementById('section-dashboard')?.classList.contains('active') && window.Dashboard) window.Dashboard.render();
+            if (document.getElementById('section-braindump') && document.getElementById('section-braindump').classList.contains('active')) render();
+            if (document.getElementById('section-dashboard') && document.getElementById('section-dashboard').classList.contains('active') && window.Dashboard) window.Dashboard.render();
           }
           return;
         }
@@ -3379,8 +3389,8 @@ window.BrainDump = (function() {
         relatedContainer.style.display = 'block';
         relatedList.innerHTML = related.map(r => `
               <div class="related-thought-item" data-id="${window.escapeHTML(r.id)}" style="background: var(--bg-tertiary); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; cursor: pointer; border: 1px solid var(--border); color: var(--text-primary);">
-                <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML(r.rawItem?.title || 'Thought')} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
-                <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML(r.rawItem?.text ? r.rawItem.text.replace(/<[^>]*>?/gm, '') : r.text)}</span>
+                <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML((r.rawItem && r.rawItem.title) || 'Thought')} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
+                <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML((r.rawItem && r.rawItem.text) ? r.rawItem.text.replace(/<[^>]*>?/gm, '') : r.text)}</span>
               </div>
             `).join('');
         relatedList.onclick = (evt) => {
@@ -3560,6 +3570,7 @@ window.BrainDump = (function() {
                 ` : ''}
               </div>
               <div class="list-item-right">
+                ${sampleBadgeHtml(thought)}
                 ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
                 ${showTimestamps ? `<span class="list-item-date">${window.escapeHTML(formattedDate)}</span>` : ''}
                 ${actionsMarkup}
@@ -3618,7 +3629,10 @@ window.BrainDump = (function() {
             ${cardContentHtml}
             <div class="braindump-card-meta" style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
               ${showTimestamps ? `<span style="opacity: 0.7;">${window.escapeHTML(formattedDate)}</span>` : '<span></span>'}
-              ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
+              <div style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                ${sampleBadgeHtml(thought)}
+                ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
+              </div>
             </div>
           </div>
         `;

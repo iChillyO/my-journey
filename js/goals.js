@@ -45,6 +45,14 @@ window.Goals = (function() {
     return status || '';
   }
 
+  function sampleBadgeHtml(item) {
+    if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
+      return window.StarterContent.getSampleBadgeHtml(item);
+    }
+    if (!item || (item.isStarter !== true && item.is_starter !== true)) return '';
+    return '<span class="tag starter-badge" data-starter-badge="true">' + window.escapeHTML(t('starter.sample_badge', 'Sample')) + '</span>';
+  }
+
   const DEFAULT_GROUP_EXPANDED = {
     'group-goals-active': true,
     'group-goals-completed': false
@@ -617,7 +625,8 @@ window.Goals = (function() {
           selectedTaskInputs.forEach(el => {
             const msIdx = parseInt(el.dataset.msIdx, 10);
             const tIdx = parseInt(el.dataset.tIdx, 10);
-            const taskText = activePlan.milestones?.[msIdx]?.tasks?.[tIdx];
+            const ms = activePlan.milestones && activePlan.milestones[msIdx];
+            const taskText = ms && ms.tasks ? ms.tasks[tIdx] : undefined;
             if (!taskText || !taskText.trim()) return;
 
             const cleanTaskText = taskText.trim();
@@ -636,7 +645,7 @@ window.Goals = (function() {
             }
           });
 
-          if (window.Tasks && document.getElementById('section-tasks')?.classList.contains('active')) {
+          if (window.Tasks && document.getElementById('section-tasks') && document.getElementById('section-tasks').classList.contains('active')) {
             window.Tasks.render();
           }
 
@@ -822,6 +831,7 @@ window.Goals = (function() {
                 <div>
                   <h3 style="margin: 0 0 0.5rem 0;" dir="auto">${window.escapeHTML(g.title)}</h3>
                   <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    ${sampleBadgeHtml(g)}
                     ${categoryLabel ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(categoryLabel)}</span>` : ''}
                     ${g.deadline ? `<span class="tag ${isOverdue ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;">${window.escapeHTML(daysLeftText)}</span>` : ''}
                     <span class="status-badge ${window.escapeHTML(g.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize;">${window.escapeHTML(statusLabel)}</span>

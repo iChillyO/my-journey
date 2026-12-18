@@ -667,6 +667,9 @@ window.Settings = (function() {
       updateSyncStatusDisplay();
       if (window.Auth && window.Auth.updateAccountChrome) window.Auth.updateAccountChrome();
       if (tabId === 'backup') {
+        if (window.SettingsBackup && typeof window.SettingsBackup.updateStarterDataState === 'function') {
+          window.SettingsBackup.updateStarterDataState();
+        }
         requestAnimationFrame(() => {
           updateStorageDisplay();
         });
@@ -1165,6 +1168,9 @@ window.Settings = (function() {
         syncControlsWithState();
         captureSettingsSnapshot();
         updatePlanDisplay();
+        if (window.SettingsBackup && typeof window.SettingsBackup.updateStarterDataState === 'function') {
+          window.SettingsBackup.updateStarterDataState();
+        }
         if (window.Entitlements && window.Entitlements.refresh) {
           window.Entitlements.refresh();
         }
@@ -1256,6 +1262,9 @@ window.Settings = (function() {
 
             syncControlsWithState();
             captureSettingsSnapshot();
+            if (window.SettingsBackup && typeof window.SettingsBackup.updateStarterDataState === 'function') {
+              window.SettingsBackup.updateStarterDataState();
+            }
             if (window.App && window.App.openModal) window.App.openModal('modal-settings');
           }
         }
