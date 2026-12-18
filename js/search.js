@@ -53,6 +53,41 @@ window.Search = (function() {
   let activeResultsFlat = [];
   let selectedResultIndex = -1;
   let resizeListener = null;
+  let previousFocusedEl = null;
+  let suppressFocusRestore = false;
+
+  function isNodeInDocument(node) {
+    if (!node || typeof document === 'undefined') return false;
+    if (typeof node.isConnected === 'boolean') return node.isConnected;
+    if (typeof document.contains === 'function') {
+      try {
+        return document.contains(node);
+      } catch (e) {}
+    }
+    return true;
+  }
+
+  function isRtlDirection(el) {
+    if (typeof document !== 'undefined') {
+      var docRoot = document.documentElement;
+      if (docRoot) {
+        var rootDir = docRoot.dir || (typeof docRoot.getAttribute === 'function' ? docRoot.getAttribute('dir') : '');
+        if (rootDir === 'rtl') return true;
+        if (rootDir === 'ltr') return false;
+      }
+      var docBody = document.body;
+      if (docBody) {
+        var bodyDir = docBody.dir || (typeof docBody.getAttribute === 'function' ? docBody.getAttribute('dir') : '');
+        if (bodyDir === 'rtl') return true;
+      }
+    }
+    if (el && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      try {
+        return window.getComputedStyle(el).direction === 'rtl';
+      } catch (err) {}
+    }
+    return false;
+  }
 
   function sampleBadgeHtml(item) {
     if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
@@ -98,7 +133,10 @@ window.Search = (function() {
 
     if (searchBtn) searchBtn.addEventListener('click', () => open());
     if (mobileSearchBtn) mobileSearchBtn.addEventListener('click', () => open());
-    if (searchClose) searchClose.addEventListener('click', () => close());
+    if (searchClose) {
+      searchClose.addEventListener('click', () => close());
+      searchClose.addEventListener('focusin', clearSelection);
+    }
 
     if (searchOverlay) {
       searchOverlay.addEventListener('click', (e) => {
@@ -119,7 +157,7 @@ window.Search = (function() {
         close();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         open();
       }
@@ -133,7 +171,18 @@ window.Search = (function() {
           e.preventDefault();
           moveSelection(-1);
         } else if (e.key === 'Enter') {
-          if (selectedResultIndex >= 0 && activeResultsFlat[selectedResultIndex]) {
+          var activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+          var isInteractiveControl = Boolean(
+            activeEl && (
+              activeEl.id === 'search-close' ||
+              activeEl.id === 'ai-search-toggle' ||
+              (activeEl.classList && (
+                activeEl.classList.contains('search-filter-pill') ||
+                activeEl.classList.contains('search-result-item')
+              ))
+            )
+          );
+          if (!isInteractiveControl && selectedResultIndex >= 0 && activeResultsFlat[selectedResultIndex]) {
             e.preventDefault();
             activateResult(activeResultsFlat[selectedResultIndex]);
           }
@@ -151,17 +200,66 @@ window.Search = (function() {
     }
 
     if (filterPillsContainer) {
+      filterPillsContainer.addEventListener('focusin', clearSelection);
       filterPillsContainer.addEventListener('click', (e) => {
-        const pill = e.target.closest('.search-filter-pill');
+        const pill = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.search-filter-pill')
+          : null;
         if (!pill) return;
-        const filter = pill.dataset.filter || 'all';
+        const filter = (pill.dataset && pill.dataset.filter) ? pill.dataset.filter : 'all';
         setFilter(filter);
+      });
+
+      filterPillsContainer.addEventListener('keydown', (e) => {
+        const pill = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.search-filter-pill')
+          : null;
+        if (!pill) return;
+        const pills = Array.prototype.slice.call(filterPillsContainer.querySelectorAll('.search-filter-pill'));
+        if (pills.length === 0) return;
+        const currentIndex = pills.indexOf(pill);
+        if (currentIndex === -1) return;
+
+        const rtl = isRtlDirection(filterPillsContainer);
+        let nextIndex = -1;
+        if (e.key === 'ArrowRight') {
+          nextIndex = rtl
+            ? (currentIndex - 1 + pills.length) % pills.length
+            : (currentIndex + 1) % pills.length;
+        } else if (e.key === 'ArrowLeft') {
+          nextIndex = rtl
+            ? (currentIndex + 1) % pills.length
+            : (currentIndex - 1 + pills.length) % pills.length;
+        } else if (e.key === 'Home') {
+          nextIndex = 0;
+        } else if (e.key === 'End') {
+          nextIndex = pills.length - 1;
+        }
+
+        if (nextIndex >= 0) {
+          e.preventDefault();
+          const targetPill = pills[nextIndex];
+          if (targetPill) {
+            if (typeof targetPill.focus === 'function') {
+              targetPill.focus();
+            }
+            if (typeof targetPill.scrollIntoView === 'function') {
+              try {
+                targetPill.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: getScrollBehavior() });
+              } catch (err) {
+                try { targetPill.scrollIntoView(); } catch (err2) {}
+              }
+            }
+            setFilter((targetPill.dataset && targetPill.dataset.filter) ? targetPill.dataset.filter : 'all');
+          }
+        }
       });
     }
 
     const aiToggle = document.getElementById('ai-search-toggle');
     const aiStatus = document.getElementById('ai-search-status');
     if (aiToggle) {
+      aiToggle.addEventListener('focusin', clearSelection);
       aiToggle.addEventListener('change', (e) => {
         if (e.target.checked && window.AISearch && !window.AISearch.isReady) {
           if (aiStatus) aiStatus.style.display = 'inline';
@@ -206,9 +304,22 @@ window.Search = (function() {
     }
   }
 
+  function resetFilterCounts() {
+    const pills = document.querySelectorAll('.search-filter-pill');
+    pills.forEach(p => {
+      const f = p.dataset ? p.dataset.filter : null;
+      if (f) p.textContent = getFilterLabel(f);
+    });
+  }
+
   function open() {
     const searchOverlay = document.getElementById('search-overlay');
     if (searchOverlay && searchOverlay.classList.contains('active')) return;
+
+    previousFocusedEl = (typeof document !== 'undefined' && document.activeElement &&
+      (!searchOverlay || typeof searchOverlay.contains !== 'function' || !searchOverlay.contains(document.activeElement)))
+      ? document.activeElement
+      : null;
 
     const searchInput = document.getElementById('search-input');
     syncPlaceholder();
@@ -223,6 +334,7 @@ window.Search = (function() {
     }
     renderInitialHint();
     activeFilter = 'all';
+    resetFilterCounts();
     updatePillVisuals();
     selectedResultIndex = -1;
     activeResultsFlat = [];
@@ -230,12 +342,33 @@ window.Search = (function() {
 
   function closeDOM() {
     const searchOverlay = document.getElementById('search-overlay');
+    const shouldRestoreFocus = !suppressFocusRestore && Boolean(
+      searchOverlay &&
+      typeof document !== 'undefined' &&
+      document.activeElement &&
+      typeof searchOverlay.contains === 'function' &&
+      searchOverlay.contains(document.activeElement)
+    );
     if (searchOverlay) searchOverlay.classList.remove('active');
     selectedResultIndex = -1;
     activeResultsFlat = [];
+    suppressFocusRestore = false;
+
+    const restoreTarget = previousFocusedEl;
+    previousFocusedEl = null;
+    if (shouldRestoreFocus && restoreTarget && isNodeInDocument(restoreTarget) && typeof restoreTarget.focus === 'function') {
+      try {
+        restoreTarget.focus({ preventScroll: true });
+      } catch (e) {
+        try { restoreTarget.focus(); } catch (err2) {}
+      }
+    }
   }
 
   function close(options) {
+    if (options && options.restoreFocus === false) {
+      suppressFocusRestore = true;
+    }
     if (window.App && typeof window.App.closeLayer === 'function') {
       const closed = window.App.closeLayer('search', options);
       if (!closed) closeDOM();
@@ -244,8 +377,19 @@ window.Search = (function() {
     }
   }
 
+  function clearSelection() {
+    selectedResultIndex = -1;
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      const items = document.querySelectorAll('.search-result-item.keyboard-selected');
+      items.forEach(item => {
+        if (item.classList) item.classList.remove('keyboard-selected');
+      });
+    }
+  }
+
   function setFilter(filter) {
     activeFilter = filter;
+    clearSelection();
     updatePillVisuals();
     const searchInput = document.getElementById('search-input');
     if (searchInput && searchInput.value.trim()) {
@@ -256,10 +400,14 @@ window.Search = (function() {
   function updatePillVisuals() {
     const pills = document.querySelectorAll('.search-filter-pill');
     pills.forEach(p => {
-      if (p.dataset.filter === activeFilter) {
+      const isSelected = Boolean(p.dataset && p.dataset.filter === activeFilter);
+      if (isSelected) {
         p.classList.add('active');
       } else {
         p.classList.remove('active');
+      }
+      if (typeof p.setAttribute === 'function') {
+        p.setAttribute('aria-selected', isSelected ? 'true' : 'false');
       }
     });
   }
@@ -447,11 +595,30 @@ window.Search = (function() {
     if (selectedResultIndex < 0) selectedResultIndex = activeResultsFlat.length - 1;
     if (selectedResultIndex >= activeResultsFlat.length) selectedResultIndex = 0;
 
+    const searchInput = typeof document !== 'undefined' && typeof document.getElementById === 'function'
+      ? document.getElementById('search-input')
+      : null;
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    const keepInputFocus = Boolean(searchInput && activeEl === searchInput);
+
     const items = document.querySelectorAll('.search-result-item');
     items.forEach((item, idx) => {
       if (idx === selectedResultIndex) {
         item.classList.add('keyboard-selected');
-        item.scrollIntoView({ block: 'nearest', behavior: getScrollBehavior() });
+        if (!keepInputFocus && typeof item.focus === 'function') {
+          try {
+            item.focus({ preventScroll: true });
+          } catch (err) {
+            try { item.focus(); } catch (err2) {}
+          }
+        }
+        if (typeof item.scrollIntoView === 'function') {
+          try {
+            item.scrollIntoView({ block: 'nearest', behavior: getScrollBehavior() });
+          } catch (err3) {
+            try { item.scrollIntoView(); } catch (err4) {}
+          }
+        }
       } else {
         item.classList.remove('keyboard-selected');
       }
@@ -495,12 +662,12 @@ window.Search = (function() {
       : null;
 
     if (isActive && targetSection && currentSection && targetSection !== currentSection) {
-      close({ consumeOnly: true });
+      close({ consumeOnly: true, restoreFocus: false });
       if (window.App && typeof window.App.navigate === 'function') {
         window.App.navigate(targetSection, { replaceHistory: true });
       }
     } else {
-      close();
+      close({ restoreFocus: false });
       if (targetSection && window.App && typeof window.App.navigate === 'function') {
         window.App.navigate(targetSection);
       }
@@ -518,6 +685,7 @@ window.Search = (function() {
 
     if (!query.trim()) {
       renderInitialHint();
+      resetFilterCounts();
       selectedResultIndex = -1;
       activeResultsFlat = [];
       return;
@@ -526,6 +694,8 @@ window.Search = (function() {
     let isAiSearch = aiToggle && aiToggle.checked && window.AISearch && window.AISearch.isReady;
 
     if (isAiSearch) {
+      selectedResultIndex = -1;
+      activeResultsFlat = [];
       searchResults.innerHTML = `
         <div style="text-align:center; color: var(--text-secondary); padding: 2.5rem 1rem;">
           <div style="margin-bottom: 0.5rem; color: var(--accent-primary);">
@@ -637,7 +807,7 @@ window.Search = (function() {
         activeResultsFlat.push({ type: group.key, item });
 
         html += `
-          <div class="search-result-item" data-flat-index="${flatIdx}" style="padding: 0.65rem 0.85rem; cursor: pointer; border-radius: var(--radius-md); border: 1px solid transparent; transition: all var(--transition-fast);">
+          <div class="search-result-item" data-flat-index="${flatIdx}" tabindex="0" role="button" style="padding: 0.65rem 0.85rem; cursor: pointer; border-radius: var(--radius-md); border: 1px solid transparent; transition: all var(--transition-fast);">
             <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.35rem 0.5rem; margin-bottom: 2px;">
               <span class="search-result-title" style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary); line-height: 1.3; min-width: 0; overflow-wrap: anywhere;" dir="auto">${highlightQuery(titleRaw, query)}</span>
               <span style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; flex-shrink: 0;">
@@ -659,14 +829,33 @@ window.Search = (function() {
     searchResults.innerHTML = html;
     if (window.lucide) window.lucide.createIcons();
     selectedResultIndex = -1;
+    bindResultCardInteractions(searchResults);
+  }
 
-    // Attach click listeners to result cards
+  function bindResultCardInteractions(searchResults) {
+    if (!searchResults) return;
     const cardEls = searchResults.querySelectorAll('.search-result-item');
     cardEls.forEach(card => {
-      card.addEventListener('click', () => {
+      function handleActivate() {
         const idx = parseInt(card.dataset.flatIndex, 10);
         if (!isNaN(idx) && activeResultsFlat[idx]) {
           activateResult(activeResultsFlat[idx]);
+        }
+      }
+      // Tab and pointer focus must establish the same anchor as arrow navigation.
+      card.addEventListener('focusin', () => {
+        const idx = parseInt(card.dataset.flatIndex, 10);
+        if (idx === selectedResultIndex || !activeResultsFlat[idx]) return;
+        clearSelection();
+        selectedResultIndex = idx;
+        card.classList.add('keyboard-selected');
+      });
+      card.addEventListener('click', handleActivate);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          handleActivate();
         }
       });
     });
@@ -721,7 +910,7 @@ window.Search = (function() {
       activeResultsFlat.push({ type, item });
 
       html += `
-        <div class="search-result-item" data-flat-index="${flatIdx}" style="padding: 0.65rem 0.85rem; cursor: pointer; border-radius: var(--radius-md); border: 1px solid transparent; transition: all var(--transition-fast);">
+        <div class="search-result-item" data-flat-index="${flatIdx}" tabindex="0" role="button" style="padding: 0.65rem 0.85rem; cursor: pointer; border-radius: var(--radius-md); border: 1px solid transparent; transition: all var(--transition-fast);">
           <div class="search-result-title" style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary); margin-bottom: 2px; overflow-wrap: anywhere;" dir="auto">${escapeHTML(titleRaw)}</div>
           <div style="font-size: 0.825rem; color: var(--text-secondary); line-height: 1.45;" dir="auto">${createSnippet(bodyRaw, query)}</div>
         </div>
@@ -735,16 +924,8 @@ window.Search = (function() {
 
     searchResults.innerHTML = html;
     if (window.lucide) window.lucide.createIcons();
-
-    const cardEls = searchResults.querySelectorAll('.search-result-item');
-    cardEls.forEach(card => {
-      card.addEventListener('click', () => {
-        const idx = parseInt(card.dataset.flatIndex, 10);
-        if (!isNaN(idx) && activeResultsFlat[idx]) {
-          activateResult(activeResultsFlat[idx]);
-        }
-      });
-    });
+    selectedResultIndex = -1;
+    bindResultCardInteractions(searchResults);
   }
 
   return {
