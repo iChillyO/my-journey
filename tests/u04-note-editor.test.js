@@ -190,6 +190,8 @@ function setupBrainDumpHarness(initialLang, initialItems) {
 
   const actionsSheet = reg('div', 'note-actions-sheet');
   actionsSheet.style.display = 'none';
+  const dialog = reg('div', 'modal-note-discard');
+  const confirm = reg('button', 'confirm-note-discard');
   const discardBtn = reg('button', 'modal-discard-braindump');
   const moreBtn = reg('button', 'note-more-actions-btn');
   const aiToggleBtn = reg('button', 'note-ai-toggle-btn');
@@ -336,10 +338,12 @@ function setupBrainDumpHarness(initialLang, initialItems) {
       saveData() {}
     },
     App: {
-      openModal() {
+      openModal(id) {
+        if (id === dialog.id) return dialog.classList.add('active');
         modal.classList.add('active');
       },
-      closeModal() {
+      closeModal(id) {
+        if (id === dialog.id) return dialog.classList.remove('active');
         modal.classList.remove('active');
         closedCount += 1;
         window.BrainDump.commitModalIfDirty();
@@ -372,7 +376,12 @@ function setupBrainDumpHarness(initialLang, initialItems) {
     aiActionBtn,
     aiToggleBtn,
     actionsSheet,
-    discardBtn,
+    discardBtn, dialog, confirm, moreBtn,
+    discard() {
+      modal.dispatchEvent({ type: 'click', target: discardBtn });
+      assert.ok(dialog.classList.contains('active'));
+      confirm.onclick({ detail: 0 });
+    },
     metaStatus,
     store,
     toasts,
@@ -568,7 +577,7 @@ test('U04 clear Back autosave status and explicit Discard path for new and exist
   assert.equal(h.modal.dataset.dirty, 'true');
   assert.equal(h.metaStatus.textContent, '\u062a\u064f\u062d\u0641\u0638 \u0627\u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a \u0639\u0646\u062f \u0627\u0644\u0631\u062c\u0648\u0639');
 
-  h.modal.dispatchEvent({ type: 'click', target: h.discardBtn });
+  h.discard();
   assert.equal(h.store.length, 2, 'Discarding a new draft must not persist anything');
   assert.equal(h.modal.classList.contains('active'), false);
   assert.equal(h.toasts[h.toasts.length - 1].message, '\u062a\u0645 \u062a\u062c\u0627\u0647\u0644 \u0627\u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a');
@@ -579,14 +588,14 @@ test('U04 clear Back autosave status and explicit Discard path for new and exist
   h.titleEl.value = 'Edited Temp Title';
   h.modal.dispatchEvent({ type: 'input', target: h.titleEl });
   assert.equal(h.metaStatus.textContent, 'Changes save on Back');
-  h.modal.dispatchEvent({ type: 'click', target: h.discardBtn });
+  h.discard();
   assert.equal(h.store[0].title, 'Original Title');
   assert.equal(h.toasts[h.toasts.length - 1].message, 'Changes discarded');
 
   h.BrainDump.openThoughtModal('chk-1');
   h.BrainDump.commitModalChecklist(h.modal, [{ id: 'it-1', text: 'Replaced Mid-Edit', completed: true }], { immediate: true });
   h.modal.dataset.dirty = 'true';
-  h.modal.dispatchEvent({ type: 'click', target: h.discardBtn });
+  h.discard();
   assert.equal(h.store[1].items[0].text, 'Milk');
   assert.equal(h.store[1].items[0].completed, false);
 
@@ -601,7 +610,10 @@ test('U04 clear Back autosave status and explicit Discard path for new and exist
   assert.equal(h.toasts[h.toasts.length - 1].message, 'Saved');
 });
 
-test('sw.js CACHE_NAME is bumped to my-journey-v109', () => {
+test('sw.js CACHE_NAME is bumped to my-journey-v113', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v109';/);
+  assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v113';/);
 });
+
+require('./u04-confirm.cjs')(setupBrainDumpHarness);
+require('./u04-rollback.cjs')(setupBrainDumpHarness);

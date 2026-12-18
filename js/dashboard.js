@@ -94,6 +94,22 @@ window.Dashboard = (function() {
     return priority || '';
   }
 
+  function isStarterItem(item) {
+    if (window.StarterContent && typeof window.StarterContent.isStarterItem === 'function') {
+      return window.StarterContent.isStarterItem(item);
+    }
+    return !!(item && (item.isStarter === true || item.is_starter === true));
+  }
+
+  function sampleBadgeHtml(item) {
+    if (!isStarterItem(item)) return '';
+    if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
+      return window.StarterContent.getSampleBadgeHtml();
+    }
+    const label = t('starter.sample_badge', 'Sample');
+    return '<span class="tag starter-badge" data-starter-badge="true">' + window.escapeHTML(label) + '</span>';
+  }
+
   function init() {
     if (!container) return;
     container.addEventListener('click', function(e) {
@@ -142,6 +158,9 @@ window.Dashboard = (function() {
         e.preventDefault();
         if (window.StarterContent && window.StarterContent.removeStarterContent) {
           window.StarterContent.removeStarterContent();
+        }
+        if (window.Reminders && typeof window.Reminders.updateRemindersBadge === 'function') {
+          window.Reminders.updateRemindersBadge();
         }
         if (window.App && window.App.showToast) {
           window.App.showToast(t('starter.samples_removed'), 'success');
@@ -198,7 +217,8 @@ window.Dashboard = (function() {
           <h3 id="starter-banner-title">${window.escapeHTML(t('starter.banner_title'))}</h3>
           <button type="button" class="btn btn-secondary btn-sm card-dismiss" id="dismiss-starter-banner">${window.escapeHTML(t('common.dismiss'))}</button>
         </div>
-        <p style="margin: 0.5rem 0 1rem 0; color: var(--text-secondary);">${window.escapeHTML(t('starter.banner_desc'))}</p>
+        <p style="margin: 0.5rem 0 0.35rem 0; color: var(--text-secondary);">${window.escapeHTML(t('starter.banner_desc'))}</p>
+        <p style="margin: 0 0 1rem 0; font-size: 0.85rem; color: var(--text-tertiary);">${window.escapeHTML(t('starter.settings_hint', 'You can remove sample items later in Settings > Data & Backup.'))}</p>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-remove-starter-content">${window.escapeHTML(t('starter.remove_samples_btn'))}</button>
       </section>`;
   }
@@ -217,7 +237,7 @@ window.Dashboard = (function() {
       const item = meta[id];
       if (!item) return '';
       const list = window.MJStorage.getData(item.key) || [];
-      const done = Array.isArray(list) && list.some(entry => entry && entry.isStarter !== true);
+      const done = Array.isArray(list) && list.some(entry => entry && entry.isStarter !== true && !isStarterItem(entry));
       return `
         <li>
           <button type="button" class="getting-started-item${done ? ' is-done' : ''}" data-navigate="${item.section}">
@@ -266,14 +286,19 @@ window.Dashboard = (function() {
     const journal = window.MJStorage.getData('mj_journal');
     const habits = window.MJStorage.getData('mj_habits');
 
-    const totalGoals = goals.length;
-    const pendingTasks = tasks.filter(t => t.status !== 'done').length;
+    const realGoals = goals.filter(g => !isStarterItem(g));
+    const realTasks = tasks.filter(tItem => !isStarterItem(tItem));
+    const realHabits = habits.filter(h => !isStarterItem(h));
+    const realJournal = journal.filter(j => !isStarterItem(j));
+
+    const totalGoals = realGoals.length;
+    const pendingTasks = realTasks.filter(tItem => tItem.status !== 'done').length;
     
-    // Calculate streak from habits
+    // Calculate streak from habits (exclude sample habits)
     let streak = 0;
     const today = getLocalDateStr();
-    if (habits.length > 0) {
-       streak = habits.reduce((max, h) => {
+    if (realHabits.length > 0) {
+       streak = realHabits.reduce((max, h) => {
          let current = 0;
          let d = new Date();
          while(h.entries && h.entries[getLocalDateStr(d)]) {
@@ -286,7 +311,7 @@ window.Dashboard = (function() {
 
     const currentMonth = new Date().getMonth();
     const currentYear = new Date().getFullYear();
-    const journalThisMonth = journal.filter(j => {
+    const journalThisMonth = realJournal.filter(j => {
       const d = parseLocalDate(j.date);
       return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
     }).length;
@@ -311,16 +336,16 @@ window.Dashboard = (function() {
     const now = new Date();
     const resurfacedNotes = [];
     
-    // Check all past notes (Braindump + Journal)
+    // Check all past notes (Braindump + Journal, exclude sample items)
     const allPast = [
-      ...braindump.map(b => ({
+      ...braindump.filter(b => !isStarterItem(b)).map(b => ({
         ...b,
         type: 'braindump',
         typeName: isMobileLayout ? t('nav.notes', 'Notes') : t('nav.braindump', 'Brain Dump'),
         date: new Date(b.createdAt),
         content: (b.text || '').replace(/<[^>]*>?/gm, '').trim()
       })),
-      ...journal.map(j => ({
+      ...journal.filter(j => !isStarterItem(j)).map(j => ({
         ...j,
         type: 'journal',
         typeName: t('search.journal_entry', 'Journal Entry'),
@@ -442,9 +467,12 @@ window.Dashboard = (function() {
                 <div class="dashboard-swipe-row tasks-swipe-row">
                   ${upcomingTasks.length === 0 ? `<div class="card" style="padding: 1rem;"><p class="empty-state">${t('dashboard.no_upcoming_tasks')}</p></div>` : upcomingTasks.map(taskItem => `
                     <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; cursor: pointer;" data-navigate="tasks">
-                      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.5rem;">
                         <span style="font-weight: 600; font-size: 1rem;" dir="auto">${window.escapeHTML(taskItem.title)}</span>
-                        ${taskItem.priority ? `<span class="status-badge ${window.escapeHTML(taskItem.priority)}" style="background: var(--bg-tertiary); font-size: 0.75rem; text-transform: capitalize;">${window.escapeHTML(getPriorityLabel(taskItem.priority))}</span>` : ''}
+                        <div style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                          ${sampleBadgeHtml(taskItem)}
+                          ${taskItem.priority ? `<span class="status-badge ${window.escapeHTML(taskItem.priority)}" style="background: var(--bg-tertiary); font-size: 0.75rem; text-transform: capitalize;">${window.escapeHTML(getPriorityLabel(taskItem.priority))}</span>` : ''}
+                        </div>
                       </div>
                       ${taskItem.dueDate ? `<div style="font-size: 0.8rem; color: var(--text-secondary);"><i data-lucide="calendar" style="width: 12px; height: 12px; vertical-align: middle;"></i> ${window.escapeHTML(taskItem.dueDate)}</div>` : ''}
                     </div>
@@ -464,9 +492,12 @@ window.Dashboard = (function() {
                     const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
                     return `
                     <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; cursor: pointer;" data-navigate="goals">
-                      <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
                         <span style="font-weight: 600;" dir="auto">${window.escapeHTML(g.title)}</span>
-                        <span style="font-weight: 600; color: var(--accent-primary);">${percent}%</span>
+                        <div style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                          ${sampleBadgeHtml(g)}
+                          <span style="font-weight: 600; color: var(--accent-primary);">${percent}%</span>
+                        </div>
                       </div>
                       <div class="progress-bar" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
                         <div class="progress-fill" style="background: var(--accent-primary); height: 100%; width: ${percent}%;"></div>
@@ -492,7 +523,7 @@ window.Dashboard = (function() {
                   return `
                   <div class="card stat-card-compact" style="padding: 1rem; margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; cursor: pointer;" data-navigate="progress">
                     <div>
-                      <h4 style="margin: 0; font-size: 1rem;" dir="auto">${window.escapeHTML(h.name)}</h4>
+                      <h4 style="margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;" dir="auto">${window.escapeHTML(h.name)} ${sampleBadgeHtml(h)}</h4>
                       <span style="font-size: 0.8rem; color: var(--text-secondary);">${doneToday ? t('common.done', 'Done') : t('dashboard.action_add_habit')}</span>
                     </div>
                     <div style="width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: ${doneToday ? 'var(--accent-primary)' : 'var(--bg-tertiary)'}; color: ${doneToday ? 'var(--accent-contrast, #fff)' : 'var(--text-secondary)'};">
@@ -518,9 +549,12 @@ window.Dashboard = (function() {
               </div>
               <div class="card" style="padding: 1rem; margin-top: 0.5rem;">
                 ${upcomingTasks.length === 0 ? `<p class="empty-state">${t('dashboard.no_upcoming_tasks')}</p>` : upcomingTasks.map(taskItem => `
-                  <div style="display:flex; justify-content:space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--border);">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border);">
                     <span dir="auto">${window.escapeHTML(taskItem.title)}</span>
-                    <span class="tag">${window.escapeHTML(taskItem.dueDate)}</span>
+                    <div style="display: inline-flex; align-items: center; gap: 0.35rem; flex-shrink: 0;">
+                      ${sampleBadgeHtml(taskItem)}
+                      <span class="tag">${window.escapeHTML(taskItem.dueDate)}</span>
+                    </div>
                   </div>
                 `).join('')}
               </div>
@@ -538,9 +572,12 @@ window.Dashboard = (function() {
                   const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
                   return `
                   <div style="margin-bottom: 1rem;">
-                    <div style="display:flex; justify-content:space-between; margin-bottom: 0.25rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom: 0.25rem;">
                       <span dir="auto">${window.escapeHTML(g.title)}</span>
-                      <span>${percent}%</span>
+                      <div style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                        ${sampleBadgeHtml(g)}
+                        <span>${percent}%</span>
+                      </div>
                     </div>
                     <div class="progress-bar" style="background: var(--bg-tertiary); border-radius: var(--radius-full); height: 8px; overflow: hidden;">
                       <div class="progress-fill" style="background: var(--accent-primary); height: 100%; width: ${percent}%;"></div>
@@ -594,7 +631,10 @@ window.Dashboard = (function() {
             ${previewHtml}
             <div style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
               <span style="opacity: 0.7;">${formatDateSafe(b.createdAt)}</span>
-              ${b.folder ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(b.folder)}</span>` : ''}
+              <div style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                ${sampleBadgeHtml(b)}
+                ${b.folder ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(b.folder)}</span>` : ''}
+              </div>
             </div>
           </div>
         `}).join('')}

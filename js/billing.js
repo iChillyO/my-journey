@@ -122,7 +122,7 @@ window.Billing = (function() {
         style: 'currency',
         currency: currency
       }).format(micros / 1e6);
-    } catch {
+    } catch (e) {
       // Keep the equivalent line empty. Do not log the store amount.
       return '';
     }
@@ -236,7 +236,7 @@ window.Billing = (function() {
       const productIds = Object.keys(PRODUCTS);
       let details = null;
 
-      if (window.Capacitor?.Plugins?.GooglePlayBilling?.querySkuDetails) {
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GooglePlayBilling && window.Capacitor.Plugins.GooglePlayBilling.querySkuDetails) {
         const skuResult = await window.Capacitor.Plugins.GooglePlayBilling.querySkuDetails({
           productIds: productIds
         });
@@ -250,7 +250,7 @@ window.Billing = (function() {
       }
 
       if (Array.isArray(details)) staged = stageStorePrices(details);
-    } catch {
+    } catch (e) {
       // Store errors can carry price payloads. Do not log them.
       staged = null;
     }
@@ -396,7 +396,7 @@ window.Billing = (function() {
 
     try {
       let hasPendingPurchase = false;
-      if (isNativeBillingSupported() && window.Capacitor?.Plugins?.GooglePlayBilling?.queryPurchases) {
+      if (isNativeBillingSupported() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GooglePlayBilling && window.Capacitor.Plugins.GooglePlayBilling.queryPurchases) {
         const result = await window.Capacitor.Plugins.GooglePlayBilling.queryPurchases();
         const purchasesList = Array.isArray(result && result.purchases) ? result.purchases : [];
         const activePurchase = purchasesList.find(p =>
@@ -490,7 +490,7 @@ window.Billing = (function() {
    * Native bridge runner for Capacitor Google Play Billing plugin.
    */
   async function launchNativeBillingFlow(product) {
-    if (window.Capacitor?.Plugins?.GooglePlayBilling?.launchBillingFlow) {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GooglePlayBilling && window.Capacitor.Plugins.GooglePlayBilling.launchBillingFlow) {
       const res = await window.Capacitor.Plugins.GooglePlayBilling.launchBillingFlow({
         productId: product.id,
         basePlanId: product.basePlanId
@@ -500,8 +500,8 @@ window.Billing = (function() {
       }
       return {
         state: (res && res.state) || 'purchased',
-        purchaseToken: res?.purchaseToken || null,
-        orderId: res?.orderId || null
+        purchaseToken: (res && res.purchaseToken) || null,
+        orderId: (res && res.orderId) || null
       };
     }
     return null;

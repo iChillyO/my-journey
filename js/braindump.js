@@ -26,6 +26,14 @@ window.BrainDump = (function() {
   let desktopListenersAttached = false;
   let isInternalUpdate = false;
 
+  function sampleBadgeHtml(item) {
+    if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
+      return window.StarterContent.getSampleBadgeHtml(item);
+    }
+    if (!item || (item.isStarter !== true && item.is_starter !== true)) return '';
+    return '<span class="tag starter-badge" data-starter-badge="true">' + window.escapeHTML(t('starter.sample_badge', 'Sample')) + '</span>';
+  }
+
   function switchFromBinToAll() {
     if (currentFilter === 'bin') {
       currentFilter = 'all';
@@ -200,15 +208,6 @@ window.BrainDump = (function() {
   let modalGlobalListenersAttached = false;
   let openedModalSnapshot = null;
 
-  function cloneChecklistItems(items) {
-    if (!Array.isArray(items)) return [];
-    return items.map((it) => ({
-      id: it && it.id ? it.id : generateItemId(),
-      text: it && it.text ? String(it.text) : '',
-      completed: !!(it && it.completed)
-    }));
-  }
-
   function getDefaultNoteColor() {
     if (typeof window !== 'undefined' && window.Settings && typeof window.Settings.getNoteSetting === 'function') {
       return window.Settings.getNoteSetting('defaultColor') || '#FFF9C4';
@@ -340,33 +339,57 @@ window.BrainDump = (function() {
   }
 
   function captureModalSnapshot(item, isNew) {
-    if (isNew || !item) {
-      openedModalSnapshot = {
-        isNew: true,
-        id: '',
-        type: 'note',
-        item: null
-      };
+    cancelChecklistWriteTimer();
+    openedModalSnapshot = {
+      isNew, id: item && item.id,
+      expected: editorRevision(item), undo: {}
+    };
+  }
+
+  function editorRevision(item) {
+    if (!item || item.binnedAt || item.deletedAt || item.trashedAt || item.deleted || item.trashed) return null;
+    return JSON.stringify([item.id, item.createdAt, item.updatedAt, item.type, item.items, item.text, item.keepAsNote]);
+  }
+
+  // Checklist writes and conversions are live. Never adopt a foreign revision.
+  function writeEditorFields(id, patch, permanent = false) {
+    const session = openedModalSnapshot;
+    const current = window.MJStorage.getItem('mj_braindump', id);
+    if (!current) return false;
+    if (!session) return !!window.MJStorage.updateItem('mj_braindump', id, patch);
+    if (session.id !== id || !session.expected || session.expected !== editorRevision(current)) return false;
+    if (!permanent) {
+      for (const key of Object.keys(patch)) {
+        if (!(key in session.undo)) {
+          const value = current[key];
+          session.undo[key] = value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+        }
+      }
+    }
+    const saved = window.MJStorage.updateItem('mj_braindump', id, patch);
+    session.expected = editorRevision(saved);
+    return !!saved;
+  }
+
+  function requestDiscard(modal) {
+    const dialog = document.getElementById('modal-note-discard');
+    if (!modal.classList.contains('active') || !dialog || dialog.classList.contains('active')) return;
+    if (modal.dataset.dirty !== 'true') {
+      window.App.closeModal(modal.id);
       return;
     }
-    openedModalSnapshot = {
-      isNew: false,
-      id: item.id || '',
-      type: item.type || 'note',
-      item: {
-        id: item.id,
-        title: item.title || '',
-        text: item.text || '',
-        folder: item.folder || '',
-        type: item.type || 'note',
-        color: item.color || getDefaultNoteColor(),
-        items: cloneChecklistItems(item.items),
-        keepAsNote: !!item.keepAsNote,
-        pinned: !!item.pinned,
-        archived: !!item.archived,
-        tags: Array.isArray(item.tags) ? item.tags.slice() : []
-      }
+    setActionsSheetOpen(false);
+    setAiToolbarOpen(false);
+    const trigger = document.getElementById('note-more-actions-btn');
+    if (trigger) trigger.focus();
+    const session = openedModalSnapshot;
+    const ready = Date.now() + 400;
+    document.getElementById('confirm-note-discard').onclick = event => {
+      if (!dialog.classList.contains('active') || (event.detail && Date.now() < ready)) return;
+      window.App.closeModal(dialog.id);
+      if (session && session === openedModalSnapshot && modal.classList.contains('active')) discardCurrentModal();
     };
+    window.App.openModal(dialog.id);
   }
 
   function discardCurrentModal() {
@@ -380,10 +403,9 @@ window.BrainDump = (function() {
     const isNew = snap ? !!snap.isNew : (!modal.dataset || modal.dataset.isNew === 'true' || !modal.dataset.id);
     const currentId = modal.dataset ? (modal.dataset.id || '') : '';
 
+    let discarded = isNew && !currentId;
+
     if (isNew) {
-      if (currentId && window.MJStorage && typeof window.MJStorage.deleteItem === 'function') {
-        window.MJStorage.deleteItem('mj_braindump', currentId);
-      }
       const titleInput = typeof modal.querySelector === 'function' ? modal.querySelector('#view-braindump-title') : null;
       if (titleInput) titleInput.value = '';
       isPopulatingModal = true;
@@ -414,27 +436,13 @@ window.BrainDump = (function() {
         modal.dataset.dirty = '';
         modal.dataset.type = 'note';
       }
-    } else if (snap && snap.item && snap.id) {
-      if (window.MJStorage && typeof window.MJStorage.updateItem === 'function') {
-        window.MJStorage.updateItem('mj_braindump', snap.id, {
-          title: snap.item.title,
-          text: snap.item.text,
-          folder: snap.item.folder,
-          type: snap.item.type,
-          color: snap.item.color,
-          items: cloneChecklistItems(snap.item.items),
-          keepAsNote: snap.item.keepAsNote,
-          pinned: snap.item.pinned,
-          archived: snap.item.archived,
-          tags: Array.isArray(snap.item.tags) ? snap.item.tags.slice() : []
-        });
-      }
-      if (modal.dataset) {
-        modal.dataset.dirty = '';
-        modal.dataset.type = snap.item.type;
-      }
     } else {
-      if (modal.dataset) modal.dataset.dirty = '';
+      modal.dataset.dirty = '';
+      const revision = editorRevision(currentId && window.MJStorage.getItem('mj_braindump', currentId));
+      if (snap && snap.id === currentId && snap.expected && revision === snap.expected) {
+        discarded = !Object.keys(snap.undo).length ||
+          !!window.MJStorage.updateItem('mj_braindump', currentId, snap.undo);
+      }
     }
 
     syncNoteSaveStatus(modal, 'clean');
@@ -448,7 +456,13 @@ window.BrainDump = (function() {
       modal.classList.remove('active');
     }
     if (typeof window !== 'undefined' && window.App && typeof window.App.showToast === 'function') {
-      window.App.showToast(t('braindump.changes_discarded', 'Changes discarded'), 'info');
+      let message = t('braindump.changes_discarded', 'Changes discarded');
+      if (!discarded) {
+        message = currentId && editorRevision(window.MJStorage.getItem('mj_braindump', currentId))
+          ? t('braindump.saved_version_kept', 'Saved version kept')
+          : t('braindump.note_unavailable', 'Note no longer available');
+      }
+      window.App.showToast(message, 'info');
     }
     return true;
   }
@@ -909,8 +923,8 @@ window.BrainDump = (function() {
     const modalContent = typeof modal.querySelector === 'function' ? modal.querySelector('.modal-content') : null;
     if (modalContent && modalContent.style) {
       const isDark = typeof document !== 'undefined' && (
-        document.body?.dataset?.theme === 'dark' ||
-        document.documentElement?.dataset?.theme === 'dark'
+        (document.body && document.body.dataset && document.body.dataset.theme === 'dark') ||
+        (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme === 'dark')
       );
       const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 768;
       modalContent.style.borderLeft = 'none';
@@ -1178,7 +1192,7 @@ window.BrainDump = (function() {
     const next = !item[field];
     const patch = {};
     patch[field] = next;
-    window.MJStorage.updateItem('mj_braindump', id, patch);
+    if (!writeEditorFields(id, patch, true)) return;
     syncNoteHeaderActions(modal, Object.assign({}, item, patch), false);
     refreshOpenChecklistSurfaces();
   }
@@ -1208,7 +1222,7 @@ window.BrainDump = (function() {
     }
     const write = () => {
       if (!window.MJStorage || typeof window.MJStorage.updateItem !== 'function') return;
-      window.MJStorage.updateItem('mj_braindump', id, {
+      writeEditorFields(id, {
         items: next.map((it) => ({ id: it.id, text: it.text || '', completed: !!it.completed })),
         text: itemsToPlainText(next)
       });
@@ -1929,10 +1943,12 @@ window.BrainDump = (function() {
             title: hasTitle ? String(suggestedTitle).trim() : null,
             tags: hasTags ? suggestedTags : null,
             onApply: () => {
-              if (document.getElementById('section-braindump')?.classList.contains('active')) {
+              const brainEl = document.getElementById('section-braindump');
+              if (brainEl && brainEl.classList.contains('active')) {
                 render();
               }
-              if (document.getElementById('section-dashboard')?.classList.contains('active')) {
+              const dashEl = document.getElementById('section-dashboard');
+              if (dashEl && dashEl.classList.contains('active')) {
                 if (window.Dashboard && typeof window.Dashboard.render === 'function') {
                   window.Dashboard.render();
                 }
@@ -2303,7 +2319,9 @@ window.BrainDump = (function() {
       containerClickHandler = function(e) {
         if (e.target.closest('.empty-state-cta[data-empty-action="add-thought"]')) {
           e._mjKeepInternal = true;
-          const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+          const isMobile = typeof window !== 'undefined' &&
+            ((window.MobileNav && typeof window.MobileNav.isMobile === 'function' && window.MobileNav.isMobile()) ||
+              window.innerWidth <= 768);
           if (isMobile) {
             openNewThoughtModal('note');
           } else {
@@ -2805,7 +2823,7 @@ window.BrainDump = (function() {
 
         if (e.target.closest('#modal-discard-braindump')) {
           e.stopPropagation();
-          discardCurrentModal();
+          requestDiscard(viewModal);
           return;
         }
 
@@ -3014,17 +3032,17 @@ window.BrainDump = (function() {
           if (item.type === 'checklist') {
             const priorSnapshot = openedModalSnapshot;
             const fallbackText = itemsToPlainText(item.items || []);
-            window.MJStorage.updateItem('mj_braindump', id, {
+            if (!writeEditorFields(id, {
               type: 'note',
               items: [],
               text: fallbackText,
               keepAsNote: true
-            });
+            })) return;
             openThoughtModal(id);
             if (priorSnapshot && priorSnapshot.id === id) openedModalSnapshot = priorSnapshot;
             markModalDirty(viewModal);
-            if (document.getElementById('section-braindump')?.classList.contains('active')) render();
-            if (document.getElementById('section-dashboard')?.classList.contains('active') && window.Dashboard) window.Dashboard.render();
+            if (document.getElementById('section-braindump') && document.getElementById('section-braindump').classList.contains('active')) render();
+            if (document.getElementById('section-dashboard') && document.getElementById('section-dashboard').classList.contains('active') && window.Dashboard) window.Dashboard.render();
           } else {
             const priorSnapshot = openedModalSnapshot;
             const editor = viewModal.querySelector ? viewModal.querySelector('#view-braindump-editor') : null;
@@ -3043,17 +3061,17 @@ window.BrainDump = (function() {
             }
             const newItems = plainTextToItems(currentText);
             const fallbackText = itemsToPlainText(newItems);
-            window.MJStorage.updateItem('mj_braindump', id, {
+            if (!writeEditorFields(id, {
               type: 'checklist',
               items: newItems,
               text: fallbackText,
               keepAsNote: false
-            });
+            })) return;
             openThoughtModal(id);
             if (priorSnapshot && priorSnapshot.id === id) openedModalSnapshot = priorSnapshot;
             markModalDirty(viewModal);
-            if (document.getElementById('section-braindump')?.classList.contains('active')) render();
-            if (document.getElementById('section-dashboard')?.classList.contains('active') && window.Dashboard) window.Dashboard.render();
+            if (document.getElementById('section-braindump') && document.getElementById('section-braindump').classList.contains('active')) render();
+            if (document.getElementById('section-dashboard') && document.getElementById('section-dashboard').classList.contains('active') && window.Dashboard) window.Dashboard.render();
           }
           return;
         }
@@ -3449,6 +3467,7 @@ window.BrainDump = (function() {
   }
 
   function onModalClosed() {
+    cancelChecklistWriteTimer();
     disconnectCaretKbObserver();
     setActionsSheetOpen(false);
     setAiToolbarOpen(false);
@@ -3669,8 +3688,8 @@ window.BrainDump = (function() {
         relatedContainer.style.display = 'block';
         relatedList.innerHTML = related.map(r => `
               <div class="related-thought-item" data-id="${window.escapeHTML(r.id)}" style="background: var(--bg-tertiary); padding: 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; cursor: pointer; border: 1px solid var(--border); color: var(--text-primary);">
-                <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML(r.rawItem?.title || 'Thought')} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
-                <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML(r.rawItem?.text ? r.rawItem.text.replace(/<[^>]*>?/gm, '') : r.text)}</span>
+                <strong style="display:block; margin-bottom: 2px;">${window.escapeHTML((r.rawItem && r.rawItem.title) || 'Thought')} <span style="opacity: 0.5; font-size: 0.7rem; font-weight: normal;">(Match: ${Math.round(r.score * 100)}%)</span></strong>
+                <span style="opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${window.escapeHTML((r.rawItem && r.rawItem.text) ? r.rawItem.text.replace(/<[^>]*>?/gm, '') : r.text)}</span>
               </div>
             `).join('');
         relatedList.onclick = (evt) => {
@@ -3851,6 +3870,7 @@ window.BrainDump = (function() {
                 ` : ''}
               </div>
               <div class="list-item-right">
+                ${sampleBadgeHtml(thought)}
                 ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
                 ${showTimestamps ? `<span class="list-item-date">${window.escapeHTML(formattedDate)}</span>` : ''}
                 ${actionsMarkup}
@@ -3909,7 +3929,10 @@ window.BrainDump = (function() {
             ${cardContentHtml}
             <div class="braindump-card-meta" style="display: flex; justify-content: space-between; align-items: center; opacity: 0.8; font-size: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
               ${showTimestamps ? `<span style="opacity: 0.7;">${window.escapeHTML(formattedDate)}</span>` : '<span></span>'}
-              ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
+              <div style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                ${sampleBadgeHtml(thought)}
+                ${folderLabel ? `<span class="thought-folder-tag" dir="auto"><i data-lucide="folder" style="width: 11px; height: 11px;"></i> ${window.escapeHTML(folderLabel)}</span>` : ''}
+              </div>
             </div>
           </div>
         `;
@@ -3942,8 +3965,8 @@ window.BrainDump = (function() {
       const listClass = viewMode === 'list' ? ' braindump-list-view' : '';
       const isEmptyWorkspace = totalThoughtsCount === 0;
       const emptyTitle = isEmptyWorkspace
-        ? t('braindump.empty_title', 'No thoughts yet')
-        : t('braindump.no_thoughts_found', 'No thoughts found.');
+        ? t('braindump.empty_title', 'No notes yet')
+        : t('braindump.no_thoughts_found', 'No notes found.');
       const emptySubtitle = isEmptyWorkspace
         ? t('braindump.empty_subtitle', 'Jot down a quick note, checklist, or idea before it slips away.')
         : t('braindump.empty_filtered_subtitle', 'No notes match this folder or filter yet.');
@@ -3952,7 +3975,7 @@ window.BrainDump = (function() {
           <i data-lucide="lightbulb" class="empty-state-icon" aria-hidden="true"></i>
           <h3 class="empty-state-title">${window.escapeHTML(emptyTitle)}</h3>
           <p class="empty-state-subtitle">${window.escapeHTML(emptySubtitle)}</p>
-          <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-thought">${window.escapeHTML(t('braindump.add_thought', 'Add Thought'))}</button>
+          <button type="button" class="btn btn-primary empty-state-cta" data-empty-action="add-thought">${window.escapeHTML(t('braindump.new_note', 'New note'))}</button>
         </div>
       `;
       return `<div class="braindump-grid${listClass}">${empty}</div>`;
@@ -4649,7 +4672,7 @@ window.BrainDump = (function() {
     buildMasonryMarkup,
     saveModalChecklist,
     saveCurrentModal,
-    discardCurrentModal,
+    discardCurrentModal: () => requestDiscard(document.getElementById('modal-view-braindump')),
     commitModalIfDirty,
     commitModalChecklist,
     isAiToolbarOpen,

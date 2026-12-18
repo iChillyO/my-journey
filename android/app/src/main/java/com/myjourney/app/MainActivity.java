@@ -1,6 +1,7 @@
 package com.myjourney.app;
 
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
@@ -17,7 +18,9 @@ import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
+    private static final int MIN_SUPPORTED_WEBVIEW_VERSION = 66;
     private static final int WEBVIEW_VERSION_WITH_SAFE_AREA_FIX = 140;
+    private static final String UNSUPPORTED_WEBVIEW_PAGE = "webview-unsupported.html";
 
     private boolean pendingImePrepare = false;
     private int activeImeAnimations = 0;
@@ -28,7 +31,36 @@ public class MainActivity extends BridgeActivity {
         // Register plugins first, then let the bridge start.
         registerPlugin(GooglePlayBillingPlugin.class);
         super.onCreate(savedInstanceState);
+        if (enforceWebViewFloor()) {
+            return;
+        }
         setupKeyboardSyncedInsets();
+    }
+
+    private boolean enforceWebViewFloor() {
+        if (bridge == null || bridge.getWebView() == null) {
+            return false;
+        }
+        PackageInfo info = resolveWebViewPackageInfo();
+        if (info == null || "com.huawei.webview".equals(info.packageName)) {
+            return false;
+        }
+        int major = parseMajorVersion(info.versionName);
+        if (major > 0 && major < MIN_SUPPORTED_WEBVIEW_VERSION) {
+            WebView webView = bridge.getWebView();
+            String currentUrl = webView.getUrl();
+            if (currentUrl == null || !currentUrl.contains(UNSUPPORTED_WEBVIEW_PAGE)) {
+                String errorUrl = bridge.getErrorUrl();
+                if (errorUrl == null || errorUrl.trim().isEmpty()) {
+                    errorUrl = bridge.getScheme() + ":/" + "/" + bridge.getHost() + "/" + UNSUPPORTED_WEBVIEW_PAGE;
+                }
+                errorUrl = errorUrl + (errorUrl.contains("?") ? "&" : "?") + "wv=" + major;
+                webView.stopLoading();
+                webView.loadUrl(errorUrl);
+            }
+            return true;
+        }
+        return false;
     }
 
     private void setupKeyboardSyncedInsets() {
@@ -200,21 +232,62 @@ public class MainActivity extends BridgeActivity {
         return Math.max(0, Math.round(rawPx / density));
     }
 
-    private boolean isWebViewSafeAreaPassthroughSupported() {
+    private PackageInfo resolveWebViewPackageInfo() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 PackageInfo info = WebView.getCurrentWebViewPackage();
-                if (info != null && info.versionName != null) {
-                    String[] segments = info.versionName.split("\\.");
-                    if (segments.length > 0 && Integer.parseInt(segments[0]) >= WEBVIEW_VERSION_WITH_SAFE_AREA_FIX) {
-                        return true;
+                if (info != null) {
+                    return info;
+                }
+            }
+            PackageManager pm = getPackageManager();
+            String[] packages = {
+                "com.google.android.webview",
+                "com.android.chrome",
+                "com.android.webview",
+                "com.amazon.webview.chromium"
+            };
+            for (String pkg : packages) {
+                try {
+                    PackageInfo info = pm.getPackageInfo(pkg, 0);
+                    if (info != null && parseMajorVersion(info.versionName) > 0) {
+                        return info;
                     }
+                } catch (Exception ignoredPkg) {
+                    // Try next known WebView provider package.
                 }
             }
         } catch (Exception ignored) {
-            // Fall back to DecorView padding when WebView version cannot be parsed.
+            // Ignore when WebView provider lookup fails.
         }
-        return false;
+        return null;
+    }
+
+    private int parseMajorVersion(String versionName) {
+        if (versionName == null) {
+            return 0;
+        }
+        try {
+            String trimmed = versionName.trim();
+            if (trimmed.isEmpty()) {
+                return 0;
+            }
+            String[] segments = trimmed.split("\\.");
+            if (segments.length > 0 && !segments[0].isEmpty()) {
+                return Integer.parseInt(segments[0]);
+            }
+        } catch (Exception ignored) {
+            // Non-numeric version segment.
+        }
+        return 0;
+    }
+
+    private boolean isWebViewSafeAreaPassthroughSupported() {
+        PackageInfo info = resolveWebViewPackageInfo();
+        if (info == null || "com.huawei.webview".equals(info.packageName)) {
+            return false;
+        }
+        return parseMajorVersion(info.versionName) >= WEBVIEW_VERSION_WITH_SAFE_AREA_FIX;
     }
 
     private void injectSafeAreaCss(WebView webView, Insets systemBarsInsets) {
