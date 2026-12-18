@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <script src="js/early-theme.js"></script>
+    <script src="js/webview-gate.js"></script>
+    <script src="js/compat-polyfills.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="color-scheme" content="light dark">
@@ -1892,7 +1894,10 @@
               <span id="view-braindump-color-dot" class="note-color-dot" aria-hidden="true"></span>
               <input type="text" id="view-braindump-title" placeholder="Title" data-i18n-placeholder="braindump.thought_title_placeholder" aria-label="Note title" data-i18n-aria="braindump.note_title_aria" dir="auto" style="width: 100%; font-size: 1.5rem; font-weight: bold; background: transparent; border: none; outline: none; margin: 0; color: inherit; font-family: inherit;">
             </div>
-            <div id="view-braindump-date" class="note-modal-date"></div>
+            <div class="note-modal-meta-row">
+              <div id="view-braindump-date" class="note-modal-date"></div>
+              <span id="note-save-status" class="note-save-status" aria-live="polite"></span>
+            </div>
           </div>
           <div class="note-modal-header-end">
             <button type="button" id="modal-pin-braindump" class="btn-icon note-header-icon" hidden aria-pressed="false" aria-label="Pin" data-i18n-aria="braindump.pin"><i data-lucide="pin"></i></button>
@@ -1901,34 +1906,34 @@
           </div>
         </div>
         <div class="modal-body" style="display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 1.5rem 1.25rem 1.5rem;">
-          <!-- AI Assistant Toolbar -->
-          <div class="ai-assistant-toolbar" id="view-braindump-ai-toolbar" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">
-            <span class="ai-toolbar-label"><i data-lucide="sparkles"></i> <span data-i18n="braindump.ai_assistant">AI Assistant:</span></span>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="grammar" data-target="modal-quill" title="Correct grammar and spelling while strictly preserving your voice" data-i18n-title="braindump.fix_grammar_tip">
-              <i data-lucide="check-check"></i> <span data-i18n="braindump.fix_grammar">Fix Grammar</span>
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="refine" data-target="modal-quill" title="Refine into articulate prose while strictly preserving your voice" data-i18n-title="braindump.refine_voice_tip">
-              <i data-lucide="sparkles"></i> <span data-i18n="braindump.refine_voice">Refine Voice</span>
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="summarize" data-target="modal-quill" title="Summarize into core idea and key takeaways" data-i18n-title="braindump.summarize_tip">
-              <i data-lucide="file-text"></i> <span data-i18n="braindump.summarize">Summarize</span>
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="expand" data-target="modal-quill" title="Expand on your note idea with practical considerations" data-i18n-title="braindump.expand_idea_tip">
-              <i data-lucide="maximize-2"></i> <span data-i18n="braindump.expand_idea">Expand Idea</span>
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="tasks" data-target="modal-quill" title="Extract actionable to-dos into your task manager" data-i18n-title="braindump.extract_tasks_tip">
-              <i data-lucide="list-todo"></i> <span data-i18n="braindump.extract_tasks">Extract Tasks</span>
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="organize_dump" data-target="modal-quill" title="Organize note into structured tasks, ideas, goals, and habits" data-i18n-title="braindump.organize_note_tip">
-              <i data-lucide="layout-grid"></i> <span data-i18n="braindump.organize_note">Organize Note</span>
-            </button>
-          </div>
           <div id="view-braindump-editor-container" style="margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 200px; overflow: hidden;"><div id="view-braindump-editor" dir="auto" style="min-height: 180px; font-family: var(--font-body); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;"></div></div>
           <div id="view-braindump-checklist-container" dir="auto" style="display: none; margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); padding: 1rem; flex-direction: column; flex: 0 0 auto; overflow: visible; max-height: none;"></div>
           <div id="view-braindump-related" style="margin-top: 1.5rem; display: none; padding-top: 1rem; border-top: 1px solid var(--border);">
             <h4 style="margin: 0 0 0.5rem 0; font-size: 0.9rem; opacity: 0.8; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="link" style="width: 14px; height: 14px;"></i> <span data-i18n="braindump.related_notes">Related Notes</span></h4>
             <div id="view-braindump-related-list" dir="auto" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
           </div>
+        </div>
+        <!-- Secondary AI Assistant Panel -->
+        <div class="ai-assistant-toolbar note-ai-sheet" id="view-braindump-ai-toolbar" hidden style="display: none;">
+          <span class="ai-toolbar-label"><i data-lucide="sparkles"></i> <span data-i18n="braindump.ai_assistant">AI Assistant:</span></span>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="grammar" data-target="modal-quill" title="Correct grammar and spelling while strictly preserving your voice" data-i18n-title="braindump.fix_grammar_tip">
+            <i data-lucide="check-check"></i> <span data-i18n="braindump.fix_grammar">Fix Grammar</span>
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="refine" data-target="modal-quill" title="Refine into articulate prose while strictly preserving your voice" data-i18n-title="braindump.refine_voice_tip">
+            <i data-lucide="sparkles"></i> <span data-i18n="braindump.refine_voice">Refine Voice</span>
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="summarize" data-target="modal-quill" title="Summarize into core idea and key takeaways" data-i18n-title="braindump.summarize_tip">
+            <i data-lucide="file-text"></i> <span data-i18n="braindump.summarize">Summarize</span>
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="expand" data-target="modal-quill" title="Expand on your note idea with practical considerations" data-i18n-title="braindump.expand_idea_tip">
+            <i data-lucide="maximize-2"></i> <span data-i18n="braindump.expand_idea">Expand Idea</span>
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="tasks" data-target="modal-quill" title="Extract actionable to-dos into your task manager" data-i18n-title="braindump.extract_tasks_tip">
+            <i data-lucide="list-todo"></i> <span data-i18n="braindump.extract_tasks">Extract Tasks</span>
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="organize_dump" data-target="modal-quill" title="Organize note into structured tasks, ideas, goals, and habits" data-i18n-title="braindump.organize_note_tip">
+            <i data-lucide="layout-grid"></i> <span data-i18n="braindump.organize_note">Organize Note</span>
+          </button>
         </div>
         <div class="note-actions-sheet" id="note-actions-sheet" role="menu" aria-label="More actions" data-i18n-aria-label="braindump.more_actions" style="display: none;">
           <div id="note-color-picker" class="note-color-picker" role="radiogroup" aria-label="Note color" data-i18n-aria="note.color_label">
@@ -1943,6 +1948,8 @@
           <button type="button" id="modal-convert-type-btn" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="check-square"></i> <span id="modal-convert-type-label" data-i18n="braindump.convert_to_checklist">Convert to checklist</span></button>
           <button type="button" id="modal-export-md-braindump" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="file-down"></i> <span data-i18n="braindump.export_md">Export .md</span></button>
           <button type="button" id="modal-share-braindump" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="share-2"></i> <span data-i18n="braindump.share_card">Share Card</span></button>
+          <div class="note-actions-divider"></div>
+          <button type="button" id="modal-discard-braindump" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="x-circle"></i> <span data-i18n="braindump.discard_changes">Discard changes</span></button>
         </div>
         <div class="note-sheet-footer">
           <div class="custom-folder-dropdown" id="view-folder-dropdown-container">
@@ -1955,6 +1962,7 @@
             <input type="hidden" id="view-braindump-folder" value="">
           </div>
           <div class="note-sheet-footer-actions">
+            <button type="button" id="note-ai-toggle-btn" class="btn-icon" aria-label="AI Assistant" data-i18n-aria="braindump.ai_assistant_label" title="AI Assistant" data-i18n-title="braindump.ai_assistant_label" aria-expanded="false" aria-controls="view-braindump-ai-toolbar"><i data-lucide="sparkles"></i></button>
             <button type="button" id="note-more-actions-btn" class="btn-icon" aria-label="More actions" data-i18n-aria="braindump.more_actions" title="More actions" data-i18n-title="braindump.more_actions" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>
             <button type="button" id="modal-save-braindump" class="btn btn-primary" data-i18n="note.save">Save</button>
           </div>
@@ -1999,6 +2007,17 @@
           <button class="btn btn-primary folder-modal-save-btn" id="save-folder-btn">
             <i data-lucide="check" style="width: 15px; height: 15px;"></i> <span data-i18n="common.save">Save Folder</span>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="modal-note-discard" role="alertdialog" aria-modal="true" aria-hidden="true" aria-labelledby="discard-title" aria-describedby="discard-desc">
+      <div class="modal-content modal-sm">
+        <div class="modal-header"><h3 id="discard-title" data-i18n="braindump.discard_changes">Discard changes</h3></div>
+        <div class="modal-body"><p id="discard-desc" data-i18n="braindump.discard_prompt">Discard your unsaved edits?</p></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-initial-focus data-close-modal="modal-note-discard" data-i18n="braindump.keep_editing">Keep editing</button>
+          <button type="button" class="btn btn-danger" id="confirm-note-discard" data-i18n="ai.discard">Discard</button>
         </div>
       </div>
     </div>
@@ -2692,7 +2711,7 @@
     </div>
 
     <!-- App Lock Screen Overlay -->
-    <div id="app-lock-screen" style="display: none; position: fixed; inset: 0; background: var(--bg-primary); z-index: 99999; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
+    <div id="app-lock-screen" style="display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; background: var(--bg-primary); z-index: 99999; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
       <div style="max-width: 320px; width: 90%; text-align: center; background: var(--bg-secondary); padding: 2.5rem 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-lg);">
         <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--bg-tertiary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: var(--accent-primary);">
           <i data-lucide="lock" style="width: 24px; height: 24px;"></i>

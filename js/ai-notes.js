@@ -453,9 +453,10 @@ window.AINotes = (function() {
       if (window.App && typeof window.App.openLayer === 'function') {
         window.App.openLayer('ask-notes', closeDialogDOM);
       }
-      const isTouch = typeof window !== 'undefined'
-        && typeof window.matchMedia === 'function'
-        && Boolean(window.matchMedia('(hover: none)')?.matches);
+      const hoverNoneMedia = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        ? window.matchMedia('(hover: none)')
+        : null;
+      const isTouch = Boolean(hoverNoneMedia && hoverNoneMedia.matches);
       if (isTouch) {
         const heading = (typeof document !== 'undefined' && typeof document.getElementById === 'function' && document.getElementById('ask-notes-title'))
           || (typeof modal.querySelector === 'function' ? modal.querySelector('.chat-header h3') : null);

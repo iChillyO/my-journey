@@ -531,6 +531,10 @@ window.Auth = (function() {
       el.hidden = !active;
       el.style.display = active ? 'block' : 'none';
     });
+    const authScreen = document.getElementById('auth-screen');
+    if (authScreen && typeof authScreen.scrollTop === 'number') {
+      authScreen.scrollTop = 0;
+    }
     if (stepId === 'auth-step-focus') paintFocusChoices();
     if (stepId === 'auth-step-theme') {
       selectedTheme = 'system';
@@ -539,7 +543,10 @@ window.Auth = (function() {
     focusStep(stepId);
   }
 
+  let focusRequest = 0;
+
   function focusStep(stepId) {
+    const request = ++focusRequest;
     const map = {
       'auth-step-welcome': 'onboard-get-started',
       'auth-step-login': 'auth-email',
@@ -551,7 +558,21 @@ window.Auth = (function() {
     const el = document.getElementById(map[stepId]);
     if (el && el.focus) {
       setTimeout(() => {
-        try { el.focus(); } catch (err) {}
+        if (request !== focusRequest) return;
+        // Let the browser reveal text fields above the keyboard.
+        if (stepId === 'auth-step-login' || stepId === 'auth-step-signup' || stepId === 'auth-step-name') {
+          try { el.focus(); } catch (err) {}
+          return;
+        }
+        try {
+          el.focus({ preventScroll: true });
+        } catch (err) {
+          try { el.focus(); } catch (err2) {}
+        }
+        const authScreen = document.getElementById('auth-screen');
+        if (request === focusRequest && authScreen && typeof authScreen.scrollTop === 'number') {
+          authScreen.scrollTop = 0;
+        }
       }, 0);
     }
   }
@@ -652,7 +673,7 @@ window.Auth = (function() {
       return;
     }
     const modal = document.getElementById('modal-logout');
-    if (modal && !options?.force) {
+    if (modal && !(options && options.force)) {
       openLogoutDialog();
       return;
     }
@@ -828,22 +849,27 @@ window.Auth = (function() {
   function resetLogoutDialogText() {
     const desc = document.getElementById('logout-dialog-desc');
     if (desc) {
+      desc.setAttribute('data-i18n', 'logout.desc');
       desc.textContent = t('logout.desc', 'Choose whether content stored on this device stays here. Removing it does not delete your account on the server.');
     }
     const keepBtn = document.getElementById('logout-keep-btn');
     if (keepBtn) {
+      keepBtn.setAttribute('data-i18n', 'logout.keep_btn');
       keepBtn.textContent = t('logout.keep_btn', 'Keep data on this device');
     }
   }
 
   function showSyncingChangesState() {
-    const desc = document.getElementById('logout-dialog-desc');
-    const syncMsg = (typeof I18n !== 'undefined' && I18n.t) ? I18n.t('logout.syncing_changes') : 'Syncing your changes...';
-    if (desc) desc.textContent = syncMsg;
-    const keepBtn = document.getElementById('logout-keep-btn');
-    if (keepBtn) keepBtn.textContent = syncMsg;
+    const key = 'logout.syncing_changes';
+    const syncMsg = t(key, 'Syncing your changes...');
+    for (const id of ['logout-dialog-desc', 'logout-keep-btn']) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      el.setAttribute('data-i18n', key);
+      el.textContent = syncMsg;
+    }
     setLogoutButtonsDisabled(true);
-    updateSyncStatus('syncing', syncMsg);
+    updateSyncStatus('syncing', syncMsg, key);
     if (window.App && typeof window.App.showToast === 'function') {
       window.App.showToast(syncMsg, 'info');
     }
@@ -1232,6 +1258,7 @@ window.Auth = (function() {
   }
 
   function hideAuthScreen() {
+    focusRequest++;
     const authScreen = document.getElementById('auth-screen');
     if (!authScreen) return;
     authScreen.classList.remove('is-open');
@@ -1250,6 +1277,9 @@ window.Auth = (function() {
     authScreen.classList.add('is-open');
     authScreen.style.display = 'flex';
     authScreen.setAttribute('aria-hidden', 'false');
+    if (typeof authScreen.scrollTop === 'number') {
+      authScreen.scrollTop = 0;
+    }
   }
 
   function showOnboarding() {
@@ -1457,7 +1487,7 @@ window.Auth = (function() {
 
           // Skip soft-delete when cloud updated_at is newer than the queue op timestamp
           if (cloudRow && cloudTime > opDeleteTime) {
-            if (window.MJStorage?.clearTombstone) {
+            if (window.MJStorage && window.MJStorage.clearTombstone) {
               window.MJStorage.clearTombstone(op.key, op.id);
             }
             continue;
@@ -1474,7 +1504,7 @@ window.Auth = (function() {
             if (op.retryCount < 3) {
               remaining.push(op);
             }
-          } else if (window.MJStorage?.clearTombstone) {
+          } else if (window.MJStorage && window.MJStorage.clearTombstone) {
             window.MJStorage.clearTombstone(op.key, op.id);
           }
         }
@@ -1736,7 +1766,7 @@ window.Auth = (function() {
     if (!window.App || typeof window.App.refreshActive !== 'function') return;
     try {
       window.App.refreshActive();
-    } catch {
+    } catch (e) {
       console.error('Active module refresh failed after sync');
     }
   }
@@ -1947,7 +1977,7 @@ window.Auth = (function() {
         const toUpload = excludeStarter(mergedResult.toUpload);
 
         // 3. Clear local tombstones that have been superseded or reconciled
-        if (window.MJStorage?.clearTombstone && Array.isArray(mergedResult.tombstonesToClear)) {
+        if (window.MJStorage && window.MJStorage.clearTombstone && Array.isArray(mergedResult.tombstonesToClear)) {
           mergedResult.tombstonesToClear.forEach(id => window.MJStorage.clearTombstone(localKey, id));
         }
 
@@ -1957,7 +1987,7 @@ window.Auth = (function() {
             deleted: true,
             updated_at: new Date().toISOString()
           }).eq('id', id).eq('user_id', currentUser.id);
-          if (!delErr && window.MJStorage?.clearTombstone) {
+          if (!delErr && window.MJStorage && window.MJStorage.clearTombstone) {
             window.MJStorage.clearTombstone(localKey, id);
           }
         }
@@ -2164,8 +2194,8 @@ window.Auth = (function() {
   }
 
   async function deleteCloudAccountAndData() {
-    if (!currentUser || !window.SupabaseClient?.client) {
-      if (window.App?.showToast) window.App.showToast(t('auth.not_signed_in_cloud', 'You are not signed in to a cloud account.'), 'info');
+    if (!currentUser || !(window.SupabaseClient && window.SupabaseClient.client)) {
+      if (window.App && window.App.showToast) window.App.showToast(t('auth.not_signed_in_cloud', 'You are not signed in to a cloud account.'), 'info');
       return;
     }
 
@@ -2192,12 +2222,12 @@ window.Auth = (function() {
       updateSyncStatus('local');
       notifyAuthChanged();
 
-      if (window.App?.showToast) {
+      if (window.App && window.App.showToast) {
         window.App.showToast(t('auth.cloud_data_deleted', 'Your cloud data has been deleted. Local records on this device remain safe.'), 'success');
       }
     } catch (err) {
       console.error('Error deleting cloud data:', err);
-      if (window.App?.showToast) {
+      if (window.App && window.App.showToast) {
         window.App.showToast(t('auth.cloud_delete_failed', 'Could not delete all cloud records. Please try again.'), 'error');
       }
     }

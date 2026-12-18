@@ -1852,9 +1852,9 @@ window.Backup = (function() {
     const confirmExportEncBtn = document.getElementById('btn-confirm-export-encrypted');
     if (confirmExportEncBtn) {
       confirmExportEncBtn.addEventListener('click', async () => {
-        const pass = document.getElementById('enc-backup-password')?.value || '';
-        const confirm = document.getElementById('enc-backup-confirm')?.value || '';
-        const hint = document.getElementById('enc-backup-hint')?.value || '';
+        const pass = document.getElementById('enc-backup-password') ? document.getElementById('enc-backup-password').value : '';
+        const confirm = document.getElementById('enc-backup-confirm') ? document.getElementById('enc-backup-confirm').value : '';
+        const hint = document.getElementById('enc-backup-hint') ? document.getElementById('enc-backup-hint').value : '';
         const errBox = document.getElementById('enc-export-error');
 
         if (!pass || pass.length < 6) {

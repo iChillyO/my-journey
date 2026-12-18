@@ -188,6 +188,7 @@ button.logo-badge:focus-visible {
 .nav-item span {
   overflow: hidden;
   min-width: 0;
+  overflow-wrap: break-word;
   overflow-wrap: anywhere;
   opacity: 1;
   transition: opacity var(--transition);
@@ -271,6 +272,7 @@ button.logo-badge:focus-visible {
 .sync-status-text {
   overflow: hidden;
   min-width: 0;
+  overflow-wrap: break-word;
   overflow-wrap: anywhere;
   white-space: normal;
   line-height: 1.3;

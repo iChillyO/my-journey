@@ -151,9 +151,9 @@ test('desktop web Notes render the Keep bar and not the header add buttons', () 
   assert.equal(html.includes('id="toggle-form-btn"'), false);
 });
 
-test('mobile CSS hides empty-state add buttons in Notes, Tasks, and Goals', () => {
+test('mobile CSS keeps empty-state add buttons visible in Notes, Tasks, and Goals while expanding editor height', () => {
   const block = extractMediaBlock(readRel('css/mobile.css'));
-  assert.match(
+  assert.doesNotMatch(
     block,
     /#section-braindump\s+\.empty-state-cta\s*,\s*#section-tasks\s+\.empty-state-cta\s*,\s*#section-goals\s+\.empty-state-cta\s*\{[^}]*display:\s*none\s*!important/
   );
@@ -607,9 +607,9 @@ test('keyboard debug readout stays off unless mj_debug_kb is 1 and then shows nu
   assert.equal(/[A-Za-z]/.test(rest.replace(/px/g, '')), false);
 });
 
-test('sw.js CACHE_NAME is my-journey-v110', () => {
+test('sw.js CACHE_NAME is my-journey-v114', () => {
   const sw = readRel('sw.js');
   const match = sw.match(/const\s+CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(match);
-  assert.equal(match[1], 'my-journey-v110');
+  assert.equal(match[1], 'my-journey-v114');
 });

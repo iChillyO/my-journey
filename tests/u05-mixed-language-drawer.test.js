@@ -242,7 +242,8 @@ describe('U05: Mixed-language drawer, brand consistency, Arabic audit, RTL & lar
     };
 
     vm.runInNewContext(readRel('js/i18n.js'), context, { filename: 'js/i18n.js' });
-    vm.runInNewContext(readRel('js/auth.js'), context, { filename: 'js/auth.js' });
+    const auth = readRel('js/auth.js').replace('    init,', '    init, showSyncingChangesState, resetLogoutDialogText,');
+    vm.runInNewContext(auth, context, { filename: 'js/auth.js' });
 
     assert.strictEqual(elements.get('onboard-welcome-title').textContent, 'رحلتي');
     assert.strictEqual(elements.get('sidebar-logo-text').textContent, 'رحلتي');
@@ -275,6 +276,32 @@ describe('U05: Mixed-language drawer, brand consistency, Arabic audit, RTL & lar
       context.I18n.setLocale('ar', true);
       assert.strictEqual(textEl.textContent, 'متصل • متزامن');
       assert.strictEqual(elements.get('sidebar-logo-text').textContent, 'رحلتي');
+
+      context.I18n.setLocale('en', true);
+      const desc = makeFakeElement('logout-dialog-desc');
+      const keep = makeFakeElement('logout-keep-btn');
+      elements.set('logout-dialog-desc', desc);
+      elements.set('logout-keep-btn', keep);
+      const spinner = elements.get('sync-status-icon');
+      context.Auth.showSyncingChangesState();
+      for (const locale of ['en', 'ar', 'en']) {
+        context.I18n.setLocale(locale, true);
+        const catalog = JSON.parse(readRel('locales/' + locale + '.json'));
+        assert.strictEqual(textEl.getAttribute('data-i18n'), 'logout.syncing_changes');
+        for (const el of [textEl, desc, keep]) {
+          assert.strictEqual(el.textContent, catalog['logout.syncing_changes']);
+        }
+        assert.strictEqual(indicatorEl.title, catalog['sync.tooltip_syncing']);
+        assert.strictEqual(indicatorEl.getAttribute('aria-label'), catalog['sync.aria_syncing']);
+        assert.ok(spinner.classList.contains('spin'));
+        assert.strictEqual(keep.disabled, true);
+      }
+      context.Auth.resetLogoutDialogText();
+      context.Auth.updateSyncStatus('error', 'Opaque failure');
+      context.I18n.setLocale('ar', true);
+      assert.strictEqual(textEl.textContent, 'Opaque failure');
+      assert.strictEqual(desc.textContent, context.I18n.t('logout.desc'));
+      assert.strictEqual(keep.textContent, context.I18n.t('logout.keep_btn'));
     });
   });
 
@@ -364,8 +391,8 @@ describe('U05: Mixed-language drawer, brand consistency, Arabic audit, RTL & lar
     assert.strictEqual(reducedCount, 3, 'CSS must keep exact 3 prefers-reduced-motion blocks');
   });
 
-  test('Service worker CACHE_NAME is bumped to my-journey-v110', () => {
+  test('Service worker CACHE_NAME is bumped to my-journey-v114', () => {
     const sw = readRel('sw.js');
-    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v110';"));
+    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v114';"));
   });
 });
