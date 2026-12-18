@@ -610,9 +610,9 @@ test('U04 clear Back autosave status and explicit Discard path for new and exist
   assert.equal(h.toasts[h.toasts.length - 1].message, 'Saved');
 });
 
-test('sw.js CACHE_NAME is bumped to my-journey-v113', () => {
+test('sw.js CACHE_NAME is bumped to my-journey-v114', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v113';/);
+  assert.match(sw, /const\s+CACHE_NAME\s*=\s*'my-journey-v114';/);
 });
 
 require('./u04-confirm.cjs')(setupBrainDumpHarness);

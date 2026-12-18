@@ -4,7 +4,7 @@
  * 2. Dots stay on the physical right (and the Pinned badge on the left) in RTL.
  * 3. computeCardMenuPosition keeps the menu inside the safe band between header and tab bar.
  * 4. Menu is portaled with a high z-index, closes on scroll and on render().
- * 5. sw.js CACHE_NAME bumped to my-journey-v113.
+ * 5. sw.js CACHE_NAME bumped to my-journey-v114.
  */
 
 const { test } = require('node:test');
@@ -223,7 +223,7 @@ test('card click handler uses findOpenCardMenu, not container.querySelector, for
 });
 
 test('sw.js cache name is bumped', () => {
-  assert.match(read('sw.js'), /CACHE_NAME = 'my-journey-v113'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'my-journey-v114'/);
 });
 
 test('no emoji in changed files', () => {
