@@ -1432,6 +1432,10 @@ input[type="checkbox"].ms-checkbox:active {
  * ============================================ */
 .auth-screen {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   display: none;
   align-items: center;
@@ -3474,6 +3478,10 @@ body[data-contrast="high"][data-theme="dark"] {
 
 .themed-select-scrim {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   background: transparent;
   z-index: 1199;
@@ -3748,6 +3756,10 @@ body:has(.themed-select-popover.is-sheet.active) .themed-select-scrim {
    ========================================================================== */
 .quick-capture-scrim {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   z-index: 1099;
   background: var(--backdrop-scrim, rgba(0, 0, 0, 0.38));
