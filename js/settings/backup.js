@@ -3,7 +3,23 @@
  * ============================================ */
 
 window.SettingsBackup = (function() {
-  function t(key, params) { return window.I18n ? window.I18n.t(key, params) : (key || ''); }
+  function t(key, fallback, params) {
+    let actualFallback = typeof fallback === 'string' ? fallback : undefined;
+    let actualParams = typeof fallback === 'object' && fallback !== null ? fallback : params;
+    if (window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key, actualParams);
+      if (val && val !== key) return val;
+    }
+    if (typeof actualFallback === 'string') {
+      if (actualParams && typeof actualParams === 'object') {
+        return actualFallback.replace(/\{(\w+)\}/g, function(m, k) {
+          return k in actualParams ? actualParams[k] : m;
+        });
+      }
+      return actualFallback;
+    }
+    return key || '';
+  }
 
   function getLocalDateStr(d = new Date()) {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
@@ -212,7 +228,52 @@ window.SettingsBackup = (function() {
     }
   }
 
+  function updateStarterDataState() {
+    const statusEl = document.getElementById('settings-starter-status');
+    const btnEl = document.getElementById('btn-settings-remove-starter');
+    const count = (window.StarterContent && typeof window.StarterContent.countStarterItems === 'function')
+      ? window.StarterContent.countStarterItems()
+      : 0;
+    if (statusEl) {
+      if (count === 0) {
+        statusEl.textContent = t('starter.settings_status_empty', 'No sample items in this workspace.');
+      } else if (count === 1) {
+        statusEl.textContent = t('starter.settings_status_single', '1 sample item in this workspace.');
+      } else {
+        statusEl.textContent = t('starter.settings_status_count', '{count} sample items in this workspace.', { count: count });
+      }
+    }
+    if (btnEl) {
+      btnEl.disabled = count === 0;
+    }
+  }
+
+  function removeDemoData() {
+    let removed = 0;
+    if (window.StarterContent && typeof window.StarterContent.removeStarterContent === 'function') {
+      removed = window.StarterContent.removeStarterContent();
+    }
+    if (window.Reminders && typeof window.Reminders.updateRemindersBadge === 'function') {
+      window.Reminders.updateRemindersBadge();
+    }
+    if (window.Dashboard && typeof window.Dashboard.render === 'function') {
+      window.Dashboard.render();
+    }
+    if (window.App && typeof window.App.refreshActive === 'function') {
+      window.App.refreshActive();
+    }
+    updateStarterDataState();
+    updateStorageDisplay();
+    if (window.App && typeof window.App.showToast === 'function') {
+      const msg = removed > 0
+        ? t('starter.samples_removed', 'Sample items removed')
+        : t('starter.settings_status_empty', 'No sample items in this workspace.');
+      window.App.showToast(msg, removed > 0 ? 'success' : 'info');
+    }
+  }
+
   async function updateStorageDisplay() {
+    updateStarterDataState();
     const textEl = document.getElementById('storage-usage-text');
     const barEl = document.getElementById('storage-usage-bar');
     const notesEl = document.getElementById('storage-notes-count');
@@ -496,6 +557,12 @@ window.SettingsBackup = (function() {
     if (wipeWorkspaceBtn) {
       wipeWorkspaceBtn.addEventListener('click', resetWorkspace);
     }
+
+    const removeStarterBtn = document.getElementById('btn-settings-remove-starter');
+    if (removeStarterBtn) {
+      removeStarterBtn.addEventListener('click', removeDemoData);
+    }
+    updateStarterDataState();
   }
 
   const module = {
@@ -504,6 +571,8 @@ window.SettingsBackup = (function() {
     exportNotesToMarkdown,
     exportNotesToTxt,
     updateStorageDisplay,
+    updateStarterDataState,
+    removeDemoData,
     clearAppCache,
     resetWorkspace,
     setupEventListeners

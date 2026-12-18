@@ -38,6 +38,9 @@ test('U02 CSS: onboarding aligns to top on short viewports, scrolls vertically, 
   assert.match(secCss, /@media\s*\(max-width:\s*360px\),\s*\(max-height:\s*640px\)\s*\{[^}]*\.auth-card\s*\{[^}]*padding:\s*1\.25rem\s*!important;/s);
   assert.match(compCss, /#focus-limit-note:empty\s*\{[^}]*min-height:\s*0;[^}]*height:\s*0;/s);
 
+  assert.match(compCss, /\.onboard-choice-list\s*\{[^}]*display: grid;[^}]*grid-gap: 0\.45rem;\s*gap: 0\.45rem;/);
+  assert.match(compCss, /#onboard-theme-group\s*\{[^}]*grid-template-columns: repeat\(3,/);
+
   // Wrapped enlarged fonts stay usable without button clipping
   const choiceMatch = compCss.match(/\n\.onboard-choice\s*\{([^}]+)\}/);
   assert.ok(choiceMatch);
@@ -114,6 +117,9 @@ test('U02 JS: transitioning to #auth-step-focus resets #auth-screen scrollTop to
    'onboard-get-started', 'onboard-name', 'onboard-name-skip', 'onboard-focus-continue', 'onboard-focus-skip', 'onboard-theme-continue',
    'focus-limit-note', 'sidebar', 'main-content'].forEach(id => makeEl(id));
 
+  ['onboard-have-account', 'auth-email', 'show-signup', 'signup-email', 'signup-back', 'auth-back']
+    .forEach(id => makeEl(id));
+
   const focusBtns = ['tasks', 'habits', 'goals', 'journal', 'braindump'].map(k => makeEl('focus-' + k, { dataset: { focus: k } }));
   const themeBtns = ['light', 'dark', 'system'].map(k => makeEl('theme-' + k, { dataset: { themeChoice: k } }));
 
@@ -159,23 +165,46 @@ test('U02 JS: transitioning to #auth-step-focus resets #auth-screen scrollTop to
     key: ''
   });
 
-  // Step 1: Get started -> Name; simulate scrolled screen before advancing to Focus
-  tap('onboard-get-started');
+  const flushFocus = () => new Promise(resolve => setTimeout(resolve, 0));
+  for (const [action, field] of [
+    ['onboard-have-account', 'auth-email'],
+    ['show-signup', 'signup-email'],
+    ['onboard-get-started', 'onboard-name']
+  ]) {
+    authScreen.scrollTop = 75;
+    tap(action);
+    assert.equal(authScreen.scrollTop, 0);
+    await flushFocus();
+    assert.deepEqual(els.get(field).focusCalls, [undefined]);
+    assert.equal(authScreen.scrollTop, 48, field + ' must retain native focus scrolling');
+    if (field === 'signup-email') {
+      tap('signup-back');
+      tap('auth-back');
+    }
+  }
+  assert.equal(els.get('auth-email').focusCalls.length, 1, 'skip stale login focus');
+
+  // Advance from the scrolled Name step.
   authScreen.scrollTop = 75;
   tap('onboard-name-skip');
 
   assert.equal(els.get('auth-step-focus').hidden, false);
   assert.equal(authScreen.scrollTop, 0, 'showStep must reset #auth-screen scrollTop to 0');
 
-  // Allow focusStep setTimeout(..., 0) to fire
-  await new Promise(r => setTimeout(r, 15));
+  await flushFocus();
+  assert.equal(els.get('onboard-name').focusCalls.length, 1);
   assert.equal(authScreen.scrollTop, 0, 'focusStep must preserve scrollTop === 0 with preventScroll focus');
   assert.deepEqual(els.get('focus-tasks').focusCalls[0], { preventScroll: true });
 
   // Selecting focus choices and tapping Continue / Skip works cleanly
   tap('focus-tasks');
   assert.equal(els.get('focus-tasks').getAttribute('aria-pressed'), 'true');
+  authScreen.scrollTop = 75;
   tap('onboard-focus-continue');
+  await flushFocus();
+  assert.equal(authScreen.scrollTop, 0);
+  assert.deepEqual(els.get('theme-system').focusCalls, [{ preventScroll: true }]);
+  assert.deepEqual(themeBtns.map(btn => btn.tabIndex), [0, 0, 0]);
   assert.equal(els.get('auth-step-theme').hidden, false);
 
   tap('onboard-theme-continue');
@@ -183,7 +212,7 @@ test('U02 JS: transitioning to #auth-step-focus resets #auth-screen scrollTop to
   assert.equal(global.window.App.started, true);
 });
 
-test('U02 compliance: zero emojis, ES2020-free js/auth.js diff, sw.js v109, and 3 prefers-reduced-motion blocks', () => {
+test('U02 compliance: zero emojis and 3 prefers-reduced-motion blocks', () => {
   const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   for (const rel of ['css/components.css', 'css/sections.css', 'js/auth.js', 'tests/u02-focus-heading.test.js']) {
     assert.equal(emojiRe.test(readRel(rel)), false, `${rel} must contain zero emojis`);

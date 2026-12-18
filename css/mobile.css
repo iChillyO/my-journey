@@ -853,6 +853,7 @@
   /* Reminders Modal as sheet under mobile-header */
   #modal-today-reminders {
     top: calc(56px + env(safe-area-inset-top, 0px)) !important;
+    height: calc(100vh - 56px - env(safe-area-inset-top, 0px)) !important;
     height: calc(100dvh - 56px - env(safe-area-inset-top, 0px)) !important;
     padding: 0 !important;
     align-items: flex-start !important;
@@ -864,6 +865,7 @@
     max-width: 100% !important;
     margin: 0 !important;
     border-radius: 0 0 16px 16px !important;
+    max-height: calc(100vh - 56px - env(safe-area-inset-top, 0px) - 20px) !important;
     max-height: calc(100dvh - 56px - env(safe-area-inset-top, 0px) - 20px) !important;
     transform: translateY(-16px);
     opacity: 0;
@@ -1234,6 +1236,10 @@
   .mobile-create-scrim {
     display: block;
     position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     inset: 0;
     background: rgba(0, 0, 0, 0.32);
     z-index: 96;

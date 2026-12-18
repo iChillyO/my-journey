@@ -450,7 +450,7 @@ window.MobileNav = (function() {
       document.removeEventListener('click', outsideClickListener);
     }
     outsideClickListener = (e) => {
-      if (!menu.contains(e.target) && !fab?.contains(e.target)) {
+      if (!menu.contains(e.target) && !(fab && fab.contains(e.target))) {
         closeCreateMenu();
       }
     };
@@ -675,7 +675,9 @@ window.MobileNav = (function() {
       const section = tab.dataset.section;
       if (section && window.App && typeof window.App.navigate === 'function') {
         const currentSection = getActiveSection();
-        const histSection = typeof window !== 'undefined' ? window.history?.state?.section : null;
+        const histSection = (typeof window !== 'undefined' && window.history && window.history.state)
+          ? window.history.state.section
+          : null;
         const alreadyNonDashboard = (currentSection && currentSection !== 'dashboard') || (histSection && histSection !== 'dashboard');
         if (alreadyNonDashboard) {
           window.App.navigate(section, { replaceHistory: true });
@@ -1051,7 +1053,9 @@ window.MobileNav = (function() {
           }
         }
         updateActiveTab();
-        window.Search?.syncPlaceholder?.();
+        if (window.Search && typeof window.Search.syncPlaceholder === 'function') {
+          window.Search.syncPlaceholder();
+        }
       }
     }
 

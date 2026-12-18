@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <script src="js/early-theme.js"></script>
+    <script src="js/webview-gate.js"></script>
+    <script src="js/compat-polyfills.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="color-scheme" content="light dark">
@@ -1390,6 +1392,21 @@
                 </button>
               </div>
 
+              <!-- Demo Data Management -->
+              <div class="settings-section" id="settings-starter-data-section">
+                <div style="background: var(--bg-tertiary); padding: 1.15rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                  <div style="flex: 1; min-width: 200px;">
+                    <div style="font-size: 0.925rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem;" data-i18n="starter.settings_title">Demo data</div>
+                    <p dir="auto" style="font-size: 0.775rem; color: var(--text-secondary); margin: 0 0 0.35rem 0; line-height: 1.45;" data-i18n="starter.settings_desc">Sample items are labeled and excluded from totals and reminders. Removing them keeps all items you created or edited.</p>
+                    <div id="settings-starter-status" dir="auto" style="font-size: 0.75rem; color: var(--text-tertiary);">No sample items in this workspace.</div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-remove-starter" style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                    <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                    <span data-i18n="starter.settings_remove_btn">Remove demo data</span>
+                  </button>
+                </div>
+              </div>
+
               <!-- 2. Primary Actions: Backup & Restore (Clean 2-Column Hero) -->
               <div class="settings-section">
                 <div class="settings-grid-2col">
@@ -2677,7 +2694,7 @@
     </div>
 
     <!-- App Lock Screen Overlay -->
-    <div id="app-lock-screen" style="display: none; position: fixed; inset: 0; background: var(--bg-primary); z-index: 99999; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
+    <div id="app-lock-screen" style="display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; background: var(--bg-primary); z-index: 99999; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
       <div style="max-width: 320px; width: 90%; text-align: center; background: var(--bg-secondary); padding: 2.5rem 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-lg);">
         <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--bg-tertiary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: var(--accent-primary);">
           <i data-lucide="lock" style="width: 24px; height: 24px;"></i>
