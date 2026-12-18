@@ -149,7 +149,7 @@ function matchesSimpleSelector(el, selector) {
   if (!el || !selector) return false;
   const trimmed = String(selector).trim();
   if (trimmed.startsWith('.')) {
-    return el.classList && el.classList.contains(trimmed.slice(1));
+    return el.classList && trimmed.slice(1).split('.').every(name => el.classList.contains(name));
   }
   if (trimmed.startsWith('#')) {
     return el.id === trimmed.slice(1);
@@ -401,9 +401,10 @@ describe('U06: Search in touch layout and physical keyboard navigation', () => {
 
     // No inline overflow-x clipping on search filter container
     assert.ok(
-      /<div class="search-filter-pills" id="search-filter-pills" role="tablist" aria-label="Filter search categories">/.test(html),
+      /<div class="search-filter-pills" id="search-filter-pills" role="tablist" aria-label="Filter search categories" data-i18n-aria-label="search.filter_pills_aria">/.test(html),
       'index.html #search-filter-pills must rely on CSS classes instead of inline overflow-x: auto'
     );
+    assert.match(html, /id="search-input"[^>]*aria-label="Search workspace" data-i18n-aria-label="search.input_aria" role="searchbox">/);
     assert.ok(html.includes('margin-inline-end: 0.75rem;'), 'Search input icon must use logical margin-inline-end');
     assert.ok(html.includes('class="search-meta-row"'), 'Semantic search & hint row must use .search-meta-row');
     assert.ok(html.includes('id="search-keyboard-hint" class="search-keyboard-hint"'), 'Keyboard hint must expose .search-keyboard-hint hook');
@@ -422,7 +423,18 @@ describe('U06: Search in touch layout and physical keyboard navigation', () => {
     const mobPills = mobileCss.match(/\.search-filter-pills\s*\{[^}]*\}/);
     assert.ok(mobPills && mobPills[0].includes('flex-wrap: wrap !important;') && mobPills[0].includes('overflow-x: visible !important;'),
       'css/mobile.css .search-filter-pills must wrap cleanly with visible overflow on narrow screens');
-    assert.ok(mobPills[0].includes('gap: 10px 6px !important;'), 'Wrapped filter rows must preserve non-overlapping 44px tap spacing');
+    assert.match(mobPills[0], /gap: 0 !important;/);
+    assert.match(mobPills[0], /padding: 4px 0;/);
+    assert.doesNotMatch(mobPills[0], /padding-(inline|block)/);
+    const pillBox = mobileCss.match(/\.search-filter-pill\s*\{[^}]*\}/)[0];
+    for (const rule of ['min-width: 44px;', 'min-height: 44px;', 'margin: 3px;', 'flex: none;', 'max-width: calc(100% - 6px);']) {
+      assert.ok(pillBox.includes(rule), rule);
+    }
+    assert.doesNotMatch(compCss + mobileCss, /\.search-filter-pill::?(before|after)/);
+    for (const state of ['focus', 'focus-visible']) {
+      const selectors = ['filter-pill', 'close', 'result-item'].map(name => '.search-' + name + ':' + state);
+      assert.ok(compCss.includes(selectors.join(',\n') + ' {\n  outline: 2px solid var(--accent-primary);'));
+    }
     assert.ok(
       /\.search-keyboard-hint\s*\{\s*display:\s*none\s*!important;\s*\}/m.test(mobileCss),
       'css/mobile.css must hide .search-keyboard-hint in mobile/narrow touch layout'
@@ -533,6 +545,7 @@ describe('U06: Search in touch layout and physical keyboard navigation', () => {
     // 4. ArrowDown from input + Enter opens highlighted result and avoids yanking focus back to #search-btn
     h.searchInput.focus();
     h.document.dispatchKeydown({ key: 'ArrowDown' });
+    assert.strictEqual(h.document.activeElement, h.searchInput);
     const cards = h.searchResults.querySelectorAll('.search-result-item');
     assert.strictEqual(cards[0].classList.contains('keyboard-selected'), true);
     assert.strictEqual(cards[0].getAttribute('tabindex'), '0');
@@ -540,7 +553,8 @@ describe('U06: Search in touch layout and physical keyboard navigation', () => {
 
     // Moving focus to a filter pill and pressing Enter must NOT open the stale result
     h.pills[4].focus();
-    h.document.dispatchKeydown({ key: 'Enter' });
+    assert.equal(h.document.dispatchKeydown({ key: 'Enter' }).defaultPrevented, false);
+    assert.strictEqual(cards[0].classList.contains('keyboard-selected'), false);
     assert.strictEqual(h.navigationCalls.length, 0, 'Enter on a focused filter pill must not activate a search result');
 
     // ArrowDown while on a filter pill moves highlight and focus to the first result card, so Enter opens it
@@ -572,8 +586,67 @@ describe('U06: Search in touch layout and physical keyboard navigation', () => {
     assert.strictEqual(h.document.activeElement, h.searchBtn, 'Escape must restore focus to prior trigger button');
   });
 
-  test('Service worker CACHE_NAME is bumped to my-journey-v110', () => {
+  test('Tab focus reanchors arrows and Enter opens the focused result once', () => {
+    const h = createSearchHarness();
+    h.Search.open();
+    h.flushTimers();
+    h.searchInput.value = 'Alpha';
+    h.searchInput.dispatchEvent({ type: 'input' });
+    h.flushTimers();
+    const cards = h.searchResults.querySelectorAll('.search-result-item');
+    h.document.dispatchKeydown({ key: 'ArrowDown' });
+    cards[2].focus();
+    assert.equal(cards[0].classList.contains('keyboard-selected'), false);
+    assert.equal(cards[2].classList.contains('keyboard-selected'), true);
+    h.document.dispatchKeydown({ key: 'ArrowUp' });
+    assert.equal(h.document.activeElement, cards[1]);
+    h.document.dispatchKeydown({ key: 'Enter' });
+    assert.equal(h.navigationCalls.length, 1);
+    assert.equal(h.navigationCalls[0].sec, 'progress');
+  });
+
+  test('Input arrows retain typing focus and Enter routes to the highlighted item', () => {
+    const h = createSearchHarness();
+    h.Search.open();
+    h.flushTimers();
+    h.searchInput.value = 'Alpha';
+    h.searchInput.dispatchEvent({ type: 'input' });
+    h.flushTimers();
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp']) {
+      h.document.dispatchKeydown({ key });
+      assert.equal(h.document.activeElement, h.searchInput);
+    }
+    assert.equal(h.document.dispatchKeydown({ key: 'Enter' }).defaultPrevented, true);
+    assert.equal(h.navigationCalls.length, 1);
+    assert.equal(h.navigationCalls[0].sec, 'progress');
+  });
+
+  test('Localized model startup stays visible until ready or failed', () => {
+    for (const locale of ['en', 'ar']) {
+      for (const end of ['ready', 'failed']) {
+        const h = createSearchHarness({ locale });
+        const status = h.document.getElementById('ai-search-status');
+        const toggle = h.document.getElementById('ai-search-toggle');
+        let report;
+        h.window.AISearch = { initModel(progress, callback) { report = callback; } };
+        toggle.checked = true;
+        toggle.dispatchEvent({ type: 'change' });
+        const started = h.I18n.t('search.ai_model_downloading');
+        report(started);
+        h.flushTimers();
+        assert.equal(status.textContent, started);
+        assert.equal(status.style.display, 'inline');
+        const message = h.I18n.t('search.ai_model_' + end);
+        report(message);
+        assert.equal(status.textContent, message);
+        h.flushTimers();
+        assert.equal(status.style.display, 'none');
+      }
+    }
+  });
+
+  test('Service worker CACHE_NAME is bumped to my-journey-v115', () => {
     const sw = readRel('sw.js');
-    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v110';"));
+    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v115';"));
   });
 });

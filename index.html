@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <script src="js/early-theme.js"></script>
+    <script src="js/webview-gate.js"></script>
+    <script src="js/compat-polyfills.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="color-scheme" content="light dark">
@@ -66,9 +68,9 @@
           <p class="onboard-lead" data-i18n="onboarding.signin_lead">Back up and sync across devices. Notes already on this device stay here.</p>
           <form class="auth-form" id="auth-login-form">
             <label class="sr-only" for="auth-email" data-i18n="onboarding.email_placeholder">Email address</label>
-            <input type="email" id="auth-email" class="input" placeholder="Email address" autocomplete="email" data-i18n-placeholder="onboarding.email_placeholder">
+            <input type="email" id="auth-email" class="input" dir="auto" placeholder="Email address" autocomplete="email" data-i18n-placeholder="onboarding.email_placeholder">
             <label class="sr-only" for="auth-password" data-i18n="onboarding.password_placeholder">Password</label>
-            <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password" data-i18n-placeholder="onboarding.password_placeholder">
+            <input type="password" id="auth-password" class="input" dir="auto" placeholder="Password" autocomplete="current-password" data-i18n-placeholder="onboarding.password_placeholder">
             <p class="auth-error" id="auth-error" role="alert"></p>
             <button type="submit" class="btn btn-primary auth-btn" id="auth-submit" data-i18n="onboarding.signin_btn">Sign in</button>
           </form>
@@ -81,9 +83,9 @@
           <p class="onboard-lead" data-i18n="onboarding.signup_lead">Optional. An account is only used to back up and sync. Your name stays on this device.</p>
           <form class="auth-form" id="auth-signup-form">
             <label class="sr-only" for="signup-email" data-i18n="onboarding.email_placeholder">Email address</label>
-            <input type="email" id="signup-email" class="input" placeholder="Email address" autocomplete="email" data-i18n-placeholder="onboarding.email_placeholder">
+            <input type="email" id="signup-email" class="input" dir="auto" placeholder="Email address" autocomplete="email" data-i18n-placeholder="onboarding.email_placeholder">
             <label class="sr-only" for="signup-password" data-i18n="onboarding.create_password_placeholder">Password</label>
-            <input type="password" id="signup-password" class="input" placeholder="Create a password" autocomplete="new-password" data-i18n-placeholder="onboarding.create_password_placeholder">
+            <input type="password" id="signup-password" class="input" dir="auto" placeholder="Create a password" autocomplete="new-password" data-i18n-placeholder="onboarding.create_password_placeholder">
             <p class="auth-error" id="signup-error" role="alert"></p>
             <button type="submit" class="btn btn-primary auth-btn" id="signup-submit" data-i18n="onboarding.signup_btn">Create account</button>
           </form>
@@ -103,7 +105,7 @@
         <div id="auth-step-focus" class="auth-step" hidden>
           <h2 class="onboard-heading" data-i18n="onboarding.focus_title">What do you want to focus on?</h2>
           <p class="onboard-lead" data-i18n="onboarding.focus_lead">Choose up to three. This only orders a checklist on your dashboard.</p>
-          <div class="onboard-choice-list" role="group" aria-label="Focus areas">
+          <div class="onboard-choice-list" role="group" aria-label="Focus areas" data-i18n-aria-label="onboarding.focus_group_aria">
             <button type="button" class="onboard-choice" id="focus-tasks" data-focus="tasks" aria-pressed="false">
               <span data-i18n="onboarding.focus_tasks">Tasks</span><span class="onboard-choice-state"></span>
             </button>
@@ -128,7 +130,7 @@
         <div id="auth-step-theme" class="auth-step" hidden>
           <h2 class="onboard-heading" data-i18n="onboarding.theme_title">Choose a theme</h2>
           <p class="onboard-lead" data-i18n="onboarding.theme_lead">System follows this device. You can change it later in Settings.</p>
-          <div class="onboard-choice-list" id="onboard-theme-group" role="radiogroup" aria-label="Theme">
+          <div class="onboard-choice-list" id="onboard-theme-group" role="radiogroup" aria-label="Theme" data-i18n-aria-label="onboarding.theme_group_aria">
             <button type="button" class="onboard-choice" id="theme-light" role="radio" data-theme-choice="light" aria-checked="false" data-i18n="onboarding.theme_light">Light</button>
             <button type="button" class="onboard-choice" id="theme-dark" role="radio" data-theme-choice="dark" aria-checked="false" data-i18n="onboarding.theme_dark">Dark</button>
             <button type="button" class="onboard-choice is-selected" id="theme-system" role="radio" data-theme-choice="system" aria-checked="true" data-i18n="onboarding.theme_system">System</button>
@@ -140,16 +142,16 @@
     </div>
 
     <!-- ========== SIDEBAR ========== -->
-    <aside class="sidebar" id="sidebar" style="display: none;" aria-label="Application Sidebar">
+    <aside class="sidebar" id="sidebar" style="display: none;" aria-label="Application Sidebar" data-i18n-aria-label="nav.sidebar_aria">
       <div class="sidebar-header">
         <span class="logo-badge"><img src="assets/logo.png" width="34" height="34" alt=""></span>
-        <h1 class="logo-text">My Journey</h1>
+        <h1 class="logo-text" data-i18n="onboarding.app_title">My Journey</h1>
         <button class="sidebar-toggle" id="sidebar-toggle" title="Collapse/Expand Menu" aria-label="Collapse or expand sidebar menu" data-i18n-title="nav.collapse_menu" data-i18n-aria="nav.collapse_menu">
           <i data-lucide="menu"></i>
         </button>
       </div>
       
-      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Main Navigation">
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Main Navigation" data-i18n-aria-label="nav.main_nav_aria">
         <a class="nav-item active" data-section="dashboard" href="#" title="Dashboard" aria-current="page" data-i18n-title="nav.dashboard">
           <i data-lucide="layout-dashboard"></i><span data-i18n="nav.dashboard">Dashboard</span>
         </a>
@@ -181,7 +183,7 @@
         </div>
 
         <!-- Connectivity & Offline Sync Status Indicator -->
-        <button type="button" class="nav-item sync-status-nav-item" id="sync-status-indicator" title="All notes and changes synchronized. Click to force sync now." aria-label="Sync status: Online and synchronized. Click to force sync now." data-i18n-title="nav.sync_status_aria" data-i18n-aria="nav.sync_status_aria">
+        <button type="button" class="nav-item sync-status-nav-item" id="sync-status-indicator" title="Saved on this device. An account is optional." aria-label="Sync status: Saved on this device." data-i18n-title="sync.tooltip_saved_on_device" data-i18n-aria="sync.aria_saved_on_device">
           <div class="sync-icon-wrapper">
             <i data-lucide="cloud" id="sync-main-icon"></i>
             <i data-lucide="refresh-cw" id="sync-status-icon" style="display: none;"></i>
@@ -192,7 +194,7 @@
 
         <button class="nav-item" id="reminders-nav-btn" title="Today's Reminders &amp; Alerts" aria-label="Today's reminders and alerts" aria-expanded="false" data-i18n-title="nav.todays_reminders" data-i18n-aria-label="nav.todays_reminders" style="position: relative;">
           <i data-lucide="bell"></i><span data-i18n="nav.reminders">Reminders</span>
-          <span id="reminders-badge-count" style="display: none; position: absolute; right: 12px; top: 10px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 10px; min-width: 18px; text-align: center;">0</span>
+          <span id="reminders-badge-count" style="display: none; position: absolute; inset-inline-end: 12px; top: 10px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 10px; min-width: 18px; text-align: center;">0</span>
         </button>
         <button class="nav-item" id="search-btn" title="Search Everything" aria-label="Open universal search (Ctrl+K)" data-i18n-title="nav.search" data-i18n-aria="nav.search_aria">
           <i data-lucide="search"></i><span data-i18n="nav.search">Search</span>
@@ -208,20 +210,20 @@
 
     <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
-    <header class="mobile-header" id="mobile-header" aria-label="Mobile Navigation">
+    <header class="mobile-header" id="mobile-header" aria-label="Mobile Navigation" data-i18n-aria-label="mobile.navigation">
       <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation menu" data-i18n-aria-label="nav.open_menu">
         <i data-lucide="menu"></i>
       </button>
-      <div style="display: flex; align-items: center; gap: 10px; margin: 0;">
-        <button type="button" class="logo-badge" id="mobile-logo-btn" aria-label="Open navigation menu" data-i18n-aria-label="nav.open_menu">
+      <div style="display: flex; align-items: center; gap: 10px; margin: 0; min-width: 0; flex: 1;">
+        <button type="button" class="logo-badge" id="mobile-logo-btn" aria-label="Open navigation menu" data-i18n-aria-label="nav.open_menu" style="flex-shrink: 0;">
           <img src="assets/logo.png" width="34" height="34" alt="">
         </button>
-        <h1 class="logo-text" style="font-size: 1.25rem; margin: 0;">My Journey</h1>
+        <h1 class="logo-text" style="font-size: 1.25rem; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" data-i18n="onboarding.app_title">My Journey</h1>
       </div>
       <div style="display: flex; align-items: center; gap: 0.5rem;">
         <button class="mobile-menu-btn" id="mobile-reminders-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer; position: relative;" title="Today's Reminders" aria-label="Today's reminders and alerts" aria-expanded="false" data-i18n-title="nav.todays_reminders" data-i18n-aria="nav.mobile_reminders_aria">
           <i data-lucide="bell"></i>
-          <span id="mobile-reminders-badge" style="display: none; position: absolute; right: 2px; top: 2px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 8px;">0</span>
+          <span id="mobile-reminders-badge" style="display: none; position: absolute; inset-inline-end: 2px; top: 2px; background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 8px;">0</span>
         </button>
         <button type="button" class="mobile-menu-btn" id="mobile-ask-notes-btn" title="Ask My Notes" aria-label="Open Ask My Notes AI assistant" data-i18n-title="ai_notes.title" data-i18n-aria-label="ai_notes.fab_aria"><i data-lucide="message-circle" aria-hidden="true"></i></button>
         <button class="mobile-menu-btn" id="mobile-search-btn" style="background:none; border:none; color:var(--text-primary); cursor:pointer;" aria-label="Open search" data-i18n-aria-label="nav.open_search">
@@ -296,16 +298,16 @@
     </div>
 
     <!-- Search Overlay -->
-    <div class="search-overlay" id="search-overlay" role="dialog" aria-modal="true" aria-label="Universal Search">
+    <div class="search-overlay" id="search-overlay" role="dialog" aria-modal="true" aria-label="Universal Search" data-i18n-aria-label="search.universal_title">
       <div class="search-container">
         <div class="search-header" style="flex-direction: column; align-items: flex-start; gap: 0.75rem;">
           <div style="display: flex; align-items: center; width: 100%;">
             <i data-lucide="search" style="color: var(--text-secondary); width: 20px; height: 20px; margin-inline-end: 0.75rem;"></i>
-            <input type="text" id="search-input" class="search-input" placeholder="Search notes, habits, goals, projects, tasks..." data-i18n-placeholder="search.placeholder" dir="auto" autofocus style="flex: 1;" aria-label="Search workspace" role="searchbox">
+            <input type="text" id="search-input" class="search-input" placeholder="Search notes, habits, goals, projects, tasks..." data-i18n-placeholder="search.placeholder" dir="auto" autofocus style="flex: 1;" aria-label="Search workspace" data-i18n-aria-label="search.input_aria" role="searchbox">
             <button type="button" class="search-close" id="search-close" title="Close (Esc)" aria-label="Close search (Escape)" data-i18n-title="search.close_aria" data-i18n-aria="search.close_aria"><i data-lucide="x"></i></button>
           </div>
           <!-- Category Filter Pills -->
-          <div class="search-filter-pills" id="search-filter-pills" role="tablist" aria-label="Filter search categories">
+          <div class="search-filter-pills" id="search-filter-pills" role="tablist" aria-label="Filter search categories" data-i18n-aria-label="search.filter_pills_aria">
             <button type="button" class="search-filter-pill active" data-filter="all" role="tab" aria-selected="true" data-i18n="search.filter_all">All</button>
             <button type="button" class="search-filter-pill" data-filter="braindump" role="tab" aria-selected="false" data-i18n="search.filter_notes">Notes</button>
             <button type="button" class="search-filter-pill" data-filter="habits" role="tab" aria-selected="false" data-i18n="search.filter_habits">Habits</button>
@@ -335,19 +337,19 @@
       <i data-lucide="message-square"></i>
     </button>
     <div id="ask-notes-modal" class="ask-notes-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Ask My Notes AI assistant" data-i18n-aria="ai_notes.modal_aria">
-      <div class="chat-header" style="padding: 1rem 1.25rem; background: var(--bg-primary); border-bottom: 1px solid rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; border-radius: 16px 16px 0 0;">
+      <div class="chat-header" style="padding: 1rem 1.25rem; background: var(--bg-primary); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; border-radius: 16px 16px 0 0;">
         <h3 id="ask-notes-title" tabindex="-1" style="margin: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; font-family: var(--font-heading);"><i data-lucide="bot" style="color: var(--accent-primary); width: 20px; height: 20px;"></i> <span data-i18n="ai_notes.title">Ask My Notes</span></h3>
         <button id="close-ask-notes" class="btn-icon" style="background: transparent; border: none; padding: 4px; cursor: pointer; color: var(--text-secondary);" aria-label="Close Ask My Notes" data-i18n-aria="ai_notes.close_aria"><i data-lucide="x" style="width: 18px; height: 18px;"></i></button>
       </div>
       <div id="ask-notes-chat" dir="auto" style="flex: 1; padding: 1.25rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; background: var(--bg-secondary);">
-        <div style="background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02);" data-i18n="ai_notes.greeting">
+        <div style="background: var(--bg-primary); padding: 0.85rem 1.2rem; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; max-width: 85%; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); border: 1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.02);" data-i18n="ai_notes.greeting">
           Hi! Ask me anything about your past thoughts, goals, or journals.
         </div>
       </div>
-      <div class="chat-input-area" style="padding: 1rem 1.25rem; background: var(--bg-primary); border-top: 1px solid rgba(0,0,0,0.05);">
+      <div class="chat-input-area" style="padding: 1rem 1.25rem; background: var(--bg-primary); border-top: 1px solid var(--border);">
         <form id="ask-notes-form" style="display: flex; gap: 0.5rem; align-items: center; margin: 0;">
           <input type="text" id="ask-notes-input" dir="auto" placeholder="Message..." data-i18n-placeholder="ai_notes.input_placeholder" style="flex: 1; border-radius: 24px; padding: 0.75rem 1.25rem; border: 1px solid var(--border-strong); background: var(--bg-secondary); color: var(--text-primary); outline: none; font-family: var(--font-body); font-size: 0.95rem;" autocomplete="off">
-          <button type="submit" aria-label="Send" data-i18n-aria="ai_notes.send_aria" style="background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); border: none; border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; box-shadow: 0 2px 6px rgba(var(--accent-primary-rgb, 0,0,0), 0.2);"><i data-lucide="send" style="width: 18px; height: 18px; margin-right: 2px;"></i></button>
+          <button type="submit" aria-label="Send" data-i18n-aria="ai_notes.send_aria" style="background: var(--accent-solid, var(--accent-primary)); color: var(--accent-contrast); border: none; border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; box-shadow: 0 2px 6px rgba(var(--accent-primary-rgb, 0,0,0), 0.2);"><i data-lucide="send" style="width: 18px; height: 18px; margin-inline-end: 2px;"></i></button>
         </form>
       </div>
     </div>
@@ -626,7 +628,7 @@
               <!-- Language Selection -->
               <div class="settings-section">
                 <label class="settings-label" for="setting-language" data-i18n="settings.language_label">Language</label>
-                <select id="setting-language" class="select" aria-label="Select language">
+                <select id="setting-language" class="select" aria-label="Select language" data-i18n-aria-label="settings.select_language_aria">
                   <option value="en" data-i18n="settings.lang_en">English</option>
                   <option value="ar" data-i18n="settings.lang_ar">العربية (Arabic)</option>
                 </select>
@@ -1892,7 +1894,10 @@
               <span id="view-braindump-color-dot" class="note-color-dot" aria-hidden="true"></span>
               <input type="text" id="view-braindump-title" placeholder="Title" data-i18n-placeholder="braindump.thought_title_placeholder" aria-label="Note title" data-i18n-aria="braindump.note_title_aria" dir="auto" style="width: 100%; font-size: 1.5rem; font-weight: bold; background: transparent; border: none; outline: none; margin: 0; color: inherit; font-family: inherit;">
             </div>
-            <div id="view-braindump-date" class="note-modal-date"></div>
+            <div class="note-modal-meta-row">
+              <div id="view-braindump-date" class="note-modal-date"></div>
+              <span id="note-save-status" class="note-save-status" aria-live="polite"></span>
+            </div>
           </div>
           <div class="note-modal-header-end">
             <button type="button" id="modal-pin-braindump" class="btn-icon note-header-icon" hidden aria-pressed="false" aria-label="Pin" data-i18n-aria="braindump.pin"><i data-lucide="pin"></i></button>
@@ -1901,34 +1906,34 @@
           </div>
         </div>
         <div class="modal-body" style="display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 1.5rem 1.25rem 1.5rem;">
-          <!-- AI Assistant Toolbar -->
-          <div class="ai-assistant-toolbar" id="view-braindump-ai-toolbar" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">
-            <span class="ai-toolbar-label"><i data-lucide="sparkles"></i> <span data-i18n="braindump.ai_assistant">AI Assistant:</span></span>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="grammar" data-target="modal-quill" title="Correct grammar and spelling while strictly preserving your voice">
-              <i data-lucide="check-check"></i> <span data-i18n="braindump.fix_grammar">Fix Grammar</span>
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="refine" data-target="modal-quill" title="Refine into articulate prose while strictly preserving your voice">
-              <i data-lucide="sparkles"></i> <span data-i18n="braindump.refine_voice">Refine Voice</span>
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="summarize" data-target="modal-quill" title="Summarize into core idea and key takeaways">
-              <i data-lucide="file-text"></i> <span data-i18n="braindump.summarize">Summarize</span>
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="expand" data-target="modal-quill" title="Expand on your note idea with practical considerations">
-              <i data-lucide="maximize-2"></i> <span data-i18n="braindump.expand_idea">Expand Idea</span>
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="tasks" data-target="modal-quill" title="Extract actionable to-dos into your task manager">
-              <i data-lucide="list-todo"></i> <span data-i18n="braindump.extract_tasks">Extract Tasks</span>
-            </button>
-            <button type="button" class="ai-toolbar-btn" data-ai-action="organize_dump" data-target="modal-quill" title="Organize note into structured tasks, ideas, goals, and habits">
-              <i data-lucide="layout-grid"></i> <span data-i18n="braindump.organize_note">Organize Note</span>
-            </button>
-          </div>
           <div id="view-braindump-editor-container" style="margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 200px; overflow: hidden;"><div id="view-braindump-editor" dir="auto" style="min-height: 180px; font-family: var(--font-body); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;"></div></div>
           <div id="view-braindump-checklist-container" dir="auto" style="display: none; margin-top: 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-primary); padding: 1rem; flex-direction: column; flex: 0 0 auto; overflow: visible; max-height: none;"></div>
-          <div id="view-braindump-related" style="margin-top: 1.5rem; display: none; padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.1);">
+          <div id="view-braindump-related" style="margin-top: 1.5rem; display: none; padding-top: 1rem; border-top: 1px solid var(--border);">
             <h4 style="margin: 0 0 0.5rem 0; font-size: 0.9rem; opacity: 0.8; display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="link" style="width: 14px; height: 14px;"></i> <span data-i18n="braindump.related_notes">Related Notes</span></h4>
             <div id="view-braindump-related-list" dir="auto" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
           </div>
+        </div>
+        <!-- Secondary AI Assistant Panel -->
+        <div class="ai-assistant-toolbar note-ai-sheet" id="view-braindump-ai-toolbar" hidden style="display: none;">
+          <span class="ai-toolbar-label"><i data-lucide="sparkles"></i> <span data-i18n="braindump.ai_assistant">AI Assistant:</span></span>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="grammar" data-target="modal-quill" title="Correct grammar and spelling while strictly preserving your voice" data-i18n-title="braindump.fix_grammar_tip">
+            <i data-lucide="check-check"></i> <span data-i18n="braindump.fix_grammar">Fix Grammar</span>
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="refine" data-target="modal-quill" title="Refine into articulate prose while strictly preserving your voice" data-i18n-title="braindump.refine_voice_tip">
+            <i data-lucide="sparkles"></i> <span data-i18n="braindump.refine_voice">Refine Voice</span>
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="summarize" data-target="modal-quill" title="Summarize into core idea and key takeaways" data-i18n-title="braindump.summarize_tip">
+            <i data-lucide="file-text"></i> <span data-i18n="braindump.summarize">Summarize</span>
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="expand" data-target="modal-quill" title="Expand on your note idea with practical considerations" data-i18n-title="braindump.expand_idea_tip">
+            <i data-lucide="maximize-2"></i> <span data-i18n="braindump.expand_idea">Expand Idea</span>
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="tasks" data-target="modal-quill" title="Extract actionable to-dos into your task manager" data-i18n-title="braindump.extract_tasks_tip">
+            <i data-lucide="list-todo"></i> <span data-i18n="braindump.extract_tasks">Extract Tasks</span>
+          </button>
+          <button type="button" class="ai-toolbar-btn" data-ai-action="organize_dump" data-target="modal-quill" title="Organize note into structured tasks, ideas, goals, and habits" data-i18n-title="braindump.organize_note_tip">
+            <i data-lucide="layout-grid"></i> <span data-i18n="braindump.organize_note">Organize Note</span>
+          </button>
         </div>
         <div class="note-actions-sheet" id="note-actions-sheet" role="menu" aria-label="More actions" data-i18n-aria-label="braindump.more_actions" style="display: none;">
           <div id="note-color-picker" class="note-color-picker" role="radiogroup" aria-label="Note color" data-i18n-aria="note.color_label">
@@ -1943,6 +1948,8 @@
           <button type="button" id="modal-convert-type-btn" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="check-square"></i> <span id="modal-convert-type-label" data-i18n="braindump.convert_to_checklist">Convert to checklist</span></button>
           <button type="button" id="modal-export-md-braindump" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="file-down"></i> <span data-i18n="braindump.export_md">Export .md</span></button>
           <button type="button" id="modal-share-braindump" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="share-2"></i> <span data-i18n="braindump.share_card">Share Card</span></button>
+          <div class="note-actions-divider"></div>
+          <button type="button" id="modal-discard-braindump" class="create-menu-item note-action-item" role="menuitem"><i data-lucide="x-circle"></i> <span data-i18n="braindump.discard_changes">Discard changes</span></button>
         </div>
         <div class="note-sheet-footer">
           <div class="custom-folder-dropdown" id="view-folder-dropdown-container">
@@ -1955,6 +1962,7 @@
             <input type="hidden" id="view-braindump-folder" value="">
           </div>
           <div class="note-sheet-footer-actions">
+            <button type="button" id="note-ai-toggle-btn" class="btn-icon" aria-label="AI Assistant" data-i18n-aria="braindump.ai_assistant_label" title="AI Assistant" data-i18n-title="braindump.ai_assistant_label" aria-expanded="false" aria-controls="view-braindump-ai-toolbar"><i data-lucide="sparkles"></i></button>
             <button type="button" id="note-more-actions-btn" class="btn-icon" aria-label="More actions" data-i18n-aria="braindump.more_actions" title="More actions" data-i18n-title="braindump.more_actions" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>
             <button type="button" id="modal-save-braindump" class="btn btn-primary" data-i18n="note.save">Save</button>
           </div>
@@ -1999,6 +2007,17 @@
           <button class="btn btn-primary folder-modal-save-btn" id="save-folder-btn">
             <i data-lucide="check" style="width: 15px; height: 15px;"></i> <span data-i18n="common.save">Save Folder</span>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="modal-note-discard" role="alertdialog" aria-modal="true" aria-hidden="true" aria-labelledby="discard-title" aria-describedby="discard-desc">
+      <div class="modal-content modal-sm">
+        <div class="modal-header"><h3 id="discard-title" data-i18n="braindump.discard_changes">Discard changes</h3></div>
+        <div class="modal-body"><p id="discard-desc" data-i18n="braindump.discard_prompt">Discard your unsaved edits?</p></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-initial-focus data-close-modal="modal-note-discard" data-i18n="braindump.keep_editing">Keep editing</button>
+          <button type="button" class="btn btn-danger" id="confirm-note-discard" data-i18n="ai.discard">Discard</button>
         </div>
       </div>
     </div>
@@ -2050,7 +2069,7 @@
                 </div>
                 <div id="share-card-footer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.1);">
                   <div style="font-size: 0.8rem; font-weight: 600; display: flex; align-items: center; gap: 6px;">
-                    <span id="share-card-brand">My Journey</span>
+                    <span id="share-card-brand" data-i18n="onboarding.app_title">My Journey</span>
                     <span id="share-card-dot" style="opacity: 0.5; display: none;">·</span>
                     <span id="share-card-archetype" style="font-weight: 500; display: none;"></span>
                   </div>
@@ -2692,7 +2711,7 @@
     </div>
 
     <!-- App Lock Screen Overlay -->
-    <div id="app-lock-screen" style="display: none; position: fixed; inset: 0; background: var(--bg-primary); z-index: 99999; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
+    <div id="app-lock-screen" style="display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; background: var(--bg-primary); z-index: 99999; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
       <div style="max-width: 320px; width: 90%; text-align: center; background: var(--bg-secondary); padding: 2.5rem 2rem; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-lg);">
         <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--bg-tertiary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: var(--accent-primary);">
           <i data-lucide="lock" style="width: 24px; height: 24px;"></i>

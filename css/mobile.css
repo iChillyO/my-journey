@@ -37,6 +37,13 @@
   #sidebar {
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #sidebar.mobile-open .sidebar-nav {
+    flex: 1 0 auto;
+    overflow-y: visible;
   }
 
   .mobile-header {
@@ -109,7 +116,8 @@
     left: 0;
     right: 0;
     width: 100%;
-    height: calc(56px + env(safe-area-inset-bottom, 0px));
+    min-height: calc(56px + env(safe-area-inset-bottom, 0px));
+    height: auto;
     padding-bottom: env(safe-area-inset-bottom, 0px);
     background: var(--bg-secondary);
     border-top: 1px solid var(--border);
@@ -202,12 +210,20 @@
     font-family: inherit;
     font-size: 0.7rem;
     font-weight: 500;
+    line-height: 1.2;
     gap: 0.2rem;
     text-decoration: none;
     touch-action: manipulation;
     transition: color var(--motion-fast, 120ms) ease;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-tab-bar .tab-item span {
+    max-width: 100%;
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+    text-align: center;
   }
 
   .mobile-tab-bar .tab-item i,
@@ -350,6 +366,48 @@
     order: 2 !important;
     margin-bottom: 1rem !important;
     padding: 1rem !important;
+  }
+
+  #section-dashboard .getting-started-item {
+    flex-wrap: wrap;
+    /* Use one spacing source even where flex gap is supported. */
+    gap: 0;
+    padding-right: 4.5rem;
+    padding-inline-end: 4.5rem;
+  }
+
+  [dir="rtl"] #section-dashboard .getting-started-item {
+    padding-right: 1rem;
+    padding-left: 4.5rem;
+  }
+
+  #section-dashboard .getting-started-label {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow-wrap: break-word;
+    padding-left: 0.5rem;
+  }
+
+  [dir="rtl"] #section-dashboard .getting-started-label {
+    padding-left: 0;
+    padding-right: 0.5rem;
+  }
+
+  #section-dashboard .getting-started-action {
+    margin: 0.2rem 0 0;
+    margin-inline-start: 0;
+    flex-basis: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    overflow-wrap: break-word;
+    padding-left: 1.55rem;
+    padding-inline-start: calc(1.05rem + 0.5rem);
+    text-align: start;
+  }
+
+  [dir="rtl"] #section-dashboard .getting-started-action {
+    padding-left: 0;
+    padding-right: 1.55rem;
   }
 
   /* Most important block (Today's Tasks) first */
@@ -853,6 +911,7 @@
   /* Reminders Modal as sheet under mobile-header */
   #modal-today-reminders {
     top: calc(56px + env(safe-area-inset-top, 0px)) !important;
+    height: calc(100vh - 56px - env(safe-area-inset-top, 0px)) !important;
     height: calc(100dvh - 56px - env(safe-area-inset-top, 0px)) !important;
     padding: 0 !important;
     align-items: flex-start !important;
@@ -864,6 +923,7 @@
     max-width: 100% !important;
     margin: 0 !important;
     border-radius: 0 0 16px 16px !important;
+    max-height: calc(100vh - 56px - env(safe-area-inset-top, 0px) - 20px) !important;
     max-height: calc(100dvh - 56px - env(safe-area-inset-top, 0px) - 20px) !important;
     transform: translateY(-16px);
     opacity: 0;
@@ -910,7 +970,7 @@
     height: 10px;
     border-radius: 50%;
     flex-shrink: 0;
-    border: 1px solid rgba(0, 0, 0, 0.16);
+    border: 1px solid var(--border-strong);
   }
 
   #modal-view-braindump .modal-header {
@@ -995,9 +1055,20 @@
     padding-inline-end: 0.25rem !important;
   }
 
+  #modal-view-braindump #view-braindump-editor-container {
+    border: 1px solid rgba(127, 127, 127, 0.16);
+    border-radius: 12px;
+    padding: 10px 12px;
+    background: rgba(127, 127, 127, 0.04);
+  }
+
   #modal-view-braindump #view-braindump-editor .ql-editor.ql-blank::before {
     left: 0.25rem !important;
     right: 0.25rem !important;
+    inset-inline: 0.25rem !important;
+    text-align: start;
+    font-style: normal !important;
+    opacity: 0.62;
   }
 
   #modal-view-braindump #view-braindump-checklist-container {
@@ -1098,16 +1169,71 @@
   }
 
   #modal-view-braindump #view-braindump-ai-toolbar {
-    overflow-x: auto !important;
-    white-space: nowrap !important;
-    flex-wrap: nowrap !important;
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    inset-inline: 12px !important;
+    bottom: calc(56px + max(0px, env(safe-area-inset-bottom, 0px) - var(--kb-inset, 0px)) + 8px) !important;
+    margin: 0 !important;
+    padding: 10px !important;
+    max-width: none !important;
+    width: auto !important;
+    max-height: calc(var(--vvh, 100dvh) - 136px) !important;
+    overflow-x: visible !important;
+    overflow-y: auto !important;
+    white-space: normal !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    z-index: 25 !important;
+    background: var(--bg-secondary) !important;
+    border: 1px solid var(--border-strong, var(--border)) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28) !important;
+    transform: translateY(calc(-1 * var(--kb-inset, 0px))) !important;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    max-width: 100% !important;
   }
 
-  #modal-view-braindump #view-braindump-ai-toolbar::-webkit-scrollbar {
-    display: none;
+  #modal-view-braindump #view-braindump-ai-toolbar[hidden] {
+    display: none !important;
+  }
+
+  #modal-view-braindump #view-braindump-ai-toolbar .ai-toolbar-label {
+    flex: 1 0 100% !important;
+    font-size: 0.72rem !important;
+    margin-bottom: 2px !important;
+  }
+
+  #modal-view-braindump #view-braindump-ai-toolbar .ai-toolbar-btn {
+    flex: 1 1 auto !important;
+    min-height: 40px !important;
+    justify-content: center !important;
+    white-space: normal !important;
+    text-align: center !important;
+  }
+
+  #modal-view-braindump #note-ai-toggle-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #modal-view-braindump .note-sheet-footer-actions {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  #modal-view-braindump #view-folder-dropdown-container {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  #modal-view-braindump #view-folder-dropdown-trigger {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   #modal-view-braindump .ql-toolbar {
@@ -1132,7 +1258,8 @@
   }
 
   #modal-view-braindump .ql-toolbar .ql-formats {
-    margin-right: 8px !important;
+    margin-inline-end: 8px !important;
+    margin-right: 0 !important;
     margin-bottom: 0 !important;
     flex-shrink: 0;
   }
@@ -1144,6 +1271,7 @@
     border-top: 1px solid var(--border);
     background: var(--bg-secondary);
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 0.5rem;
@@ -1157,9 +1285,23 @@
     padding-bottom: 6px;
   }
 
+  #view-folder-dropdown-container {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   #view-folder-dropdown-trigger {
     min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
     padding: 6px 12px;
+  }
+
+  #view-folder-selected-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   #note-more-actions-btn {
@@ -1217,12 +1359,6 @@
     display: none !important;
   }
 
-  #section-braindump .empty-state-cta,
-  #section-tasks .empty-state-cta,
-  #section-goals .empty-state-cta {
-    display: none !important;
-  }
-
   /* Hide desktop Quick Capture inline rows and desktop Keep notes bar on mobile */
   .quick-capture-inline,
   .quick-capture-inline-host,
@@ -1234,6 +1370,10 @@
   .mobile-create-scrim {
     display: block;
     position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     inset: 0;
     background: rgba(0, 0, 0, 0.32);
     z-index: 96;
@@ -1420,33 +1560,26 @@
     display: flex !important;
     flex-wrap: wrap !important;
     overflow-x: visible !important;
-    gap: 10px 6px !important;
-    padding-block: 6px !important;
-    padding-inline: 0 !important;
+    /* Physical margins work before flex gap and logical padding. */
+    gap: 0 !important;
+    padding: 4px 0;
+    flex: none;
   }
 
   .search-filter-pill {
-    position: relative;
-    min-height: 34px;
-    padding: 5px 10px;
-    flex-shrink: 0;
-    max-width: 100%;
-  }
-
-  .search-filter-pill::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    box-sizing: border-box;
     min-width: 44px;
     min-height: 44px;
-    width: 100%;
-    height: 44px;
+    max-width: calc(100% - 6px);
+    margin: 3px;
+    padding: 5px 10px;
+    flex: none;
+    justify-content: center;
+    white-space: normal;
   }
 
   .search-semantic-toggle {
-    min-height: 36px;
+    min-height: 44px;
   }
 
   .search-keyboard-hint {

@@ -30,7 +30,7 @@ test('mobile files are registered in sw.js ASSETS', () => {
   // Verify CACHE_NAME bumped
   const cacheNameMatch = sw.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
   assert.ok(cacheNameMatch, 'sw.js must define CACHE_NAME');
-  assert.equal(cacheNameMatch[1], 'my-journey-v110', 'sw.js CACHE_NAME must be bumped to my-journey-v110');
+  assert.equal(cacheNameMatch[1], 'my-journey-v115', 'sw.js CACHE_NAME must be bumped to my-journey-v115');
 });
 
 test('mobile assets and markup exist in index.html', () => {
@@ -1161,7 +1161,7 @@ test('Batch D P0-09: css/mobile.css lays out search overlay as a full-screen she
   assert.match(mobileCss, /\.search-input\s*\{[^}]*min-width:\s*0\s*!important;[^}]*font-size:\s*16px\s*!important;[^}]*flex:\s*1\s+1\s+0\s*!important;/m);
   assert.match(mobileCss, /\.search-close\s*\{[^}]*width:\s*44px\s*!important;[^}]*height:\s*44px\s*!important;[^}]*min-width:\s*44px\s*!important;[^}]*min-height:\s*44px\s*!important;/m);
   assert.match(mobileCss, /\.search-results\s*\{[^}]*flex:\s*1\s+1\s+auto;[^}]*max-height:\s*none\s*!important;/m);
-  assert.match(mobileCss, /\.search-filter-pill::after\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;/m);
+  assert.match(mobileCss, /\.search-filter-pill\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;/m);
 });
 
 test('Batch D P1-04, P1-06 & P2-04: css/layout.css scopes touch feedback to @media (hover: none) and css/mobile.css enforces 44px touch targets', () => {

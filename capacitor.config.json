@@ -4,7 +4,11 @@
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "errorPath": "webview-unsupported.html"
+  },
+  "android": {
+    "minWebViewVersion": 66
   },
   "plugins": {
     "GooglePlayBilling": {

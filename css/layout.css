@@ -166,9 +166,15 @@ button.logo-badge:focus-visible {
   font-size: inherit;
   font-family: inherit;
   text-align: start;
+  line-height: 1.3;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.sidebar:not(.collapsed) .nav-item {
+  white-space: normal;
 }
 
 .nav-item i,
@@ -181,6 +187,9 @@ button.logo-badge:focus-visible {
 
 .nav-item span {
   overflow: hidden;
+  min-width: 0;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   opacity: 1;
   transition: opacity var(--transition);
 }
@@ -255,10 +264,18 @@ button.logo-badge:focus-visible {
   display: block !important;
 }
 
+[dir="rtl"] .sync-icon-wrapper .sync-status-dot {
+  right: auto;
+  left: -2px;
+}
+
 .sync-status-text {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.3;
   font-size: 0.85rem;
 }
 
@@ -399,6 +416,13 @@ button.logo-badge:focus-visible {
   .sidebar.mobile-open {
     transform: translateX(0);
     box-shadow: 2px 0 12px rgba(0,0,0,0.2);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sidebar.mobile-open .sidebar-nav {
+    flex: 1 0 auto;
+    overflow-y: visible;
   }
 
   .sidebar .logo-text,
@@ -411,11 +435,13 @@ button.logo-badge:focus-visible {
 
   .sidebar .nav-item {
     justify-content: flex-start;
+    white-space: normal;
   }
 
   .sidebar .nav-item i,
   .sidebar .nav-item svg {
-    margin-right: 12px;
+    margin-inline-end: 12px;
+    margin-right: 0;
   }
 
   .main-content {

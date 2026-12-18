@@ -259,6 +259,7 @@ window.Search = (function() {
     const aiToggle = document.getElementById('ai-search-toggle');
     const aiStatus = document.getElementById('ai-search-status');
     if (aiToggle) {
+      aiToggle.addEventListener('focusin', clearSelection);
       aiToggle.addEventListener('change', (e) => {
         if (e.target.checked && window.AISearch && !window.AISearch.isReady) {
           if (aiStatus) aiStatus.style.display = 'inline';
@@ -271,7 +272,9 @@ window.Search = (function() {
             (statusMsg) => {
               if (aiStatus) {
                 aiStatus.textContent = statusMsg;
-                if (statusMsg.includes('Ready') || statusMsg.includes('Failed')) {
+                const readyMsg = t('search.ai_model_ready', 'AI Search Ready (Local & Private)');
+                const failedMsg = t('search.ai_model_failed', 'Failed to load AI model.');
+                if (statusMsg === readyMsg || statusMsg === failedMsg || statusMsg.includes('Ready') || statusMsg.includes('Failed')) {
                   setTimeout(() => { aiStatus.style.display = 'none'; }, 3000);
                 }
               }
@@ -691,6 +694,8 @@ window.Search = (function() {
     let isAiSearch = aiToggle && aiToggle.checked && window.AISearch && window.AISearch.isReady;
 
     if (isAiSearch) {
+      selectedResultIndex = -1;
+      activeResultsFlat = [];
       searchResults.innerHTML = `
         <div style="text-align:center; color: var(--text-secondary); padding: 2.5rem 1rem;">
           <div style="margin-bottom: 0.5rem; color: var(--accent-primary);">
@@ -837,6 +842,14 @@ window.Search = (function() {
           activateResult(activeResultsFlat[idx]);
         }
       }
+      // Tab and pointer focus must establish the same anchor as arrow navigation.
+      card.addEventListener('focusin', () => {
+        const idx = parseInt(card.dataset.flatIndex, 10);
+        if (idx === selectedResultIndex || !activeResultsFlat[idx]) return;
+        clearSelection();
+        selectedResultIndex = idx;
+        card.classList.add('keyboard-selected');
+      });
       card.addEventListener('click', handleActivate);
       card.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {

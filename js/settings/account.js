@@ -31,12 +31,13 @@ window.SettingsAccount = (function() {
       if (lastSync) {
         try {
           const d = new Date(lastSync);
-          lastTime.textContent = `Last synced: ${d.toLocaleDateString()} at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+          const timeText = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          lastTime.textContent = t('settings.sync_last_synced', { time: timeText });
         } catch (e) {
-          lastTime.textContent = 'Last synced: Recently';
+          lastTime.textContent = t('settings.sync_last_recently');
         }
       } else {
-        lastTime.textContent = user ? 'Last synced: Never' : 'Local storage active';
+        lastTime.textContent = user ? t('settings.sync_last_never') : t('settings.sync_local_active');
       }
     }
   }
@@ -49,7 +50,7 @@ window.SettingsAccount = (function() {
 
     if (!user) {
       if (window.App && window.App.showToast) {
-        window.App.showToast('Saved on this device. Open Settings, then Sync, to back up across devices.', 'info');
+        window.App.showToast(t('sync.saved_on_device_toast'), 'info');
       }
       return;
     }
