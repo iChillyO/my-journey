@@ -1285,6 +1285,9 @@ window.App = (function() {
       if (window.I18n && typeof window.I18n.translateDOM === 'function') {
         window.I18n.translateDOM(modal);
       }
+      if (id === 'modal-settings' && window.SettingsBackup && typeof window.SettingsBackup.updateStarterDataState === 'function') {
+        window.SettingsBackup.updateStarterDataState();
+      }
 
       scheduleInitialFocus(modal, id);
     }

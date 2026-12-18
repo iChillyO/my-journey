@@ -41,6 +41,14 @@ window.Tasks = (function() {
     return status || '';
   }
 
+  function sampleBadgeHtml(item) {
+    if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
+      return window.StarterContent.getSampleBadgeHtml(item);
+    }
+    if (!item || (item.isStarter !== true && item.is_starter !== true)) return '';
+    return '<span class="tag starter-badge" data-starter-badge="true">' + window.escapeHTML(t('starter.sample_badge', 'Sample')) + '</span>';
+  }
+
   function getLocalDateStr(d = new Date()) {
     if (typeof window !== 'undefined' && typeof window.getLocalDateStr === 'function') {
       return window.getLocalDateStr(d);
@@ -477,6 +485,7 @@ window.Tasks = (function() {
                 <input type="checkbox" class="task-checkbox" ${taskItem.status === 'done' ? 'checked' : ''} aria-label="${toggleAriaLabel}" style="cursor: pointer; flex-shrink: 0;">
                 <div style="flex: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                   <span style="font-weight: 500; font-size: 1.1rem; ${taskItem.status === 'done' ? 'text-decoration: line-through; opacity: 0.6;' : ''}" dir="auto">${window.escapeHTML(taskItem.title)}</span>
+                  ${sampleBadgeHtml(taskItem)}
                   ${categoryLabel ? `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">${window.escapeHTML(categoryLabel)}</span>` : ''}
                   ${taskItem.dueDate ? `<span class="tag ${isOverdue ? 'text-danger' : ''}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; ${isOverdue ? 'color: var(--priority-high); font-weight: bold;' : ''}"><i data-lucide="calendar" style="width:12px;height:12px;"></i> ${window.escapeHTML(taskItem.dueDate)}</span>` : ''}
                   <span class="status-badge ${window.escapeHTML(taskItem.status)}" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; text-transform: capitalize; cursor: pointer; user-select: none;">${window.escapeHTML(statusLabel)}</span>

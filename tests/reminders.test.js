@@ -748,9 +748,14 @@ test('Batch D P1-12: MJStorage mutations emit mj:data-changed without item conte
     assert.strictEqual(mobBadge.style.display, 'none');
     assert.ok(elements['today-reminders-body'].innerHTML.includes('reminders.no_reminders'));
 
-    // 5. wipeDeviceData (Remove samples / device wipe) emits '*' / 'wipe' and hides badges
+    // 5. Demo/starter habits must NOT count toward badges; wipeDeviceData emits '*' / 'wipe' and hides real badges
     MJStorage.setLocalData('mj_habits', [
       { id: 'h-sample', name: 'Private Sample Habit', entries: {}, isStarter: true }
+    ]);
+    assert.strictEqual(deskBadge.style.display, 'none');
+
+    MJStorage.setLocalData('mj_habits', [
+      { id: 'h-real-wipe', name: 'Private Real Habit', entries: {} }
     ]);
     assert.strictEqual(deskBadge.textContent, '1');
     assert.strictEqual(deskBadge.style.display, 'inline-block');

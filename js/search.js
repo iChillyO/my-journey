@@ -54,6 +54,14 @@ window.Search = (function() {
   let selectedResultIndex = -1;
   let resizeListener = null;
 
+  function sampleBadgeHtml(item) {
+    if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
+      return window.StarterContent.getSampleBadgeHtml(item);
+    }
+    if (!item || (item.isStarter !== true && item.is_starter !== true)) return '';
+    return '<span class="tag starter-badge" data-starter-badge="true">' + escapeHTML(t('starter.sample_badge', 'Sample')) + '</span>';
+  }
+
   function syncPlaceholder() {
     const searchInput = typeof document !== 'undefined' && typeof document.getElementById === 'function'
       ? document.getElementById('search-input')
@@ -630,7 +638,10 @@ window.Search = (function() {
           <div class="search-result-item" data-flat-index="${flatIdx}" style="padding: 0.65rem 0.85rem; cursor: pointer; border-radius: var(--radius-md); border: 1px solid transparent; transition: all var(--transition-fast);">
             <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 2px;">
               <span class="search-result-title" style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary); line-height: 1.3;" dir="auto">${highlightQuery(titleRaw, query)}</span>
-              ${metaBadge}
+              <span style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; flex-shrink: 0;">
+                ${sampleBadgeHtml(item)}
+                ${metaBadge}
+              </span>
             </div>
             ${snippetRaw ? `<div class="search-result-snippet" style="font-size: 0.825rem; color: var(--text-secondary); line-height: 1.45;" dir="auto">${createSnippet(snippetRaw, query)}</div>` : ''}
           </div>

@@ -36,6 +36,14 @@ window.Journal = (function() {
 
   let editingId = null;
 
+  function sampleBadgeHtml(item) {
+    if (window.StarterContent && typeof window.StarterContent.getSampleBadgeHtml === 'function') {
+      return window.StarterContent.getSampleBadgeHtml(item);
+    }
+    if (!item || (item.isStarter !== true && item.is_starter !== true)) return '';
+    return '<span class="tag starter-badge" data-starter-badge="true">' + window.escapeHTML(t('starter.sample_badge', 'Sample')) + '</span>';
+  }
+
   const moodIcons = {
     'great': 'smile-plus',
     'good': 'smile',
@@ -396,6 +404,7 @@ window.Journal = (function() {
                   ${window.escapeHTML(e.title)}
                 </h3>
                 <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                  ${sampleBadgeHtml(e)}
                   ${(e.tags || []).map(tag => `<span class="tag" style="background: var(--bg-tertiary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem;" dir="auto">#${window.escapeHTML(tag)}</span>`).join('')}
                 </div>
               </div>

@@ -26,6 +26,31 @@ window.StarterContent = (function() {
     return key;
   }
 
+  function isStarterItem(item) {
+    return !!(item && (item.isStarter === true || item.is_starter === true));
+  }
+
+  function escapeSampleBadgeText(str) {
+    if (typeof window !== 'undefined' && typeof window.escapeHTML === 'function') {
+      return window.escapeHTML(str);
+    }
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getSampleBadgeHtml(item) {
+    if (arguments.length > 0 && !isStarterItem(item)) return '';
+    let label = t('starter.sample_badge');
+    if (!label || label === 'starter.sample_badge') {
+      label = 'Sample';
+    }
+    return '<span class="tag starter-badge" data-starter-badge="true">' + escapeSampleBadgeText(label) + '</span>';
+  }
+
   function isSeeded() {
     try {
       return localStorage.getItem(SEEDED_KEY) !== null;
@@ -82,11 +107,25 @@ window.StarterContent = (function() {
     );
   }
 
+  function countStarterItems() {
+    if (!window.MJStorage || typeof window.MJStorage.getData !== 'function') return 0;
+    let total = 0;
+    for (const key of STARTER_COLLECTIONS) {
+      const items = window.MJStorage.getData(key);
+      if (Array.isArray(items)) {
+        for (let i = 0; i < items.length; i++) {
+          if (isStarterItem(items[i])) total += 1;
+        }
+      }
+    }
+    return total;
+  }
+
   function hasStarterItems() {
     if (!window.MJStorage || typeof window.MJStorage.getData !== 'function') return false;
     for (const key of STARTER_COLLECTIONS) {
       const items = window.MJStorage.getData(key);
-      if (Array.isArray(items) && items.some(item => item && item.isStarter === true)) {
+      if (Array.isArray(items) && items.some(item => isStarterItem(item))) {
         return true;
       }
     }
@@ -307,7 +346,7 @@ window.StarterContent = (function() {
 
     STARTER_COLLECTIONS.forEach(key => {
       const items = window.MJStorage.getData(key) || [];
-      const nonStarters = items.filter(item => !item || item.isStarter !== true);
+      const nonStarters = items.filter(item => !isStarterItem(item));
       const diff = items.length - nonStarters.length;
       if (diff > 0) {
         removedCount += diff;
@@ -322,6 +361,9 @@ window.StarterContent = (function() {
     });
 
     dismissBanner();
+    if (typeof window !== 'undefined' && window.Reminders && typeof window.Reminders.updateRemindersBadge === 'function') {
+      window.Reminders.updateRemindersBadge();
+    }
     return removedCount;
   }
 
@@ -377,6 +419,9 @@ window.StarterContent = (function() {
     seed,
     isSeeded,
     markSeeded,
+    isStarterItem,
+    countStarterItems,
+    getSampleBadgeHtml,
     hasStarterItems,
     shouldShowBanner,
     dismissBanner,

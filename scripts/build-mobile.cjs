@@ -5,6 +5,13 @@
 const fs = require('fs');
 const path = require('path');
 
+let esbuild;
+try {
+  esbuild = require('esbuild');
+} catch (cause) {
+  throw new Error('Mobile build requires esbuild to transpile JavaScript for Chrome 65. Run npm ci with dev dependencies.', { cause });
+}
+
 const rootDir = path.resolve(__dirname, '..');
 const outDir = path.join(rootDir, 'www');
 
@@ -33,12 +40,6 @@ assetDirs.forEach(dir => {
 });
 
 function transpileDirForWebViewFloor(dirPath) {
-  let esbuild = null;
-  try {
-    esbuild = require('esbuild');
-  } catch (e) {
-    return;
-  }
   const es5BootstrapFiles = new Set(['webview-gate.js', 'compat-polyfills.js', 'webview-unsupported.js']);
   function walk(currentDir) {
     const entries = fs.readdirSync(currentDir, { withFileTypes: true });

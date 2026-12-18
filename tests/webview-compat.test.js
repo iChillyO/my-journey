@@ -110,11 +110,28 @@ describe('A01 Android WebView compatibility floor and startup fix', () => {
     assert.ok(buildScript.includes('chrome65'));
 
     const sw = readRel('sw.js');
-    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v109';"));
+    assert.ok(sw.includes("const CACHE_NAME = 'my-journey-v110';"));
     assert.ok(sw.includes("'./webview-unsupported.html'"));
     assert.ok(sw.includes("'./js/webview-gate.js'"));
     assert.ok(sw.includes("'./js/compat-polyfills.js'"));
     assert.ok(sw.includes("'./js/webview-unsupported.js'"));
+  });
+
+  test('mobile build fails before touching www when esbuild cannot load', () => {
+    const failure = new Error('esbuild unavailable');
+    const context = {
+      __dirname: path.join(ROOT, 'scripts'),
+      require(name) {
+        if (name === 'esbuild') throw failure;
+        if (name === 'fs') return {};
+        if (name === 'path') return path;
+        assert.fail('Unexpected module: ' + name);
+      }
+    };
+    assert.throws(() => vm.runInNewContext(readRel('scripts/build-mobile.cjs'), context), {
+      message: /mobile build requires esbuild/i,
+      cause: failure
+    });
   });
 
   test('webview-gate blocks WebView below 66 before app scripts, allows WebView 66+ and current browsers', () => {
