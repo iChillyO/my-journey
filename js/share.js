@@ -784,11 +784,13 @@ window.Share = (function() {
       // 7. Draw Footer Watermark & Archetype
       const archetypeText = currentCardData.customBannerUrl ? 'Custom Artwork' : bannerInfo.archetype;
 
+      const brandTitle = shareT('onboarding.app_title', 'My Journey');
+
       ctx.font = fontMeta;
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillText('My Journey', padding, footerY + 24);
+      ctx.fillText(brandTitle, padding, footerY + 24);
 
-      const baseWidth = ctx.measureText('My Journey · ').width;
+      const baseWidth = ctx.measureText(brandTitle + ' · ').width;
       ctx.fillStyle = currentCardData.customBannerUrl ? '#FDE047' : (bannerInfo.accent || '#FDE047');
       ctx.fillText(`· ${archetypeText}`, padding + baseWidth - 6, footerY + 24);
 
@@ -858,9 +860,10 @@ window.Share = (function() {
       ctx.stroke();
 
       // 7. Draw Footer Watermark
+      const brandTitle = shareT('onboarding.app_title', 'My Journey');
       ctx.font = fontMeta;
       ctx.fillStyle = theme.text;
-      ctx.fillText('My Journey', padding, footerY + 24);
+      ctx.fillText(brandTitle, padding, footerY + 24);
 
       ctx.font = '12px "Inter", sans-serif';
       ctx.fillStyle = theme.meta;

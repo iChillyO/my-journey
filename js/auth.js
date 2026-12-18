@@ -29,6 +29,10 @@ window.Auth = (function() {
 
   let currentUser = null;
   let appInitialized = false;
+  let lastSyncStatusState = null;
+  let lastSyncStatusTextKey = null;
+  let lastSyncStatusCustomMessage = null;
+  let localeSyncListenerBound = false;
 
   // ---- Key Mapping (camelCase JS <-> snake_case DB) ----
   const CAMEL_TO_SNAKE = { createdAt: 'created_at', updatedAt: 'updated_at', dueDate: 'due_date', userId: 'user_id' };
@@ -204,7 +208,7 @@ window.Auth = (function() {
         currentUser = null;
         applyGuestEntitlements();
         updateAccountChrome();
-        updateSyncStatus('local', 'Saved on this device');
+        updateSyncStatus('local');
         dispatchAuthChanged();
       }
     });
@@ -1068,7 +1072,7 @@ window.Auth = (function() {
       appInitialized = false;
       applyGuestEntitlements();
       updateAccountChrome();
-      updateSyncStatus('local', t('sync.saved_on_device', 'Saved on this device'));
+      updateSyncStatus('local');
       notifyAuthChanged();
       if (window.Settings && window.Settings.updateSyncStatusDisplay) window.Settings.updateSyncStatusDisplay();
       if (window.Dashboard && window.Dashboard.render) window.Dashboard.render();
@@ -1252,7 +1256,7 @@ window.Auth = (function() {
     hideAppShell();
     showAuthOverlay();
     showStep('auth-step-welcome');
-    updateSyncStatus('local', 'Saved on this device');
+    updateSyncStatus('local');
   }
 
   function enterLocalApp() {
@@ -1262,7 +1266,7 @@ window.Auth = (function() {
     showApp();
     updateAccountChrome();
     const offline = !isDeviceOnline();
-    updateSyncStatus(offline ? 'offline' : 'local', offline ? 'Offline • Saved on this device' : 'Saved on this device');
+    updateSyncStatus(offline ? 'offline' : 'local');
     if (!appInitialized && window.App && window.App.init) {
       window.App.init();
       appInitialized = true;
@@ -1353,7 +1357,7 @@ window.Auth = (function() {
       timestamp: Date.now()
     });
     localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(filtered));
-    updateSyncStatus('offline', 'Offline Mode • Saved locally');
+    updateSyncStatus('offline');
   }
 
   function parseTimestamp(val) {
@@ -1510,7 +1514,58 @@ window.Auth = (function() {
     } catch (e) {}
   }
 
-  function updateSyncStatus(state, message) {
+  const SYNC_STATUS_META = {
+    online: {
+      textKey: 'sync.online_synced',
+      fallbackText: 'Online • Synced',
+      tooltipKey: 'sync.tooltip_online',
+      fallbackTooltip: 'All notes and changes synchronized. Click to force sync now.',
+      ariaKey: 'sync.aria_online',
+      fallbackAria: 'Sync status: Online and synchronized. Click to force sync now.'
+    },
+    local: {
+      textKey: 'sync.saved_on_device',
+      fallbackText: 'Saved on this device',
+      tooltipKey: 'sync.tooltip_saved_on_device',
+      fallbackTooltip: 'Saved on this device. An account is optional.',
+      ariaKey: 'sync.aria_saved_on_device',
+      fallbackAria: 'Sync status: Saved on this device.'
+    },
+    offline: {
+      textKey: 'sync.offline_saved',
+      fallbackText: 'Offline • Saved on this device',
+      tooltipKey: 'sync.tooltip_offline',
+      fallbackTooltip: 'Working offline. Your notes are saved on this device.',
+      ariaKey: 'sync.aria_offline',
+      fallbackAria: 'Sync status: Working offline. Notes saved on this device.'
+    },
+    syncing: {
+      textKey: 'sync.syncing_short',
+      fallbackText: 'Syncing...',
+      tooltipKey: 'sync.tooltip_syncing',
+      fallbackTooltip: 'Synchronizing notes with cloud...',
+      ariaKey: 'sync.aria_syncing',
+      fallbackAria: 'Sync status: Synchronizing notes with cloud.'
+    },
+    error: {
+      textKey: 'sync.warning_retry',
+      fallbackText: 'Sync Warning • Retry',
+      tooltipKey: 'sync.tooltip_warning',
+      fallbackTooltip: 'Sync encountered an issue. Click to retry.',
+      ariaKey: 'sync.aria_warning',
+      fallbackAria: 'Sync status: Warning. Click to retry.'
+    }
+  };
+
+  function updateSyncStatus(state, message, customTextKey) {
+    const resolvedState = SYNC_STATUS_META[state] ? state : 'local';
+    const meta = SYNC_STATUS_META[resolvedState];
+    const resolvedTextKey = customTextKey || (message ? null : meta.textKey);
+
+    lastSyncStatusState = resolvedState;
+    lastSyncStatusTextKey = resolvedTextKey;
+    lastSyncStatusCustomMessage = (message && !resolvedTextKey) ? message : null;
+
     const indicator = document.getElementById('sync-status-indicator');
     const dot = document.getElementById('sync-status-dot');
     const text = document.getElementById('sync-status-text');
@@ -1519,48 +1574,37 @@ window.Auth = (function() {
 
     if (!indicator || !dot || !text) return;
 
-    dot.className = 'sync-status-dot ' + (state === 'local' ? 'offline' : state);
+    dot.className = 'sync-status-dot ' + (resolvedState === 'local' ? 'offline' : resolvedState);
 
-    if (state === 'online') {
-      text.textContent = message || t('sync.online_synced', 'Online • Synced');
-      indicator.title = t('sync.tooltip_online', 'All notes and changes synchronized. Click to force sync now.');
-      indicator.setAttribute('aria-label', t('sync.aria_online', 'Sync status: Online and synchronized. Click to force sync now.'));
-      if (mainIcon) mainIcon.style.display = 'inline-block';
-      if (icon) {
-        icon.style.display = 'none';
-        icon.classList.remove('spin');
+    if (resolvedTextKey) {
+      const fallback = (resolvedTextKey === meta.textKey)
+        ? meta.fallbackText
+        : (message || meta.fallbackText);
+      text.textContent = t(resolvedTextKey, fallback);
+      if (typeof text.setAttribute === 'function') {
+        text.setAttribute('data-i18n', resolvedTextKey);
       }
-    } else if (state === 'local') {
-      text.textContent = message || t('sync.saved_on_device', 'Saved on this device');
-      indicator.title = t('sync.tooltip_saved_on_device', 'Saved on this device. An account is optional.');
-      indicator.setAttribute('aria-label', t('sync.aria_saved_on_device', 'Sync status: Saved on this device.'));
-      if (mainIcon) mainIcon.style.display = 'inline-block';
-      if (icon) {
-        icon.style.display = 'none';
-        icon.classList.remove('spin');
+    } else {
+      text.textContent = message || t(meta.textKey, meta.fallbackText);
+      if (typeof text.removeAttribute === 'function') {
+        text.removeAttribute('data-i18n');
       }
-    } else if (state === 'offline') {
-      text.textContent = message || t('sync.offline_saved', 'Offline • Saved on this device');
-      indicator.title = t('sync.tooltip_offline', 'Working offline. Your notes are saved on this device.');
-      indicator.setAttribute('aria-label', t('sync.aria_offline', 'Sync status: Working offline. Notes saved on this device.'));
-      if (mainIcon) mainIcon.style.display = 'inline-block';
-      if (icon) {
-        icon.style.display = 'none';
-        icon.classList.remove('spin');
-      }
-    } else if (state === 'syncing') {
-      text.textContent = message || t('sync.syncing_short', 'Syncing...');
-      indicator.title = t('sync.tooltip_syncing', 'Synchronizing notes with cloud...');
-      indicator.setAttribute('aria-label', t('sync.aria_syncing', 'Sync status: Synchronizing notes with cloud.'));
+    }
+
+    indicator.title = t(meta.tooltipKey, meta.fallbackTooltip);
+    if (typeof indicator.setAttribute === 'function') {
+      indicator.setAttribute('data-i18n-title', meta.tooltipKey);
+      indicator.setAttribute('aria-label', t(meta.ariaKey, meta.fallbackAria));
+      indicator.setAttribute('data-i18n-aria', meta.ariaKey);
+    }
+
+    if (resolvedState === 'syncing') {
       if (mainIcon) mainIcon.style.display = 'none';
       if (icon) {
         icon.style.display = 'inline-block';
         icon.classList.add('spin');
       }
-    } else if (state === 'error') {
-      text.textContent = message || t('sync.warning_retry', 'Sync Warning • Retry');
-      indicator.title = t('sync.tooltip_warning', 'Sync encountered an issue. Click to retry.');
-      indicator.setAttribute('aria-label', t('sync.aria_warning', 'Sync status: Warning. Click to retry.'));
+    } else {
       if (mainIcon) mainIcon.style.display = 'inline-block';
       if (icon) {
         icon.style.display = 'none';
@@ -1569,28 +1613,43 @@ window.Auth = (function() {
     }
   }
 
+  function refreshSyncStatus() {
+    const inferredState = !isDeviceOnline() ? 'offline' : (currentUser ? 'online' : 'local');
+    const activeState = lastSyncStatusState || inferredState;
+    updateSyncStatus(activeState, lastSyncStatusCustomMessage, lastSyncStatusTextKey);
+  }
+
   function setupNetworkSyncListeners() {
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !localeSyncListenerBound) {
+      window.addEventListener('myjourney:locale-changed', refreshSyncStatus);
+      localeSyncListenerBound = true;
+    }
+
     window.addEventListener('online', async () => {
       if (!currentUser) {
-        updateSyncStatus('local', t('sync.saved_on_device', 'Saved on this device'));
+        updateSyncStatus('local');
         return;
       }
-      updateSyncStatus('syncing', t('sync.network_restored_syncing', 'Network restored • Syncing...'));
-      window.App?.showToast(t('sync.network_restored_toast', 'Network restored. Synchronizing offline notes with cloud...'), 'info');
+      updateSyncStatus('syncing', 'Network restored • Syncing...', 'sync.network_restored_syncing');
+      if (window.App && window.App.showToast) {
+        window.App.showToast(t('sync.network_restored_toast', 'Network restored. Synchronizing offline notes with cloud...'), 'info');
+      }
       try {
         await processPendingOfflineQueue();
         await syncBidirectional();
-        updateSyncStatus('online', t('sync.online_synced', 'Online • Synced'));
-        window.App?.showToast(t('sync.sync_success_toast', 'All notes and changes synchronized with cloud.'), 'success');
+        updateSyncStatus('online');
+        if (window.App && window.App.showToast) {
+          window.App.showToast(t('sync.sync_success_toast', 'All notes and changes synchronized with cloud.'), 'success');
+        }
       } catch (e) {
-        updateSyncStatus('error', t('sync.retry_needed', 'Sync Retry Needed'));
+        updateSyncStatus('error', 'Sync Retry Needed', 'sync.retry_needed');
       }
     });
 
     window.addEventListener('offline', () => {
-      updateSyncStatus('offline', t('sync.offline_saved', 'Offline • Saved on this device'));
-      if (currentUser) {
-        window.App?.showToast(t('sync.offline_toast', 'You are offline. Notes are safely saved on this device.'), 'info');
+      updateSyncStatus('offline');
+      if (currentUser && window.App && window.App.showToast) {
+        window.App.showToast(t('sync.offline_toast', 'You are offline. Notes are safely saved on this device.'), 'info');
       }
     });
 
@@ -1599,32 +1658,40 @@ window.Auth = (function() {
     if (indicator) {
       indicator.addEventListener('click', async () => {
         if (!currentUser) {
-          window.App?.showToast(t('sync.saved_on_device_toast', 'Saved on this device.'), 'info');
+          if (window.App && window.App.showToast) {
+            window.App.showToast(t('sync.saved_on_device_toast', 'Saved on this device.'), 'info');
+          }
           return;
         }
-        if (!navigator.onLine) {
-          window.App?.showToast(t('sync.offline_reconnect_toast', 'You are currently offline. Notes are saved on this device and will sync when you reconnect.'), 'info');
+        if (!isDeviceOnline()) {
+          if (window.App && window.App.showToast) {
+            window.App.showToast(t('sync.offline_reconnect_toast', 'You are currently offline. Notes are saved on this device and will sync when you reconnect.'), 'info');
+          }
           return;
         }
-        updateSyncStatus('syncing', t('sync.syncing_now', 'Syncing now...'));
+        updateSyncStatus('syncing', 'Syncing now...', 'sync.syncing_now');
         try {
           await processPendingOfflineQueue();
           await syncBidirectional();
-          updateSyncStatus('online', t('sync.online_synced', 'Online • Synced'));
-          window.App?.showToast(t('sync.sync_complete', 'Sync complete.'), 'success');
+          updateSyncStatus('online');
+          if (window.App && window.App.showToast) {
+            window.App.showToast(t('sync.sync_complete', 'Sync complete.'), 'success');
+          }
         } catch (err) {
-          updateSyncStatus('error', t('sync.retry_needed', 'Sync Retry Needed'));
-          window.App?.showToast(t('sync.sync_failed', 'Sync failed: {error}', { error: err.message || t('sync.network_error', 'Network error') }), 'error');
+          updateSyncStatus('error', 'Sync Retry Needed', 'sync.retry_needed');
+          if (window.App && window.App.showToast) {
+            window.App.showToast(t('sync.sync_failed', 'Sync failed: {error}', { error: err.message || t('sync.network_error', 'Network error') }), 'error');
+          }
         }
       });
     }
 
-    if (!navigator.onLine) {
-      updateSyncStatus('offline', t('sync.offline_saved', 'Offline • Saved on this device'));
+    if (!isDeviceOnline()) {
+      updateSyncStatus('offline');
     } else if (!currentUser) {
-      updateSyncStatus('local', t('sync.saved_on_device', 'Saved on this device'));
+      updateSyncStatus('local');
     } else {
-      updateSyncStatus('online', t('sync.online_synced', 'Online • Synced'));
+      updateSyncStatus('online');
     }
   }
 
@@ -1832,13 +1899,13 @@ window.Auth = (function() {
     try { localStorage.setItem('starterSeeded', 'true'); } catch (e) {}
     if (!currentUser) return { success: false, error: 'User not signed in' };
     if (!isDeviceOnline()) {
-      updateSyncStatus('offline', 'Offline • Saved on this device');
+      updateSyncStatus('offline');
       return { success: false, error: 'Offline' };
     }
     const client = getSupabaseClient();
     if (!client) return { success: false, error: 'Offline' };
 
-    updateSyncStatus('syncing', 'Syncing...');
+    updateSyncStatus('syncing');
     await processPendingOfflineQueue();
 
     let localChanged = false;
@@ -1918,7 +1985,7 @@ window.Auth = (function() {
       }
     }
     if (localChanged) refreshActiveModule();
-    updateSyncStatus('online', 'Online • Synced');
+    updateSyncStatus('online');
     return { success: true, cloudHasRealData };
   }
 
@@ -2122,7 +2189,7 @@ window.Auth = (function() {
       currentUser = null;
       applyGuestEntitlements();
       updateAccountChrome();
-      updateSyncStatus('local', t('sync.saved_on_device', 'Saved on this device'));
+      updateSyncStatus('local');
       notifyAuthChanged();
 
       if (window.App?.showToast) {
@@ -2190,6 +2257,7 @@ window.Auth = (function() {
     getPendingOfflineQueue,
     processPendingOfflineQueue,
     updateSyncStatus,
+    refreshSyncStatus,
     excludeStarter,
     isStarterItem,
     fromDbFormat,

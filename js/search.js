@@ -174,7 +174,9 @@ window.Search = (function() {
             (statusMsg) => {
               if (aiStatus) {
                 aiStatus.textContent = statusMsg;
-                if (statusMsg.includes('Ready') || statusMsg.includes('Failed')) {
+                const readyMsg = t('search.ai_model_ready', 'AI Search Ready (Local & Private)');
+                const failedMsg = t('search.ai_model_failed', 'Failed to load AI model.');
+                if (statusMsg === readyMsg || statusMsg === failedMsg || statusMsg.includes('Ready') || statusMsg.includes('Failed')) {
                   setTimeout(() => { aiStatus.style.display = 'none'; }, 3000);
                 }
               }
@@ -569,7 +571,7 @@ window.Search = (function() {
       const matchCountLabel = group.items.length === 1 ? t('search.match_singular', 'match') : t('search.match_plural', 'matches');
       html += `
         <div class="search-result-group" style="margin-bottom: 1.5rem;">
-          <div class="search-group-header" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); margin-bottom: 0.4rem;">
+          <div class="search-group-header" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.25rem 0.5rem; border-bottom: 1px solid var(--border); margin-bottom: 0.4rem;">
             <span style="display: flex; align-items: center; gap: 6px;">
               <i data-lucide="${group.icon}" style="width: 14px; height: 14px; color: var(--accent-primary);"></i>
               ${group.label}
@@ -636,8 +638,8 @@ window.Search = (function() {
 
         html += `
           <div class="search-result-item" data-flat-index="${flatIdx}" style="padding: 0.65rem 0.85rem; cursor: pointer; border-radius: var(--radius-md); border: 1px solid transparent; transition: all var(--transition-fast);">
-            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 2px;">
-              <span class="search-result-title" style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary); line-height: 1.3;" dir="auto">${highlightQuery(titleRaw, query)}</span>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.35rem 0.5rem; margin-bottom: 2px;">
+              <span class="search-result-title" style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary); line-height: 1.3; min-width: 0; overflow-wrap: anywhere;" dir="auto">${highlightQuery(titleRaw, query)}</span>
               <span style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; flex-shrink: 0;">
                 ${sampleBadgeHtml(item)}
                 ${metaBadge}
@@ -701,7 +703,7 @@ window.Search = (function() {
     activeResultsFlat = [];
     let html = `
       <div class="search-result-group" style="margin-bottom: 1.5rem;">
-        <div class="search-group-header" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-primary); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); margin-bottom: 0.4rem;">
+        <div class="search-group-header" style="padding: 0.4rem 0.75rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-primary); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.25rem 0.5rem; border-bottom: 1px solid var(--border); margin-bottom: 0.4rem;">
           <span style="display: flex; align-items: center; gap: 6px;">
             <i data-lucide="sparkles" style="width: 14px; height: 14px;"></i>
             ${t('search.ai_matches', 'Semantic AI Matches')}
@@ -720,7 +722,7 @@ window.Search = (function() {
 
       html += `
         <div class="search-result-item" data-flat-index="${flatIdx}" style="padding: 0.65rem 0.85rem; cursor: pointer; border-radius: var(--radius-md); border: 1px solid transparent; transition: all var(--transition-fast);">
-          <div style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary); margin-bottom: 2px;" dir="auto">${escapeHTML(titleRaw)}</div>
+          <div class="search-result-title" style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary); margin-bottom: 2px; overflow-wrap: anywhere;" dir="auto">${escapeHTML(titleRaw)}</div>
           <div style="font-size: 0.825rem; color: var(--text-secondary); line-height: 1.45;" dir="auto">${createSnippet(bodyRaw, query)}</div>
         </div>
       `;

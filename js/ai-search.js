@@ -6,14 +6,22 @@ window.AISearch = (function() {
   let extractor = null;
   let isReady = false;
   let isDownloading = false;
-  let embeddingsCache = []; 
+  let embeddingsCache = [];
+
+  function t(key, fallback) {
+    if (typeof window !== 'undefined' && window.I18n && typeof window.I18n.t === 'function') {
+      const val = window.I18n.t(key);
+      if (val && val !== key) return val;
+    }
+    return fallback || key;
+  }
 
   async function initModel(progressCallback, statusCallback) {
     if (isReady || isDownloading) return;
     isDownloading = true;
 
     try {
-      if (statusCallback) statusCallback('Downloading Local AI model (~25MB)... This only happens once.');
+      if (statusCallback) statusCallback(t('search.ai_model_downloading', 'Downloading Local AI model (~25MB)... This only happens once.'));
       
       // Dynamically import transformers from local vendor folder without fetching from a CDN
       let transformers = null;
@@ -31,7 +39,7 @@ window.AISearch = (function() {
         console.warn('Local transformers library unavailable; falling back to keyword search.');
         isDownloading = false;
         isReady = false;
-        if (statusCallback) statusCallback('Local AI search unavailable (using keyword search)');
+        if (statusCallback) statusCallback(t('search.ai_model_unavailable', 'Local AI search unavailable (using keyword search)'));
         return;
       }
       
@@ -42,17 +50,17 @@ window.AISearch = (function() {
         progress_callback: progressCallback
       });
 
-      if (statusCallback) statusCallback('Indexing your personal vault...');
+      if (statusCallback) statusCallback(t('search.ai_model_indexing', 'Indexing your personal vault...'));
       await updateEmbeddings();
       
       isReady = true;
       isDownloading = false;
-      if (statusCallback) statusCallback('AI Search Ready (Local & Private)');
+      if (statusCallback) statusCallback(t('search.ai_model_ready', 'AI Search Ready (Local & Private)'));
       
     } catch (err) {
       console.error('Failed to init local AI:', err);
       isDownloading = false;
-      if (statusCallback) statusCallback('Failed to load AI model.');
+      if (statusCallback) statusCallback(t('search.ai_model_failed', 'Failed to load AI model.'));
     }
   }
 
